@@ -64,6 +64,7 @@ import eu.kanade.tachiyomi.ui.player.Panels
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.PlayerUpdates
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
+import eu.kanade.tachiyomi.ui.player.ServerFailure
 import eu.kanade.tachiyomi.ui.player.Sheets
 import eu.kanade.tachiyomi.ui.player.VideoAspect
 import eu.kanade.tachiyomi.ui.player.cast.CastState
@@ -73,6 +74,7 @@ import eu.kanade.tachiyomi.ui.player.controls.components.BrightnessOverlay
 import eu.kanade.tachiyomi.ui.player.controls.components.BrightnessSlider
 import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
 import eu.kanade.tachiyomi.ui.player.controls.components.SeekbarWithTimers
+import eu.kanade.tachiyomi.ui.player.controls.components.ServersExhaustedPanel
 import eu.kanade.tachiyomi.ui.player.controls.components.TextPlayerUpdate
 import eu.kanade.tachiyomi.ui.player.controls.components.VolumeSlider
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.toFixed
@@ -676,6 +678,17 @@ fun PlayerControls(
             },
             onDismissRequest = { viewModel.showDialog(Dialogs.None) },
         )
+
+        val serverFailure by viewModel.serverFailure.collectAsStateWithLifecycle()
+        val configuration = LocalConfiguration.current
+        val isInPictureInPicture = remember(configuration) { activity.isInPictureInPictureMode }
+        if (serverFailure != ServerFailure.None && !isInPictureInPicture) {
+            ServersExhaustedPanel(
+                isRetrying = serverFailure == ServerFailure.Retrying,
+                onRetry = viewModel::retryServers,
+                onBack = onBackPress,
+            )
+        }
 
         CastConversionDialog(
             state = conversionState,

@@ -72,6 +72,14 @@ class HosterOrchestrator(
     // Bumped by every new selection, so a recovery started before it cannot replace it.
     private val selectionGeneration = AtomicLong()
 
+    fun hasExhaustedServers(): Boolean {
+        val state = _hosterState.value
+        return _hosterList.value.isNotEmpty() &&
+            state.isNotEmpty() &&
+            _currentVideo.value == null &&
+            state.none { it is HosterState.Loading || it is HosterState.Idle }
+    }
+
     fun updateIsLoadingHosters(value: Boolean) {
         _isLoadingHosters.update { value }
     }

@@ -284,23 +284,28 @@ class PlayerViewModel internal constructor(
 
     fun setPlaybackSpeed(speed: Float) = playbackSpeedController.setSpeed(speed)
 
-    private val hosterOrchestrator = HosterOrchestrator(
+    private val _serverFailure = MutableStateFlow(ServerFailure.None)
+    val serverFailure = _serverFailure.asStateFlow()
+
+    private val hosterOrchestrator: HosterOrchestrator = HosterOrchestrator(
         scope = viewModelScope,
         onNoVideosAvailable = {
             withUIContext {
-                activity.setInitialEpisodeError(
-                    ExceptionWithStringResource("No available videos", AYMR.strings.no_hosters),
-                )
+                if (hosterOrchestrator.hasExhaustedServers()) _serverFailure.value = ServerFailure.Exhausted
             }
         },
     ).apply {
         onVideoReady = { video ->
+            _serverFailure.value = ServerFailure.None
             // Update quality index for SavedState persistence
             qualityIndex = selectedHosterVideoIndex.value
             host.setVideo(video)
         }
         onLoadingStateChanged = { isLoading ->
             updateIsLoadingEpisode(isLoading)
+            if (!isLoading && _serverFailure.value == ServerFailure.Retrying && !hasExhaustedServers()) {
+                _serverFailure.value = ServerFailure.None
+            }
         }
         onPauseRequested = {
             updatePausedState()
@@ -982,6 +987,38 @@ class PlayerViewModel internal constructor(
     internal fun cancelEpisodeSwitch() {
         episodeSwitchJob?.cancel()
         episodeSwitchJob = null
+        _serverFailure.value = ServerFailure.None
+    }
+
+    fun retryServers() {
+        if (_serverFailure.value != ServerFailure.Exhausted) return
+        val episodeToRetry = currentEpisode.value ?: return
+        cancelEpisodeSwitch()
+        _serverFailure.value = ServerFailure.Retrying
+        updateIsLoadingEpisode(true)
+        cancelHosterVideoLinksJob()
+        hosterOrchestrator.reset()
+
+        episodeSwitchJob = viewModelScope.launch {
+            val retry = try {
+                loadEpisode(episodeToRetry.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                ensureActive()
+                logcat(LogPriority.ERROR, error)
+                null
+            }
+
+            if (retry == null || retry.hosterList.isEmpty()) {
+                updateIsLoadingEpisode(false)
+                _serverFailure.value = ServerFailure.Exhausted
+                return@launch
+            }
+
+            currentHosterList = retry.hosterList
+            loadHosters(retry.source, retry.hosterList, hosterIndex = -1, videoIndex = -1)
+        }
     }
 
     fun changeEpisode(

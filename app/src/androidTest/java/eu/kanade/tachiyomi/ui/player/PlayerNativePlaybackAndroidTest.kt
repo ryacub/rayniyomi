@@ -401,7 +401,9 @@ class PlayerNativePlaybackAndroidTest {
 
         instrumentation.runOnMainSync { player.retryServers() }
         trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, media)
-        awaitCondition("Retry success did not clear the retry state") { player.serverFailure.value == ServerFailure.None }
+        awaitCondition("Retry success did not clear the retry state") {
+            player.serverFailure.value == ServerFailure.None
+        }
         assertEquals(episode.id, player.currentEpisode.value?.id)
     }
 
