@@ -809,6 +809,34 @@ class HosterOrchestratorTest {
         }
     }
 
+    @Test
+    fun `a new hoster set that fails does not keep the previous episode's video`() = runTest(vt.scheduler) {
+        val playing = Video(videoUrl = "https://example.invalid/playing", videoTitle = "playing")
+        val source = mockk<AnimeHttpSource>()
+        every { with(source) { listOf(playing).sortVideos() } } returns listOf(playing)
+        coEvery { source.resolveVideo(any()) } answers { firstArg() }
+        val localOrchestrator = HosterOrchestrator(this, onNoVideosAvailable = {}, hosterLoadDispatcher = vt.io)
+        localOrchestrator.loadHosters(
+            source,
+            listOf(Hoster(hosterName = "a", videoList = listOf(playing))),
+            hosterIndex = -1,
+            videoIndex = -1,
+        )
+        advanceUntilIdle()
+        assertEquals(playing.copy(initialized = true), localOrchestrator.currentVideo.value)
+
+        localOrchestrator.loadHosters(
+            source,
+            listOf(Hoster(hosterName = "b", videoList = null)),
+            hosterIndex = -1,
+            videoIndex = -1,
+        )
+        advanceUntilIdle()
+
+        assertNull(localOrchestrator.currentVideo.value)
+        assertEquals(true, localOrchestrator.hasExhaustedServers())
+    }
+
     /** The first video plays and fails; the fallback to the second is held in resolveVideo. */
     private inner class ResolvingFallbackFixture(resolveToNull: Boolean = false) {
         val failed = Video(videoUrl = "https://example.invalid/failed", videoTitle = "failed")

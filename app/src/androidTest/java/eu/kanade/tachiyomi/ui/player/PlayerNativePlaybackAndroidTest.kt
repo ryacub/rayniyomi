@@ -519,6 +519,29 @@ class PlayerNativePlaybackAndroidTest {
     }
 
     @Test
+    fun exhaustionAfterAnEpisodeSwitchShowsTheRetryState() = runBlocking {
+        val mediaA = mediaFile()
+        val episodeA = createEpisode(source = installSwitchSource())
+        val episodeB = addEpisode(episodeA.animeId, 2.0)
+        val errors = ConcurrentLinkedQueue<Throwable>()
+        switchHosters = { listOf(Hoster(hosterName = "B", videoList = emptyList())) }
+        launchPlayer(episodeA, listOf(Hoster(hosterName = "A", videoList = listOf(video(mediaA)))))
+        trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, mediaA)
+        val player = playerViewModel()
+        awaitCondition("Episode A is still loading") { !player.isLoadingEpisode.value }
+
+        switchEpisode(player, episodeB, errors)
+
+        awaitCondition("Exhaustion of episode B did not show the retry state") {
+            player.serverFailure.value == ServerFailure.Exhausted
+        }
+        assertEquals(episodeB.id, player.currentEpisode.value?.id)
+        assertNull(player.currentVideo.value)
+        assertTrue(errors.isEmpty())
+        assertTrue("Exhaustion closed the player", checkNotNull(scenario).state != Lifecycle.State.DESTROYED)
+    }
+
+    @Test
     fun backAfterExhaustionLeavesWithoutMarkingTheEpisodeSeen() = runBlocking {
         val episode = createEpisode(source = installSwitchSource())
         launchPlayer(episode, listOf(Hoster(hosterName = "A", videoList = emptyList())))
