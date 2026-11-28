@@ -542,6 +542,33 @@ class PlayerNativePlaybackAndroidTest {
     }
 
     @Test
+    fun playbackLeftOverFromThePreviousEpisodeDoesNotWriteProgressToTheExhaustedEpisode() = runBlocking {
+        val mediaA = mediaFile()
+        val episodeA = createEpisode(source = installSwitchSource())
+        val episodeB = addEpisode(episodeA.animeId, 2.0)
+        val errors = ConcurrentLinkedQueue<Throwable>()
+        switchHosters = { listOf(Hoster(hosterName = "B", videoList = emptyList())) }
+        launchPlayer(episodeA, listOf(Hoster(hosterName = "A", videoList = listOf(video(mediaA)))))
+        trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, mediaA)
+        val player = playerViewModel()
+        awaitCondition("Episode A is still loading") { !player.isLoadingEpisode.value }
+        switchEpisode(player, episodeB, errors)
+        awaitCondition("Exhaustion of episode B did not show the retry state") {
+            player.serverFailure.value == ServerFailure.Exhausted
+        }
+
+        instrumentation.runOnMainSync { player.unpause() }
+        awaitPositionAtLeast(1.0)
+        delay(SETTLE_MS)
+        instrumentation.runOnMainSync { player.saveCurrentEpisodeWatchingProgress() }
+        delay(SETTLE_MS)
+
+        assertEquals(episodeB.lastSecondSeen, player.currentEpisode.value?.lastSecondSeen)
+        val saved = appGraph.episodeRepository.getEpisodeByAnimeId(episodeB.animeId).single { it.id == episodeB.id }
+        assertEquals(episodeB.lastSecondSeen, saved.lastSecondSeen)
+    }
+
+    @Test
     fun backAfterExhaustionLeavesWithoutMarkingTheEpisodeSeen() = runBlocking {
         val episode = createEpisode(source = installSwitchSource())
         launchPlayer(episode, listOf(Hoster(hosterName = "A", videoList = emptyList())))
