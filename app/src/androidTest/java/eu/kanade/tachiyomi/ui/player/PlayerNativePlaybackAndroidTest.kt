@@ -35,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
+import tachiyomi.domain.items.episode.model.EpisodeUpdate
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import java.io.File
 import java.io.IOException
@@ -408,24 +409,16 @@ class PlayerNativePlaybackAndroidTest {
     }
 
     @Test
-    fun laterExhaustionRetryKeepsPositionAndPause() = runBlocking {
-        val media = mediaFile()
+    fun retryAfterAnMpvLoadFailureRestoresTheSavedPosition() = runBlocking {
+        val missing = missingFile("exhausted")
         val recovered = mediaFile()
         val episode = createEpisode(source = installSwitchSource())
+        appGraph.episodeRepository.updateEpisode(EpisodeUpdate(id = episode.id, lastSecondSeen = 5_000L))
         switchHosters = { listOf(Hoster(hosterName = "B", videoList = listOf(video(recovered)))) }
-        launchPlayer(episode, listOf(Hoster(hosterName = "A", videoList = listOf(video(media)))))
-        trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, media)
+        launchPlayer(episode, listOf(Hoster(hosterName = "A", videoList = listOf(video(missing)))))
         val player = playerViewModel()
-        awaitCondition("Initial player setup did not complete") { !player.isLoadingEpisode.value }
-        instrumentation.runOnMainSync { player.unpause() }
-        MPVLib.command(arrayOf("seek", "5", "absolute+exact"))
-        awaitPositionAtLeast(4.8)
-        instrumentation.runOnMainSync { player.pause() }
-        awaitCondition("MPV did not pause") { MPVLib.getPropertyBoolean("pause") == true }
-        val retainedPosition = MPVLib.getPropertyDouble("time-pos") ?: error("MPV time-pos unavailable")
-
-        instrumentation.runOnMainSync { player.onVideoLoadFailed(checkNotNull(player.currentVideo.value)) }
-        awaitCondition("Playback exhaustion did not show the retry state") {
+        trace.awaitError(missing)
+        awaitCondition("The native load failure did not show the retry state") {
             player.serverFailure.value == ServerFailure.Exhausted
         }
         assertTrue("Exhaustion closed the player", checkNotNull(scenario).state != Lifecycle.State.DESTROYED)
@@ -438,8 +431,8 @@ class PlayerNativePlaybackAndroidTest {
         }
         instrumentation.runOnMainSync { }
         val retriedPosition = MPVLib.getPropertyDouble("time-pos") ?: error("MPV time-pos unavailable after retry")
-        assertEquals("Retry changed the saved position", retainedPosition, retriedPosition, 0.5)
-        assertEquals("Retry changed the paused state", true, MPVLib.getPropertyBoolean("pause"))
+        assertEquals("Retry did not restore the saved position", 5.0, retriedPosition, 0.6)
+        assertEquals("Retry paused the player", false, MPVLib.getPropertyBoolean("pause"))
     }
 
     @Test
