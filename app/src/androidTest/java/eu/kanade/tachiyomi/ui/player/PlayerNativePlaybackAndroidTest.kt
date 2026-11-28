@@ -436,6 +436,47 @@ class PlayerNativePlaybackAndroidTest {
     }
 
     @Test
+    fun retryAfterAManualServerFailureKeepsThePausedPosition() = runBlocking {
+        val media = mediaFile()
+        val missing = missingFile("manual")
+        val recovered = mediaFile()
+        val episode = createEpisode(source = installSwitchSource())
+        switchHosters = { listOf(Hoster(hosterName = "B", videoList = listOf(video(recovered)))) }
+        launchPlayer(
+            episode,
+            listOf(
+                Hoster(hosterName = "A", videoList = listOf(video(media, title = "A"), video(missing, title = "B"))),
+            ),
+            startIndex = 0,
+        )
+        trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, media)
+        val player = playerViewModel()
+        awaitCondition("Initial player setup did not complete") { !player.isLoadingEpisode.value }
+        instrumentation.runOnMainSync { player.unpause() }
+        MPVLib.command(arrayOf("seek", "5", "absolute+exact"))
+        awaitPositionAtLeast(4.8)
+        instrumentation.runOnMainSync { player.pause() }
+        awaitCondition("MPV did not pause") { MPVLib.getPropertyBoolean("pause") == true }
+        assertTrue(media.delete())
+
+        clickVideo(player, 1, "manual-B")
+        awaitCondition("The failed fallback did not show the retry state") {
+            player.serverFailure.value == ServerFailure.Exhausted
+        }
+
+        val eventCountBeforeRetry = trace.events.size
+        instrumentation.runOnMainSync { player.retryServers() }
+        trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, recovered, after = eventCountBeforeRetry)
+        awaitCondition("Retry did not finish loading") {
+            !player.isLoadingEpisode.value && player.serverFailure.value == ServerFailure.None
+        }
+        instrumentation.runOnMainSync { }
+        val retriedPosition = MPVLib.getPropertyDouble("time-pos") ?: error("MPV time-pos unavailable after retry")
+        assertEquals("Retry did not restore the position", 5.0, retriedPosition, 0.6)
+        assertEquals("Retry did not keep the paused state", true, MPVLib.getPropertyBoolean("pause"))
+    }
+
+    @Test
     fun repeatedRetryTapsStartOneAttemptAndFailedRetriesStayActionable() = runBlocking {
         val episode = createEpisode(source = installSwitchSource())
         val lookups = AtomicInteger()
