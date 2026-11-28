@@ -1420,7 +1420,7 @@ class PlayerViewModel internal constructor(
      * seen, update tracking services, enqueue downloaded episode deletion and download next episode.
      */
     private fun onSecondReached(position: Int, duration: Int) {
-        if (isLoadingEpisode.value) return
+        if (isLoadingEpisode.value || _serverFailure.value != ServerFailure.None) return
         val currentEp = currentEpisode.value ?: return
         if (episodeId == -1L) return
         if (duration == 0) return
