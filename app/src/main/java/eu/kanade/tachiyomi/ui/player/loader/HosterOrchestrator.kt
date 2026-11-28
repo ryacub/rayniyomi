@@ -111,6 +111,7 @@ class HosterOrchestrator(
         rememberedServer: String? = null,
     ) {
         val generation = invalidateRecovery()
+        _currentVideo.update { null }
         val rememberedIndex = rememberedServer?.let { rememberedHosterIndex(hosterList, it) }
         val hasFoundPreferredVideo = AtomicBoolean(false)
 
