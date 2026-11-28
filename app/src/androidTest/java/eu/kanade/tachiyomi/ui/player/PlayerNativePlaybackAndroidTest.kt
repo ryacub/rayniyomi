@@ -18,14 +18,18 @@ import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.di.appGraph
 import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -380,6 +384,175 @@ class PlayerNativePlaybackAndroidTest {
         assertTrue("Superseding episode B with a player intent reported a source error", errors.isEmpty())
     }
 
+    @Test
+    fun initialExhaustionKeepsPlayerOpenAndRetryPlays() = runBlocking {
+        val media = mediaFile()
+        val episode = createEpisode(source = installSwitchSource())
+        switchHosters = { listOf(Hoster(hosterName = "B", videoList = listOf(video(media)))) }
+        launchPlayer(episode, listOf(Hoster(hosterName = "A", videoList = emptyList())))
+        val player = playerViewModel()
+
+        awaitCondition("Initial exhaustion did not show the retry state") {
+            player.serverFailure.value == ServerFailure.Exhausted
+        }
+        assertTrue("Exhaustion closed the player", checkNotNull(scenario).state != Lifecycle.State.DESTROYED)
+        assertNull(player.currentVideo.value)
+        assertEquals(episode.id, player.currentEpisode.value?.id)
+
+        instrumentation.runOnMainSync { player.retryServers() }
+        trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, media)
+        awaitCondition("Retry success did not clear the retry state") { player.serverFailure.value == ServerFailure.None }
+        assertEquals(episode.id, player.currentEpisode.value?.id)
+    }
+
+    @Test
+    fun laterExhaustionRetryKeepsPositionAndPause() = runBlocking {
+        val media = mediaFile()
+        val recovered = mediaFile()
+        val episode = createEpisode(source = installSwitchSource())
+        switchHosters = { listOf(Hoster(hosterName = "B", videoList = listOf(video(recovered)))) }
+        launchPlayer(episode, listOf(Hoster(hosterName = "A", videoList = listOf(video(media)))))
+        trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, media)
+        val player = playerViewModel()
+        awaitCondition("Initial player setup did not complete") { !player.isLoadingEpisode.value }
+        instrumentation.runOnMainSync { player.unpause() }
+        MPVLib.command(arrayOf("seek", "5", "absolute+exact"))
+        awaitPositionAtLeast(4.8)
+        instrumentation.runOnMainSync { player.pause() }
+        awaitCondition("MPV did not pause") { MPVLib.getPropertyBoolean("pause") == true }
+        val retainedPosition = MPVLib.getPropertyDouble("time-pos") ?: error("MPV time-pos unavailable")
+
+        instrumentation.runOnMainSync { player.onVideoLoadFailed(checkNotNull(player.currentVideo.value)) }
+        awaitCondition("Playback exhaustion did not show the retry state") {
+            player.serverFailure.value == ServerFailure.Exhausted
+        }
+        assertTrue("Exhaustion closed the player", checkNotNull(scenario).state != Lifecycle.State.DESTROYED)
+
+        val eventCountBeforeRetry = trace.events.size
+        instrumentation.runOnMainSync { player.retryServers() }
+        trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, recovered, after = eventCountBeforeRetry)
+        awaitCondition("Retry did not finish loading") {
+            !player.isLoadingEpisode.value && player.serverFailure.value == ServerFailure.None
+        }
+        instrumentation.runOnMainSync { }
+        val retriedPosition = MPVLib.getPropertyDouble("time-pos") ?: error("MPV time-pos unavailable after retry")
+        assertEquals("Retry changed the saved position", retainedPosition, retriedPosition, 0.5)
+        assertEquals("Retry changed the paused state", true, MPVLib.getPropertyBoolean("pause"))
+    }
+
+    @Test
+    fun repeatedRetryTapsStartOneAttemptAndFailedRetriesStayActionable() = runBlocking {
+        val episode = createEpisode(source = installSwitchSource())
+        val lookups = AtomicInteger()
+        val releaseLookup = CompletableDeferred<Unit>()
+        launchPlayer(episode, listOf(Hoster(hosterName = "A", videoList = emptyList())))
+        val player = playerViewModel()
+        awaitCondition("Initial exhaustion did not show the retry state") {
+            player.serverFailure.value == ServerFailure.Exhausted
+        }
+
+        switchHosters = {
+            lookups.incrementAndGet()
+            releaseLookup.await()
+            emptyList()
+        }
+        repeat(3) { instrumentation.runOnMainSync { player.retryServers() } }
+        awaitCondition("Retry lookup did not start") { lookups.get() == 1 }
+        assertEquals(ServerFailure.Retrying, player.serverFailure.value)
+        releaseLookup.complete(Unit)
+        awaitCondition("An empty retry did not return to the retry state") {
+            player.serverFailure.value == ServerFailure.Exhausted
+        }
+        delay(SETTLE_MS)
+        assertEquals("A retry started on its own", 1, lookups.get())
+
+        switchHosters = {
+            lookups.incrementAndGet()
+            throw IOException("Provider is still down")
+        }
+        instrumentation.runOnMainSync { player.retryServers() }
+        awaitCondition("A throwing retry did not return to the retry state") {
+            lookups.get() == 2 && player.serverFailure.value == ServerFailure.Exhausted
+        }
+        delay(SETTLE_MS)
+        assertEquals("A retry started on its own", 2, lookups.get())
+        assertTrue("A failed retry closed the player", checkNotNull(scenario).state != Lifecycle.State.DESTROYED)
+    }
+
+    @Test
+    fun episodeSwitchDuringRetryDiscardsTheLateRetryResult() = runBlocking {
+        val mediaA = mediaFile()
+        val mediaB = mediaFile()
+        val episodeA = createEpisode(source = installSwitchSource())
+        val episodeB = addEpisode(episodeA.animeId, 2.0)
+        val enteredLookup = CompletableDeferred<Unit>()
+        val releaseLookup = CompletableDeferred<Unit>()
+        val errors = ConcurrentLinkedQueue<Throwable>()
+        launchPlayer(episodeA, listOf(Hoster(hosterName = "A", videoList = emptyList())))
+        val player = playerViewModel()
+        awaitCondition("Initial exhaustion did not show the retry state") {
+            player.serverFailure.value == ServerFailure.Exhausted
+        }
+
+        switchHosters = { episode ->
+            if (episode.url == episodeA.url) {
+                enteredLookup.complete(Unit)
+                withContext(NonCancellable) { releaseLookup.await() }
+                listOf(Hoster(hosterName = "A", videoList = listOf(video(mediaA))))
+            } else {
+                listOf(Hoster(hosterName = "B", videoList = listOf(video(mediaB))))
+            }
+        }
+        instrumentation.runOnMainSync { player.retryServers() }
+        withTimeout(LOAD_TIMEOUT_MS) { enteredLookup.await() }
+        switchEpisode(player, episodeB, errors)
+        trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, mediaB)
+        releaseLookup.complete(Unit)
+        delay(SETTLE_MS)
+
+        assertFalse("The late retry result started episode A", trace.hasStartFor(mediaA))
+        assertEquals(episodeB.id, player.currentEpisode.value?.id)
+        assertEquals(ServerFailure.None, player.serverFailure.value)
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test
+    fun backAfterExhaustionLeavesWithoutMarkingTheEpisodeSeen() = runBlocking {
+        val episode = createEpisode(source = installSwitchSource())
+        launchPlayer(episode, listOf(Hoster(hosterName = "A", videoList = emptyList())))
+        val player = playerViewModel()
+        awaitCondition("Initial exhaustion did not show the retry state") {
+            player.serverFailure.value == ServerFailure.Exhausted
+        }
+        assertNull(player.currentVideo.value)
+
+        val exhaustedScenario = checkNotNull(scenario)
+        exhaustedScenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        awaitCondition("Back did not leave the player") { exhaustedScenario.state == Lifecycle.State.DESTROYED }
+        delay(SETTLE_MS)
+        val saved = appGraph.episodeRepository.getEpisodeByAnimeId(episode.animeId).single { it.id == episode.id }
+        assertFalse("Exhaustion marked the episode seen", saved.seen)
+    }
+
+    @Test
+    fun episodeSwitchErrorKeepsTheActivityExitAndShowsNoRetryState() = runBlocking {
+        val mediaA = mediaFile()
+        val episodeA = createEpisode(source = installSwitchSource())
+        val episodeB = addEpisode(episodeA.animeId, 2.0)
+        switchHosters = { throw IOException("Episode B source is unavailable") }
+        launchPlayer(episodeA, listOf(Hoster(hosterName = "A", videoList = listOf(video(mediaA)))))
+        trace.awaitEvent(MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED, mediaA)
+        val player = playerViewModel()
+        awaitCondition("Episode A is still loading") { !player.isLoadingEpisode.value }
+
+        val failedScenario = checkNotNull(scenario)
+        failedScenario.onActivity { it.changeEpisode(episodeB.id) }
+        awaitCondition("The Activity error boundary did not close the player") {
+            failedScenario.state == Lifecycle.State.DESTROYED
+        }
+        assertEquals(ServerFailure.None, player.serverFailure.value)
+    }
+
     @Volatile
     private var switchHosters: suspend (SEpisode) -> List<Hoster> = { emptyList() }
 
@@ -695,6 +868,7 @@ class PlayerNativePlaybackAndroidTest {
         const val LOAD_TIMEOUT_MS = 15_000L
         const val MCP_HOLD_TIMEOUT_MS = 120_000L
         const val CONDITION_POLL_MS = 100L
+        const val SETTLE_MS = 700L
         const val MCP_RELEASE_MARKER = "r1176-mcp-release"
         fun eventName(eventId: Int): String = when (eventId) {
             MPVLib.mpvEventId.MPV_EVENT_START_FILE -> "START_FILE"
