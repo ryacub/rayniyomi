@@ -187,8 +187,8 @@ class HosterOrchestrator(
 
                     if (hasFoundPreferredVideo.compareAndSet(false, true)) {
                         val fallbackGeneration = generation.takeIf { rememberedServer != null }
-                        if (!loadBestAvailableVideo(source, fallbackGeneration) && !isStale(fallbackGeneration)) {
-                            onNoVideosAvailable()
+                        if (!loadBestAvailableVideo(source, fallbackGeneration) && !isStale(generation)) {
+                            reportExhaustion(hosterState.value)
                         }
                     }
                 }
@@ -276,12 +276,16 @@ class HosterOrchestrator(
             }
 
             if (isStale(generation)) return
-            onLoadingStateChanged?.invoke(false)
-            // A lazy hoster the user has not loaded may still work.
-            if (checkedState.none { it is HosterState.Idle }) {
-                onNoVideosAvailable()
-            }
+            reportExhaustion(checkedState)
             return
+        }
+    }
+
+    private suspend fun reportExhaustion(state: List<HosterState>) {
+        onLoadingStateChanged?.invoke(false)
+        // A lazy hoster the user has not loaded may still work.
+        if (state.none { it is HosterState.Idle }) {
+            onNoVideosAvailable()
         }
     }
 
