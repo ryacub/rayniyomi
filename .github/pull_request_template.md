@@ -37,20 +37,6 @@
 - User-facing summary for changelog.
 - If no user-facing impact, explain why.
 
-## Checklist
-- [ ] Naming conventions followed (use "Rayniyomi" in user-facing text; see [branding guardrail](../docs/branding-guardrail.md))
-- [ ] Branch rebased on latest main and verification re-run
-- [ ] New coroutine scopes have documented owner and cancellation path
-- [ ] No new `runBlocking` on UI/main thread paths
-
-## Definition of Done (DoD)
-- [ ] Acceptance criteria met and non-goals respected
-- [ ] Verification matrix completed (Risk Tier: T__)
-- [ ] Self-review completed
-- [ ] Rebased on latest `main` and revalidated (mandatory for merge)
-- [ ] Sprint board updated (branch, commit, checks, PR link)
-- [ ] Release notes drafted (if applicable)
-
 ## Fork Compliance Checklist (for new forks only)
 If you are creating a new fork of this project, ensure the following:
 - [ ] **App Identity**: Changed app name from "Aniyomi" to your fork name
