@@ -32,6 +32,8 @@ import java.io.File
 internal object AnimeExtensionLoader {
 
     private val trustExtension: TrustAnimeExtension by lazy { appGraph.trustAnimeExtension }
+
+    @Volatile
     private var cachedLoadNsfwSource: Boolean? = null
     private val loadNsfwSource: Boolean
         get() = cachedLoadNsfwSource

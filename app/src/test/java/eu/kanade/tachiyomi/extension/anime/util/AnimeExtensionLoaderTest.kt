@@ -11,6 +11,8 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.di.testAppGraph
 import eu.kanade.tachiyomi.extension.anime.model.AnimeLoadResult
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -24,10 +26,19 @@ import java.io.File
 
 class AnimeExtensionLoaderTest {
 
+    private lateinit var originalPreferences: SourcePreferences
+
     @BeforeEach
-    @AfterEach
-    fun resetNsfwSetting() {
+    fun setUp() {
+        originalPreferences = testAppGraph.sourcePreferences
         AnimeExtensionLoader.resetNsfwSource()
+    }
+
+    @AfterEach
+    fun tearDown() {
+        AnimeExtensionLoader.resetNsfwSource()
+        every { testAppGraph.sourcePreferences } returns originalPreferences
+        clearMocks(testAppGraph.trustAnimeExtension)
     }
 
     @Test
@@ -151,6 +162,7 @@ class AnimeExtensionLoaderTest {
         val result = loadSignedExtension(nsfw = true, showNsfw = true)
 
         (result is AnimeLoadResult.NsfwHidden) shouldBe false
+        result shouldNotBe AnimeLoadResult.Error("Failed to load extension Example Anime: NSFW extensions are disabled")
     }
 
     @Test
@@ -158,6 +170,7 @@ class AnimeExtensionLoaderTest {
         val result = loadSignedExtension(nsfw = false, showNsfw = false)
 
         (result is AnimeLoadResult.NsfwHidden) shouldBe false
+        result shouldNotBe AnimeLoadResult.Error("Failed to load extension Example Anime: NSFW extensions are disabled")
     }
 
     private suspend fun loadSignedExtension(nsfw: Boolean, showNsfw: Boolean): AnimeLoadResult? {

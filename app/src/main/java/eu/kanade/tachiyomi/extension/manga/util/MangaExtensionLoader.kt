@@ -43,6 +43,8 @@ import java.io.File
 internal object MangaExtensionLoader {
 
     private val trustExtension: TrustMangaExtension by lazy { appGraph.trustMangaExtension }
+
+    @Volatile
     private var cachedLoadNsfwSource: Boolean? = null
     private val loadNsfwSource: Boolean
         get() = cachedLoadNsfwSource
