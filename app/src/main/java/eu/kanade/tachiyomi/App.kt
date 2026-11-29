@@ -65,6 +65,7 @@ import eu.kanade.tachiyomi.util.system.GLUtil
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.system.cancelNotification
+import eu.kanade.tachiyomi.util.system.crashIdentitySignals
 import eu.kanade.tachiyomi.util.system.notify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -332,11 +333,31 @@ class App :
             FirebaseCrashlytics.getInstance().apply {
                 setUserId(deviceId)
                 log("App.onCreate - Crashlytics initialized with device ID: $deviceId")
+                setIdentityKeys(this)
             }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to initialize Firebase Crashlytics" }
             // Continue app startup even if Crashlytics initialization fails
         }
+    }
+
+    private fun setIdentityKeys(crashlytics: FirebaseCrashlytics) {
+        val prefs = getSharedPreferences(CRASH_IDENTITY_PREFS, MODE_PRIVATE)
+        val storedIds = prefs.getString(CRASH_IDENTITY_IDS_KEY, null)
+            ?.split(',')
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+        val signals = crashIdentitySignals(
+            storedIds = storedIds,
+            currentAndroidId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID),
+            isUserAMonkey = ActivityManager.isUserAMonkey(),
+            testLabSetting = Settings.System.getString(contentResolver, "firebase.test.lab"),
+        )
+        prefs.edit().putString(CRASH_IDENTITY_IDS_KEY, signals.updatedIds.joinToString(",")).apply()
+        crashlytics.setCustomKey("identity_changed", signals.identityChanged)
+        crashlytics.setCustomKey("android_id_count", signals.androidIdCount)
+        crashlytics.setCustomKey("user_is_monkey", signals.userIsMonkey)
+        crashlytics.setCustomKey("firebase_test_lab", signals.firebaseTestLab)
     }
 
     private fun getOrCreateDeviceId(): String {
@@ -397,6 +418,8 @@ class App :
 }
 
 private const val ACTION_DISABLE_INCOGNITO_MODE = "tachi.action.DISABLE_INCOGNITO_MODE"
+private const val CRASH_IDENTITY_PREFS = "crash_identity"
+private const val CRASH_IDENTITY_IDS_KEY = "android_ids"
 
 internal fun AppGraph.warmUp(scope: CoroutineScope, translationNotifier: TranslationNotifier) = scope.launch(
     Dispatchers.IO,
