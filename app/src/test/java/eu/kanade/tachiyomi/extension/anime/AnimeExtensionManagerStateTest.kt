@@ -31,9 +31,13 @@ import io.mockk.spyk
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -89,6 +93,7 @@ class AnimeExtensionManagerStateTest {
         every { testAppGraph.getAnimeExtensionRepo } returns mockk(relaxed = true)
         server.shutdown()
         unmockkAll()
+        Dispatchers.resetMain()
     }
 
     @Test
@@ -238,6 +243,7 @@ class AnimeExtensionManagerStateTest {
         coEvery { AnimeExtensionLoader.loadExtensions(any()) } returns listOf(AnimeLoadResult.Untrusted(untrusted))
         coEvery { AnimeExtensionLoader.loadExtensionFromPkgName(any(), PKG_A) } returns
             AnimeLoadResult.NsfwHidden("Example")
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         mockkStatic("tachiyomi.core.common.i18n.LocalizeKt", "eu.kanade.tachiyomi.util.system.ToastExtensionsKt")
         every { context.stringResource(AYMR.strings.ext_nsfw_hidden, "Example") } returns "Example is hidden"
         every { context.toast(any<String>(), any(), any()) } returns mockk()

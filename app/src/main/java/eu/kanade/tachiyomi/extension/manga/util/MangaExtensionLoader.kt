@@ -6,10 +6,10 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.pm.PackageInfoCompat
 import dalvik.system.PathClassLoader
 import eu.kanade.domain.extension.manga.interactor.TrustMangaExtension
-import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadResult
@@ -42,10 +42,15 @@ import java.io.File
 @SuppressLint("PackageManagerGetSignatures")
 internal object MangaExtensionLoader {
 
-    private val preferences: SourcePreferences by lazy { appGraph.sourcePreferences }
     private val trustExtension: TrustMangaExtension by lazy { appGraph.trustMangaExtension }
-    private val loadNsfwSource by lazy {
-        preferences.showNsfwSource().get()
+    private var cachedLoadNsfwSource: Boolean? = null
+    private val loadNsfwSource: Boolean
+        get() = cachedLoadNsfwSource
+            ?: appGraph.sourcePreferences.showNsfwSource().get().also { cachedLoadNsfwSource = it }
+
+    @VisibleForTesting
+    internal fun resetNsfwSource() {
+        cachedLoadNsfwSource = null
     }
 
     private const val EXTENSION_FEATURE = "tachiyomi.extension"
@@ -428,7 +433,7 @@ internal object MangaExtensionLoader {
         val isNsfw = resolveIsNsfw(contentWarning, nsfwFlag)
         if (!loadNsfwSource && isNsfw) {
             logcat(LogPriority.WARN) { "NSFW extension $pkgName not allowed" }
-            return loadError(extName, "NSFW extensions are disabled")
+            return MangaLoadResult.NsfwHidden(extName)
         }
 
         val extension = MangaExtension.Installed(
