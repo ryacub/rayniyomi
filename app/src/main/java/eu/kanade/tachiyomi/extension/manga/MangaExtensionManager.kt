@@ -40,10 +40,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
@@ -353,6 +355,8 @@ class MangaExtensionManager(
         when (val result = MangaExtensionLoader.loadMangaExtensionFromPkgName(context, extension.pkgName)) {
             is MangaLoadResult.Success -> registerNewExtension(result.extension)
             is MangaLoadResult.Error -> reportLoadError(result.message)
+            is MangaLoadResult.NsfwHidden ->
+                reportLoadError(context.stringResource(AYMR.strings.ext_nsfw_hidden, result.name))
             is MangaLoadResult.Untrusted, null -> Unit
         }
     }

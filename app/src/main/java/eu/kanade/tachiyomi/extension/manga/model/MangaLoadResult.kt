@@ -4,4 +4,5 @@ sealed interface MangaLoadResult {
     data class Success(val extension: MangaExtension.Installed) : MangaLoadResult
     data class Untrusted(val extension: MangaExtension.Untrusted) : MangaLoadResult
     data class Error(val message: String) : MangaLoadResult
+    data class NsfwHidden(val name: String) : MangaLoadResult
 }
