@@ -733,6 +733,110 @@ class HosterOrchestratorTest {
         assertEquals(newEpisodeState, orchestrator.hosterState.value)
     }
 
+    @Test
+    fun `an idle hoster prevents the terminal callback on the initial load`() = runTest(vt.scheduler) {
+        val failing = Video(videoUrl = "https://example.invalid/failing", videoTitle = "failing")
+        val lazyHoster = Hoster(hosterName = "lazy", lazy = true)
+        val source = mockk<AnimeHttpSource>()
+        every { with(source) { listOf(failing).sortVideos() } } returns listOf(failing)
+        coEvery { source.resolveVideo(any()) } returns null
+        var terminalErrors = 0
+        val loadingStates = mutableListOf<Boolean>()
+        val localOrchestrator = HosterOrchestrator(
+            scope = this,
+            onNoVideosAvailable = { terminalErrors++ },
+            hosterLoadDispatcher = vt.io,
+        )
+        localOrchestrator.onLoadingStateChanged = { loadingStates += it }
+
+        localOrchestrator.loadHosters(
+            source,
+            listOf(Hoster(hosterName = "first", videoList = listOf(failing)), lazyHoster),
+            hosterIndex = -1,
+            videoIndex = -1,
+        )
+        advanceUntilIdle()
+
+        assertEquals(0, terminalErrors)
+        assertEquals(HosterState.Idle("lazy"), localOrchestrator.hosterState.value[1])
+        assertEquals(false, loadingStates.last())
+    }
+
+    @Test
+    fun `a late exhaustion of a replaced initial load is not reported`() {
+        val scope = CoroutineScope(SupervisorJob())
+        val oldVideo = Video(videoUrl = "https://example.invalid/old", videoTitle = "old")
+        val newVideo = Video(videoUrl = "https://example.invalid/new", videoTitle = "new")
+        val releaseOldResolve = CountDownLatch(1)
+        val oldResolving = CountDownLatch(1)
+        val source = mockk<AnimeHttpSource>()
+        every { with(source) { listOf(oldVideo).sortVideos() } } returns listOf(oldVideo)
+        every { with(source) { listOf(newVideo).sortVideos() } } returns listOf(newVideo)
+        coEvery { source.resolveVideo(newVideo) } returns newVideo
+        coEvery { source.resolveVideo(oldVideo) } coAnswers {
+            oldResolving.countDown()
+            releaseOldResolve.await()
+            null
+        }
+        val terminalErrors = AtomicInteger()
+        val readyVideos = LinkedBlockingQueue<Video>()
+        val localOrchestrator = HosterOrchestrator(scope, onNoVideosAvailable = { terminalErrors.incrementAndGet() })
+        localOrchestrator.onVideoReady = { readyVideos += it }
+
+        try {
+            localOrchestrator.loadHosters(
+                source,
+                listOf(Hoster(hosterName = "old", videoList = listOf(oldVideo))),
+                hosterIndex = -1,
+                videoIndex = -1,
+            )
+            assertEquals(true, oldResolving.await(5, TimeUnit.SECONDS))
+            val oldLoadJob = checkNotNull(scope.coroutineContext[Job]).children.single()
+            localOrchestrator.loadHosters(
+                source,
+                listOf(Hoster(hosterName = "new", videoList = listOf(newVideo))),
+                hosterIndex = -1,
+                videoIndex = -1,
+            )
+            assertEquals(newVideo.copy(initialized = true), readyVideos.poll(5, TimeUnit.SECONDS))
+
+            releaseOldResolve.countDown()
+            runBlocking { oldLoadJob.join() }
+
+            assertEquals(0, terminalErrors.get())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a new hoster set that fails does not keep the previous episode's video`() = runTest(vt.scheduler) {
+        val playing = Video(videoUrl = "https://example.invalid/playing", videoTitle = "playing")
+        val source = mockk<AnimeHttpSource>()
+        every { with(source) { listOf(playing).sortVideos() } } returns listOf(playing)
+        coEvery { source.resolveVideo(any()) } answers { firstArg() }
+        val localOrchestrator = HosterOrchestrator(this, onNoVideosAvailable = {}, hosterLoadDispatcher = vt.io)
+        localOrchestrator.loadHosters(
+            source,
+            listOf(Hoster(hosterName = "a", videoList = listOf(playing))),
+            hosterIndex = -1,
+            videoIndex = -1,
+        )
+        advanceUntilIdle()
+        assertEquals(playing.copy(initialized = true), localOrchestrator.currentVideo.value)
+
+        localOrchestrator.loadHosters(
+            source,
+            listOf(Hoster(hosterName = "b", videoList = null)),
+            hosterIndex = -1,
+            videoIndex = -1,
+        )
+        advanceUntilIdle()
+
+        assertNull(localOrchestrator.currentVideo.value)
+        assertEquals(true, localOrchestrator.hasExhaustedServers())
+    }
+
     /** The first video plays and fails; the fallback to the second is held in resolveVideo. */
     private inner class ResolvingFallbackFixture(resolveToNull: Boolean = false) {
         val failed = Video(videoUrl = "https://example.invalid/failed", videoTitle = "failed")

@@ -297,7 +297,9 @@ class PlayerActivity : BaseActivity() {
                 showCastSubtitleWarning = showCastSubtitleWarning,
                 callbacks = PlayerHostUiCallbacks(
                     onBackPress = {
-                        if (isPipSupportedAndEnabled && player.paused == false && playerPreferences.pipOnExit().get()) {
+                        if (isPipSupportedAndEnabled && player.paused == false && playerPreferences.pipOnExit().get() &&
+                            viewModel.serverFailure.value == ServerFailure.None
+                        ) {
                             enterPictureInPictureMode(createPipParams())
                         } else {
                             finish()
@@ -330,6 +332,7 @@ class PlayerActivity : BaseActivity() {
                 override fun handleOnBackPressed() {
                     if (isPipSupportedAndEnabled && player.paused == false &&
                         playerPreferences.pipOnExit().get() &&
+                        viewModel.serverFailure.value == ServerFailure.None &&
                         viewModel.sheetShown.value == Sheets.None &&
                         viewModel.panelShown.value == Panels.None &&
                         viewModel.dialogShown.value == Dialogs.None

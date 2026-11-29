@@ -115,6 +115,12 @@ enum class Panels {
     VideoFilters,
 }
 
+enum class ServerFailure {
+    None,
+    Exhausted,
+    Retrying,
+}
+
 sealed class Dialogs {
     data object None : Dialogs()
     data object EpisodeList : Dialogs()
