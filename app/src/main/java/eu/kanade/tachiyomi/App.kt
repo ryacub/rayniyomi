@@ -353,7 +353,7 @@ class App :
             isUserAMonkey = ActivityManager.isUserAMonkey(),
             testLabSetting = Settings.System.getString(contentResolver, "firebase.test.lab"),
         )
-        prefs.edit().putString(CRASH_IDENTITY_IDS_KEY, signals.updatedIds.joinToString(",")).apply()
+        prefs.edit().putString(CRASH_IDENTITY_IDS_KEY, signals.updatedIds.joinToString(",")).commit()
         crashlytics.setCustomKey("identity_changed", signals.identityChanged)
         crashlytics.setCustomKey("android_id_count", signals.androidIdCount)
         crashlytics.setCustomKey("user_is_monkey", signals.userIsMonkey)
