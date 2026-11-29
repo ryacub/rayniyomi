@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.anime.model.AnimeLoadResult
 import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.util.system.toast
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.mockk.Runs
@@ -46,6 +47,8 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.i18n.aniyomi.AYMR
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.seconds
 
@@ -227,6 +230,23 @@ class AnimeExtensionManagerStateTest {
         } ?: manager.installedExtensionsFlow.value
 
         extensions.single { it.pkgName == PKG_B }.isObsolete shouldBe false
+    }
+
+    @Test
+    fun `trusting an nsfw extension that stays hidden registers nothing and says why`() = runBlocking<Unit> {
+        val untrusted = AnimeExtension.Untrusted("Example", PKG_A, "1.4.1", 1, 1.4, "hash")
+        coEvery { AnimeExtensionLoader.loadExtensions(any()) } returns listOf(AnimeLoadResult.Untrusted(untrusted))
+        coEvery { AnimeExtensionLoader.loadExtensionFromPkgName(any(), PKG_A) } returns
+            AnimeLoadResult.NsfwHidden("Example")
+        mockkStatic("tachiyomi.core.common.i18n.LocalizeKt", "eu.kanade.tachiyomi.util.system.ToastExtensionsKt")
+        every { context.stringResource(AYMR.strings.ext_nsfw_hidden, "Example") } returns "Example is hidden"
+        every { context.toast(any<String>(), any(), any()) } returns mockk()
+        val manager = initializedManager()
+
+        manager.trust(untrusted)
+
+        manager.installedExtensionsFlow.value shouldBe emptyList()
+        verify(exactly = 1) { context.toast("Example is hidden", any(), any()) }
     }
 
     private fun installDuringRefresh(manager: AnimeExtensionManager) = runBlocking {

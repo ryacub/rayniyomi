@@ -296,6 +296,43 @@ class AnimeExtensionInstallReceiverTest {
     }
 
     @Test
+    fun `added nsfw hidden result notifies nothing`() = runTest {
+        val context = mockk<Context>(relaxed = true)
+        val listener = mockk<AnimeExtensionInstallReceiver.Listener>(relaxed = true)
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val receiver = AnimeExtensionInstallReceiver(listener, CoroutineScope(SupervisorJob() + dispatcher))
+
+        mockkObject(AnimeExtensionLoader)
+        coEvery {
+            AnimeExtensionLoader.loadExtensionFromPkgName(any(), "pkg1")
+        } returns AnimeLoadResult.NsfwHidden("Example")
+
+        receiver.onReceive(context, addedIntent("pkg1"))
+        advanceUntilIdle()
+
+        verify { listener wasNot Called }
+    }
+
+    @Test
+    fun `replaced nsfw hidden result is not retried and notifies nothing`() = runTest {
+        val context = mockk<Context>(relaxed = true)
+        val listener = mockk<AnimeExtensionInstallReceiver.Listener>(relaxed = true)
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val receiver = AnimeExtensionInstallReceiver(listener, CoroutineScope(SupervisorJob() + dispatcher))
+
+        mockkObject(AnimeExtensionLoader)
+        coEvery {
+            AnimeExtensionLoader.loadExtensionFromPkgName(any(), "pkg1")
+        } returns AnimeLoadResult.NsfwHidden("Example")
+
+        receiver.onReceive(context, replacedIntent("pkg1"))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { AnimeExtensionLoader.loadExtensionFromPkgName(any(), "pkg1") }
+        verify { listener wasNot Called }
+    }
+
+    @Test
     fun `register filter contains all six actions and package scheme`() {
         val context = mockk<Context>(relaxed = true)
         val listener = mockk<AnimeExtensionInstallReceiver.Listener>(relaxed = true)
