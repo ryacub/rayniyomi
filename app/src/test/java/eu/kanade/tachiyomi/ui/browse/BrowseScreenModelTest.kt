@@ -50,11 +50,11 @@ class BrowseScreenModelTest {
     private fun BrowseScreenModel.shown(section: BrowseSection) = state.value.shownMedia(section)
 
     @Test
-    fun `opens on Sources with Anime`() {
+    fun `opens on Sources with All`() {
         val state = newModel().state.value
 
         assertEquals(BrowseSection.SOURCES, state.section)
-        assertEquals(BrowseMedia.ANIME, state.selectedMedia)
+        assertEquals("ALL", state.selectedMedia.name)
     }
 
     @Test
