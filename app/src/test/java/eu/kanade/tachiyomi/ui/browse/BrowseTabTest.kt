@@ -98,4 +98,24 @@ class BrowseTabTest {
 
         assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
     }
+
+    @Test
+    fun `resolver follows anime and manga media`() {
+        val resolver = BrowseReselectTargetResolver()
+
+        resolver.updateForMedia(BrowseMedia.MANGA)
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+        resolver.updateForMedia(BrowseMedia.ANIME)
+        assertEquals(BrowseSearchTarget.ANIME, resolver.resolvedTarget())
+    }
+
+    @Test
+    fun `resolver keeps the last target for novels media`() {
+        val resolver = BrowseReselectTargetResolver()
+
+        resolver.updateForMedia(BrowseMedia.MANGA)
+        resolver.updateForMedia(BrowseMedia.NOVELS)
+
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+    }
 }
