@@ -106,4 +106,65 @@ class AnimeExtensionsScreenModelTest {
             }
         }
     }
+
+    @Test
+    fun `search filters the extension list and is not kept in the state`() = runTest {
+        val alpha = searchableExtension("Alpha", "anime.alpha")
+        val beta = searchableExtension("Beta", "anime.beta")
+        val getExtensions = mockk<GetAnimeExtensionsByType> {
+            every { subscribe() } returns flowOf(
+                AnimeExtensions(
+                    updates = emptyList(),
+                    installed = emptyList(),
+                    available = listOf(alpha, beta),
+                    untrusted = emptyList(),
+                ),
+            )
+        }
+        val model = AnimeExtensionsScreenModel(
+            preferences = SourcePreferences(InMemoryPreferenceStore()),
+            basePreferences = BasePreferences(mockk(relaxed = true), InMemoryPreferenceStore()),
+            extensionManager = mockk(relaxed = true),
+            getExtensions = getExtensions,
+            application = mockk(relaxed = true),
+            installDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        suspend fun shownNames() = withContext(Dispatchers.Default) {
+            withTimeout(5_000) {
+                model.state.first { !it.isLoading }.items.values.flatten().map { it.extension.name }
+            }
+        }
+        advanceUntilIdle()
+        shownNames() shouldBe listOf("Alpha", "Beta")
+
+        model.search("alp")
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) {
+                model.state.first { state -> state.items.values.flatten().map { it.extension.name } == listOf("Alpha") }
+            }
+        }
+
+        model.search(null)
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) {
+                model.state.first { state -> state.items.values.flatten().size == 2 }
+            }
+        }
+        AnimeExtensionsScreenModel.State::class.java.declaredFields.none { it.name == "searchQuery" } shouldBe true
+    }
+
+    private fun searchableExtension(name: String, pkgName: String) = AnimeExtension.Available(
+        name = name,
+        pkgName = pkgName,
+        versionName = "1.0",
+        versionCode = 1,
+        libVersion = 1.0,
+        lang = "en",
+        isNsfw = false,
+        sources = emptyList(),
+        apkName = "extension.apk",
+        iconUrl = "",
+        repoUrl = "https://example.test/repo",
+        signingKeyFingerprint = "signature",
+    )
 }
