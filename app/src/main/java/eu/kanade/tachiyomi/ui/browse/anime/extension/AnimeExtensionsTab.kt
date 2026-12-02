@@ -28,7 +28,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 @Composable
 fun animeExtensionsTab(
     extensionsScreenModel: AnimeExtensionsScreenModel,
-    searchQuery: String?,
 ): TabContent {
     val navigator = LocalNavigator.currentOrThrow
     val context = LocalContext.current
@@ -58,7 +57,7 @@ fun animeExtensionsTab(
             AnimeExtensionScreen(
                 state = state,
                 contentPadding = contentPadding,
-                searchQuery = searchQuery,
+                searchQuery = state.searchQuery,
                 onLongClickItem = { extension ->
                     when (extension) {
                         is AnimeExtension.Available -> extensionsScreenModel.installExtension(

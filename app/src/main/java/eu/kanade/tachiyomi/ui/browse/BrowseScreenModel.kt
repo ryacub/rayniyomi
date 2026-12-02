@@ -36,7 +36,6 @@ internal fun chipsFor(section: BrowseSection, novelsReady: Boolean): List<Browse
 class BrowseScreenModel(
     @Assisted private val savedState: SavedStateHandle,
     lightNovelPluginStateManager: LightNovelPluginStateManager,
-    private val reselectTargetResolver: BrowseReselectTargetResolver,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -52,7 +51,6 @@ class BrowseScreenModel(
     val state: StateFlow<State> = mutableState.asStateFlow()
 
     init {
-        reselectTargetResolver.updateForMedia(mutableState.value.selectedMedia)
         viewModelScope.launch {
             lightNovelPluginStateManager.uiState.collectLatest { uiState ->
                 val ready = shouldShowNovelSourcesTab(uiState)
@@ -71,7 +69,6 @@ class BrowseScreenModel(
     fun selectMedia(media: BrowseMedia) {
         mutableState.update { it.copy(selectedMedia = media) }
         savedState[KEY_MEDIA] = media.name
-        reselectTargetResolver.updateForMedia(media)
     }
 
     fun search(query: String?) {
@@ -90,17 +87,6 @@ class BrowseScreenModel(
     fun showExtensions(media: BrowseMedia) {
         selectSection(BrowseSection.EXTENSIONS)
         selectMedia(media)
-    }
-
-    fun legacySearch(media: BrowseMedia, query: String?) {
-        mutableState.update { state ->
-            val queries = if (query == null) state.legacyQueries - media else state.legacyQueries + (media to query)
-            state.copy(legacyQueries = queries)
-        }
-    }
-
-    fun onLegacyPageChanged(page: Int) {
-        reselectTargetResolver.updateForPage(page)
     }
 
     private fun restoreState(): State {
@@ -125,7 +111,6 @@ class BrowseScreenModel(
         val selectedMedia: BrowseMedia = BrowseMedia.ANIME,
         val novelsReady: Boolean = false,
         val queries: Map<Pair<BrowseSection, BrowseMedia>, String> = emptyMap(),
-        val legacyQueries: Map<BrowseMedia, String> = emptyMap(),
     ) {
         val chips: List<BrowseMedia>
             get() = chipsFor(section, novelsReady)

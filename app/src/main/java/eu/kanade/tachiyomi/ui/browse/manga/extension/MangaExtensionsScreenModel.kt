@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
@@ -62,7 +63,6 @@ class MangaExtensionsScreenModel(
 
     private val currentDownloads = MutableStateFlow<Map<String, InstallStep>>(hashMapOf())
     private val activeInstallations = ConcurrentHashMap<String, Job>()
-    private val searchQuery = MutableStateFlow<String?>(null)
 
     init {
         val extensionMapper: (Map<String, InstallStep>) -> ((MangaExtension) -> MangaExtensionUiModel.Item) = { map ->
@@ -111,7 +111,7 @@ class MangaExtensionsScreenModel(
 
         viewModelScope.launchIO {
             combine(
-                searchQuery.debounce(SEARCH_DEBOUNCE_MILLIS),
+                state.map { it.searchQuery }.distinctUntilChanged().debounce(SEARCH_DEBOUNCE_MILLIS),
                 currentDownloads,
                 getExtensions.subscribe(),
             ) { query, downloads, (_updates, _installed, _available, _untrusted) ->
@@ -174,7 +174,9 @@ class MangaExtensionsScreenModel(
     }
 
     fun search(query: String?) {
-        searchQuery.value = query
+        mutableState.update {
+            it.copy(searchQuery = query)
+        }
     }
 
     fun updateAllExtensions() {
@@ -305,6 +307,7 @@ class MangaExtensionsScreenModel(
         val items: ItemGroups = mutableMapOf(),
         val updates: Int = 0,
         val installer: BasePreferences.ExtensionInstaller? = null,
+        val searchQuery: String? = null,
     ) {
         val isEmpty = items.isEmpty()
     }

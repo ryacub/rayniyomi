@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -49,7 +48,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import tachiyomi.i18n.MR
@@ -57,6 +55,8 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 
 data object BrowseTab : Tab {
+
+    private val reselectTargetResolver = BrowseReselectTargetResolver()
 
     override val options: TabOptions
         @Composable
@@ -71,35 +71,186 @@ data object BrowseTab : Tab {
         }
 
     override suspend fun onReselect(navigator: Navigator) {
-        when (appGraph.browseReselectTargetResolver.resolvedTarget()) {
+        when (reselectTargetResolver.resolvedTarget()) {
             BrowseSearchTarget.ANIME -> navigator.push(GlobalAnimeSearchScreen())
             BrowseSearchTarget.MANGA -> navigator.push(GlobalMangaSearchScreen())
             BrowseSearchTarget.UNKNOWN -> navigator.push(GlobalAnimeSearchScreen())
         }
     }
 
-    private val showExtensionsChannel = Channel<BrowseMedia>(1, BufferOverflow.DROP_OLDEST)
+    private val switchToTabNumberChannel = Channel<Int>(1, BufferOverflow.DROP_OLDEST)
 
     fun showExtension() {
-        showExtensionsChannel.trySend(BrowseMedia.MANGA)
+        switchToTabNumberChannel.trySend(3) // Manga extensions: tab no. 3
     }
 
     fun showAnimeExtension() {
-        showExtensionsChannel.trySend(BrowseMedia.ANIME)
+        switchToTabNumberChannel.trySend(2) // Anime extensions: tab no. 2
     }
-
-    internal val extensionRequests: Flow<BrowseMedia> = showExtensionsChannel.receiveAsFlow()
 
     @Composable
     override fun Content() {
-        val context = LocalContext.current
         val newUi by remember { appGraph.uiPreferences.newUi() }.collectAsStateWithLifecycle()
-        val screenModel = metroViewModel<BrowseScreenModel>()
+        if (newUi) BrowseRedesignContent() else BrowseLegacyContent()
+    }
 
-        if (newUi) {
-            BrowseRedesignContent(screenModel)
+    @Composable
+    private fun BrowseLegacyContent() {
+        val context = LocalContext.current
+
+        // Hoisted for extensions tab's search bar
+        val mangaExtensionsScreenModel = metroViewModel<MangaExtensionsScreenModel>()
+        val mangaExtensionsState by mangaExtensionsScreenModel.state.collectAsStateWithLifecycle()
+
+        val animeExtensionsScreenModel = metroViewModel<AnimeExtensionsScreenModel>()
+        val animeExtensionsState by animeExtensionsScreenModel.state.collectAsStateWithLifecycle()
+        val lightNovelPluginStateManager = appGraph.lightNovelPluginStateManager
+        val lightNovelUiState by lightNovelPluginStateManager.uiState.collectAsStateWithLifecycle()
+
+        val tabs = buildList {
+            add(animeSourcesTab())
+            add(mangaSourcesTab())
+            add(animeExtensionsTab(animeExtensionsScreenModel))
+            add(mangaExtensionsTab(mangaExtensionsScreenModel))
+            add(migrateAnimeSourceTab())
+            add(migrateMangaSourceTab())
+            if (shouldShowNovelSourcesTab(lightNovelUiState)) {
+                add(novelSourcesTab())
+            }
+        }.toPersistentList()
+
+        val state = rememberPagerState { tabs.size }
+
+        TabbedScreen(
+            titleRes = MR.strings.browse,
+            tabs = tabs,
+            state = state,
+            mangaSearchQuery = mangaExtensionsState.searchQuery,
+            onChangeMangaSearchQuery = mangaExtensionsScreenModel::search,
+            animeSearchQuery = animeExtensionsState.searchQuery,
+            onChangeAnimeSearchQuery = animeExtensionsScreenModel::search,
+            scrollable = true,
+        )
+        LaunchedEffect(tabs.size) {
+            val maxIndex = tabs.lastIndex
+            if (maxIndex >= 0 && state.currentPage > maxIndex) {
+                state.scrollToPage(maxIndex)
+            }
+        }
+
+        LaunchedEffect(tabs.size) {
+            switchToTabNumberChannel.receiveAsFlow()
+                .collectLatest { page ->
+                    val maxIndex = tabs.lastIndex.coerceAtLeast(0)
+                    state.scrollToPage(page.coerceIn(0, maxIndex))
+                }
+        }
+
+        LaunchedEffect(state) {
+            snapshotFlow { state.currentPage }
+                .collectLatest { page ->
+                    reselectTargetResolver.updateForPage(page)
+                }
+        }
+
+        LaunchedEffect(Unit) {
+            (context as? MainActivity)?.ready = true
+        }
+    }
+
+    @Composable
+    private fun BrowseRedesignContent() {
+        val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
+        val screenModel = metroViewModel<BrowseScreenModel>()
+        val state by screenModel.state.collectAsStateWithLifecycle()
+
+        val mangaExtensionsScreenModel = metroViewModel<MangaExtensionsScreenModel>()
+        val mangaExtensionsState by mangaExtensionsScreenModel.state.collectAsStateWithLifecycle()
+        val animeExtensionsScreenModel = metroViewModel<AnimeExtensionsScreenModel>()
+        val animeExtensionsState by animeExtensionsScreenModel.state.collectAsStateWithLifecycle()
+        val animeQuery = state.queryFor(BrowseSection.EXTENSIONS, BrowseMedia.ANIME)
+        val mangaQuery = state.queryFor(BrowseSection.EXTENSIONS, BrowseMedia.MANGA)
+        LaunchedEffect(animeQuery) { animeExtensionsScreenModel.search(animeQuery) }
+        LaunchedEffect(mangaQuery) { mangaExtensionsScreenModel.search(mangaQuery) }
+        val pages = BrowsePages(
+            animeSources = animeSourcesTab(),
+            mangaSources = mangaSourcesTab(),
+            animeExtensions = animeExtensionsTab(animeExtensionsScreenModel),
+            mangaExtensions = mangaExtensionsTab(mangaExtensionsScreenModel),
+            animeMigration = migrateAnimeSourceTab(),
+            mangaMigration = migrateMangaSourceTab(),
+            novelSources = novelSourcesTab(),
+        )
+
+        val extensionsMedia = state.shownMedia(BrowseSection.EXTENSIONS)
+        val extensionsBadge = when (extensionsMedia) {
+            BrowseMedia.MANGA -> mangaExtensionsState.updates
+            else -> animeExtensionsState.updates
+        }.takeIf { it > 0 }
+        val page = { section: BrowseSection, media: BrowseMedia ->
+            when (section) {
+                BrowseSection.SOURCES -> when (media) {
+                    BrowseMedia.ANIME -> pages.animeSources
+                    BrowseMedia.MANGA -> pages.mangaSources
+                    BrowseMedia.NOVELS -> pages.novelSources
+                }
+                BrowseSection.EXTENSIONS -> if (media ==
+                    BrowseMedia.MANGA
+                ) {
+                    pages.mangaExtensions
+                } else {
+                    pages.animeExtensions
+                }
+                BrowseSection.MIGRATE -> if (media == BrowseMedia.MANGA) pages.mangaMigration else pages.animeMigration
+            }
+        }
+        val actions = if (state.section == BrowseSection.EXTENSIONS) {
+            extensionActions(
+                onFilter = {
+                    navigator.push(
+                        if (extensionsMedia ==
+                            BrowseMedia.MANGA
+                        ) {
+                            MangaExtensionFilterScreen()
+                        } else {
+                            AnimeExtensionFilterScreen()
+                        },
+                    )
+                },
+                onRepos = {
+                    navigator.push(
+                        if (extensionsMedia ==
+                            BrowseMedia.MANGA
+                        ) {
+                            MangaExtensionReposScreen()
+                        } else {
+                            AnimeExtensionReposScreen()
+                        },
+                    )
+                },
+            )
         } else {
-            BrowseLegacyContent(screenModel)
+            page(state.section, state.shownMedia(state.section)).actions
+        }
+        BrowseRedesignScreen(
+            state = state,
+            page = page,
+            extensionsBadge = extensionsBadge,
+            actions = actions,
+            onSelectSection = screenModel::selectSection,
+            onSelectMedia = screenModel::selectMedia,
+            onSearch = screenModel::search,
+        )
+
+        LaunchedEffect(state.selectedMedia) {
+            reselectTargetResolver.updateForMedia(state.selectedMedia)
+        }
+
+        LaunchedEffect(screenModel) {
+            switchToTabNumberChannel.receiveAsFlow().collect { page ->
+                browseMediaForExtensionsPage(page)?.let(screenModel::showExtensions)
+            }
         }
 
         LaunchedEffect(Unit) {
@@ -119,159 +270,6 @@ private class BrowsePages(
 )
 
 @Composable
-private fun Screen.browsePages(
-    animeExtensionsScreenModel: AnimeExtensionsScreenModel,
-    mangaExtensionsScreenModel: MangaExtensionsScreenModel,
-    animeSearchQuery: String?,
-    mangaSearchQuery: String?,
-): BrowsePages {
-    LaunchedEffect(animeSearchQuery) { animeExtensionsScreenModel.search(animeSearchQuery) }
-    LaunchedEffect(mangaSearchQuery) { mangaExtensionsScreenModel.search(mangaSearchQuery) }
-    return BrowsePages(
-        animeSources = animeSourcesTab(),
-        mangaSources = mangaSourcesTab(),
-        animeExtensions = animeExtensionsTab(animeExtensionsScreenModel, animeSearchQuery),
-        mangaExtensions = mangaExtensionsTab(mangaExtensionsScreenModel, mangaSearchQuery),
-        animeMigration = migrateAnimeSourceTab(),
-        mangaMigration = migrateMangaSourceTab(),
-        novelSources = novelSourcesTab(),
-    )
-}
-
-@Composable
-private fun Screen.BrowseLegacyContent(screenModel: BrowseScreenModel) {
-    val state by screenModel.state.collectAsStateWithLifecycle()
-
-    // Hoisted for extensions tab's search bar
-    val mangaExtensionsScreenModel = metroViewModel<MangaExtensionsScreenModel>()
-    val animeExtensionsScreenModel = metroViewModel<AnimeExtensionsScreenModel>()
-    val pages = browsePages(
-        animeExtensionsScreenModel = animeExtensionsScreenModel,
-        mangaExtensionsScreenModel = mangaExtensionsScreenModel,
-        animeSearchQuery = state.legacyQueries[BrowseMedia.ANIME],
-        mangaSearchQuery = state.legacyQueries[BrowseMedia.MANGA],
-    )
-
-    val tabs = buildList {
-        add(pages.animeSources)
-        add(pages.mangaSources)
-        add(pages.animeExtensions)
-        add(pages.mangaExtensions)
-        add(pages.animeMigration)
-        add(pages.mangaMigration)
-        if (state.novelsReady) {
-            add(pages.novelSources)
-        }
-    }.toPersistentList()
-
-    val pagerState = rememberPagerState { tabs.size }
-
-    TabbedScreen(
-        titleRes = MR.strings.browse,
-        tabs = tabs,
-        state = pagerState,
-        mangaSearchQuery = state.legacyQueries[BrowseMedia.MANGA],
-        onChangeMangaSearchQuery = { screenModel.legacySearch(BrowseMedia.MANGA, it) },
-        animeSearchQuery = state.legacyQueries[BrowseMedia.ANIME],
-        onChangeAnimeSearchQuery = { screenModel.legacySearch(BrowseMedia.ANIME, it) },
-        scrollable = true,
-    )
-    LaunchedEffect(tabs.size) {
-        val maxIndex = tabs.lastIndex
-        if (maxIndex >= 0 && pagerState.currentPage > maxIndex) {
-            pagerState.scrollToPage(maxIndex)
-        }
-    }
-
-    LaunchedEffect(tabs.size) {
-        BrowseTab.extensionRequests.collectLatest { media ->
-            val page = if (media == BrowseMedia.MANGA) MANGA_EXTENSIONS_PAGE else ANIME_EXTENSIONS_PAGE
-            pagerState.scrollToPage(page.coerceIn(0, tabs.lastIndex.coerceAtLeast(0)))
-        }
-    }
-
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }
-            .collectLatest { page -> screenModel.onLegacyPageChanged(page) }
-    }
-}
-
-@Composable
-private fun Screen.BrowseRedesignContent(screenModel: BrowseScreenModel) {
-    val navigator = LocalNavigator.currentOrThrow
-    val state by screenModel.state.collectAsStateWithLifecycle()
-
-    val mangaExtensionsScreenModel = metroViewModel<MangaExtensionsScreenModel>()
-    val mangaExtensionsState by mangaExtensionsScreenModel.state.collectAsStateWithLifecycle()
-    val animeExtensionsScreenModel = metroViewModel<AnimeExtensionsScreenModel>()
-    val animeExtensionsState by animeExtensionsScreenModel.state.collectAsStateWithLifecycle()
-    val pages = browsePages(
-        animeExtensionsScreenModel = animeExtensionsScreenModel,
-        mangaExtensionsScreenModel = mangaExtensionsScreenModel,
-        animeSearchQuery = state.queryFor(BrowseSection.EXTENSIONS, BrowseMedia.ANIME),
-        mangaSearchQuery = state.queryFor(BrowseSection.EXTENSIONS, BrowseMedia.MANGA),
-    )
-
-    val extensionsMedia = state.shownMedia(BrowseSection.EXTENSIONS)
-    val extensionsBadge = when (extensionsMedia) {
-        BrowseMedia.MANGA -> mangaExtensionsState.updates
-        else -> animeExtensionsState.updates
-    }.takeIf { it > 0 }
-    val page = { section: BrowseSection, media: BrowseMedia ->
-        when (section) {
-            BrowseSection.SOURCES -> when (media) {
-                BrowseMedia.ANIME -> pages.animeSources
-                BrowseMedia.MANGA -> pages.mangaSources
-                BrowseMedia.NOVELS -> pages.novelSources
-            }
-            BrowseSection.EXTENSIONS -> if (media == BrowseMedia.MANGA) pages.mangaExtensions else pages.animeExtensions
-            BrowseSection.MIGRATE -> if (media == BrowseMedia.MANGA) pages.mangaMigration else pages.animeMigration
-        }
-    }
-    val actions = if (state.section == BrowseSection.EXTENSIONS) {
-        extensionActions(
-            onFilter = {
-                navigator.push(
-                    if (extensionsMedia ==
-                        BrowseMedia.MANGA
-                    ) {
-                        MangaExtensionFilterScreen()
-                    } else {
-                        AnimeExtensionFilterScreen()
-                    },
-                )
-            },
-            onRepos = {
-                navigator.push(
-                    if (extensionsMedia ==
-                        BrowseMedia.MANGA
-                    ) {
-                        MangaExtensionReposScreen()
-                    } else {
-                        AnimeExtensionReposScreen()
-                    },
-                )
-            },
-        )
-    } else {
-        page(state.section, state.shownMedia(state.section)).actions
-    }
-    BrowseRedesignScreen(
-        state = state,
-        page = page,
-        extensionsBadge = extensionsBadge,
-        actions = actions,
-        onSelectSection = screenModel::selectSection,
-        onSelectMedia = screenModel::selectMedia,
-        onSearch = screenModel::search,
-    )
-
-    LaunchedEffect(screenModel) {
-        screenModel.collectExtensionRequests(BrowseTab.extensionRequests)
-    }
-}
-
-@Composable
 private fun extensionActions(onFilter: () -> Unit, onRepos: () -> Unit): ImmutableList<AppBar.AppBarAction> {
     val filterTitle = stringResource(MR.strings.action_filter)
     val reposTitle = stringResource(MR.strings.label_extension_repos)
@@ -281,12 +279,16 @@ private fun extensionActions(onFilter: () -> Unit, onRepos: () -> Unit): Immutab
     )
 }
 
-internal suspend fun BrowseScreenModel.collectExtensionRequests(requests: Flow<BrowseMedia>) {
-    requests.collect { showExtensions(it) }
-}
-
 private const val ANIME_EXTENSIONS_PAGE = 2
 private const val MANGA_EXTENSIONS_PAGE = 3
+
+internal fun browseMediaForExtensionsPage(page: Int): BrowseMedia? {
+    return when (page) {
+        ANIME_EXTENSIONS_PAGE -> BrowseMedia.ANIME
+        MANGA_EXTENSIONS_PAGE -> BrowseMedia.MANGA
+        else -> null
+    }
+}
 
 internal fun shouldShowNovelSourcesTab(uiState: LightNovelPluginUiState): Boolean {
     return uiState is LightNovelPluginUiState.Ready
