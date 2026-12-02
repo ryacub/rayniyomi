@@ -92,7 +92,15 @@ class BrowseScreenModel(
 
     fun legacySearch(media: BrowseMedia, query: String?) {
         mutableState.update {
-            it.copy(legacyQueries = if (query == null) it.legacyQueries - media else it.legacyQueries + (media to query))
+            it.copy(
+                legacyQueries = if (query ==
+                    null
+                ) {
+                    it.legacyQueries - media
+                } else {
+                    it.legacyQueries + (media to query)
+                },
+            )
         }
     }
 
