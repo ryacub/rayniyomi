@@ -8,8 +8,11 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -278,5 +281,23 @@ class BrowseScreenModelTest {
 
         assertEquals(BrowseSection.SOURCES, restored?.section)
         assertEquals(BrowseMedia.ANIME, restored?.selectedMedia)
+    }
+
+    @Test
+    fun `showExtension and showAnimeExtension open Extensions with their media`() = runTest {
+        val model = newModel()
+        val collector = launch { model.collectExtensionRequests(BrowseTab.extensionRequests) }
+
+        BrowseTab.showExtension()
+        runCurrent()
+        assertEquals(BrowseSection.EXTENSIONS, model.state.value.section)
+        assertEquals(BrowseMedia.MANGA, model.shown(BrowseSection.EXTENSIONS))
+
+        model.selectSection(BrowseSection.MIGRATE)
+        BrowseTab.showAnimeExtension()
+        runCurrent()
+        assertEquals(BrowseSection.EXTENSIONS, model.state.value.section)
+        assertEquals(BrowseMedia.ANIME, model.shown(BrowseSection.EXTENSIONS))
+        collector.cancel()
     }
 }
