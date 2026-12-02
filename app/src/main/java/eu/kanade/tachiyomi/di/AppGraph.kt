@@ -81,6 +81,7 @@ import eu.kanade.tachiyomi.feature.novel.LightNovelPluginStateManager
 import eu.kanade.tachiyomi.network.JavaScriptEngine
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
+import eu.kanade.tachiyomi.ui.browse.BrowseReselectTargetResolver
 import eu.kanade.tachiyomi.ui.player.ExternalIntents
 import eu.kanade.tachiyomi.ui.player.cast.CastManager
 import eu.kanade.tachiyomi.ui.player.settings.AdvancedPlayerPreferences
@@ -264,6 +265,7 @@ interface AppGraph : LocalSourceGraph, WidgetGraph, ViewModelGraph {
     val lightNovelFeatureGate: LightNovelFeatureGate
     val lightNovelPluginLauncher: LightNovelPluginLauncher
     val lightNovelPluginStateManager: LightNovelPluginStateManager
+    val browseReselectTargetResolver: BrowseReselectTargetResolver
     val externalIntents: ExternalIntents
     val castManager: CastManager
     val preferenceStore: PreferenceStore
