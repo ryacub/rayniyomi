@@ -213,4 +213,35 @@ class BrowseScreenModelTest {
 
         assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
     }
+
+    @Test
+    fun `the reselect target stays on Manga through Novels and a section that falls back to Anime`() {
+        pluginState.value = LightNovelPluginUiState.Ready
+        val model = newModel()
+
+        model.selectMedia(BrowseMedia.MANGA)
+        model.selectMedia(BrowseMedia.NOVELS)
+        model.selectSection(BrowseSection.EXTENSIONS)
+
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+    }
+
+    @Test
+    fun `showExtensions with Manga sets the reselect target`() {
+        val model = newModel()
+
+        model.showExtensions(BrowseMedia.MANGA)
+
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+    }
+
+    @Test
+    fun `a restored model sets the reselect target of a new resolver`() {
+        newModel().selectMedia(BrowseMedia.MANGA)
+        val freshResolver = BrowseReselectTargetResolver()
+
+        newModel(targetResolver = freshResolver)
+
+        assertEquals(BrowseSearchTarget.MANGA, freshResolver.resolvedTarget())
+    }
 }
