@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.browse.BrowseMedia
-import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
 internal enum class BrowseSectionShape { SEPARATE, JOINED }
@@ -89,11 +88,4 @@ internal fun BrowseGroupCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun BrowseMedia.mediaLabel(): String = stringResource(
-    when (this) {
-        BrowseMedia.ANIME -> AYMR.strings.label_anime
-        BrowseMedia.MANGA -> AYMR.strings.label_manga
-        BrowseMedia.NOVELS -> AYMR.strings.label_novels
-        BrowseMedia.ALL -> AYMR.strings.label_all
-    },
-)
+internal fun BrowseMedia.mediaLabel(): String = stringResource(labelRes())

@@ -51,6 +51,7 @@ class BrowseScreenModel(
 
     private val mutableState = MutableStateFlow(restoreState())
     val state: StateFlow<State> = mutableState.asStateFlow()
+    internal val sourceLoadErrors = BrowseLoadErrorTracker()
 
     init {
         restoreRedesignSearchTarget()
@@ -118,6 +119,11 @@ class BrowseScreenModel(
 
     fun onLegacyPageChanged(page: Int) {
         reselectTargetResolver.updateForPage(page)
+        when (browseSearchTargetForPage(page)) {
+            BrowseSearchTarget.ANIME -> savedState[KEY_SEARCH_MEDIA] = BrowseMedia.ANIME.name
+            BrowseSearchTarget.MANGA -> savedState[KEY_SEARCH_MEDIA] = BrowseMedia.MANGA.name
+            BrowseSearchTarget.UNKNOWN -> Unit
+        }
     }
 
     private fun restoreState(): State {

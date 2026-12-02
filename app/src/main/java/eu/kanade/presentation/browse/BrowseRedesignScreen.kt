@@ -354,7 +354,7 @@ private fun BrowseSection.labelRes(): StringResource = when (this) {
     BrowseSection.MIGRATE -> MR.strings.label_migration
 }
 
-private fun BrowseMedia.labelRes(): StringResource = when (this) {
+internal fun BrowseMedia.labelRes(): StringResource = when (this) {
     BrowseMedia.ALL -> AYMR.strings.label_all
     BrowseMedia.ANIME -> AYMR.strings.label_anime
     BrowseMedia.MANGA -> AYMR.strings.label_manga

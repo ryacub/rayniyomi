@@ -219,6 +219,7 @@ private fun Screen.BrowseRedesignContent(screenModel: BrowseScreenModel) {
         media = sourcesMedia,
         query = state.queryFor(BrowseSection.SOURCES, sourcesMedia).orEmpty(),
         active = state.section == BrowseSection.SOURCES,
+        errors = screenModel.sourceLoadErrors,
         novels = pages.novelSources,
     )
     val page = { section: BrowseSection, media: BrowseMedia ->

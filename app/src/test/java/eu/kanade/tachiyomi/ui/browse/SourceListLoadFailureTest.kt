@@ -8,8 +8,11 @@ import eu.kanade.tachiyomi.ui.browse.anime.source.AnimeSourcesScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.MangaSourcesScreenModel
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import java.io.IOException
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SourceListLoadFailureTest {
 
     @RegisterExtension
@@ -34,11 +38,24 @@ class SourceListLoadFailureTest {
             sourcePreferences = SourcePreferences(InMemoryPreferenceStore()),
             getEnabledAnimeSources = getSources,
             toggleSource = mockk(),
+            ioDispatcher = virtualTime.virtualTime.io,
             toggleSourcePin = mockk(),
         )
 
-        assertEquals(AnimeSourcesScreenModel.Event.FailedFetchingSources, model.events.first())
-        assertFalse(model.state.value.isLoading, "The anime source list must stop loading after a query failure")
+        val events = mutableListOf<AnimeSourcesScreenModel.Event>()
+        backgroundScope.launch {
+            model.events.collect {
+                assertFalse(
+                    model.state.value.isLoading,
+                    "The anime source list must stop loading after a query failure",
+                )
+                assertTrue(model.state.value.hasLoadError)
+                events += it
+            }
+        }
+        runCurrent()
+
+        assertEquals(listOf(AnimeSourcesScreenModel.Event.FailedFetchingSources), events)
         assertTrue(model.state.value.isEmpty)
     }
 
@@ -52,12 +69,25 @@ class SourceListLoadFailureTest {
             sourcePreferences = SourcePreferences(InMemoryPreferenceStore()),
             getEnabledSources = getSources,
             toggleSource = mockk(),
+            ioDispatcher = virtualTime.virtualTime.io,
             toggleSourcePin = mockk(),
             toggleExcludeFromMangaDataSaver = mockk(),
         )
 
-        assertEquals(MangaSourcesScreenModel.Event.FailedFetchingSources, model.events.first())
-        assertFalse(model.state.value.isLoading, "The manga source list must stop loading after a query failure")
+        val events = mutableListOf<MangaSourcesScreenModel.Event>()
+        backgroundScope.launch {
+            model.events.collect {
+                assertFalse(
+                    model.state.value.isLoading,
+                    "The manga source list must stop loading after a query failure",
+                )
+                assertTrue(model.state.value.hasLoadError)
+                events += it
+            }
+        }
+        runCurrent()
+
+        assertEquals(listOf(MangaSourcesScreenModel.Event.FailedFetchingSources), events)
         assertTrue(model.state.value.isEmpty)
     }
 }

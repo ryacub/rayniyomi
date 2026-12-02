@@ -247,6 +247,16 @@ class BrowseScreenModelTest {
     }
 
     @Test
+    fun `All keeps the last Manga target from the legacy Browse layout`() {
+        val model = newModel()
+        model.onLegacyPageChanged(1)
+        model.restoreRedesignSearchTarget()
+
+        assertEquals(BrowseMedia.ALL, model.state.value.selectedMedia)
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+    }
+
+    @Test
     fun `showExtensions with Manga sets the reselect target`() {
         val model = newModel()
 

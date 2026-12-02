@@ -8,7 +8,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +22,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.browse.BrowseGlobalSearchCard
+import eu.kanade.presentation.browse.BrowseLoadErrorSnackbar
 import eu.kanade.presentation.browse.BrowseSourcesContent
 import eu.kanade.presentation.browse.anime.AnimeSourceOptionsDialog
 import eu.kanade.presentation.browse.manga.MangaSourceOptionsDialog
@@ -45,8 +45,6 @@ import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreenModel.Listing as MangaListing
 import tachiyomi.core.common.i18n.stringResource as contextStringResource
 
-private const val ANIME_ERROR = 1
-private const val MANGA_ERROR = 2
 private const val CLOUDSTREAM_PACKAGE = "xyz.rayniyomi.cloudstream"
 
 @Composable
@@ -54,6 +52,7 @@ internal fun redesignedSourcesTab(
     media: BrowseMedia,
     query: String,
     active: Boolean,
+    errors: BrowseLoadErrorTracker,
     novels: TabContent,
 ): TabContent {
     val navigator = LocalNavigator.currentOrThrow
@@ -68,7 +67,6 @@ internal fun redesignedSourcesTab(
     val anime = remember(animeState) { animeState.browseSources() }
     val manga = remember(mangaState) { mangaState.browseSources() }
     val scope = rememberCoroutineScope()
-    var shownErrors by rememberSaveable { mutableStateOf(0) }
 
     val globalSearch: () -> Unit = {
         val target = when (media) {
@@ -153,15 +151,7 @@ internal fun redesignedSourcesTab(
             val dialogSource = list.rows.firstOrNull { it.key == dialogKey }
             val unpinned = stringResource(AYMR.strings.browse_source_unpinned, dialogSource?.name.orEmpty())
             val disabled = stringResource(AYMR.strings.browse_source_disabled, dialogSource?.name.orEmpty())
-            val errors = (if (anime.list.hasError && media != BrowseMedia.MANGA) ANIME_ERROR else 0) or
-                (if (manga.list.hasError && media != BrowseMedia.ANIME) MANGA_ERROR else 0)
-
-            LaunchedEffect(active, list.isLoading, errors) {
-                if (active && !list.isLoading && errors and shownErrors.inv() != 0) {
-                    shownErrors = shownErrors or errors
-                    scope.launch { snackbar.showSnackbar(internalError) }
-                }
-            }
+            BrowseLoadErrorSnackbar(active, list, errors, snackbar, internalError)
             BrowseSourcesContent(
                 media = media,
                 load = list,
