@@ -104,8 +104,10 @@ class BrowseScreenModel(
     }
 
     private fun restoreState(): State {
-        val section = savedState.get<String>(KEY_SECTION)?.let(BrowseSection::valueOf) ?: BrowseSection.SOURCES
-        val media = savedState.get<String>(KEY_MEDIA)?.let(BrowseMedia::valueOf) ?: BrowseMedia.ANIME
+        val section = BrowseSection.entries.firstOrNull { it.name == savedState.get<String>(KEY_SECTION) }
+            ?: BrowseSection.SOURCES
+        val media = BrowseMedia.entries.firstOrNull { it.name == savedState.get<String>(KEY_MEDIA) }
+            ?: BrowseMedia.ANIME
         val queries = buildMap {
             BrowseSection.entries.forEach { sectionKey ->
                 BrowseMedia.entries.forEach { mediaKey ->
