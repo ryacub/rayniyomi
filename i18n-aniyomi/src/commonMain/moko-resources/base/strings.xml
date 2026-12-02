@@ -731,4 +731,15 @@
     <string name="light_novel_plugin_status_blocked">Plugin not available</string>
 
     <string name="migration_failed">Migration failed</string>
+    <string name="action_search_sources">Search sources</string>
+    <string name="browse_search_all_sources">Search all sources</string>
+    <string name="browse_search_all_query">for “%1$s”</string>
+    <string name="browse_local_sources">On this device</string>
+    <string name="browse_last_used_language">Last used · %1$s</string>
+    <string name="browse_last_used">Last used</string>
+    <string name="browse_source_data_saver_off">data saver off</string>
+    <string name="browse_source_actions_hint">Long-press a source to pin, disable or exclude it from data saver.</string>
+    <string name="browse_source_options">Source options</string>
+    <string name="browse_source_unpinned">Unpinned %1$s</string>
+    <string name="browse_source_disabled">Disabled %1$s</string>
 </resources>

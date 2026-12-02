@@ -15,12 +15,14 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ### Added
 - Settings > Advanced has a Beta group with a "Use new interface" switch. It is off by default. Screens that are not redesigned yet do not change (#1548).
 - With "Use new interface" on, Browse shows the tabs Sources, Extensions, and Migrate, and a chip row that picks Anime, Manga, or Novels. The Novels chip shows only when the Novels plugin is ready. The tab, the chip, and the extension search survive rotation and process death (#1513).
+- The redesigned Sources tab opens on All and adds source search, a Last used card, and Undo for disabling or unpinning sources (#1514).
 
 ### Improved
 - Upgrade Compose to 1.13.0 and Material 3 to 1.5.0 (#1560).
 - Upgrade OkHttp to 5.5.1, okio to 3.18.2 and kotlinx-serialization to 1.13.0. OkHttp now blocks 8 compromised eMudhra certificates on all devices. With DNS over HTTPS on, a failed lookup is cached for 10 seconds (#1563).
 
 ### Fixed
+- Both Browse interfaces stop showing the Sources spinner when a source query fails (#1514).
 - The app returns to the last tab and its state after Android closes it in the background (#1587).
 - NSFW extensions no longer show a "Failed to load extension" toast at each start when "Show in sources and extensions lists" is off. Trusting such an extension now says it stays hidden because NSFW sources are turned off (#1550).
 - When every server fails to play an episode, the player stays open and shows Retry and Back. Retry loads fresh links for the same episode and keeps the playback position and pause state (#1570).

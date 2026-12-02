@@ -8,10 +8,10 @@ class ToggleAnimeSourcePin(
     private val preferences: SourcePreferences,
 ) {
 
-    fun await(source: AnimeSource) {
-        val isPinned = source.id.toString() in preferences.pinnedAnimeSources().get()
-        preferences.pinnedAnimeSources().getAndSet { pinned ->
-            if (isPinned) pinned.minus("${source.id}") else pinned.plus("${source.id}")
+    fun await(source: AnimeSource, pinned: Boolean? = null) {
+        val key = source.id.toString()
+        preferences.pinnedAnimeSources().getAndSet { sources ->
+            if (pinned ?: (key !in sources)) sources + key else sources - key
         }
     }
 }

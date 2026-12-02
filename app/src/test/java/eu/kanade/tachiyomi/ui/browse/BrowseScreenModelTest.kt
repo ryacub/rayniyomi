@@ -47,7 +47,8 @@ class BrowseScreenModelTest {
         val state = newModel().state.value
 
         assertEquals(BrowseSection.SOURCES, state.section)
-        assertEquals("ALL", state.selectedMedia.name)
+        assertEquals(BrowseMedia.ALL, state.selectedMedia)
+        assertEquals(BrowseMedia.ALL, state.shownMedia(BrowseSection.SOURCES))
     }
 
     @Test

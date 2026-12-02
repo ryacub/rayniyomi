@@ -23,7 +23,15 @@ internal class BrowseReselectTargetResolver(
         when (media) {
             BrowseMedia.ANIME -> lastKnownSearchTarget.set(BrowseSearchTarget.ANIME)
             BrowseMedia.MANGA -> lastKnownSearchTarget.set(BrowseSearchTarget.MANGA)
-            BrowseMedia.NOVELS -> Unit
+            BrowseMedia.NOVELS, BrowseMedia.ALL -> Unit
+        }
+    }
+
+    fun updateForRedesign(media: BrowseMedia, savedSearchMedia: BrowseMedia?) {
+        if (media == BrowseMedia.ANIME || media == BrowseMedia.MANGA) {
+            updateForMedia(media)
+        } else if (lastKnownSearchTarget.get() == BrowseSearchTarget.UNKNOWN && savedSearchMedia != null) {
+            updateForMedia(savedSearchMedia)
         }
     }
 

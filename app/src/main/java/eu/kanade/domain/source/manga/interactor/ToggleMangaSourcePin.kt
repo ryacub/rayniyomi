@@ -8,10 +8,10 @@ class ToggleMangaSourcePin(
     private val preferences: SourcePreferences,
 ) {
 
-    fun await(source: Source) {
-        val isPinned = source.id.toString() in preferences.pinnedMangaSources().get()
-        preferences.pinnedMangaSources().getAndSet { pinned ->
-            if (isPinned) pinned.minus("${source.id}") else pinned.plus("${source.id}")
+    fun await(source: Source, pinned: Boolean? = null) {
+        val key = source.id.toString()
+        preferences.pinnedMangaSources().getAndSet { sources ->
+            if (pinned ?: (key !in sources)) sources + key else sources - key
         }
     }
 }
