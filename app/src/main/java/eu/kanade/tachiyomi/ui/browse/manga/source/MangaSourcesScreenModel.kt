@@ -22,6 +22,7 @@ import eu.kanade.tachiyomi.util.system.PINNED_KEY
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
@@ -56,8 +57,10 @@ class MangaSourcesScreenModel(
     init {
         viewModelScope.launchIO {
             getEnabledSources.subscribe()
-                .catch {
-                    logcat(LogPriority.ERROR, it)
+                .catch { error ->
+                    if (error is CancellationException) throw error
+                    logcat(LogPriority.ERROR, error)
+                    mutableState.update { it.copy(isLoading = false, hasLoadError = true, items = persistentListOf()) }
                     _events.send(Event.FailedFetchingSources)
                 }
                 .collectLatest(::collectLatestSources)
@@ -117,6 +120,14 @@ class MangaSourcesScreenModel(
         toggleSource.await(source)
     }
 
+    fun setSourceEnabled(source: Source, enabled: Boolean) {
+        toggleSource.await(source, enable = enabled)
+    }
+
+    fun setSourcePinned(source: Source, pinned: Boolean) {
+        toggleSourcePin.await(source, pinned = pinned)
+    }
+
     fun togglePin(source: Source) {
         toggleSourcePin.await(source)
     }
@@ -145,6 +156,7 @@ class MangaSourcesScreenModel(
     data class State(
         val dialog: Dialog? = null,
         val isLoading: Boolean = true,
+        val hasLoadError: Boolean = false,
         val items: ImmutableList<MangaSourceUiModel> = persistentListOf(),
         // SY -->
         val dataSaverEnabled: Boolean = false,

@@ -134,8 +134,13 @@ fun BrowseRedesignScreen(
                 end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
             ),
         ) {
-            if (state.section == BrowseSection.EXTENSIONS) {
-                ExtensionSearchField(
+            if (state.section != BrowseSection.MIGRATE) {
+                BrowseSearchField(
+                    placeholder = if (state.section == BrowseSection.SOURCES) {
+                        AYMR.strings.action_search_sources
+                    } else {
+                        AYMR.strings.action_search_extensions
+                    },
                     value = state.query.orEmpty(),
                     onValueChange = { onSearch(it.ifEmpty { null }) },
                 )
@@ -169,7 +174,8 @@ fun BrowseRedesignScreen(
 }
 
 @Composable
-private fun ExtensionSearchField(
+private fun BrowseSearchField(
+    placeholder: StringResource,
     value: String,
     onValueChange: (String) -> Unit,
 ) {
@@ -200,7 +206,7 @@ private fun ExtensionSearchField(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
                         Text(
-                            text = stringResource(AYMR.strings.action_search_extensions),
+                            text = stringResource(placeholder),
                             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
                             color = colors.onSurfaceVariant,
                             maxLines = 1,
@@ -349,6 +355,7 @@ private fun BrowseSection.labelRes(): StringResource = when (this) {
 }
 
 private fun BrowseMedia.labelRes(): StringResource = when (this) {
+    BrowseMedia.ALL -> AYMR.strings.label_all
     BrowseMedia.ANIME -> AYMR.strings.label_anime
     BrowseMedia.MANGA -> AYMR.strings.label_manga
     BrowseMedia.NOVELS -> AYMR.strings.label_novels

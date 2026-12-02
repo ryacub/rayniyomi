@@ -130,6 +130,7 @@ class BrowseAnimeSourceScreenModel(
 
         if (!getIncognitoState.await(source.id)) {
             sourcePreferences.lastUsedAnimeSource().set(source.id)
+            sourcePreferences.lastUsedAnimeSourceTime().set(System.currentTimeMillis())
         }
     }
 

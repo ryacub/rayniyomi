@@ -54,7 +54,8 @@ class BrowseScreenModelTest {
         val state = newModel().state.value
 
         assertEquals(BrowseSection.SOURCES, state.section)
-        assertEquals("ALL", state.selectedMedia.name)
+        assertEquals(BrowseMedia.ALL, state.selectedMedia)
+        assertEquals(BrowseMedia.ALL, state.shownMedia(BrowseSection.SOURCES))
     }
 
     @Test
@@ -227,6 +228,22 @@ class BrowseScreenModelTest {
         model.selectSection(BrowseSection.EXTENSIONS)
 
         assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+    }
+
+    @Test
+    fun `All keeps the Manga reselect target through an Anime fallback and model restoration`() {
+        val model = newModel()
+        model.selectMedia(BrowseMedia.MANGA)
+        model.selectMedia(BrowseMedia.ALL)
+        model.selectSection(BrowseSection.EXTENSIONS)
+
+        assertEquals(BrowseMedia.ANIME, model.shown(BrowseSection.EXTENSIONS))
+        assertEquals(BrowseMedia.ALL, model.shown(BrowseSection.SOURCES))
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+
+        val restoredResolver = BrowseReselectTargetResolver()
+        newModel(targetResolver = restoredResolver)
+        assertEquals(BrowseSearchTarget.MANGA, restoredResolver.resolvedTarget())
     }
 
     @Test

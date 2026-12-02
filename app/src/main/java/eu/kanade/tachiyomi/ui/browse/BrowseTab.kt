@@ -54,7 +54,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 
 data object BrowseTab : Tab {
 
@@ -93,10 +92,12 @@ data object BrowseTab : Tab {
     @Composable
     override fun Content() {
         val context = LocalContext.current
-        val newUi by remember { appGraph.uiPreferences.newUi() }.collectAsStateWithLifecycle()
+        val newUiChanges = remember { appGraph.uiPreferences.newUi().changes() }
+        val newUi by newUiChanges.collectAsStateWithLifecycle(initialValue = null)
         val screenModel = metroViewModel<BrowseScreenModel>()
 
-        if (newUi) {
+        if (newUi == null) return
+        if (newUi == true) {
             BrowseRedesignContent(screenModel)
         } else {
             BrowseLegacyContent(screenModel)
@@ -109,8 +110,6 @@ data object BrowseTab : Tab {
 }
 
 private class BrowsePages(
-    val animeSources: TabContent,
-    val mangaSources: TabContent,
     val animeExtensions: TabContent,
     val mangaExtensions: TabContent,
     val animeMigration: TabContent,
@@ -128,8 +127,6 @@ private fun Screen.browsePages(
     LaunchedEffect(animeSearchQuery) { animeExtensionsScreenModel.search(animeSearchQuery) }
     LaunchedEffect(mangaSearchQuery) { mangaExtensionsScreenModel.search(mangaSearchQuery) }
     return BrowsePages(
-        animeSources = animeSourcesTab(),
-        mangaSources = mangaSourcesTab(),
         animeExtensions = animeExtensionsTab(animeExtensionsScreenModel, animeSearchQuery),
         mangaExtensions = mangaExtensionsTab(mangaExtensionsScreenModel, mangaSearchQuery),
         animeMigration = migrateAnimeSourceTab(),
@@ -153,8 +150,8 @@ private fun Screen.BrowseLegacyContent(screenModel: BrowseScreenModel) {
     )
 
     val tabs = buildList {
-        add(pages.animeSources)
-        add(pages.mangaSources)
+        add(animeSourcesTab())
+        add(mangaSourcesTab())
         add(pages.animeExtensions)
         add(pages.mangaExtensions)
         add(pages.animeMigration)
@@ -217,13 +214,16 @@ private fun Screen.BrowseRedesignContent(screenModel: BrowseScreenModel) {
         BrowseMedia.MANGA -> mangaExtensionsState.updates
         else -> animeExtensionsState.updates
     }.takeIf { it > 0 }
+    val sourcesMedia = state.shownMedia(BrowseSection.SOURCES)
+    val sources = redesignedSourcesTab(
+        media = sourcesMedia,
+        query = state.queryFor(BrowseSection.SOURCES, sourcesMedia).orEmpty(),
+        active = state.section == BrowseSection.SOURCES,
+        novels = pages.novelSources,
+    )
     val page = { section: BrowseSection, media: BrowseMedia ->
         when (section) {
-            BrowseSection.SOURCES -> when (media) {
-                BrowseMedia.ANIME -> pages.animeSources
-                BrowseMedia.MANGA -> pages.mangaSources
-                BrowseMedia.NOVELS -> pages.novelSources
-            }
+            BrowseSection.SOURCES -> sources
             BrowseSection.EXTENSIONS -> if (media == BrowseMedia.MANGA) pages.mangaExtensions else pages.animeExtensions
             BrowseSection.MIGRATE -> if (media == BrowseMedia.MANGA) pages.mangaMigration else pages.animeMigration
         }
@@ -267,6 +267,7 @@ private fun Screen.BrowseRedesignContent(screenModel: BrowseScreenModel) {
     )
 
     LaunchedEffect(screenModel) {
+        screenModel.restoreRedesignSearchTarget()
         screenModel.collectExtensionRequests(BrowseTab.extensionRequests)
     }
 }

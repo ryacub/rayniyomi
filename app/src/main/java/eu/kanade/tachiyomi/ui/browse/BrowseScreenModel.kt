@@ -22,13 +22,14 @@ import kotlinx.coroutines.launch
 
 enum class BrowseSection { SOURCES, EXTENSIONS, MIGRATE }
 
-enum class BrowseMedia { ANIME, MANGA, NOVELS }
+enum class BrowseMedia { ANIME, MANGA, NOVELS, ALL }
 
 internal fun chipsFor(section: BrowseSection, novelsReady: Boolean): List<BrowseMedia> {
-    return if (section == BrowseSection.SOURCES && novelsReady) {
-        listOf(BrowseMedia.ANIME, BrowseMedia.MANGA, BrowseMedia.NOVELS)
-    } else {
-        listOf(BrowseMedia.ANIME, BrowseMedia.MANGA)
+    return buildList {
+        if (section == BrowseSection.SOURCES) add(BrowseMedia.ALL)
+        add(BrowseMedia.ANIME)
+        add(BrowseMedia.MANGA)
+        if (section == BrowseSection.SOURCES && novelsReady) add(BrowseMedia.NOVELS)
     }
 }
 
@@ -52,7 +53,7 @@ class BrowseScreenModel(
     val state: StateFlow<State> = mutableState.asStateFlow()
 
     init {
-        reselectTargetResolver.updateForMedia(mutableState.value.selectedMedia)
+        restoreRedesignSearchTarget()
         viewModelScope.launch {
             lightNovelPluginStateManager.uiState.collectLatest { uiState ->
                 val ready = shouldShowNovelSourcesTab(uiState)
@@ -71,6 +72,22 @@ class BrowseScreenModel(
     fun selectMedia(media: BrowseMedia) {
         mutableState.update { it.copy(selectedMedia = media) }
         savedState[KEY_MEDIA] = media.name
+        if (media == BrowseMedia.ANIME || media == BrowseMedia.MANGA) {
+            savedState[KEY_SEARCH_MEDIA] = media.name
+            reselectTargetResolver.updateForMedia(media)
+        }
+    }
+
+    internal fun restoreRedesignSearchTarget() {
+        val media = when (mutableState.value.selectedMedia) {
+            BrowseMedia.ANIME -> BrowseMedia.ANIME
+            BrowseMedia.MANGA -> BrowseMedia.MANGA
+            else -> if (savedState.get<String>(KEY_SEARCH_MEDIA) == BrowseMedia.MANGA.name) {
+                BrowseMedia.MANGA
+            } else {
+                BrowseMedia.ANIME
+            }
+        }
         reselectTargetResolver.updateForMedia(media)
     }
 
@@ -106,8 +123,11 @@ class BrowseScreenModel(
     private fun restoreState(): State {
         val section = BrowseSection.entries.firstOrNull { it.name == savedState.get<String>(KEY_SECTION) }
             ?: BrowseSection.SOURCES
-        val media = BrowseMedia.entries.firstOrNull { it.name == savedState.get<String>(KEY_MEDIA) }
-            ?: BrowseMedia.ANIME
+        val savedMedia = savedState.get<String>(KEY_MEDIA)
+        val media = when (savedMedia) {
+            null -> BrowseMedia.ALL
+            else -> BrowseMedia.entries.firstOrNull { it.name == savedMedia } ?: BrowseMedia.ANIME
+        }
         val queries = buildMap {
             BrowseSection.entries.forEach { sectionKey ->
                 BrowseMedia.entries.forEach { mediaKey ->
@@ -122,7 +142,7 @@ class BrowseScreenModel(
 
     data class State(
         val section: BrowseSection = BrowseSection.SOURCES,
-        val selectedMedia: BrowseMedia = BrowseMedia.ANIME,
+        val selectedMedia: BrowseMedia = BrowseMedia.ALL,
         val novelsReady: Boolean = false,
         val queries: Map<Pair<BrowseSection, BrowseMedia>, String> = emptyMap(),
         val legacyQueries: Map<BrowseMedia, String> = emptyMap(),
@@ -143,6 +163,7 @@ class BrowseScreenModel(
     private companion object {
         const val KEY_SECTION = "section"
         const val KEY_MEDIA = "media"
+        const val KEY_SEARCH_MEDIA = "searchMedia"
         const val KEY_QUERY_PREFIX = "query."
     }
 }

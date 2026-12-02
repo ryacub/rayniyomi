@@ -10,6 +10,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
+import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -34,9 +35,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -126,11 +127,43 @@ class BrowseAnimeSourceSubscriptionTest {
         }
     }
 
+    @Test
+    fun `only a non-incognito visit updates the last used source time`() {
+        val preferences = SourcePreferences(InMemoryPreferenceStore())
+        val source = Anime.create().copy(source = 7L)
+        val previousTime = 10L
+        preferences.lastUsedAnimeSource().set(4L)
+        preferences.lastUsedAnimeSourceTime().set(previousTime)
+
+        val store = ViewModelStore()
+        try {
+            store.create { createModel(source, emptyFlow(), preferences, incognito = true) }
+            assertEquals(4L, preferences.lastUsedAnimeSource().get())
+            assertEquals(previousTime, preferences.lastUsedAnimeSourceTime().get())
+        } finally {
+            store.clear()
+        }
+
+        val normalStore = ViewModelStore()
+        try {
+            normalStore.create { createModel(source, emptyFlow(), preferences, incognito = false) }
+            assertEquals(7L, preferences.lastUsedAnimeSource().get())
+            assertTrue(preferences.lastUsedAnimeSourceTime().get() > previousTime)
+        } finally {
+            normalStore.clear()
+        }
+    }
+
     private suspend fun receiveSignal(channel: Channel<Unit>) = withContext(Dispatchers.Default) {
         withTimeout(5_000) { channel.receive() }
     }
 
-    private fun createModel(persisted: Anime, changes: Flow<Anime?>): BrowseAnimeSourceScreenModel {
+    private fun createModel(
+        persisted: Anime,
+        changes: Flow<Anime?>,
+        preferences: SourcePreferences = SourcePreferences(InMemoryPreferenceStore()),
+        incognito: Boolean = true,
+    ): BrowseAnimeSourceScreenModel {
         val remote = SAnime.create().apply {
             url = persisted.url
             title = "Source title"
@@ -138,8 +171,11 @@ class BrowseAnimeSourceSubscriptionTest {
         return BrowseAnimeSourceScreenModel(
             sourceId = persisted.source,
             listingQuery = "query",
-            sourceManager = mockk(relaxed = true) { every { getOrStub(any()) } returns mockk(relaxed = true) },
-            sourcePreferences = SourcePreferences(InMemoryPreferenceStore()),
+            sourceManager = mockk(relaxed = true) {
+                every { getOrStub(any()) } returns
+                    mockk(relaxed = true) { every { id } returns persisted.source }
+            },
+            sourcePreferences = preferences,
             libraryPreferences = LibraryPreferences(InMemoryPreferenceStore()),
             coverCache = mockk(relaxed = true),
             backgroundCache = mockk(relaxed = true),
@@ -164,7 +200,7 @@ class BrowseAnimeSourceSubscriptionTest {
             },
             updateAnime = mockk(relaxed = true),
             addTracks = mockk(relaxed = true),
-            getIncognitoState = mockk { every { await(any()) } returns true },
+            getIncognitoState = mockk { every { await(any()) } returns incognito },
             getFavorites = mockk { every { subscribe(any()) } returns emptyFlow() },
         )
     }

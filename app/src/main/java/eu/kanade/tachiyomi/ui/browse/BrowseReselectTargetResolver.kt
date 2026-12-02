@@ -26,7 +26,7 @@ class BrowseReselectTargetResolver {
         when (media) {
             BrowseMedia.ANIME -> lastKnownSearchTarget.set(BrowseSearchTarget.ANIME)
             BrowseMedia.MANGA -> lastKnownSearchTarget.set(BrowseSearchTarget.MANGA)
-            BrowseMedia.NOVELS -> Unit
+            BrowseMedia.NOVELS, BrowseMedia.ALL -> Unit
         }
     }
 

@@ -71,6 +71,16 @@ class SourcePreferences(
         -1,
     )
 
+    fun lastUsedAnimeSourceTime() = preferenceStore.getLong(
+        Preference.appStateKey("last_anime_catalogue_source_time"),
+        0L,
+    )
+
+    fun lastUsedMangaSourceTime() = preferenceStore.getLong(
+        Preference.appStateKey("last_catalogue_source_time"),
+        0L,
+    )
+
     fun animeExtensionUpdatesCount() = preferenceStore.getInt("animeext_updates_count", 0)
     fun mangaExtensionUpdatesCount() = preferenceStore.getInt("ext_updates_count", 0)
 
