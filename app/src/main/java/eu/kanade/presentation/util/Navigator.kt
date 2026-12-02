@@ -80,6 +80,7 @@ fun ScreenTransition(
 ) {
     AnimatedContent(
         targetState = navigator.lastItem,
+        contentKey = { it.key },
         transitionSpec = transition,
         modifier = modifier,
         label = "transition",
