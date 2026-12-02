@@ -213,7 +213,7 @@ private fun ExtensionSearchField(
                     IconButton(onClick = { onValueChange("") }) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = stringResource(MR.strings.action_reset),
+                            contentDescription = stringResource(AYMR.strings.action_clear_search),
                             tint = colors.onSurfaceVariant,
                         )
                     }
@@ -254,7 +254,7 @@ private fun MediaChipRow(
                 } else {
                     null
                 },
-                shape = RoundedCornerShape(8.dp),
+                shape = CircleShape,
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = colors.surfaceContainerHighest,
                     labelColor = colors.onSurfaceVariant,
@@ -313,6 +313,7 @@ private fun SectionTabRow(
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             if (section == BrowseSection.EXTENSIONS && extensionsBadge != null) {
                                 Spacer(Modifier.width(6.dp))
