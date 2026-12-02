@@ -194,11 +194,11 @@ class BrowseScreenModelTest {
     }
 
     @Test
-    fun `the reselect target follows the shown media and keeps the last one on Novels`() {
+    fun `the reselect target follows Anime and Manga and keeps the last one on Novels`() {
         val model = newModel()
 
-        model.onMediaShown(BrowseMedia.MANGA)
-        model.onMediaShown(BrowseMedia.NOVELS)
+        model.selectMedia(BrowseMedia.MANGA)
+        model.selectMedia(BrowseMedia.NOVELS)
 
         assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
         assertEquals(BrowseSearchTarget.ANIME, BrowseReselectTargetResolver().resolvedTarget())

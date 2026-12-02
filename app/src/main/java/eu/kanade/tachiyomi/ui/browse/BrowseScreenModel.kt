@@ -52,6 +52,7 @@ class BrowseScreenModel(
     val state: StateFlow<State> = mutableState.asStateFlow()
 
     init {
+        reselectTargetResolver.updateForMedia(mutableState.value.selectedMedia)
         viewModelScope.launch {
             lightNovelPluginStateManager.uiState.collectLatest { uiState ->
                 val ready = shouldShowNovelSourcesTab(uiState)
@@ -70,6 +71,7 @@ class BrowseScreenModel(
     fun selectMedia(media: BrowseMedia) {
         mutableState.update { it.copy(selectedMedia = media) }
         savedState[KEY_MEDIA] = media.name
+        reselectTargetResolver.updateForMedia(media)
     }
 
     fun search(query: String?) {
@@ -95,10 +97,6 @@ class BrowseScreenModel(
             val queries = if (query == null) state.legacyQueries - media else state.legacyQueries + (media to query)
             state.copy(legacyQueries = queries)
         }
-    }
-
-    fun onMediaShown(media: BrowseMedia) {
-        reselectTargetResolver.updateForMedia(media)
     }
 
     fun onLegacyPageChanged(page: Int) {

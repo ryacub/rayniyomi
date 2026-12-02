@@ -188,7 +188,6 @@ data object BrowseTab : Tab {
                 onSelectMedia = screenModel::selectMedia,
                 onSearch = screenModel::search,
             )
-            LaunchedEffect(shownMedia) { screenModel.onMediaShown(shownMedia) }
         } else {
             TabbedScreen(
                 titleRes = MR.strings.browse,
