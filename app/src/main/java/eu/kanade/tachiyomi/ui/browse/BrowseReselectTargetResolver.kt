@@ -1,21 +1,32 @@
 package eu.kanade.tachiyomi.ui.browse
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import java.util.concurrent.atomic.AtomicReference
 
-internal enum class BrowseSearchTarget {
+enum class BrowseSearchTarget {
     ANIME,
     MANGA,
     UNKNOWN,
 }
 
-internal class BrowseReselectTargetResolver(
-    initialSearchTarget: BrowseSearchTarget = BrowseSearchTarget.UNKNOWN,
-) {
-    private val lastKnownSearchTarget = AtomicReference(initialSearchTarget)
+@SingleIn(AppScope::class)
+@Inject
+class BrowseReselectTargetResolver {
+    private val lastKnownSearchTarget = AtomicReference(BrowseSearchTarget.UNKNOWN)
 
     fun updateForPage(page: Int) {
         lastKnownSearchTarget.updateAndGet { current ->
             updateBrowseSearchTarget(current, page)
+        }
+    }
+
+    fun updateForMedia(media: BrowseMedia) {
+        when (media) {
+            BrowseMedia.ANIME -> lastKnownSearchTarget.set(BrowseSearchTarget.ANIME)
+            BrowseMedia.MANGA -> lastKnownSearchTarget.set(BrowseSearchTarget.MANGA)
+            BrowseMedia.NOVELS -> Unit
         }
     }
 
