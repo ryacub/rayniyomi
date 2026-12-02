@@ -180,6 +180,7 @@ data object BrowseTab : Tab {
             media = sourcesMedia,
             query = state.queryFor(BrowseSection.SOURCES, sourcesMedia).orEmpty(),
             active = state.section == BrowseSection.SOURCES,
+            errors = screenModel.sourceLoadErrors,
             novels = novelSourcesTab(),
             reselectTargetResolver = reselectTargetResolver,
         )
@@ -221,6 +222,7 @@ data object BrowseTab : Tab {
 
         LaunchedEffect(state.selectedMedia) {
             reselectTargetResolver.updateForRedesign(state.selectedMedia, screenModel.lastSearchMedia)
+            screenModel.rememberSearchTarget(reselectTargetResolver.resolvedTarget())
         }
 
         LaunchedEffect(screenModel) {

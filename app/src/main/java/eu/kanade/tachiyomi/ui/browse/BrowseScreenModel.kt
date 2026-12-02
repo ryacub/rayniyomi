@@ -50,6 +50,7 @@ class BrowseScreenModel(
 
     private val mutableState = MutableStateFlow(restoreState())
     val state: StateFlow<State> = mutableState.asStateFlow()
+    internal val sourceLoadErrors = BrowseLoadErrorTracker()
 
     init {
         viewModelScope.launch {
@@ -81,6 +82,14 @@ class BrowseScreenModel(
             BrowseMedia.MANGA.name -> BrowseMedia.MANGA
             else -> null
         }
+
+    internal fun rememberSearchTarget(target: BrowseSearchTarget) {
+        when (target) {
+            BrowseSearchTarget.ANIME -> savedState[KEY_SEARCH_MEDIA] = BrowseMedia.ANIME.name
+            BrowseSearchTarget.MANGA -> savedState[KEY_SEARCH_MEDIA] = BrowseMedia.MANGA.name
+            BrowseSearchTarget.UNKNOWN -> Unit
+        }
+    }
 
     fun search(query: String?) {
         val current = mutableState.value

@@ -194,6 +194,35 @@ class BrowseScreenModelTest {
     }
 
     @Test
+    fun `All keeps the saved Manga target after model restoration`() {
+        val model = newModel()
+        model.selectMedia(BrowseMedia.MANGA)
+        model.selectMedia(BrowseMedia.ALL)
+        model.selectSection(BrowseSection.EXTENSIONS)
+        val restored = newModel()
+        val resolver = BrowseReselectTargetResolver()
+        resolver.updateForRedesign(restored.state.value.selectedMedia, restored.lastSearchMedia)
+
+        assertEquals(BrowseMedia.ANIME, restored.shown(BrowseSection.EXTENSIONS))
+        assertEquals(BrowseMedia.ALL, restored.shown(BrowseSection.SOURCES))
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+    }
+
+    @Test
+    fun `All keeps a newer Manga target from the legacy Browse layout`() {
+        val model = newModel()
+        model.selectMedia(BrowseMedia.ANIME)
+        model.selectMedia(BrowseMedia.ALL)
+        val resolver = BrowseReselectTargetResolver()
+        resolver.updateForPage(1)
+        resolver.updateForRedesign(model.state.value.selectedMedia, model.lastSearchMedia)
+        model.rememberSearchTarget(resolver.resolvedTarget())
+
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+        assertEquals(BrowseMedia.MANGA, newModel().lastSearchMedia)
+    }
+
+    @Test
     fun `unknown saved section and media names fall back to the defaults`() {
         savedState["section"] = "RENAMED"
         savedState["media"] = "RENAMED"

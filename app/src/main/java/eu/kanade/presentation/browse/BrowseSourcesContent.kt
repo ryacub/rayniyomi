@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -36,8 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.browse.anime.components.AnimeSourceIcon
-import eu.kanade.presentation.browse.manga.components.MangaSourceIcon
 import eu.kanade.tachiyomi.ui.browse.BrowseListLoad
 import eu.kanade.tachiyomi.ui.browse.BrowseMedia
 import eu.kanade.tachiyomi.ui.browse.BrowseSourceRow
@@ -114,9 +111,9 @@ internal fun BrowseSourcesContent(
                 }
 
                 groups.forEach { (group, rows) ->
-                    itemSourceGroup(
+                    browseGroupedSection(
                         groupKey = "${group.type}-${group.language}",
-                        title = {
+                        header = {
                             when (group.type) {
                                 SourceGroupType.PINNED -> stringResource(MR.strings.pinned_sources)
                                 SourceGroupType.LOCAL -> stringResource(AYMR.strings.browse_local_sources)
@@ -125,7 +122,8 @@ internal fun BrowseSourcesContent(
                             }
                         },
                         rows = rows,
-                        showCount = group.type == SourceGroupType.PINNED,
+                        rowKey = BrowseSourceRow::key,
+                        count = rows.size.takeIf { group.type == SourceGroupType.PINNED },
                     ) { row ->
                         val subtitle = listOfNotNull(
                             row.language.takeIf { group.type == SourceGroupType.PINNED && it.isNotEmpty() }
@@ -162,23 +160,6 @@ internal fun BrowseSourcesContent(
             }
         }
     }
-}
-
-private fun LazyListScope.itemSourceGroup(
-    groupKey: String,
-    title: @Composable () -> String,
-    rows: List<BrowseSourceRow>,
-    showCount: Boolean,
-    row: @Composable (BrowseSourceRow) -> Unit,
-) {
-    browseGroupedSection(
-        groupKey = groupKey,
-        header = title,
-        rows = rows,
-        rowKey = BrowseSourceRow::key,
-        count = rows.size.takeIf { showCount },
-        row = row,
-    )
 }
 
 @Composable
@@ -260,10 +241,7 @@ private fun BrowseSourceCardRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val iconModifier = Modifier.size(if (lastUsed) 48.dp else 40.dp).clip(RoundedCornerShape(12.dp))
-            when (source) {
-                is BrowseSourceRow.Anime -> AnimeSourceIcon(source.source, iconModifier)
-                is BrowseSourceRow.Manga -> MangaSourceIcon(source.source, iconModifier)
-            }
+            BrowseSourceIcon(source, iconModifier)
             Column {
                 Text(
                     text = source.name,

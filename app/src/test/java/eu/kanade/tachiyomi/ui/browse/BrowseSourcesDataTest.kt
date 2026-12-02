@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.source.anime.model.AnimeSource
@@ -115,17 +114,27 @@ class BrowseSourcesDataTest {
 
     @Test
     fun `All waits for both media and preserves rows from either successful media`() {
-        val pending = BrowseListLoad<String>(emptyList(), isLoading = true, hasError = false)
-        val failed = BrowseListLoad<String>(emptyList(), isLoading = false, hasError = true)
-        val loaded = BrowseListLoad(listOf("source"), isLoading = false, hasError = false)
+        val pending = BrowseListLoad<String>(emptyList(), isLoading = true)
+        val animeFailed = BrowseListLoad<String>(emptyList(), isLoading = false, setOf(BrowseMedia.ANIME))
+        val mangaFailed = BrowseListLoad<String>(emptyList(), isLoading = false, setOf(BrowseMedia.MANGA))
+        val loaded = BrowseListLoad(listOf("source"), isLoading = false)
         val order = naturalOrder<String>()
 
-        assertTrue(mergeBrowseLists(failed, pending, order).isLoading)
-        assertTrue(mergeBrowseLists(pending, failed, order).isLoading)
-        assertEquals(loaded.copy(hasError = true), mergeBrowseLists(failed, loaded, order))
-        assertEquals(loaded.copy(hasError = true), mergeBrowseLists(loaded, failed, order))
-        assertEquals(failed, mergeBrowseLists(failed, failed, order))
-        assertFalse(mergeBrowseLists(loaded, loaded, order).hasError)
+        val waiting = mergeBrowseLists(animeFailed, pending, order)
+        assertTrue(waiting.isLoading)
+        assertTrue(mergeBrowseLists(pending, mangaFailed, order).isLoading)
+        assertEquals(loaded.copy(failedMedia = setOf(BrowseMedia.ANIME)), mergeBrowseLists(animeFailed, loaded, order))
+        assertEquals(loaded.copy(failedMedia = setOf(BrowseMedia.MANGA)), mergeBrowseLists(loaded, mangaFailed, order))
+
+        val tracker = BrowseLoadErrorTracker()
+        assertTrue(tracker.pending(waiting).isEmpty())
+        val bothFailed = mergeBrowseLists(animeFailed, mangaFailed, order)
+        val notice = tracker.pending(bothFailed)
+        assertEquals(setOf(BrowseMedia.ANIME, BrowseMedia.MANGA), notice)
+        tracker.markShown(notice)
+        assertTrue(tracker.pending(bothFailed).isEmpty())
+        assertTrue(tracker.pending(animeFailed).isEmpty())
+        assertEquals(notice, BrowseLoadErrorTracker().pending(bothFailed))
     }
 
     private fun animeSource(id: Long, name: String, lang: String) = AnimeSource(id, lang, name, true, false)

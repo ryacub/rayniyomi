@@ -11,22 +11,6 @@ import tachiyomi.source.local.entries.manga.LocalMangaSource
 import tachiyomi.domain.source.anime.model.Pin as AnimePin
 import tachiyomi.domain.source.manga.model.Pin as MangaPin
 
-internal data class BrowseListLoad<T>(
-    val rows: List<T>,
-    val isLoading: Boolean,
-    val hasError: Boolean,
-)
-
-internal fun <T> mergeBrowseLists(
-    anime: BrowseListLoad<T>,
-    manga: BrowseListLoad<T>,
-    order: Comparator<T>,
-): BrowseListLoad<T> = BrowseListLoad(
-    rows = (anime.rows + manga.rows).sortedWith(order),
-    isLoading = anime.isLoading || manga.isLoading,
-    hasError = anime.hasError || manga.hasError,
-)
-
 internal sealed interface BrowseSourceRow {
     val id: Long
     val name: String
@@ -37,7 +21,7 @@ internal sealed interface BrowseSourceRow {
     val supportsLatest: Boolean
 
     val key: String
-        get() = "$media-$id"
+        get() = browseMediaKey(media, id.toString())
 
     data class Anime(val source: AnimeSource) : BrowseSourceRow {
         override val id get() = source.id
@@ -74,7 +58,11 @@ internal fun AnimeSourcesScreenModel.State.browseSources(): BrowseMediaSources {
     val lastUsedId = sources.firstOrNull { it.isUsedLast }?.id
     val rows = sources.filterNot { it.isUsedLast }.map { BrowseSourceRow.Anime(it) }
     return BrowseMediaSources(
-        list = BrowseListLoad(rows.sortedWith(sourceNameOrder), isLoading, hasLoadError),
+        list = BrowseListLoad(
+            rows.sortedWith(sourceNameOrder),
+            isLoading,
+            if (hasLoadError) setOf(BrowseMedia.ANIME) else emptySet(),
+        ),
         lastUsed = rows.firstOrNull { it.id == lastUsedId },
     )
 }
@@ -84,7 +72,11 @@ internal fun MangaSourcesScreenModel.State.browseSources(): BrowseMediaSources {
     val lastUsedId = sources.firstOrNull { it.isUsedLast }?.id
     val rows = sources.filterNot { it.isUsedLast }.map { BrowseSourceRow.Manga(it) }
     return BrowseMediaSources(
-        list = BrowseListLoad(rows.sortedWith(sourceNameOrder), isLoading, hasLoadError),
+        list = BrowseListLoad(
+            rows.sortedWith(sourceNameOrder),
+            isLoading,
+            if (hasLoadError) setOf(BrowseMedia.MANGA) else emptySet(),
+        ),
         lastUsed = rows.firstOrNull { it.id == lastUsedId },
     )
 }
