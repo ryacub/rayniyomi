@@ -195,39 +195,24 @@ data object BrowseTab : Tab {
                     BrowseMedia.MANGA -> pages.mangaSources
                     BrowseMedia.NOVELS -> pages.novelSources
                 }
-                BrowseSection.EXTENSIONS -> if (media ==
-                    BrowseMedia.MANGA
-                ) {
-                    pages.mangaExtensions
-                } else {
-                    pages.animeExtensions
+                BrowseSection.EXTENSIONS -> when (media) {
+                    BrowseMedia.MANGA -> pages.mangaExtensions
+                    else -> pages.animeExtensions
                 }
-                BrowseSection.MIGRATE -> if (media == BrowseMedia.MANGA) pages.mangaMigration else pages.animeMigration
+                BrowseSection.MIGRATE -> when (media) {
+                    BrowseMedia.MANGA -> pages.mangaMigration
+                    else -> pages.animeMigration
+                }
             }
         }
         val actions = if (state.section == BrowseSection.EXTENSIONS) {
+            val manga = extensionsMedia == BrowseMedia.MANGA
             extensionActions(
                 onFilter = {
-                    navigator.push(
-                        if (extensionsMedia ==
-                            BrowseMedia.MANGA
-                        ) {
-                            MangaExtensionFilterScreen()
-                        } else {
-                            AnimeExtensionFilterScreen()
-                        },
-                    )
+                    navigator.push(if (manga) MangaExtensionFilterScreen() else AnimeExtensionFilterScreen())
                 },
                 onRepos = {
-                    navigator.push(
-                        if (extensionsMedia ==
-                            BrowseMedia.MANGA
-                        ) {
-                            MangaExtensionReposScreen()
-                        } else {
-                            AnimeExtensionReposScreen()
-                        },
-                    )
+                    navigator.push(if (manga) MangaExtensionReposScreen() else AnimeExtensionReposScreen())
                 },
             )
         } else {
