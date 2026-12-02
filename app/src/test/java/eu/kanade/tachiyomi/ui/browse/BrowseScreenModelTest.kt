@@ -244,4 +244,39 @@ class BrowseScreenModelTest {
 
         assertEquals(BrowseSearchTarget.MANGA, freshResolver.resolvedTarget())
     }
+
+    @Test
+    fun `an empty or null search leaves the query null`() {
+        val model = newModel()
+        model.selectSection(BrowseSection.EXTENSIONS)
+
+        model.search("a")
+        model.search("")
+        assertNull(model.state.value.query)
+
+        model.search("a")
+        model.search(null)
+        assertNull(model.state.value.query)
+    }
+
+    @Test
+    fun `a null legacy search clears the legacy query`() {
+        val model = newModel()
+        model.legacySearch(BrowseMedia.MANGA, "x")
+
+        model.legacySearch(BrowseMedia.MANGA, null)
+
+        assertNull(model.state.value.legacyQueries[BrowseMedia.MANGA])
+    }
+
+    @Test
+    fun `unknown saved section and media names fall back to the defaults`() {
+        savedState["section"] = "RENAMED"
+        savedState["media"] = "RENAMED"
+
+        val restored = runCatching { newModel().state.value }.getOrNull()
+
+        assertEquals(BrowseSection.SOURCES, restored?.section)
+        assertEquals(BrowseMedia.ANIME, restored?.selectedMedia)
+    }
 }
