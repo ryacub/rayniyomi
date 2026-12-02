@@ -564,6 +564,7 @@
     <string name="label_manga_extensions">Manga Extensions</string>
     <string name="label_anime_extensions">Anime Extensions</string>
     <string name="action_search_extensions">Search extensions</string>
+    <string name="action_clear_search">Clear search</string>
     <string name="label_migration_manga">Migrate Manga</string>
     <string name="label_migration_anime">Migrate Anime</string>
     <string name="settings">Settings</string>
