@@ -1,5 +1,6 @@
 package eu.kanade.presentation.util
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -14,9 +15,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -85,5 +88,29 @@ class ScreenTransitionRestorationAndroidTest {
         restoration.emulateSavedInstanceStateRestore()
 
         compose.onNodeWithTag("counter").assertTextEquals("1")
+    }
+
+    @Test
+    fun pushingAScreenOfTheSameClassAnimatesBetweenTwoSlots() {
+        lateinit var navigator: Navigator
+        compose.setContent {
+            Navigator(screen = RestoredScreen("first")) { nav ->
+                navigator = nav
+                ScreenTransition(
+                    navigator = nav,
+                    transition = { fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS)) },
+                )
+            }
+        }
+        compose.mainClock.autoAdvance = false
+
+        compose.runOnIdle { navigator.push(RestoredScreen("second")) }
+        compose.mainClock.advanceTimeBy(TRANSITION_MILLIS / 2L)
+
+        compose.onAllNodesWithTag("counter").assertCountEquals(2)
+    }
+
+    private companion object {
+        const val TRANSITION_MILLIS = 1_000
     }
 }
