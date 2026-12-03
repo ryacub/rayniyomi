@@ -12,7 +12,9 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.formattedMessage
-import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
+import eu.kanade.tachiyomi.di.appGraph
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
+import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import tachiyomi.i18n.MR
@@ -47,7 +49,13 @@ class DeepLinkAnimeScreen(
                     LoadingScreen(Modifier.padding(contentPadding))
                 }
                 is DeepLinkAnimeScreenModel.State.NoResults -> {
-                    navigator.replace(GlobalAnimeSearchScreen(query))
+                    navigator.replace(
+                        globalSearchScreen(
+                            GlobalSearchMedia.ANIME,
+                            query,
+                            newUi = appGraph.uiPreferences.newUi().get(),
+                        ),
+                    )
                 }
                 is DeepLinkAnimeScreenModel.State.Error -> {
                     val errorState = state as DeepLinkAnimeScreenModel.State.Error

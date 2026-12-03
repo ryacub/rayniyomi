@@ -87,10 +87,10 @@ import eu.kanade.tachiyomi.extension.anime.api.AnimeExtensionApi
 import eu.kanade.tachiyomi.extension.manga.api.MangaExtensionApi
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
-import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
+import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
-import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
 import eu.kanade.tachiyomi.ui.deeplink.DeepLinkScreenType
 import eu.kanade.tachiyomi.ui.deeplink.anime.DeepLinkAnimeScreen
 import eu.kanade.tachiyomi.ui.deeplink.manga.DeepLinkMangaScreen
@@ -555,11 +555,23 @@ class MainActivity : BaseActivity() {
 
                     when (screenType) {
                         DeepLinkScreenType.MANGA -> {
-                            navigator.push(GlobalMangaSearchScreen(query))
+                            navigator.push(
+                                globalSearchScreen(
+                                    GlobalSearchMedia.MANGA,
+                                    query,
+                                    newUi = appGraph.uiPreferences.newUi().get(),
+                                ),
+                            )
                             navigator.push(DeepLinkMangaScreen(query))
                         }
                         DeepLinkScreenType.ANIME -> {
-                            navigator.push(GlobalAnimeSearchScreen(query))
+                            navigator.push(
+                                globalSearchScreen(
+                                    GlobalSearchMedia.ANIME,
+                                    query,
+                                    newUi = appGraph.uiPreferences.newUi().get(),
+                                ),
+                            )
                             navigator.push(DeepLinkAnimeScreen(query))
                         }
                     }
@@ -571,7 +583,14 @@ class MainActivity : BaseActivity() {
                 if (!query.isNullOrEmpty()) {
                     val filter = intent.getStringExtra(INTENT_SEARCH_FILTER)
                     navigator.popUntilRoot()
-                    navigator.push(GlobalMangaSearchScreen(query, filter))
+                    navigator.push(
+                        globalSearchScreen(
+                            GlobalSearchMedia.MANGA,
+                            query,
+                            filter,
+                            appGraph.uiPreferences.newUi().get(),
+                        ),
+                    )
                 }
                 null
             }
@@ -580,7 +599,14 @@ class MainActivity : BaseActivity() {
                 if (!query.isNullOrEmpty()) {
                     val filter = intent.getStringExtra(INTENT_SEARCH_FILTER)
                     navigator.popUntilRoot()
-                    navigator.push(GlobalAnimeSearchScreen(query, filter))
+                    navigator.push(
+                        globalSearchScreen(
+                            GlobalSearchMedia.ANIME,
+                            query,
+                            filter,
+                            appGraph.uiPreferences.newUi().get(),
+                        ),
+                    )
                 }
                 null
             }

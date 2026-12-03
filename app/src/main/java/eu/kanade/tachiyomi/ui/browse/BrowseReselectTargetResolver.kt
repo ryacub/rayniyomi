@@ -14,6 +14,9 @@ internal class BrowseReselectTargetResolver(
 ) {
     private val lastKnownSearchTarget = AtomicReference(initialSearchTarget)
 
+    @Volatile
+    var shownMedia: BrowseMedia? = null
+
     fun updateForPage(page: Int) {
         lastKnownSearchTarget.updateAndGet { current ->
             updateBrowseSearchTarget(current, page)

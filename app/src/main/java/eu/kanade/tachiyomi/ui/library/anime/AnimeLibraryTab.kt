@@ -53,7 +53,8 @@ import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.library.launchLibraryUpdateCancellation
 import eu.kanade.tachiyomi.data.library.toLibraryUpdateProgressOrNull
 import eu.kanade.tachiyomi.di.appGraph
-import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
+import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
@@ -300,7 +301,11 @@ data object AnimeLibraryTab : Tab {
                         onRefresh = onClickRefresh,
                         onGlobalSearchClicked = {
                             navigator.push(
-                                GlobalAnimeSearchScreen(screenModel.state.value.searchQuery ?: ""),
+                                globalSearchScreen(
+                                    GlobalSearchMedia.ANIME,
+                                    screenModel.state.value.searchQuery ?: "",
+                                    newUi = appGraph.uiPreferences.newUi().get(),
+                                ),
                             )
                         },
                         getNumberOfAnimeForCategory = { state.getAnimeCountForCategory(it) },
