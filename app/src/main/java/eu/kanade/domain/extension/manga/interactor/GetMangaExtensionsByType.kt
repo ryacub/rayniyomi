@@ -54,7 +54,13 @@ class GetMangaExtensionsByType(
                 }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
-            MangaExtensions(updates, installed, available, untrusted)
+            MangaExtensions(
+                updates,
+                installed,
+                available,
+                untrusted,
+                availableVersions = _available.associate { it.pkgName to it.versionName },
+            )
         }
     }
 }

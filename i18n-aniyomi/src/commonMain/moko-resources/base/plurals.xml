@@ -20,6 +20,10 @@
         <item quantity="one">Missing %1$s item</item>
         <item quantity="other">Missing %1$s items</item>
     </plurals>
+    <plurals name="browse_updates_pending">
+        <item quantity="one">%1$d update pending</item>
+        <item quantity="other">%1$d updates pending</item>
+    </plurals>
     <plurals name="next_unseen_episodes">
         <item quantity="one">Next unseen episode</item>
         <item quantity="other">Next %d unseen episodes</item>

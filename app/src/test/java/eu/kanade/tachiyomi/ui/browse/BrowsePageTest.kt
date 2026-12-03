@@ -15,7 +15,8 @@ class BrowsePageTest {
     }
 
     @Test
-    fun `extensions section maps anime and manga to their pages`() {
+    fun `extensions section maps all anime and manga to their pages`() {
+        assertEquals(BrowsePage.ALL_EXTENSIONS, browsePageFor(BrowseSection.EXTENSIONS, BrowseMedia.ALL))
         assertEquals(BrowsePage.ANIME_EXTENSIONS, browsePageFor(BrowseSection.EXTENSIONS, BrowseMedia.ANIME))
         assertEquals(BrowsePage.MANGA_EXTENSIONS, browsePageFor(BrowseSection.EXTENSIONS, BrowseMedia.MANGA))
     }
@@ -27,21 +28,32 @@ class BrowsePageTest {
     }
 
     @Test
-    fun `extensions and migrate have no novels page`() {
+    fun `extensions and migrate have no novels page and migrate has no all page`() {
         assertThrows(IllegalArgumentException::class.java) {
             browsePageFor(BrowseSection.EXTENSIONS, BrowseMedia.NOVELS)
         }
         assertThrows(IllegalArgumentException::class.java) {
             browsePageFor(BrowseSection.MIGRATE, BrowseMedia.NOVELS)
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            browsePageFor(BrowseSection.MIGRATE, BrowseMedia.ALL)
+        }
     }
 
     @Test
-    fun `state shows anime extensions and migrate pages while novels is selected`() {
+    fun `state shows all extensions and anime migrate pages while novels is selected`() {
         val state = BrowseScreenModel.State(selectedMedia = BrowseMedia.NOVELS, novelsReady = true)
 
         assertEquals(BrowsePage.NOVEL_SOURCES, state.pageFor(BrowseSection.SOURCES))
-        assertEquals(BrowsePage.ANIME_EXTENSIONS, state.pageFor(BrowseSection.EXTENSIONS))
+        assertEquals(BrowsePage.ALL_EXTENSIONS, state.pageFor(BrowseSection.EXTENSIONS))
+        assertEquals(BrowsePage.ANIME_MIGRATE, state.pageFor(BrowseSection.MIGRATE))
+    }
+
+    @Test
+    fun `state shows all extensions and anime migrate pages while all is selected`() {
+        val state = BrowseScreenModel.State(selectedMedia = BrowseMedia.ALL)
+
+        assertEquals(BrowsePage.ALL_EXTENSIONS, state.pageFor(BrowseSection.EXTENSIONS))
         assertEquals(BrowsePage.ANIME_MIGRATE, state.pageFor(BrowseSection.MIGRATE))
     }
 
@@ -65,6 +77,13 @@ class BrowsePageTest {
     fun `extensions badge reads the update count of the shown media`() {
         assertEquals(3, extensionsBadgeFor(BrowsePage.ANIME_EXTENSIONS, animeUpdates = 3, mangaUpdates = 5))
         assertEquals(5, extensionsBadgeFor(BrowsePage.MANGA_EXTENSIONS, animeUpdates = 3, mangaUpdates = 5))
+    }
+
+    @Test
+    fun `extensions badge under all adds both update counts`() {
+        assertEquals(8, extensionsBadgeFor(BrowsePage.ALL_EXTENSIONS, animeUpdates = 3, mangaUpdates = 5))
+        assertEquals(5, extensionsBadgeFor(BrowsePage.ALL_EXTENSIONS, animeUpdates = 0, mangaUpdates = 5))
+        assertNull(extensionsBadgeFor(BrowsePage.ALL_EXTENSIONS, animeUpdates = 0, mangaUpdates = 0))
     }
 
     @Test

@@ -26,7 +26,7 @@ enum class BrowseMedia { ANIME, MANGA, NOVELS, ALL }
 
 internal fun chipsFor(section: BrowseSection, novelsReady: Boolean): List<BrowseMedia> {
     return buildList {
-        if (section == BrowseSection.SOURCES) add(BrowseMedia.ALL)
+        if (section != BrowseSection.MIGRATE) add(BrowseMedia.ALL)
         add(BrowseMedia.ANIME)
         add(BrowseMedia.MANGA)
         if (section == BrowseSection.SOURCES && novelsReady) add(BrowseMedia.NOVELS)
@@ -139,7 +139,8 @@ class BrowseScreenModel(
             get() = chipsFor(section, novelsReady)
 
         fun shownMedia(section: BrowseSection): BrowseMedia {
-            return selectedMedia.takeIf { it in chipsFor(section, novelsReady) } ?: BrowseMedia.ANIME
+            val fallback = if (section == BrowseSection.EXTENSIONS) BrowseMedia.ALL else BrowseMedia.ANIME
+            return selectedMedia.takeIf { it in chipsFor(section, novelsReady) } ?: fallback
         }
 
         fun queryFor(section: BrowseSection, media: BrowseMedia): String? = queries[section to media]

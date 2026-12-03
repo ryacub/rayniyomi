@@ -112,6 +112,51 @@ class MangaExtensionsScreenModelTest {
         verify(exactly = 1) { extensionManager.updateExtension(extension) }
     }
 
+    @Test
+    fun `retry routes a failed available extension to install`() = runTest {
+        val extensionManager = mockk<MangaExtensionManager>(relaxed = true)
+        val getExtensions = mockk<GetMangaExtensionsByType> {
+            every { subscribe() } returns emptyFlow()
+        }
+        val model = createModel(
+            extensionManager,
+            getExtensions,
+            StandardTestDispatcher(testScheduler),
+        )
+        val extension = availableExtension()
+
+        model.retryInstallUpdateExtension(extension)
+        advanceUntilIdle()
+
+        verify(exactly = 1) { extensionManager.installExtension(extension) }
+    }
+
+    @Test
+    fun `state carries the available version of each extension`() = runTest {
+        val getExtensions = mockk<GetMangaExtensionsByType> {
+            every { subscribe() } returns flowOf(
+                MangaExtensions(
+                    updates = listOf(installedExtension()),
+                    installed = emptyList(),
+                    available = emptyList(),
+                    untrusted = emptyList(),
+                    availableVersions = mapOf("manga.extension" to "2.0"),
+                ),
+            )
+        }
+        val model = createModel(
+            mockk(relaxed = true),
+            getExtensions,
+            StandardTestDispatcher(testScheduler),
+        )
+
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) {
+                model.state.first { it.availableVersions == mapOf("manga.extension" to "2.0") }
+            }
+        }
+    }
+
     private fun createModel(
         extensionManager: MangaExtensionManager,
         getExtensions: GetMangaExtensionsByType,

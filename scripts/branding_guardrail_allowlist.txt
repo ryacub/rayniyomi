@@ -3,3 +3,4 @@ i18n/src/commonMain/moko-resources/.*/strings-aniyomi\.xml\t\bi18n-aniyomi\b\tCo
 .*\t\bAYMR\b\tLegacy backup/version compatibility token
 .*\t\baniyomi\.lua\b\tCompatibility script filename
 README\.md\tCopyright .+ Aniyomi Open Source Project\tRequired upstream attribution
+app/src/main/java/eu/kanade/presentation/more/settings/screen/browse/ExtensionReposSectionsScreen\.kt\t"aniyomi"\taniyomi://add-repo deep-link scheme kept for repo links from upstream

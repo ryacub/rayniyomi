@@ -24,6 +24,16 @@ class AnimeExtensionFilterScreen : Screen() {
         val screenModel = metroViewModel<AnimeExtensionFilterScreenModel>()
         val state by screenModel.state.collectAsStateWithLifecycle()
 
+        LaunchedEffect(Unit) {
+            screenModel.events.collectLatest {
+                when (it) {
+                    AnimeExtensionFilterEvent.FailedFetchingLanguages -> {
+                        context.toast(MR.strings.internal_error)
+                    }
+                }
+            }
+        }
+
         if (state is AnimeExtensionFilterState.Loading) {
             LoadingScreen()
             return
@@ -36,15 +46,5 @@ class AnimeExtensionFilterScreen : Screen() {
             state = successState,
             onClickToggle = screenModel::toggle,
         )
-
-        LaunchedEffect(Unit) {
-            screenModel.events.collectLatest {
-                when (it) {
-                    AnimeExtensionFilterEvent.FailedFetchingLanguages -> {
-                        context.toast(MR.strings.internal_error)
-                    }
-                }
-            }
-        }
     }
 }
