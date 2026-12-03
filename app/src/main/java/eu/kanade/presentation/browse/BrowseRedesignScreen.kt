@@ -185,7 +185,7 @@ fun BrowseRedesignScreen(
                         },
                         value = state.query.orEmpty(),
                         onValueChange = { onSearch(it.ifEmpty { null }) },
-                        onTap = { recentOpen = true },
+                        onTap = { recentOpen = state.section == BrowseSection.SOURCES && state.query.isNullOrEmpty() },
                         onFocusChange = { searchFocused = it },
                     )
                 }
