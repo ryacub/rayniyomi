@@ -4,12 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,13 +34,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -313,7 +308,6 @@ private fun MediaChipRow(
     selected: BrowseMedia,
     onSelect: (BrowseMedia) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -322,37 +316,10 @@ private fun MediaChipRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         chips.forEach { media ->
-            val isSelected = media == selected
-            FilterChip(
-                selected = isSelected,
+            BrowseRedesignChip(
+                label = stringResource(media.labelRes()),
+                selected = media == selected,
                 onClick = { onSelect(media) },
-                label = { Text(text = stringResource(media.labelRes()), fontSize = 14.sp) },
-                leadingIcon = if (isSelected) {
-                    {
-                        Icon(
-                            imageVector = Icons.Outlined.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                } else {
-                    null
-                },
-                shape = CircleShape,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = colors.surfaceContainerHighest,
-                    labelColor = colors.onSurfaceVariant,
-                    selectedContainerColor = colors.primary,
-                    selectedLabelColor = colors.onPrimary,
-                    selectedLeadingIconColor = colors.onPrimary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isSelected,
-                    borderColor = colors.outlineVariant,
-                    selectedBorderColor = colors.primary,
-                ),
-                modifier = Modifier.height(32.dp),
             )
         }
     }

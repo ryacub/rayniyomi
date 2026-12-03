@@ -2,7 +2,6 @@ package eu.kanade.presentation.browse.globalsearch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,14 +42,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Error
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,7 +62,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,12 +69,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -88,8 +80,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.browse.BrowseRedesignChip
 import eu.kanade.presentation.browse.BrowseSourceIcon
 import eu.kanade.presentation.browse.InLibraryBadge
 import eu.kanade.presentation.browse.browseCardShape
@@ -97,7 +89,6 @@ import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.LibraryTransitionCover
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -107,7 +98,6 @@ import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchSourceFilter
 import eu.kanade.tachiyomi.ui.browse.globalsearch.SearchResult
 import eu.kanade.tachiyomi.ui.browse.globalsearch.SearchSource
 import eu.kanade.tachiyomi.util.system.LocaleHelper
-import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.entries.EntryCover
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.asAnimeCover
@@ -357,40 +347,12 @@ private fun MediaChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val talkBackName = stringResource(description)
-    FilterChip(
+    BrowseRedesignChip(
+        label = stringResource(label),
         selected = selected,
         onClick = onClick,
-        label = { Text(text = stringResource(label), fontSize = 14.sp) },
-        leadingIcon = if (selected) {
-            {
-                Icon(
-                    imageVector = Icons.Outlined.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        } else {
-            null
-        },
-        shape = CircleShape,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = colors.surfaceContainerHighest,
-            labelColor = colors.onSurfaceVariant,
-            selectedContainerColor = colors.primary,
-            selectedLabelColor = colors.onPrimary,
-            selectedLeadingIconColor = colors.onPrimary,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = colors.outlineVariant,
-            selectedBorderColor = colors.primary,
-        ),
-        modifier = Modifier
-            .height(32.dp)
-            .semantics { contentDescription = talkBackName },
+        modifier = Modifier.semantics { contentDescription = talkBackName },
     )
 }
 

@@ -53,27 +53,18 @@ class GlobalSearchScreen(
             LoadingScreen()
 
             LaunchedEffect(state.items) {
-                when (val result = state.items.values.singleOrNull()) {
-                    SearchResult.Loading -> return@LaunchedEffect
-                    is SearchResult.AnimeSuccess -> {
-                        val anime = result.result.singleOrNull()
-                        if (anime != null) {
-                            navigator.replace(AnimeScreen(anime.id, true))
-                        } else {
-                            // Backoff to result screen
-                            showSingleLoadingScreen = false
-                        }
-                    }
-                    is SearchResult.MangaSuccess -> {
-                        val manga = result.result.singleOrNull()
-                        if (manga != null) {
-                            navigator.replace(MangaScreen(manga.id, true))
-                        } else {
-                            // Backoff to result screen
-                            showSingleLoadingScreen = false
-                        }
-                    }
-                    else -> showSingleLoadingScreen = false
+                val result = state.items.values.singleOrNull()
+                if (result == SearchResult.Loading) return@LaunchedEffect
+
+                val entry = when (result) {
+                    is SearchResult.AnimeSuccess -> result.result.singleOrNull()?.let { AnimeScreen(it.id, true) }
+                    is SearchResult.MangaSuccess -> result.result.singleOrNull()?.let { MangaScreen(it.id, true) }
+                    else -> null
+                }
+                if (entry != null) {
+                    navigator.replace(entry)
+                } else {
+                    showSingleLoadingScreen = false
                 }
             }
         } else {
