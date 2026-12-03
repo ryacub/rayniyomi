@@ -216,18 +216,20 @@ data object BrowseTab : Tab {
             extensionsBadge = extensionsBadge,
             actions = actions,
             onSelectSection = screenModel::selectSection,
-            onSelectMedia = screenModel::selectMedia,
+            onSelectMedia = { media ->
+                reselectTargetResolver.updateForMedia(media)
+                screenModel.selectMedia(media)
+            },
             onSearch = screenModel::search,
         )
 
-        LaunchedEffect(state.selectedMedia) {
-            reselectTargetResolver.updateForRedesign(state.selectedMedia, screenModel.lastSearchMedia)
-            screenModel.rememberSearchTarget(reselectTargetResolver.resolvedTarget())
-        }
-
         LaunchedEffect(screenModel) {
+            reselectTargetResolver.updateForRedesign(screenModel.state.value.selectedMedia, screenModel.lastSearchMedia)
+            screenModel.rememberSearchTarget(reselectTargetResolver.resolvedTarget())
             switchToTabNumberChannel.receiveAsFlow().collect { page ->
-                browseMediaForExtensionsPage(page)?.let(screenModel::showExtensions)
+                val media = browseMediaForExtensionsPage(page) ?: return@collect
+                reselectTargetResolver.updateForMedia(media)
+                screenModel.showExtensions(media)
             }
         }
 
