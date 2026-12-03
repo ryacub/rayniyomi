@@ -1,0 +1,530 @@
+package eu.kanade.presentation.browse.globalsearch
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
+import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.browse.GlobalSearchErrorResultItem
+import eu.kanade.presentation.browse.anime.components.GlobalAnimeSearchCardRow
+import eu.kanade.presentation.browse.manga.components.GlobalMangaSearchCardRow
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.di.appGraph
+import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchScreenModel
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchSourceFilter
+import eu.kanade.tachiyomi.ui.browse.globalsearch.SearchResult
+import eu.kanade.tachiyomi.ui.browse.globalsearch.SearchSource
+import eu.kanade.tachiyomi.util.system.LocaleHelper
+import tachiyomi.core.common.util.lang.withIOContext
+import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.stringResource
+
+private val CardShape = RoundedCornerShape(16.dp)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlobalSearchRedesignScreen(
+    state: GlobalSearchScreenModel.State,
+    navigateUp: () -> Unit,
+    onChangeSearchQuery: (String?) -> Unit,
+    onSearch: (String) -> Unit,
+    onChangeMedia: (GlobalSearchMedia) -> Unit,
+    onChangeSourceFilter: (GlobalSearchSourceFilter) -> Unit,
+    onToggleResults: () -> Unit,
+    getAnime: @Composable (Anime) -> State<Anime>,
+    getManga: @Composable (Manga) -> State<Manga>,
+    onClickSource: (SearchSource) -> Unit,
+    onRetrySource: (SearchSource) -> Unit,
+    onWebViewSource: (SearchSource) -> Unit,
+    onClickAnime: (Anime) -> Unit,
+    onClickManga: (Manga) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                GlobalSearchTopBar(
+                    query = state.searchQuery.orEmpty(),
+                    progress = state.progress,
+                    total = state.total,
+                    navigateUp = navigateUp,
+                    onChangeQuery = onChangeSearchQuery,
+                    onSearch = onSearch,
+                )
+                GlobalSearchChipRows(
+                    media = state.media,
+                    sourceFilter = state.sourceFilter,
+                    onlyShowHasResults = state.onlyShowHasResults,
+                    onChangeMedia = onChangeMedia,
+                    onChangeSourceFilter = onChangeSourceFilter,
+                    onToggleResults = onToggleResults,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        },
+    ) { contentPadding ->
+        if (state.items.isEmpty()) {
+            GlobalSearchHint(contentPadding)
+        } else {
+            LazyColumn(contentPadding = contentPadding) {
+                state.filteredItems.forEach { (source, result) ->
+                    item(key = "${source.media}-${source.id}") {
+                        GlobalSearchResultCard(
+                            source = source,
+                            showMedia = state.media == GlobalSearchMedia.ALL,
+                            result = result,
+                            getAnime = getAnime,
+                            getManga = getManga,
+                            onClickSource = { onClickSource(source) },
+                            onRetry = { onRetrySource(source) },
+                            onWebView = { onWebViewSource(source) },
+                            onClickAnime = onClickAnime,
+                            onClickManga = onClickManga,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlobalSearchTopBar(
+    query: String,
+    progress: Int,
+    total: Int,
+    navigateUp: () -> Unit,
+    onChangeQuery: (String?) -> Unit,
+    onSearch: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        if (query.isEmpty()) focusRequester.requestFocus()
+    }
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.statusBars.union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                )
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = navigateUp) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = stringResource(MR.strings.action_bar_up_description),
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onChangeQuery,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, color = colors.onSurface),
+                cursorBrush = SolidColor(colors.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        if (query.isNotBlank()) {
+                            onSearch(query)
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                        }
+                    },
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .focusRequester(focusRequester)
+                    .background(colors.surfaceContainer, CircleShape)
+                    .border(BorderStroke(1.dp, colors.outlineVariant), CircleShape),
+                decorationBox = { innerTextField ->
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(start = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = stringResource(MR.strings.action_search_hint),
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+                                    color = colors.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            innerTextField()
+                        }
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { onChangeQuery("") }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = stringResource(MR.strings.action_reset),
+                                    tint = colors.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+        }
+        if (progress in 1..<total) {
+            LinearProgressIndicator(
+                progress = { progress / total.toFloat() },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .height(4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlobalSearchChipRows(
+    media: GlobalSearchMedia,
+    sourceFilter: GlobalSearchSourceFilter,
+    onlyShowHasResults: Boolean,
+    onChangeMedia: (GlobalSearchMedia) -> Unit,
+    onChangeSourceFilter: (GlobalSearchSourceFilter) -> Unit,
+    onToggleResults: () -> Unit,
+) {
+    val horizontalInsets = WindowInsets.displayCutout.union(WindowInsets.navigationBars)
+        .only(WindowInsetsSides.Horizontal)
+    Column(
+        modifier = Modifier.windowInsetsPadding(horizontalInsets),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ChipRow {
+            MediaChip(AYMR.strings.label_all, AYMR.strings.global_search_media_all, media == GlobalSearchMedia.ALL) {
+                onChangeMedia(GlobalSearchMedia.ALL)
+            }
+            MediaChip(
+                AYMR.strings.label_anime,
+                AYMR.strings.global_search_media_anime,
+                media == GlobalSearchMedia.ANIME,
+            ) { onChangeMedia(GlobalSearchMedia.ANIME) }
+            MediaChip(
+                AYMR.strings.label_manga,
+                AYMR.strings.global_search_media_manga,
+                media == GlobalSearchMedia.MANGA,
+            ) { onChangeMedia(GlobalSearchMedia.MANGA) }
+        }
+        ChipRow {
+            MediaChip(
+                AYMR.strings.global_search_pinned_sources,
+                AYMR.strings.global_search_pinned_sources_only,
+                sourceFilter == GlobalSearchSourceFilter.PinnedOnly,
+            ) { onChangeSourceFilter(GlobalSearchSourceFilter.PinnedOnly) }
+            MediaChip(
+                AYMR.strings.global_search_all_sources,
+                AYMR.strings.global_search_all_sources,
+                sourceFilter == GlobalSearchSourceFilter.All,
+            ) { onChangeSourceFilter(GlobalSearchSourceFilter.All) }
+            VerticalDivider(modifier = Modifier.height(32.dp))
+            MediaChip(MR.strings.has_results, MR.strings.has_results, onlyShowHasResults, onToggleResults)
+        }
+    }
+}
+
+@Composable
+private fun ChipRow(content: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun MediaChip(
+    label: StringResource,
+    description: StringResource,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val talkBackName = stringResource(description)
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text = stringResource(label), fontSize = 14.sp) },
+        leadingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        } else {
+            null
+        },
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = colors.surfaceContainerHighest,
+            labelColor = colors.onSurfaceVariant,
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary,
+            selectedLeadingIconColor = colors.onPrimary,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = colors.outlineVariant,
+            selectedBorderColor = colors.primary,
+        ),
+        modifier = Modifier
+            .height(32.dp)
+            .semantics { contentDescription = talkBackName },
+    )
+}
+
+@Composable
+private fun GlobalSearchHint(contentPadding: PaddingValues) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .padding(top = 96.dp, start = 32.dp, end = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(AYMR.strings.global_search_hint_title),
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = stringResource(AYMR.strings.global_search_hint_body),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun GlobalSearchResultCard(
+    source: SearchSource,
+    showMedia: Boolean,
+    result: SearchResult,
+    getAnime: @Composable (Anime) -> State<Anime>,
+    getManga: @Composable (Manga) -> State<Manga>,
+    onClickSource: () -> Unit,
+    onRetry: () -> Unit,
+    onWebView: () -> Unit,
+    onClickAnime: (Anime) -> Unit,
+    onClickManga: (Manga) -> Unit,
+) {
+    val language = LocaleHelper.getLocalizedDisplayName(source.lang)
+    val subtitle = if (showMedia) {
+        val mediaLabel = stringResource(
+            if (source.media == GlobalSearchMedia.ANIME) AYMR.strings.label_anime else AYMR.strings.label_manga,
+        )
+        stringResource(AYMR.strings.global_search_source_subtitle, mediaLabel, language)
+    } else {
+        language
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onClickSource)
+                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SearchSourceIcon(source, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = source.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onClickSource) {
+                    Icon(imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                }
+            }
+            when (result) {
+                SearchResult.Loading -> Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+                is SearchResult.AnimeSuccess -> GlobalAnimeSearchCardRow(
+                    titles = result.result,
+                    getAnime = getAnime,
+                    onClick = onClickAnime,
+                    onLongClick = onClickAnime,
+                )
+                is SearchResult.MangaSuccess -> GlobalMangaSearchCardRow(
+                    titles = result.result,
+                    getManga = getManga,
+                    onClick = onClickManga,
+                    onLongClick = onClickManga,
+                )
+                is SearchResult.Error -> GlobalSearchErrorResultItem(
+                    message = result.throwable.message,
+                    onRetry = onRetry,
+                    onOpenInWebView = onWebView.takeIf { source.isHttp() },
+                )
+            }
+        }
+    }
+}
+
+private fun SearchSource.isHttp(): Boolean = when (this) {
+    is SearchSource.Anime -> source is AnimeHttpSource
+    is SearchSource.Manga -> source is HttpSource
+}
+
+@Composable
+private fun SearchSourceIcon(source: SearchSource, modifier: Modifier) {
+    val icon by produceState<ImageBitmap?>(null, source) {
+        value = withIOContext {
+            val drawable = when (source) {
+                is SearchSource.Anime -> appGraph.animeExtensionManager.getAppIconForSource(source.id)
+                is SearchSource.Manga -> appGraph.mangaExtensionManager.getAppIconForSource(source.id)
+            }
+            drawable?.let {
+                val copy = it.constantState?.newDrawable() ?: it
+                synchronized(copy) { copy.toBitmap().asImageBitmap() }
+            }
+        }
+    }
+    val bitmap = icon
+    if (bitmap != null) {
+        Image(bitmap = bitmap, contentDescription = null, modifier = modifier)
+    } else {
+        Image(painter = painterResource(R.mipmap.ic_default_source), contentDescription = null, modifier = modifier)
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun GlobalSearchHintPreview() {
+    TachiyomiPreviewTheme {
+        GlobalSearchRedesignScreen(
+            state = GlobalSearchScreenModel.State(),
+            navigateUp = {},
+            onChangeSearchQuery = {},
+            onSearch = {},
+            onChangeMedia = {},
+            onChangeSourceFilter = {},
+            onToggleResults = {},
+            getAnime = { mutableStateOf(it) },
+            getManga = { mutableStateOf(it) },
+            onClickSource = {},
+            onRetrySource = {},
+            onWebViewSource = {},
+            onClickAnime = {},
+            onClickManga = {},
+        )
+    }
+}

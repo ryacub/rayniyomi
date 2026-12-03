@@ -47,7 +47,11 @@ class BrowseScreenModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun newModel(handle: SavedStateHandle = savedState) = BrowseScreenModel(handle, pluginStateManager, sourcePreferences)
+    private fun newModel(handle: SavedStateHandle = savedState) = BrowseScreenModel(
+        handle,
+        pluginStateManager,
+        sourcePreferences,
+    )
 
     private fun BrowseScreenModel.shown(section: BrowseSection) = state.value.shownMedia(section)
 

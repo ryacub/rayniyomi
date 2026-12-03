@@ -346,7 +346,12 @@ class GlobalSearchScreenModelTest {
             animeCalls += secondArg<String>()
             onSearch(sourceId)
             AnimesPage(
-                List(results) { SAnime.create().apply { title = "$sourceName $it"; url = "/$sourceId/$it" } },
+                List(results) {
+                    SAnime.create().apply {
+                        title = "$sourceName $it"
+                        url = "/$sourceId/$it"
+                    }
+                },
                 false,
             )
         }
@@ -367,7 +372,12 @@ class GlobalSearchScreenModelTest {
             mangaCalls += secondArg<String>()
             onSearch(sourceId)
             MangasPage(
-                List(results) { SManga.create().apply { title = "$sourceName $it"; url = "/$sourceId/$it" } },
+                List(results) {
+                    SManga.create().apply {
+                        title = "$sourceName $it"
+                        url = "/$sourceId/$it"
+                    }
+                },
                 false,
             )
         }
