@@ -61,6 +61,7 @@ abstract class MangaSearchScreenModel(
             { (map[it] as? MangaSearchItemResult.Success)?.isEmpty ?: true },
             { "${it.id}" !in pinnedSources },
             { "${it.name.lowercase()} (${it.lang})" },
+            { it.id },
         )
     }
 
