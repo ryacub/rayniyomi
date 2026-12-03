@@ -43,16 +43,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.browse.anime.components.AnimeExtensionIcon
 import eu.kanade.presentation.browse.manga.components.MangaExtensionIcon
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.extension.InstallStep
+import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionActions
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionGroups
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionKind
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionRow
 import eu.kanade.tachiyomi.ui.browse.BrowseMedia
+import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionUiModel
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
 import tachiyomi.i18n.MR
@@ -234,7 +238,7 @@ private fun BrowseExtensionTags(row: BrowseExtensionRow) {
     when {
         row.isUntrusted -> BrowseExtensionTag(stringResource(MR.strings.ext_untrusted).uppercase(), colors.error)
         row.isObsolete -> BrowseExtensionTag(stringResource(MR.strings.ext_obsolete).uppercase(), colors.error)
-        row.isNsfw -> BrowseExtensionTag(stringResource(MR.strings.ext_nsfw_short), colors.onSurfaceVariant)
+        row.isNsfw -> BrowseExtensionTag(stringResource(MR.strings.ext_nsfw_short), colors.outline)
     }
 }
 
@@ -436,5 +440,49 @@ private fun BrowseExtensionReposCard(repoCount: Int, onClick: () -> Unit) {
             }
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
         }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun BrowseExtensionsContentPreview() {
+    fun installed(name: String, hasUpdate: Boolean = false, isObsolete: Boolean = false) = MangaExtension.Installed(
+        name = name,
+        pkgName = "preview.$name",
+        versionName = "1.4.2",
+        versionCode = 2,
+        libVersion = 1.4,
+        lang = "en",
+        isNsfw = false,
+        pkgFactory = null,
+        sources = emptyList(),
+        icon = null,
+        hasUpdate = hasUpdate,
+        isObsolete = isObsolete,
+        isShared = false,
+        signatureHash = "hash",
+    )
+
+    fun row(extension: MangaExtension, kind: BrowseExtensionKind) =
+        BrowseExtensionRow.Manga(MangaExtensionUiModel.Item(extension, InstallStep.Idle), kind)
+
+    TachiyomiPreviewTheme {
+        BrowseExtensionsContent(
+            media = BrowseMedia.MANGA,
+            groups = BrowseExtensionGroups(
+                updates = listOf(row(installed("Updatable", hasUpdate = true), BrowseExtensionKind.UPDATE)),
+                needsAction = listOf(row(installed("Obsolete", isObsolete = true), BrowseExtensionKind.ACTION)),
+                installed = listOf(row(installed("Installed"), BrowseExtensionKind.INSTALLED)),
+                available = emptyList(),
+                isLoading = false,
+                isRefreshing = false,
+            ),
+            query = "",
+            showPermissionBanner = true,
+            repoCount = 2,
+            noRepos = false,
+            contentPadding = PaddingValues(),
+            actions = BrowseExtensionActions(),
+        )
     }
 }

@@ -18,8 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.ui.browse.BrowseMedia
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -88,5 +90,21 @@ internal fun ExtensionRepoAddDialog(
 
     LaunchedEffect(focusRequester) {
         focusRequester.requestFocus()
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun ExtensionRepoAddDialogPreview() {
+    TachiyomiPreviewTheme {
+        ExtensionRepoAddDialog(
+            media = BrowseMedia.MANGA,
+            url = "https://example.com/index.min.json",
+            error = MR.strings.error_repo_exists,
+            onMediaChange = {},
+            onUrlChange = {},
+            onAdd = {},
+            onDismissRequest = {},
+        )
     }
 }

@@ -233,6 +233,8 @@ class BrowseExtensionsDataTest {
     fun `refresh under All refreshes both media and under Manga only manga`() {
         val fixture = Fixture()
         fixture.awaitIdle()
+        coVerify(timeout = 5_000) { fixture.animeManager.findAvailableExtensions() }
+        coVerify(timeout = 5_000) { fixture.mangaManager.findAvailableExtensions() }
         clearMocks(fixture.animeManager, fixture.mangaManager, answers = false)
 
         refreshExtensions(BrowseMedia.MANGA, fixture.anime, fixture.manga)
