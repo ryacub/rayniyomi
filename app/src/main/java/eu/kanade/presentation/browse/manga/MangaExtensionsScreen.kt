@@ -57,6 +57,7 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.padding
@@ -385,6 +386,20 @@ private fun ExtensionItemContent(
                 if (warning != null) {
                     Text(
                         text = stringResource(warning).uppercase(),
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (installStep == InstallStep.Error) {
+                    val failure = if (extension is MangaExtension.Installed) {
+                        AYMR.strings.ext_update_failed
+                    } else {
+                        AYMR.strings.ext_install_failed
+                    }
+                    Text(
+                        text = stringResource(failure),
                         color = MaterialTheme.colorScheme.error,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

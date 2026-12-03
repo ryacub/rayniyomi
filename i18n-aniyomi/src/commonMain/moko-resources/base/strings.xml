@@ -742,4 +742,6 @@
     <string name="browse_source_options">Source options</string>
     <string name="browse_source_unpinned">Unpinned %1$s</string>
     <string name="browse_source_disabled">Disabled %1$s</string>
+    <string name="ext_install_failed">Install failed</string>
+    <string name="ext_update_failed">Update failed</string>
 </resources>
