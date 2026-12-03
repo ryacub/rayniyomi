@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.feature.novel.LightNovelPluginManager
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginUiState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -97,5 +98,36 @@ class BrowseTabTest {
         resolver.updateForPage(6)
 
         assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+    }
+
+    @Test
+    fun `resolver follows anime and manga media`() {
+        val resolver = BrowseReselectTargetResolver()
+
+        resolver.updateForMedia(BrowseMedia.MANGA)
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+        resolver.updateForMedia(BrowseMedia.ANIME)
+        assertEquals(BrowseSearchTarget.ANIME, resolver.resolvedTarget())
+    }
+
+    @Test
+    fun `resolver keeps the last target for novels media`() {
+        val resolver = BrowseReselectTargetResolver()
+
+        resolver.updateForMedia(BrowseMedia.MANGA)
+        resolver.updateForMedia(BrowseMedia.NOVELS)
+
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+    }
+
+    @Test
+    fun `the extension pages map to their media`() {
+        assertEquals(BrowseMedia.ANIME, browseMediaForExtensionsPage(2))
+        assertEquals(BrowseMedia.MANGA, browseMediaForExtensionsPage(3))
+    }
+
+    @Test
+    fun `other pages map to no media`() {
+        listOf(0, 1, 4, 5, 6, -1).forEach { assertNull(browseMediaForExtensionsPage(it)) }
     }
 }

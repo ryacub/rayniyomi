@@ -19,6 +19,14 @@ internal class BrowseReselectTargetResolver(
         }
     }
 
+    fun updateForMedia(media: BrowseMedia) {
+        when (media) {
+            BrowseMedia.ANIME -> lastKnownSearchTarget.set(BrowseSearchTarget.ANIME)
+            BrowseMedia.MANGA -> lastKnownSearchTarget.set(BrowseSearchTarget.MANGA)
+            BrowseMedia.NOVELS -> Unit
+        }
+    }
+
     fun resolvedTarget(): BrowseSearchTarget {
         return resolveBrowseReselectTarget(lastKnownSearchTarget.get())
     }
@@ -53,5 +61,13 @@ internal fun resolveBrowseReselectTarget(lastKnownSearchTarget: BrowseSearchTarg
     return when (lastKnownSearchTarget) {
         BrowseSearchTarget.UNKNOWN -> BrowseSearchTarget.ANIME
         else -> lastKnownSearchTarget
+    }
+}
+
+internal fun browseMediaForExtensionsPage(page: Int): BrowseMedia? {
+    return when (page) {
+        ANIME_EXTENSIONS_PAGE -> BrowseMedia.ANIME
+        MANGA_EXTENSIONS_PAGE -> BrowseMedia.MANGA
+        else -> null
     }
 }
