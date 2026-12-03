@@ -148,8 +148,9 @@ class ExtensionReposScreenModelTest {
 
     @Test
     fun `a failed create is not a toast message`() {
-        assertFalse(RepoEvent.CreateFailed is RepoEvent.LocalizedMessage)
-        assertFalse(RepoEvent.Created is RepoEvent.LocalizedMessage)
+        val events: List<RepoEvent> = listOf(RepoEvent.CreateFailed, RepoEvent.Created)
+
+        events.forEach { assertFalse(it is RepoEvent.LocalizedMessage) }
     }
 
     @Test

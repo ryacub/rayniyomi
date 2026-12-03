@@ -44,16 +44,25 @@ class ExtensionReposScreenModel(
     private val _events: Channel<RepoEvent> = Channel(Channel.BUFFERED) // 64-event buffer, sufficient for UI events
     val events = _events.receiveAsFlow()
 
+    private val dialogLock = Any()
+    private var pendingDialog: RepoDialog? = null
+
     init {
         viewModelScope.launchIO {
             deps.subscribeAll()
-                .collectLatest { repos ->
-                    mutableState.update {
-                        RepoScreenState.Success(
-                            repos = repos.toImmutableSet(),
-                        )
-                    }
+                .collectLatest { repos -> showRepos(repos.toImmutableSet()) }
+        }
+    }
+
+    private fun showRepos(repos: ImmutableSet<ExtensionRepo>) {
+        synchronized(dialogLock) {
+            mutableState.update {
+                when (it) {
+                    RepoScreenState.Loading -> RepoScreenState.Success(repos = repos, dialog = pendingDialog)
+                    is RepoScreenState.Success -> it.copy(repos = repos)
                 }
+            }
+            pendingDialog = null
         }
     }
 
@@ -70,9 +79,10 @@ class ExtensionReposScreenModel(
                 is CreateResult.DuplicateFingerprint -> {
                     showDialog(RepoDialog.Conflict(result.oldRepo, result.newRepo))
                 }
-                CreateResult.Success -> { /* Handled by state update in subscribeAll */ }
+                CreateResult.Success -> _events.send(RepoEvent.Created)
                 CreateResult.Error -> {
                     logcat(LogPriority.ERROR) { "Failed to create extension repo: $baseUrl" }
+                    _events.send(RepoEvent.CreateFailed)
                 }
             }
         }
@@ -112,19 +122,20 @@ class ExtensionReposScreenModel(
     }
 
     fun showDialog(dialog: RepoDialog) {
-        mutableState.update {
-            when (it) {
-                RepoScreenState.Loading -> it
-                is RepoScreenState.Success -> it.copy(dialog = dialog)
-            }
-        }
+        updateDialog(dialog)
     }
 
     fun dismissDialog() {
-        mutableState.update {
-            when (it) {
-                RepoScreenState.Loading -> it
-                is RepoScreenState.Success -> it.copy(dialog = null)
+        updateDialog(null)
+    }
+
+    private fun updateDialog(dialog: RepoDialog?) {
+        synchronized(dialogLock) {
+            mutableState.update {
+                when (it) {
+                    RepoScreenState.Loading -> it.also { pendingDialog = dialog }
+                    is RepoScreenState.Success -> it.copy(dialog = dialog)
+                }
             }
         }
     }
@@ -154,6 +165,8 @@ sealed class RepoEvent {
     sealed class LocalizedMessage(val stringRes: StringResource) : RepoEvent()
     data object InvalidUrl : LocalizedMessage(MR.strings.invalid_repo_name)
     data object RepoAlreadyExists : LocalizedMessage(MR.strings.error_repo_exists)
+    data object Created : RepoEvent()
+    data object CreateFailed : RepoEvent()
 }
 
 sealed class RepoDialog {
