@@ -63,6 +63,8 @@ class BrowseRedesignScreenAndroidTest {
                         onSelectSection = { sections += it },
                         onSelectMedia = { media += it },
                         onSearch = { searches += it },
+                        onRemoveRecentSearch = {},
+                        onClearRecentSearches = {},
                     )
                 }
             }
