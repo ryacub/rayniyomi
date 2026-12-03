@@ -239,6 +239,7 @@ class BrowseScreenModelTest {
         val resolver = BrowseReselectTargetResolver()
         resolver.updateForRedesign(restored.state.value.selectedMedia, restored.lastSearchMedia)
 
+        assertEquals(BrowseMedia.ALL, restored.shown(BrowseSection.EXTENSIONS))
         assertEquals(BrowseMedia.ALL, restored.shown(BrowseSection.SOURCES))
         assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
         assertEquals(

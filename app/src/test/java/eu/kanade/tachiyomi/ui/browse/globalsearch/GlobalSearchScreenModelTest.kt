@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
+import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
@@ -20,12 +21,15 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -34,6 +38,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.anime.model.Anime
@@ -111,6 +116,83 @@ class GlobalSearchScreenModelTest {
 
         assertTrue(model.state.value.items.isEmpty())
         assertTrue(model.state.value.hasSearched)
+    }
+
+    @Test
+    fun `a newer search result wins when an older request completes late`() = runTest(vt.scheduler) {
+        val releaseOldRequest = CompletableDeferred<Unit>()
+        val source = mockk<AnimeCatalogueSource> {
+            every { id } returns 1L
+            every { name } returns "Slow"
+            every { lang } returns "en"
+            every { supportsLatest } returns true
+            every { getFilterList() } returns AnimeFilterList()
+            coEvery { getSearchAnime(1, any(), any()) } coAnswers {
+                when (val query = secondArg<String>()) {
+                    "old" -> {
+                        withContext(NonCancellable) { releaseOldRequest.await() }
+                        AnimesPage(
+                            listOf(
+                                SAnime.create().apply {
+                                    title = "Old title"
+                                    url = "/old"
+                                },
+                            ),
+                            false,
+                        )
+                    }
+                    "new" -> AnimesPage(
+                        listOf(
+                            SAnime.create().apply {
+                                title = "New title"
+                                url = "/new"
+                            },
+                        ),
+                        false,
+                    )
+                    else -> error("Unexpected query: $query")
+                }
+            }
+        }
+        val model = createModel(animeSources = listOf(source))
+        model.searchFor("old", GlobalSearchSourceFilter.All)
+        model.searchFor("new", GlobalSearchSourceFilter.All)
+
+        releaseOldRequest.complete(Unit)
+        advanceUntilIdle()
+
+        val result = assertInstanceOf(SearchResult.AnimeSuccess::class.java, model.state.value.items.values.single())
+        assertEquals("New title", result.result.single().title)
+    }
+
+    @Test
+    fun `Has results hides the sources without results`() = runTest(vt.scheduler) {
+        val model = createModel(
+            animeSources = listOf(animeSource(1L, "A empty", results = 0)),
+            mangaSources = listOf(mangaSource(2L, "M found", results = 1)),
+            onlyShowHasResults = true,
+        )
+
+        model.searchFor("query", GlobalSearchSourceFilter.All)
+
+        assertEquals(2, model.state.value.items.size)
+        assertEquals(listOf("M found"), model.state.value.filteredItems.keys.map { it.name })
+    }
+
+    @Test
+    fun `a manga extension filter searches only that extension's sources`() = runTest(vt.scheduler) {
+        val inExtension = mangaSource(1L, "In extension")
+        val model = createModel(
+            initialQuery = "query",
+            mangaSources = listOf(inExtension, mangaSource(2L, "Other")),
+            extensionFilter = "pkg",
+            mangaExtensionSources = listOf(inExtension),
+            start = GlobalSearchMedia.MANGA,
+        )
+        advanceUntilIdle()
+
+        assertEquals(listOf("In extension"), model.state.value.items.keys.map { it.name })
+        assertEquals(GlobalSearchSourceFilter.All, model.state.value.sourceFilter)
     }
 
     @Test
@@ -436,12 +518,19 @@ class GlobalSearchScreenModelTest {
         start: GlobalSearchMedia = GlobalSearchMedia.ALL,
         dispatcher: CoroutineDispatcher = vt.io,
         hookReadsOwnField: Boolean = false,
+        mangaExtensionSources: List<CatalogueSource> = emptyList(),
+        onlyShowHasResults: Boolean = false,
     ): GlobalSearchScreenModel {
         val store = InMemoryPreferenceStore(
             sequenceOf(
                 InMemoryPreferenceStore.InMemoryPreference("source_languages", setOf("en"), emptySet<String>()),
                 InMemoryPreferenceStore.InMemoryPreference("pinned_anime_catalogues", pinnedAnime, emptySet<String>()),
                 InMemoryPreferenceStore.InMemoryPreference("pinned_catalogues", pinnedManga, emptySet<String>()),
+                InMemoryPreferenceStore.InMemoryPreference(
+                    Preference.appStateKey("has_filters_toggle_state"),
+                    onlyShowHasResults,
+                    false,
+                ),
                 InMemoryPreferenceStore.InMemoryPreference(
                     "incognito_anime_extensions",
                     if (extensionIncognito) setOf("pkg") else emptySet(),
@@ -466,7 +555,13 @@ class GlobalSearchScreenModelTest {
             every { installedExtensionsFlow } returns MutableStateFlow(listOf(installed))
             every { getExtensionPackage(any()) } returns "pkg"
         }
-        val mangaExtensionManager = mockk<MangaExtensionManager>(relaxed = true)
+        val installedManga = mockk<MangaExtension.Installed> {
+            every { pkgName } returns "pkg"
+            every { sources } returns mangaExtensionSources
+        }
+        val mangaExtensionManager = mockk<MangaExtensionManager>(relaxed = true) {
+            every { installedExtensionsFlow } returns MutableStateFlow(listOf(installedManga))
+        }
         val networkToLocalAnime = mockk<NetworkToLocalAnime> {
             coEvery { await(any()) } coAnswers { firstArg<Anime>().copy(id = 1L) }
         }
