@@ -86,6 +86,23 @@ class GlobalSearchScreenModelTest {
         }
 
     @Test
+    fun `two sources of one media with the same name and language both show on each chip`() =
+        runTest(vt.scheduler) {
+            val model = createModel(
+                animeSources = listOf(animeSource(1L, "Same"), animeSource(2L, "Same")),
+                mangaSources = listOf(mangaSource(1L, "Same"), mangaSource(2L, "Same")),
+                start = GlobalSearchMedia.ANIME,
+            )
+            model.searchFor("query", GlobalSearchSourceFilter.All)
+            assertEquals(listOf(1L, 2L), model.state.value.items.keys.map { it.id })
+
+            model.setMedia(GlobalSearchMedia.MANGA)
+            advanceUntilIdle()
+
+            assertEquals(listOf(1L, 2L), model.state.value.items.keys.map { it.id })
+        }
+
+    @Test
     fun `the Anime and Manga chips search one media`() = runTest(vt.scheduler) {
         val model = createModel(
             animeSources = listOf(animeSource(1L, "A")),
