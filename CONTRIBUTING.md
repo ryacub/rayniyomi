@@ -18,6 +18,7 @@ You do not need to ask for permission nor an assignment.
 
 Fill out [the PR template](.github/pull_request_template.md). CI enforces the title, the required
 sections, and the code gates; each failing check prints how to fix it.
+Check the title and description locally with `python3 scripts/check_pr_text.py --title "..." --body-file body.md`.
 
 ## Prerequisites
 

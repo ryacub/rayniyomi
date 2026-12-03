@@ -11,6 +11,8 @@ SLEEP: a test file that uses `runTest` must drive time with the scheduler
 WALLCLOCK: a test must not wait on the real clock with `runBlocking { withTimeout(...) }`. That
 wait means production work escaped to a real dispatcher: inject the dispatcher instead.
 
+How to write these tests: docs/coroutine-test-dispatchers.md.
+
 Pre-existing sites live in scripts/coroutine_rules_baseline.txt as
 `<rule>\t<path>\t<trimmed line>`. Never add an entry; delete entries the change fixes.
 """
@@ -100,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
     new = sites - baseline
     stale = baseline - sites
     for rule, file, line in sorted(new.elements()):
-        print(f"{rule}: {file}: {line}\n  fix: {FIX[rule]}")
+        print(f"{rule}: {file}: {line}\n  fix: {FIX[rule]} (see docs/coroutine-test-dispatchers.md)")
     for rule, file, line in sorted(stale.elements()):
         print(f"STALE BASELINE ENTRY (delete it from {BASELINE}): {rule}\t{file}\t{line}")
     return 1 if new or stale else 0
