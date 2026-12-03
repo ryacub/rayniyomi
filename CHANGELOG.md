@@ -17,6 +17,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - With "Use new interface" on, Browse shows the tabs Sources, Extensions, and Migrate, and a chip row that picks Anime, Manga, or Novels. The Novels chip shows only when the Novels plugin is ready. The tab, the chip, and the extension search survive rotation and process death (#1513).
 - The redesigned Sources tab opens on All and adds source search, a Last used card, and Undo for disabling or unpinning sources (#1514).
 - The redesigned Extensions tab adds an All chip, a Needs action group for untrusted and obsolete extensions, and Update all across anime and manga. A merged Extension repos screen with Anime and Manga sections replaces the two repo screens when "Use new interface" is on (#1515).
+- Extension details use the Browse redesign when "Use new interface" is on. Source rows show the source name and language, and clearing cookies confirms the action (#1516).
 
 ### Improved
 - Upgrade Compose to 1.13.0 and Material 3 to 1.5.0 (#1560).

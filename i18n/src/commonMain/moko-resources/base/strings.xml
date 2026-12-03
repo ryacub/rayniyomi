@@ -438,6 +438,7 @@
     <string name="remove_private_extension_message">Do you really want to remove \"%s\" extension?</string>
     <string name="extension_api_error">Failed to fetch available extensions</string>
     <string name="ext_info_version">Version</string>
+    <string name="browse_cloudstream_extension_help">Each CloudStream plugin is a source below. To add, update or remove plugins, open the Rayniyomi: CloudStream app from your launcher.</string>
     <string name="ext_info_language">Language</string>
     <string name="ext_info_age_rating">Age rating</string>
     <string name="ext_nsfw_short">18+</string>

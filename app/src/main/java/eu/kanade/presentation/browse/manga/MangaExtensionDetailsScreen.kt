@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Launch
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,6 +45,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.extension.manga.interactor.MangaExtensionSourceItem
+import eu.kanade.presentation.browse.ExtensionDetailsActions
+import eu.kanade.presentation.browse.ExtensionDetailsMetadata
+import eu.kanade.presentation.browse.ExtensionDetailsRedesign
+import eu.kanade.presentation.browse.ExtensionDetailsSourceRow
+import eu.kanade.presentation.browse.clearExtensionCookiesAndShowConfirmation
+import eu.kanade.presentation.browse.extensionDetailsSourceTitle
 import eu.kanade.presentation.browse.manga.components.MangaExtensionIcon
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -53,6 +60,7 @@ import eu.kanade.presentation.more.settings.widget.TrailingWidgetBuffer
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.source.ConfigurableSource
+import eu.kanade.tachiyomi.ui.browse.BrowseMedia
 import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaExtensionDetailsScreenModel
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -77,8 +85,10 @@ fun MangaExtensionDetailsScreen(
     onClickUninstall: () -> Unit,
     onClickSource: (sourceId: Long) -> Unit,
     onClickIncognito: (Boolean) -> Unit,
+    newUi: Boolean = false,
 ) {
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val url = remember(state.extension) {
         val regex = """https://raw.githubusercontent.com/(.+?)/(.+?)/.+""".toRegex()
         regex.find(state.extension?.repoUrl.orEmpty())
@@ -102,7 +112,11 @@ fun MangaExtensionDetailsScreen(
                                     add(
                                         AppBar.Action(
                                             title = stringResource(MR.strings.action_open_repo),
-                                            icon = Icons.AutoMirrored.Outlined.Launch,
+                                            icon = if (newUi) {
+                                                Icons.Outlined.Code
+                                            } else {
+                                                Icons.AutoMirrored.Outlined.Launch
+                                            },
                                             onClick = {
                                                 uriHandler.openUri(url)
                                             },
@@ -121,7 +135,9 @@ fun MangaExtensionDetailsScreen(
                                         ),
                                         AppBar.OverflowAction(
                                             title = stringResource(MR.strings.pref_clear_cookies),
-                                            onClick = onClickClearCookies,
+                                            onClick = {
+                                                clearExtensionCookiesAndShowConfirmation(context, onClickClearCookies)
+                                            },
                                         ),
                                     ),
                                 )
@@ -141,17 +157,90 @@ fun MangaExtensionDetailsScreen(
             return@Scaffold
         }
 
-        ExtensionDetails(
-            contentPadding = paddingValues,
-            extension = state.extension,
-            sources = state.sources,
-            incognitoMode = state.isIncognito,
-            onClickSourcePreferences = onClickSourcePreferences,
-            onClickUninstall = onClickUninstall,
-            onClickSource = onClickSource,
-            onClickIncognito = onClickIncognito,
+        if (newUi) {
+            MangaExtensionDetailsRedesign(
+                contentPadding = paddingValues,
+                extension = state.extension,
+                sources = state.sources,
+                incognitoMode = state.isIncognito,
+                onClickSourcePreferences = onClickSourcePreferences,
+                onClickUninstall = onClickUninstall,
+                onClickSource = onClickSource,
+                onClickIncognito = onClickIncognito,
+            )
+        } else {
+            ExtensionDetails(
+                contentPadding = paddingValues,
+                extension = state.extension,
+                sources = state.sources,
+                incognitoMode = state.isIncognito,
+                onClickSourcePreferences = onClickSourcePreferences,
+                onClickUninstall = onClickUninstall,
+                onClickSource = onClickSource,
+                onClickIncognito = onClickIncognito,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MangaExtensionDetailsRedesign(
+    contentPadding: PaddingValues,
+    extension: MangaExtension.Installed,
+    sources: ImmutableList<MangaExtensionSourceItem>,
+    incognitoMode: Boolean,
+    onClickSourcePreferences: (sourceId: Long) -> Unit,
+    onClickUninstall: () -> Unit,
+    onClickSource: (sourceId: Long) -> Unit,
+    onClickIncognito: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val sourceRows = sources.map { source ->
+        val language = LocaleHelper.getSourceDisplayName(source.source.lang, context)
+        ExtensionDetailsSourceRow(
+            id = source.source.id,
+            title = extensionDetailsSourceTitle(extension.name, source.source.name, language),
+            enabled = source.enabled,
+            configurable = source.source is ConfigurableSource,
         )
     }
+    val onClickAppInfo = {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", extension.pkgName, null)
+            context.startActivity(this)
+        }
+        Unit
+    }.takeIf { extension.isShared }
+
+    ExtensionDetailsRedesign(
+        contentPadding = contentPadding,
+        metadata = ExtensionDetailsMetadata(
+            name = extension.name,
+            packageName = extension.pkgName,
+            version = extension.versionName,
+            language = LocaleHelper.getSourceDisplayName(extension.lang, context),
+            isNsfw = extension.isNsfw,
+            isObsolete = extension.isObsolete,
+        ),
+        incognitoMode = incognitoMode,
+        sourceRows = sourceRows,
+        media = BrowseMedia.MANGA,
+        extensionIcon = { modifier ->
+            MangaExtensionIcon(
+                modifier = modifier,
+                extension = extension,
+                density = DisplayMetrics.DENSITY_XXXHIGH,
+            )
+        },
+        actions = ExtensionDetailsActions(
+            onClickHeader = { context.copyToClipboard("Extension Debug information", extension.debugInfo()) },
+            onClickUninstall = onClickUninstall,
+            onClickAppInfo = onClickAppInfo,
+            onClickSourcePreferences = onClickSourcePreferences,
+            onClickSource = onClickSource,
+            onClickIncognito = onClickIncognito,
+        ),
+    )
 }
 
 @Composable
@@ -219,7 +308,7 @@ private fun ExtensionDetails(
 
 @Composable
 private fun DetailsHeader(
-    extension: MangaExtension,
+    extension: MangaExtension.Installed,
     extIncognitoMode: Boolean,
     onClickAgeRating: () -> Unit,
     onClickUninstall: () -> Unit,
@@ -238,28 +327,7 @@ private fun DetailsHeader(
                     bottom = MaterialTheme.padding.small,
                 )
                 .clickable {
-                    val extDebugInfo = buildString {
-                        append(
-                            """
-                            Extension name: ${extension.name} (lang: ${extension.lang}; package: ${extension.pkgName})
-                            Extension version: ${extension.versionName} (lib: ${extension.libVersion}; version code: ${extension.versionCode})
-                            NSFW: ${extension.isNsfw}
-                            """.trimIndent(),
-                        )
-
-                        if (extension is MangaExtension.Installed) {
-                            append("\n\n")
-                            append(
-                                """
-                                Update available: ${extension.hasUpdate}
-                                Obsolete: ${extension.isObsolete}
-                                Shared: ${extension.isShared}
-                                Repository: ${extension.repoUrl}
-                                """.trimIndent(),
-                            )
-                        }
-                    }
-                    context.copyToClipboard("Extension Debug information", extDebugInfo)
+                    context.copyToClipboard("Extension Debug information", extension.debugInfo())
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -468,5 +536,24 @@ fun NsfwWarningDialog(
             }
         },
         onDismissRequest = onClickConfirm,
+    )
+}
+
+private fun MangaExtension.Installed.debugInfo(): String = buildString {
+    append(
+        """
+        Extension name: $name (lang: $lang; package: $pkgName)
+        Extension version: $versionName (lib: $libVersion; version code: $versionCode)
+        NSFW: $isNsfw
+        """.trimIndent(),
+    )
+    append("\n\n")
+    append(
+        """
+        Update available: $hasUpdate
+        Obsolete: $isObsolete
+        Shared: $isShared
+        Repository: $repoUrl
+        """.trimIndent(),
     )
 }
