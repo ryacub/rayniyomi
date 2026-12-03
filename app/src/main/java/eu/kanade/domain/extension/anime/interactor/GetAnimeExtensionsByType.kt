@@ -54,7 +54,13 @@ class GetAnimeExtensionsByType(
                 }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
-            AnimeExtensions(updates, installed, available, untrusted)
+            AnimeExtensions(
+                updates,
+                installed,
+                available,
+                untrusted,
+                availableVersions = _available.associate { it.pkgName to it.versionName },
+            )
         }
     }
 }

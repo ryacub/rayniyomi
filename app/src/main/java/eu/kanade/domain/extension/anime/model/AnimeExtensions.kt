@@ -7,4 +7,5 @@ data class AnimeExtensions(
     val installed: List<AnimeExtension.Installed>,
     val available: List<AnimeExtension.Available>,
     val untrusted: List<AnimeExtension.Untrusted>,
+    val availableVersions: Map<String, String> = emptyMap(),
 )

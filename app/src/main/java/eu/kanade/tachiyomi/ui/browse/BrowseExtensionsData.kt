@@ -22,8 +22,12 @@ internal sealed interface BrowseExtensionRow {
     val isObsolete: Boolean
     val hasWebView: Boolean
     val isRetryable: Boolean
+    val newVersion: String?
     val installStep: InstallStep
     val kind: BrowseExtensionKind
+
+    val versionLabel: String
+        get() = newVersion?.takeIf { it != versionName }?.let { "$versionName → $it" } ?: versionName
 
     val key: String
         get() = browseMediaKey(media, "${kind.name.lowercase()}-$pkgName")
@@ -31,6 +35,7 @@ internal sealed interface BrowseExtensionRow {
     data class Anime(
         val item: AnimeExtensionUiModel.Item,
         override val kind: BrowseExtensionKind,
+        override val newVersion: String? = null,
     ) : BrowseExtensionRow {
         override val media get() = BrowseMedia.ANIME
         override val name get() = item.extension.name
@@ -53,6 +58,7 @@ internal sealed interface BrowseExtensionRow {
     data class Manga(
         val item: MangaExtensionUiModel.Item,
         override val kind: BrowseExtensionKind,
+        override val newVersion: String? = null,
     ) : BrowseExtensionRow {
         override val media get() = BrowseMedia.MANGA
         override val name get() = item.extension.name
@@ -130,11 +136,25 @@ internal fun browseExtensionGroups(
 }
 
 private fun AnimeExtensionsScreenModel.State?.browseRows(): List<BrowseExtensionRow> {
-    return this?.items.orEmpty().values.flatten().map { BrowseExtensionRow.Anime(it, it.extension.browseKind()) }
+    return this?.items.orEmpty().values.flatten().map { item ->
+        val kind = item.extension.browseKind()
+        val newVersion = this?.availableVersions?.get(item.extension.pkgName).takeIf {
+            kind ==
+                BrowseExtensionKind.UPDATE
+        }
+        BrowseExtensionRow.Anime(item, kind, newVersion)
+    }
 }
 
 private fun MangaExtensionsScreenModel.State?.browseRows(): List<BrowseExtensionRow> {
-    return this?.items.orEmpty().values.flatten().map { BrowseExtensionRow.Manga(it, it.extension.browseKind()) }
+    return this?.items.orEmpty().values.flatten().map { item ->
+        val kind = item.extension.browseKind()
+        val newVersion = this?.availableVersions?.get(item.extension.pkgName).takeIf {
+            kind ==
+                BrowseExtensionKind.UPDATE
+        }
+        BrowseExtensionRow.Manga(item, kind, newVersion)
+    }
 }
 
 private fun AnimeExtension.browseKind(): BrowseExtensionKind = when (this) {

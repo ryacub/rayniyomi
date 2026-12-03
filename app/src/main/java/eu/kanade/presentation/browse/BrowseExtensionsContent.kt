@@ -300,7 +300,7 @@ private fun browseExtensionSubtitle(row: BrowseExtensionRow, media: BrowseMedia)
     return listOfNotNull(
         row.media.mediaLabel().takeIf { isAvailable || media == BrowseMedia.ALL },
         row.lang?.takeIf { !isAvailable && it.isNotEmpty() }?.let { LocaleHelper.getSourceDisplayName(it, context) },
-        row.versionName.takeIf { it.isNotEmpty() },
+        row.versionLabel.takeIf { it.isNotEmpty() },
     ).joinToString(" · ")
 }
 
