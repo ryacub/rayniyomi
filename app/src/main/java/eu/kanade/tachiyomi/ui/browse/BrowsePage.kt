@@ -5,6 +5,7 @@ internal enum class BrowsePage {
     ANIME_SOURCES,
     MANGA_SOURCES,
     NOVEL_SOURCES,
+    ALL_EXTENSIONS,
     ANIME_EXTENSIONS,
     MANGA_EXTENSIONS,
     ANIME_MIGRATE,
@@ -20,9 +21,10 @@ internal fun browsePageFor(section: BrowseSection, media: BrowseMedia): BrowsePa
             BrowseMedia.NOVELS -> BrowsePage.NOVEL_SOURCES
         }
         BrowseSection.EXTENSIONS -> when (media) {
+            BrowseMedia.ALL -> BrowsePage.ALL_EXTENSIONS
             BrowseMedia.ANIME -> BrowsePage.ANIME_EXTENSIONS
             BrowseMedia.MANGA -> BrowsePage.MANGA_EXTENSIONS
-            BrowseMedia.ALL, BrowseMedia.NOVELS -> throw IllegalArgumentException("Invalid Extensions media: $media")
+            BrowseMedia.NOVELS -> throw IllegalArgumentException("Invalid Extensions media: $media")
         }
         BrowseSection.MIGRATE -> when (media) {
             BrowseMedia.ANIME -> BrowsePage.ANIME_MIGRATE
@@ -37,6 +39,10 @@ internal fun BrowseScreenModel.State.pageFor(section: BrowseSection): BrowsePage
 }
 
 internal fun extensionsBadgeFor(page: BrowsePage, animeUpdates: Int, mangaUpdates: Int): Int? {
-    val updates = if (page == BrowsePage.MANGA_EXTENSIONS) mangaUpdates else animeUpdates
+    val updates = when (page) {
+        BrowsePage.MANGA_EXTENSIONS -> mangaUpdates
+        BrowsePage.ALL_EXTENSIONS -> animeUpdates + mangaUpdates
+        else -> animeUpdates
+    }
     return updates.takeIf { it > 0 }
 }

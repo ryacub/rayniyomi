@@ -186,6 +186,7 @@ data object BrowseTab : Tab {
         )
         val tabs = mapOf(
             state.pageFor(BrowseSection.SOURCES) to sources,
+            BrowsePage.ALL_EXTENSIONS to animeExtensionsTab(animeExtensionsScreenModel),
             BrowsePage.ANIME_EXTENSIONS to animeExtensionsTab(animeExtensionsScreenModel),
             BrowsePage.MANGA_EXTENSIONS to mangaExtensionsTab(mangaExtensionsScreenModel),
             BrowsePage.ANIME_MIGRATE to migrateAnimeSourceTab(),
