@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -216,26 +217,25 @@ fun BrowseRedesignScreen(
                 }
             }
             if (showRecent) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 56.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = closeRecent,
-                        ),
-                )
-                RecentSearchesPanel(
-                    searches = state.recentSearches,
-                    onSelect = { term ->
-                        onSearch(term)
-                        closeRecent()
-                    },
-                    onRemove = onRemoveRecentSearch,
-                    onClear = onClearRecentSearches,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 56.dp),
-                )
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 56.dp)
+                            .pointerInput(Unit) { detectTapGestures { closeRecent() } },
+                    )
+                    RecentSearchesPanel(
+                        searches = state.recentSearches,
+                        onSelect = { term ->
+                            onSearch(term)
+                            closeRecent()
+                        },
+                        onRemove = onRemoveRecentSearch,
+                        onClear = onClearRecentSearches,
+                        maxHeight = (maxHeight - 56.dp).coerceAtLeast(0.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 56.dp),
+                    )
+                }
             }
         }
     }
