@@ -9,9 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,12 +31,14 @@ import eu.kanade.tachiyomi.ui.browse.anime.extension.AnimeExtensionUiModel
 import eu.kanade.tachiyomi.ui.browse.anime.extension.AnimeExtensionsScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionUiModel
 import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionsScreenModel
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
@@ -126,6 +131,129 @@ class ExtensionListUpdateAndroidTest {
         }
     }
 
+    @Test
+    fun animeFailedInstallShowsInstallFailedWithRetryAndDismiss() {
+        val failed = animeAvailable("AnimeToki", "test.anime.toki")
+        assertFailureRow(
+            text = AYMR.strings.ext_install_failed,
+            show = { onRetry, onDismiss ->
+                AnimeExtensionScreen(
+                    state = animeState("x" to listOf(failed to InstallStep.Error)),
+                    contentPadding = PaddingValues(),
+                    searchQuery = null,
+                    onLongClickItem = {},
+                    onClickItemCancel = {},
+                    onClickItemDismiss = { onDismiss() },
+                    onOpenWebView = {},
+                    onInstallExtension = { onRetry() },
+                    onUninstallExtension = {},
+                    onUpdateExtension = {},
+                    onRetryExtension = { onRetry() },
+                    onTrustExtension = {},
+                    onOpenExtension = {},
+                    onClickUpdateAll = {},
+                    onRefresh = {},
+                )
+            },
+        )
+    }
+
+    @Test
+    fun animeFailedUpdateShowsUpdateFailedWithRetryAndDismiss() {
+        val failed = animeExtension("AnimeToki", "test.anime.toki", hasUpdate = true)
+        assertFailureRow(
+            text = AYMR.strings.ext_update_failed,
+            show = { onRetry, onDismiss ->
+                AnimeExtensionScreen(
+                    state = animeState(MR.strings.ext_updates_pending to listOf(failed to InstallStep.Error)),
+                    contentPadding = PaddingValues(),
+                    searchQuery = null,
+                    onLongClickItem = {},
+                    onClickItemCancel = {},
+                    onClickItemDismiss = { onDismiss() },
+                    onOpenWebView = {},
+                    onInstallExtension = {},
+                    onUninstallExtension = {},
+                    onUpdateExtension = {},
+                    onRetryExtension = { onRetry() },
+                    onTrustExtension = {},
+                    onOpenExtension = {},
+                    onClickUpdateAll = {},
+                    onRefresh = {},
+                )
+            },
+        )
+    }
+
+    @Test
+    fun mangaFailedInstallShowsInstallFailedWithRetryAndDismiss() {
+        val failed = mangaAvailable("MangaToki", "test.manga.toki")
+        assertFailureRow(
+            text = AYMR.strings.ext_install_failed,
+            show = { onRetry, onDismiss ->
+                MangaExtensionScreen(
+                    state = mangaState("x" to listOf(failed to InstallStep.Error)),
+                    contentPadding = PaddingValues(),
+                    searchQuery = null,
+                    onLongClickItem = {},
+                    onClickItemCancel = {},
+                    onClickItemDismiss = { onDismiss() },
+                    onOpenWebView = {},
+                    onInstallExtension = { onRetry() },
+                    onUninstallExtension = {},
+                    onUpdateExtension = {},
+                    onRetryExtension = { onRetry() },
+                    onTrustExtension = {},
+                    onOpenExtension = {},
+                    onClickUpdateAll = {},
+                    onRefresh = {},
+                )
+            },
+        )
+    }
+
+    @Test
+    fun mangaFailedUpdateShowsUpdateFailedWithRetryAndDismiss() {
+        val failed = mangaExtension("MangaToki", "test.manga.toki", hasUpdate = true)
+        assertFailureRow(
+            text = AYMR.strings.ext_update_failed,
+            show = { onRetry, onDismiss ->
+                MangaExtensionScreen(
+                    state = mangaState(MR.strings.ext_updates_pending to listOf(failed to InstallStep.Error)),
+                    contentPadding = PaddingValues(),
+                    searchQuery = null,
+                    onLongClickItem = {},
+                    onClickItemCancel = {},
+                    onClickItemDismiss = { onDismiss() },
+                    onOpenWebView = {},
+                    onInstallExtension = {},
+                    onUninstallExtension = {},
+                    onUpdateExtension = {},
+                    onRetryExtension = { onRetry() },
+                    onTrustExtension = {},
+                    onOpenExtension = {},
+                    onClickUpdateAll = {},
+                    onRefresh = {},
+                )
+            },
+        )
+    }
+
+    private fun assertFailureRow(text: StringResource, show: @Composable (() -> Unit, () -> Unit) -> Unit) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var retried = 0
+        var dismissed = 0
+        composeRule.setContent {
+            ScreenHost { show({ retried++ }, { dismissed++ }) }
+        }
+
+        composeRule.onNodeWithText(context.stringResource(text)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(context.stringResource(MR.strings.action_retry)).performClick()
+        composeRule.onNodeWithContentDescription(context.stringResource(MR.strings.action_close)).performClick()
+        assertEquals(1, retried)
+        assertEquals(1, dismissed)
+    }
+
     private fun assertRowMovesCleanly(row: String, otherRow: String, completeUpdate: () -> Unit) {
         val installedHeader = InstrumentationRegistry.getInstrumentation().targetContext
             .stringResource(MR.strings.ext_installed)
@@ -207,22 +335,62 @@ class ExtensionListUpdateAndroidTest {
         signatureHash = "hash",
     )
 
+    private fun animeHeader(header: Any): AnimeExtensionUiModel.Header = when (header) {
+        is StringResource -> AnimeExtensionUiModel.Header.Resource(header)
+        else -> AnimeExtensionUiModel.Header.Text(header.toString())
+    }
+
+    private fun mangaHeader(header: Any): MangaExtensionUiModel.Header = when (header) {
+        is StringResource -> MangaExtensionUiModel.Header.Resource(header)
+        else -> MangaExtensionUiModel.Header.Text(header.toString())
+    }
+
+    private fun animeAvailable(name: String, pkgName: String) = AnimeExtension.Available(
+        name = name,
+        pkgName = pkgName,
+        versionName = "16.2",
+        versionCode = 2,
+        libVersion = 16.0,
+        lang = "en",
+        isNsfw = false,
+        sources = emptyList(),
+        apkName = "$pkgName.apk",
+        iconUrl = "",
+        repoUrl = "https://example.test/repo",
+        signingKeyFingerprint = "hash",
+    )
+
+    private fun mangaAvailable(name: String, pkgName: String) = MangaExtension.Available(
+        name = name,
+        pkgName = pkgName,
+        versionName = "1.4.2",
+        versionCode = 2,
+        libVersion = 1.4,
+        lang = "en",
+        isNsfw = false,
+        sources = emptyList(),
+        apkName = "$pkgName.apk",
+        iconUrl = "",
+        repoUrl = "https://example.test/repo",
+        signingKeyFingerprint = "hash",
+    )
+
     private fun animeState(
-        vararg sections: Pair<StringResource, List<Pair<AnimeExtension, InstallStep>>>,
+        vararg sections: Pair<Any, List<Pair<AnimeExtension, InstallStep>>>,
     ) = AnimeExtensionsScreenModel.State(
         isLoading = false,
         items = sections.associateTo(linkedMapOf()) { (header, items) ->
-            AnimeExtensionUiModel.Header.Resource(header) to
+            animeHeader(header) to
                 items.map { (extension, step) -> AnimeExtensionUiModel.Item(extension, step) }
         },
     )
 
     private fun mangaState(
-        vararg sections: Pair<StringResource, List<Pair<MangaExtension, InstallStep>>>,
+        vararg sections: Pair<Any, List<Pair<MangaExtension, InstallStep>>>,
     ) = MangaExtensionsScreenModel.State(
         isLoading = false,
         items = sections.associateTo(linkedMapOf()) { (header, items) ->
-            MangaExtensionUiModel.Header.Resource(header) to
+            mangaHeader(header) to
                 items.map { (extension, step) -> MangaExtensionUiModel.Item(extension, step) }
         },
     )
