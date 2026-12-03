@@ -1,6 +1,7 @@
 package eu.kanade.presentation.browse.globalsearch
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,8 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +42,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Error
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,8 +53,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +67,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -77,10 +87,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.presentation.browse.GlobalSearchErrorResultItem
-import eu.kanade.presentation.browse.anime.components.GlobalAnimeSearchCardRow
-import eu.kanade.presentation.browse.manga.components.GlobalMangaSearchCardRow
+import eu.kanade.presentation.browse.InLibraryBadge
+import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.util.LibraryTransitionCover
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.di.appGraph
@@ -92,8 +103,11 @@ import eu.kanade.tachiyomi.ui.browse.globalsearch.SearchResult
 import eu.kanade.tachiyomi.ui.browse.globalsearch.SearchSource
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import tachiyomi.core.common.util.lang.withIOContext
+import tachiyomi.domain.entries.EntryCover
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -457,23 +471,110 @@ private fun GlobalSearchResultCard(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
-                is SearchResult.AnimeSuccess -> GlobalAnimeSearchCardRow(
-                    titles = result.result,
-                    getAnime = getAnime,
-                    onClick = onClickAnime,
-                    onLongClick = onClickAnime,
-                )
-                is SearchResult.MangaSuccess -> GlobalMangaSearchCardRow(
-                    titles = result.result,
-                    getManga = getManga,
-                    onClick = onClickManga,
-                    onLongClick = onClickManga,
-                )
-                is SearchResult.Error -> GlobalSearchErrorResultItem(
+                is SearchResult.AnimeSuccess -> CoverRow(isEmpty = result.result.isEmpty()) {
+                    items(result.result) { anime ->
+                        val current by getAnime(anime)
+                        SearchCoverItem(
+                            title = current.title,
+                            cover = current.asAnimeCover(),
+                            isFavorite = current.favorite,
+                            onClick = { onClickAnime(current) },
+                        )
+                    }
+                }
+                is SearchResult.MangaSuccess -> CoverRow(isEmpty = result.result.isEmpty()) {
+                    items(result.result) { manga ->
+                        val current by getManga(manga)
+                        SearchCoverItem(
+                            title = current.title,
+                            cover = current.asMangaCover(),
+                            isFavorite = current.favorite,
+                            onClick = { onClickManga(current) },
+                        )
+                    }
+                }
+                is SearchResult.Error -> SearchErrorRow(
                     message = result.throwable.message,
                     onRetry = onRetry,
                     onOpenInWebView = onWebView.takeIf { source.isHttp() },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverRow(isEmpty: Boolean, content: LazyListScope.() -> Unit) {
+    if (isEmpty) {
+        Text(
+            text = stringResource(MR.strings.no_results_found),
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+        return
+    }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SearchCoverItem(
+    title: String,
+    cover: EntryCover,
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(modifier = Modifier.width(104.dp).clickable(onClick = onClick)) {
+        Box(modifier = Modifier.fillMaxWidth().aspectRatio(ItemCover.Book.ratio)) {
+            LibraryTransitionCover(
+                data = cover,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (isFavorite) CommonEntryItemDefaults.BrowseFavoriteCoverAlpha else 1f),
+                source = true,
+            )
+            Row(modifier = Modifier.padding(4.dp).align(Alignment.TopStart)) {
+                InLibraryBadge(enabled = isFavorite)
+            }
+        }
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SearchErrorRow(
+    message: String?,
+    onRetry: () -> Unit,
+    onOpenInWebView: (() -> Unit)?,
+) {
+    val error = MaterialTheme.colorScheme.error
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(imageVector = Icons.Outlined.Error, contentDescription = null, tint = error)
+        Text(
+            text = message ?: stringResource(MR.strings.unknown_error),
+            color = error,
+            textAlign = TextAlign.Center,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onRetry) { Text(stringResource(MR.strings.action_retry)) }
+            if (onOpenInWebView != null) {
+                TextButton(onClick = onOpenInWebView) { Text(stringResource(MR.strings.action_open_in_web_view)) }
             }
         }
     }
@@ -525,6 +626,37 @@ private fun GlobalSearchHintPreview() {
             onWebViewSource = {},
             onClickAnime = {},
             onClickManga = {},
+        )
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SearchErrorRowPreview() {
+    TachiyomiPreviewTheme {
+        SearchErrorRow(message = "HTTP error 403", onRetry = {}, onOpenInWebView = {})
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun NoResultsPreview() {
+    TachiyomiPreviewTheme {
+        CoverRow(isEmpty = true) {}
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun GlobalSearchTopBarPreview() {
+    TachiyomiPreviewTheme {
+        GlobalSearchTopBar(
+            query = "one piece",
+            progress = 2,
+            total = 5,
+            navigateUp = {},
+            onChangeQuery = {},
+            onSearch = {},
         )
     }
 }
