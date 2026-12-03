@@ -174,6 +174,7 @@ class BrowseExtensionsDataTest {
             animeUpdates = listOf(animeInstalled("A1", "a.one", hasUpdate = true)),
             mangaUpdates = listOf(mangaInstalled("M1", "m.one", hasUpdate = true)),
         )
+        fixture.awaitUpdateCounts(anime = 1, manga = 1)
 
         updateAllExtensions(BrowseMedia.ANIME, fixture.anime, fixture.manga)
         verify(timeout = 5_000, exactly = 1) { fixture.animeManager.updateExtension(any()) }

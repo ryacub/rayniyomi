@@ -115,6 +115,7 @@ class BrowseScreenModelTest {
     fun `each chip keeps its own query on a section`() {
         val model = newModel()
         model.selectSection(BrowseSection.EXTENSIONS)
+        model.selectMedia(BrowseMedia.ANIME)
 
         model.search("a")
         model.selectMedia(BrowseMedia.MANGA)
@@ -225,7 +226,7 @@ class BrowseScreenModelTest {
         val resolver = BrowseReselectTargetResolver()
         resolver.updateForRedesign(restored.state.value.selectedMedia, restored.lastSearchMedia)
 
-        assertEquals(BrowseMedia.ANIME, restored.shown(BrowseSection.EXTENSIONS))
+        assertEquals(BrowseMedia.ALL, restored.shown(BrowseSection.EXTENSIONS))
         assertEquals(BrowseMedia.ALL, restored.shown(BrowseSection.SOURCES))
         assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
     }
