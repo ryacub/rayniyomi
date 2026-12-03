@@ -135,7 +135,6 @@ class BrowseExtensionsContentAndroidTest {
             query = "",
             showPermissionBanner = false,
             repoCount = 1,
-            noRepos = false,
             contentPadding = PaddingValues(),
             actions = actions,
         )

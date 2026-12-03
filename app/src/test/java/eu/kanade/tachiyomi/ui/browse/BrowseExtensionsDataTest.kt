@@ -159,11 +159,7 @@ class BrowseExtensionsDataTest {
     }
 
     @Test
-    fun `repo counts decide the no repos hint for the shown chip`() {
-        assertTrue(hasNoReposFor(BrowseMedia.ANIME, animeRepos = 0, mangaRepos = 2))
-        assertFalse(hasNoReposFor(BrowseMedia.MANGA, animeRepos = 0, mangaRepos = 2))
-        assertFalse(hasNoReposFor(BrowseMedia.ALL, animeRepos = 0, mangaRepos = 2))
-        assertTrue(hasNoReposFor(BrowseMedia.ALL, animeRepos = 0, mangaRepos = 0))
+    fun `the repo count follows the shown chip`() {
         assertEquals(5, extensionRepoCountFor(BrowseMedia.ALL, animeRepos = 2, mangaRepos = 3))
         assertEquals(3, extensionRepoCountFor(BrowseMedia.MANGA, animeRepos = 2, mangaRepos = 3))
     }

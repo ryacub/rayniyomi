@@ -74,7 +74,6 @@ internal fun BrowseExtensionsContent(
     query: String,
     showPermissionBanner: Boolean,
     repoCount: Int,
-    noRepos: Boolean,
     contentPadding: PaddingValues,
     actions: BrowseExtensionActions,
 ) {
@@ -96,7 +95,9 @@ internal fun BrowseExtensionsContent(
             }
             when {
                 groups.isLoading -> item(key = "loading") { LoadingScreen(Modifier.fillParentMaxHeight()) }
-                groups.isEmpty -> item(key = "empty") { BrowseExtensionsEmpty(query, noRepos, actions.onOpenRepos) }
+                groups.isEmpty -> item(key = "empty") {
+                    BrowseExtensionsEmpty(query, repoCount == 0, actions.onOpenRepos)
+                }
                 else -> {
                     extensionGroups(media, groups, actions)
                     item(key = "repos-entry") { BrowseExtensionReposCard(repoCount, actions.onOpenRepos) }
@@ -276,13 +277,8 @@ private fun BrowseExtensionStatus(row: BrowseExtensionRow, media: BrowseMedia) {
             )
         }
         row.installStep == InstallStep.Error -> {
-            val failure = if (row.kind == BrowseExtensionKind.AVAILABLE) {
-                AYMR.strings.ext_install_failed
-            } else {
-                AYMR.strings.ext_update_failed
-            }
             Text(
-                text = stringResource(failure),
+                text = stringResource(installFailureText(row.kind != BrowseExtensionKind.AVAILABLE)),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.error,
             )
@@ -480,7 +476,6 @@ private fun BrowseExtensionsContentPreview() {
             query = "",
             showPermissionBanner = true,
             repoCount = 2,
-            noRepos = false,
             contentPadding = PaddingValues(),
             actions = BrowseExtensionActions(),
         )

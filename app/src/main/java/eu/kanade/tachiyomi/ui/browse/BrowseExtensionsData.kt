@@ -179,10 +179,6 @@ internal fun extensionRepoCountFor(media: BrowseMedia, animeRepos: Int, mangaRep
     else -> animeRepos + mangaRepos
 }
 
-internal fun hasNoReposFor(media: BrowseMedia, animeRepos: Int, mangaRepos: Int): Boolean {
-    return extensionRepoCountFor(media, animeRepos, mangaRepos) == 0
-}
-
 internal fun BrowseScreenModel.State.extensionQueryFor(model: BrowseMedia): String? {
     val shown = shownMedia(BrowseSection.EXTENSIONS)
     val covered = shown == BrowseMedia.ALL || shown == model

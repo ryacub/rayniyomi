@@ -13,8 +13,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.BrowseExtensionsContent
+import eu.kanade.presentation.browse.ExtensionUninstallConfirmation
 import eu.kanade.presentation.browse.manga.ExtensionTrustDialog
-import eu.kanade.presentation.browse.manga.ExtensionUninstallConfirmation
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionReposSectionsScreen
@@ -87,7 +87,6 @@ internal fun redesignedExtensionsTab(
                 showPermissionBanner = !installGranted &&
                     (animeState.installer ?: mangaState.installer)?.requiresSystemPermission == true,
                 repoCount = extensionRepoCountFor(media, animeRepos, mangaRepos),
-                noRepos = hasNoReposFor(media, animeRepos, mangaRepos),
                 contentPadding = padding,
                 actions = BrowseExtensionActions(
                     onOpen = { row ->
