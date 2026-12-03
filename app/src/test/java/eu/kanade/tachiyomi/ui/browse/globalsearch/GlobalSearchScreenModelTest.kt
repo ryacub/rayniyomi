@@ -313,6 +313,18 @@ class GlobalSearchScreenModelTest {
     }
 
     @Test
+    fun `a subclass hook that reads its own field sees it set on the search on open`() = runTest(vt.scheduler) {
+        createModel(
+            initialQuery = "naruto",
+            animeSources = listOf(animeSource(1L, "A")),
+            hookReadsOwnField = true,
+        )
+        advanceUntilIdle()
+
+        assertEquals(listOf("naruto"), recentSearches.get().map { it.term })
+    }
+
+    @Test
     fun `a subclass that turns the save hook off saves nothing`() = runTest(vt.scheduler) {
         savesRecentSearches = false
 
@@ -423,6 +435,7 @@ class GlobalSearchScreenModelTest {
         extensionSources: List<AnimeCatalogueSource> = emptyList(),
         start: GlobalSearchMedia = GlobalSearchMedia.ALL,
         dispatcher: CoroutineDispatcher = vt.io,
+        hookReadsOwnField: Boolean = false,
     ): GlobalSearchScreenModel {
         val store = InMemoryPreferenceStore(
             sequenceOf(
@@ -479,9 +492,11 @@ class GlobalSearchScreenModelTest {
             getIncognitoState = GetAnimeIncognitoState(basePreferences, sourcePreferences, animeExtensionManager),
             searchDispatcher = dispatcher,
         ) {
+            private val ownSaves = hookReadsOwnField
+
             override fun now(): Long = clock
 
-            override fun savesRecentSearches(): Boolean = savesRecentSearches
+            override fun savesRecentSearches(): Boolean = if (hookReadsOwnField) ownSaves else savesRecentSearches
         }
     }
 }
