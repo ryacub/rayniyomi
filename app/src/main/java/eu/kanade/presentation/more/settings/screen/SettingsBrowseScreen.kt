@@ -10,9 +10,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.more.settings.Preference
-import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionReposScreen
-import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScreen
+import eu.kanade.presentation.more.settings.screen.browse.extensionReposScreen
 import eu.kanade.tachiyomi.di.appGraph
+import eu.kanade.tachiyomi.ui.browse.BrowseMedia
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.i18n.stringResource
@@ -33,6 +33,7 @@ object SettingsBrowseScreen : SearchableSettings {
         val navigator = LocalNavigator.currentOrThrow
 
         val sourcePreferences = remember { appGraph.sourcePreferences }
+        val uiPreferences = remember { appGraph.uiPreferences }
         val getMangaExtensionRepoCount = remember { appGraph.getMangaExtensionRepoCount }
         val getAnimeExtensionRepoCount = remember { appGraph.getAnimeExtensionRepoCount }
 
@@ -59,7 +60,7 @@ object SettingsBrowseScreen : SearchableSettings {
                             animeReposCount,
                         ),
                         onClick = {
-                            navigator.push(AnimeExtensionReposScreen())
+                            navigator.push(extensionReposScreen(BrowseMedia.ANIME, newUi = uiPreferences.newUi().get()))
                         },
                     ),
                     Preference.PreferenceItem.TextPreference(
@@ -70,7 +71,7 @@ object SettingsBrowseScreen : SearchableSettings {
                             mangaReposCount,
                         ),
                         onClick = {
-                            navigator.push(MangaExtensionReposScreen())
+                            navigator.push(extensionReposScreen(BrowseMedia.MANGA, newUi = uiPreferences.newUi().get()))
                         },
                     ),
                 ),

@@ -43,7 +43,10 @@ class ExtensionReposSectionsTest {
     fun `a created repo closes the Add dialog and each failure shows in the field`() {
         assertEquals(AddRepoOutcome.Close, addRepoOutcome(RepoEvent.Created))
         assertEquals(AddRepoOutcome.ShowError(MR.strings.invalid_repo_name), addRepoOutcome(RepoEvent.InvalidUrl))
-        assertEquals(AddRepoOutcome.ShowError(MR.strings.error_repo_exists), addRepoOutcome(RepoEvent.RepoAlreadyExists))
+        assertEquals(
+            AddRepoOutcome.ShowError(MR.strings.error_repo_exists),
+            addRepoOutcome(RepoEvent.RepoAlreadyExists),
+        )
         assertEquals(
             AddRepoOutcome.ShowError(AYMR.strings.browse_repo_create_failed),
             addRepoOutcome(RepoEvent.CreateFailed),
