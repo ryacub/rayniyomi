@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -119,18 +121,69 @@ class BrowseExtensionsContentAndroidTest {
         composeRule.onNodeWithText(animeSubtitle, substring = true).assertIsDisplayed()
     }
 
-    private fun show(groups: BrowseExtensionGroups, actions: BrowseExtensionActions = BrowseExtensionActions()) {
+    @Test
+    fun anInstalledRowWithoutAnUpdateShowsDismissButNoRetryOnError() {
+        show(
+            groups = groups(
+                installed = listOf(mangaRow("Plain", "m.plain", BrowseExtensionKind.INSTALLED, InstallStep.Error)),
+            ),
+        )
+
+        composeRule.onNodeWithContentDescription(context.stringResource(MR.strings.action_close)).assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription(
+            context.stringResource(MR.strings.action_retry),
+        ).assertCountEquals(0)
+    }
+
+    @Test
+    fun anAvailableRowWithoutSourcesShowsNoWebViewAction() {
+        show(groups = groups(available = listOf(mangaRow("Bare", "m.bare", BrowseExtensionKind.AVAILABLE))))
+
+        composeRule.onNodeWithText(context.stringResource(MR.strings.ext_install)).assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription(context.stringResource(MR.strings.action_open_in_web_view))
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun theMediaLabelShowsUnderAllAndIsAbsentUnderAnimeForInstalledRows() {
+        val rows = listOf(animeRow("AnimeToki", "a.toki", BrowseExtensionKind.INSTALLED))
+        val label = context.stringResource(AYMR.strings.label_anime) + " ·"
+        show(groups = groups(installed = rows), media = BrowseMedia.ALL)
+        composeRule.onNodeWithText(label, substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun theMediaLabelIsAbsentUnderAnime() {
+        val rows = listOf(animeRow("AnimeToki", "a.toki", BrowseExtensionKind.INSTALLED))
+        val label = context.stringResource(AYMR.strings.label_anime) + " ·"
+        show(groups = groups(installed = rows), media = BrowseMedia.ANIME)
+        composeRule.onAllNodesWithText(label, substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun theReposCardIsAButtonWithAName() {
+        show(groups = groups(installed = listOf(animeRow("AnimeToki", "a.toki", BrowseExtensionKind.INSTALLED))))
+
+        composeRule.onNode(hasClickAction() and hasText(context.stringResource(MR.strings.label_extension_repos)))
+            .assertIsDisplayed()
+    }
+
+    private fun show(
+        groups: BrowseExtensionGroups,
+        actions: BrowseExtensionActions = BrowseExtensionActions(),
+        media: BrowseMedia = BrowseMedia.ALL,
+    ) {
         composeRule.setContent {
             MaterialTheme {
-                Content(groups, actions)
+                Content(groups, actions, media)
             }
         }
     }
 
     @Composable
-    private fun Content(groups: BrowseExtensionGroups, actions: BrowseExtensionActions) {
+    private fun Content(groups: BrowseExtensionGroups, actions: BrowseExtensionActions, media: BrowseMedia) {
         BrowseExtensionsContent(
-            media = BrowseMedia.ALL,
+            media = media,
             groups = groups,
             query = "",
             showPermissionBanner = false,

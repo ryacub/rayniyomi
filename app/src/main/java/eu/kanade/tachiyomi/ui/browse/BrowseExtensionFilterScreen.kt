@@ -96,6 +96,12 @@ internal class BrowseExtensionFilterScreen : Screen() {
         val screenModel = metroViewModel<BrowseExtensionFilterScreenModel>()
         val state by screenModel.state.collectAsStateWithLifecycle()
 
+        LaunchedEffect(Unit) {
+            screenModel.events.collectLatest {
+                context.toast(MR.strings.internal_error)
+            }
+        }
+
         val success = state as? MangaExtensionFilterState.Success
         if (success == null) {
             LoadingScreen()
@@ -107,11 +113,5 @@ internal class BrowseExtensionFilterScreen : Screen() {
             state = success,
             onClickToggle = screenModel::toggle,
         )
-
-        LaunchedEffect(Unit) {
-            screenModel.events.collectLatest {
-                context.toast(MR.strings.internal_error)
-            }
-        }
     }
 }

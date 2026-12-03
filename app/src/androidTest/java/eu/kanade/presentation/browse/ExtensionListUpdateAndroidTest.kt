@@ -136,19 +136,20 @@ class ExtensionListUpdateAndroidTest {
         val failed = animeAvailable("AnimeToki", "test.anime.toki")
         assertFailureRow(
             text = AYMR.strings.ext_install_failed,
-            show = { onRetry, onDismiss ->
+            expectInstall = true,
+            show = { actions ->
                 AnimeExtensionScreen(
                     state = animeState("x" to listOf(failed to InstallStep.Error)),
                     contentPadding = PaddingValues(),
                     searchQuery = null,
                     onLongClickItem = {},
                     onClickItemCancel = {},
-                    onClickItemDismiss = { onDismiss() },
+                    onClickItemDismiss = { actions.dismiss() },
                     onOpenWebView = {},
-                    onInstallExtension = { onRetry() },
+                    onInstallExtension = { actions.install() },
                     onUninstallExtension = {},
                     onUpdateExtension = {},
-                    onRetryExtension = { onRetry() },
+                    onRetryExtension = { actions.retry() },
                     onTrustExtension = {},
                     onOpenExtension = {},
                     onClickUpdateAll = {},
@@ -163,19 +164,20 @@ class ExtensionListUpdateAndroidTest {
         val failed = animeExtension("AnimeToki", "test.anime.toki", hasUpdate = true)
         assertFailureRow(
             text = AYMR.strings.ext_update_failed,
-            show = { onRetry, onDismiss ->
+            expectInstall = false,
+            show = { actions ->
                 AnimeExtensionScreen(
                     state = animeState(MR.strings.ext_updates_pending to listOf(failed to InstallStep.Error)),
                     contentPadding = PaddingValues(),
                     searchQuery = null,
                     onLongClickItem = {},
                     onClickItemCancel = {},
-                    onClickItemDismiss = { onDismiss() },
+                    onClickItemDismiss = { actions.dismiss() },
                     onOpenWebView = {},
                     onInstallExtension = {},
                     onUninstallExtension = {},
                     onUpdateExtension = {},
-                    onRetryExtension = { onRetry() },
+                    onRetryExtension = { actions.retry() },
                     onTrustExtension = {},
                     onOpenExtension = {},
                     onClickUpdateAll = {},
@@ -190,19 +192,20 @@ class ExtensionListUpdateAndroidTest {
         val failed = mangaAvailable("MangaToki", "test.manga.toki")
         assertFailureRow(
             text = AYMR.strings.ext_install_failed,
-            show = { onRetry, onDismiss ->
+            expectInstall = true,
+            show = { actions ->
                 MangaExtensionScreen(
                     state = mangaState("x" to listOf(failed to InstallStep.Error)),
                     contentPadding = PaddingValues(),
                     searchQuery = null,
                     onLongClickItem = {},
                     onClickItemCancel = {},
-                    onClickItemDismiss = { onDismiss() },
+                    onClickItemDismiss = { actions.dismiss() },
                     onOpenWebView = {},
-                    onInstallExtension = { onRetry() },
+                    onInstallExtension = { actions.install() },
                     onUninstallExtension = {},
                     onUpdateExtension = {},
-                    onRetryExtension = { onRetry() },
+                    onRetryExtension = { actions.retry() },
                     onTrustExtension = {},
                     onOpenExtension = {},
                     onClickUpdateAll = {},
@@ -217,19 +220,20 @@ class ExtensionListUpdateAndroidTest {
         val failed = mangaExtension("MangaToki", "test.manga.toki", hasUpdate = true)
         assertFailureRow(
             text = AYMR.strings.ext_update_failed,
-            show = { onRetry, onDismiss ->
+            expectInstall = false,
+            show = { actions ->
                 MangaExtensionScreen(
                     state = mangaState(MR.strings.ext_updates_pending to listOf(failed to InstallStep.Error)),
                     contentPadding = PaddingValues(),
                     searchQuery = null,
                     onLongClickItem = {},
                     onClickItemCancel = {},
-                    onClickItemDismiss = { onDismiss() },
+                    onClickItemDismiss = { actions.dismiss() },
                     onOpenWebView = {},
                     onInstallExtension = {},
                     onUninstallExtension = {},
                     onUpdateExtension = {},
-                    onRetryExtension = { onRetry() },
+                    onRetryExtension = { actions.retry() },
                     onTrustExtension = {},
                     onOpenExtension = {},
                     onClickUpdateAll = {},
@@ -239,19 +243,41 @@ class ExtensionListUpdateAndroidTest {
         )
     }
 
-    private fun assertFailureRow(text: StringResource, show: @Composable (() -> Unit, () -> Unit) -> Unit) {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private class FailureActions {
         var retried = 0
+        var installed = 0
         var dismissed = 0
+
+        fun retry() {
+            retried++
+        }
+
+        fun install() {
+            installed++
+        }
+
+        fun dismiss() {
+            dismissed++
+        }
+    }
+
+    private fun assertFailureRow(
+        text: StringResource,
+        expectInstall: Boolean,
+        show: @Composable (FailureActions) -> Unit,
+    ) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val actions = FailureActions()
         composeRule.setContent {
-            ScreenHost { show({ retried++ }, { dismissed++ }) }
+            ScreenHost { show(actions) }
         }
 
         composeRule.onNodeWithText(context.stringResource(text)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(context.stringResource(MR.strings.action_retry)).performClick()
         composeRule.onNodeWithContentDescription(context.stringResource(MR.strings.action_close)).performClick()
-        assertEquals(1, retried)
-        assertEquals(1, dismissed)
+        assertEquals(if (expectInstall) 1 else 0, actions.installed)
+        assertEquals(if (expectInstall) 0 else 1, actions.retried)
+        assertEquals(1, actions.dismissed)
     }
 
     private fun assertRowMovesCleanly(row: String, otherRow: String, completeUpdate: () -> Unit) {

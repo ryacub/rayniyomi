@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,8 +89,11 @@ internal fun ExtensionReposSectionsContent(
         }
     }
 
+    var confirmRequested by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(url) {
-        url?.let { modelFor(addRepoDefaultMedia(media)).showDialog(RepoDialog.Confirm(it)) }
+        if (url == null || confirmRequested) return@LaunchedEffect
+        confirmRequested = true
+        modelFor(addRepoDefaultMedia(media)).showDialog(RepoDialog.Confirm(url))
     }
     LaunchedEffect(animeModel) { animeModel.events.collect { onEvent(BrowseMedia.ANIME, it) } }
     LaunchedEffect(mangaModel) { mangaModel.events.collect { onEvent(BrowseMedia.MANGA, it) } }
@@ -117,8 +122,10 @@ internal fun ExtensionReposSectionsContent(
             )
         },
         floatingActionButton = {
+            val addRepoLabel = stringResource(MR.strings.action_add_repo)
             ExtendedFloatingActionButton(
-                text = { Text(stringResource(MR.strings.action_add_repo)) },
+                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = addRepoLabel },
+                text = { Text(addRepoLabel) },
                 icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
                 onClick = { addMedia = addRepoDefaultMedia(media) },
                 shape = RoundedCornerShape(16.dp),
@@ -141,7 +148,7 @@ internal fun ExtensionReposSectionsContent(
         }
     }
 
-    sections.forEach { section ->
+    listOf(BrowseMedia.ANIME, BrowseMedia.MANGA).forEach { section ->
         RepoDialogs(model = modelFor(section), state = stateFor(section))
     }
 

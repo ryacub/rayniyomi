@@ -24,6 +24,16 @@ class MangaExtensionFilterScreen : Screen() {
         val screenModel = metroViewModel<MangaExtensionFilterScreenModel>()
         val state by screenModel.state.collectAsStateWithLifecycle()
 
+        LaunchedEffect(Unit) {
+            screenModel.events.collectLatest {
+                when (it) {
+                    MangaExtensionFilterEvent.FailedFetchingLanguages -> {
+                        context.toast(MR.strings.internal_error)
+                    }
+                }
+            }
+        }
+
         if (state is MangaExtensionFilterState.Loading) {
             LoadingScreen()
             return
@@ -36,15 +46,5 @@ class MangaExtensionFilterScreen : Screen() {
             state = successState,
             onClickToggle = screenModel::toggle,
         )
-
-        LaunchedEffect(Unit) {
-            screenModel.events.collectLatest {
-                when (it) {
-                    MangaExtensionFilterEvent.FailedFetchingLanguages -> {
-                        context.toast(MR.strings.internal_error)
-                    }
-                }
-            }
-        }
     }
 }
