@@ -90,13 +90,14 @@ class ExtensionReposSectionsAndroidTest {
 
     @Composable
     private fun Host(content: @Composable () -> Unit) {
-        MaterialTheme { Navigator(HostScreen(content)) }
+        hostContent = content
+        MaterialTheme { Navigator(HostScreen) }
     }
 
-    private class HostScreen(private val content: @Composable () -> Unit) : Screen() {
+    private object HostScreen : Screen() {
         @Composable
         override fun Content() {
-            content()
+            hostContent()
         }
     }
 
@@ -116,5 +117,6 @@ class ExtensionReposSectionsAndroidTest {
 
     private companion object {
         const val WAIT_MILLIS = 5_000L
+        var hostContent: @Composable () -> Unit = {}
     }
 }
