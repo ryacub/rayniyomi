@@ -184,7 +184,7 @@ private fun LazyListScope.repoSection(
         )
     }
     when (state) {
-        RepoScreenState.Loading -> item(key = "loading-$section") {
+        is RepoScreenState.Loading -> item(key = "loading-$section") {
             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }

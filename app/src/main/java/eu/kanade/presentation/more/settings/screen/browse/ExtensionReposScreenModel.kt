@@ -32,7 +32,7 @@ import tachiyomi.i18n.MR
 @AssistedInject
 class ExtensionReposScreenModel(
     @Assisted private val deps: Dependencies,
-) : StateViewModel<RepoScreenState>(RepoScreenState.Loading) {
+) : StateViewModel<RepoScreenState>(RepoScreenState.Loading()) {
 
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey
@@ -44,9 +44,6 @@ class ExtensionReposScreenModel(
     private val _events: Channel<RepoEvent> = Channel(Channel.BUFFERED) // 64-event buffer, sufficient for UI events
     val events = _events.receiveAsFlow()
 
-    private val dialogLock = Any()
-    private var pendingDialog: RepoDialog? = null
-
     init {
         viewModelScope.launchIO {
             deps.subscribeAll()
@@ -55,14 +52,11 @@ class ExtensionReposScreenModel(
     }
 
     private fun showRepos(repos: ImmutableSet<ExtensionRepo>) {
-        synchronized(dialogLock) {
-            mutableState.update {
-                when (it) {
-                    RepoScreenState.Loading -> RepoScreenState.Success(repos = repos, dialog = pendingDialog)
-                    is RepoScreenState.Success -> it.copy(repos = repos)
-                }
+        mutableState.update {
+            when (it) {
+                is RepoScreenState.Loading -> RepoScreenState.Success(repos = repos, dialog = it.pendingDialog)
+                is RepoScreenState.Success -> it.copy(repos = repos)
             }
-            pendingDialog = null
         }
     }
 
@@ -130,12 +124,10 @@ class ExtensionReposScreenModel(
     }
 
     private fun updateDialog(dialog: RepoDialog?) {
-        synchronized(dialogLock) {
-            mutableState.update {
-                when (it) {
-                    RepoScreenState.Loading -> it.also { pendingDialog = dialog }
-                    is RepoScreenState.Success -> it.copy(dialog = dialog)
-                }
+        mutableState.update {
+            when (it) {
+                is RepoScreenState.Loading -> it.copy(pendingDialog = dialog)
+                is RepoScreenState.Success -> it.copy(dialog = dialog)
             }
         }
     }
@@ -179,7 +171,7 @@ sealed class RepoDialog {
 sealed class RepoScreenState {
 
     @Immutable
-    data object Loading : RepoScreenState()
+    data class Loading(val pendingDialog: RepoDialog? = null) : RepoScreenState()
 
     @Immutable
     data class Success(
