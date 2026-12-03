@@ -326,15 +326,16 @@ class GlobalSearchScreenModelTest {
     @Test
     fun `All runs at most five searches at once across both media`() = runTest(vt.scheduler) {
         val release = CountDownLatch(1)
-        val firstFive = CountDownLatch(5)
-        val sixth = CountDownLatch(6)
+        val firstFiveStarted = CountDownLatch(5)
+        val allFinished = CountDownLatch(12)
         val inFlight = AtomicInteger()
+        val maxInFlight = AtomicInteger()
         val blocking: (Long) -> Unit = {
-            inFlight.incrementAndGet()
-            firstFive.countDown()
-            sixth.countDown()
+            maxInFlight.accumulateAndGet(inFlight.incrementAndGet(), ::maxOf)
+            firstFiveStarted.countDown()
             release.await(30, TimeUnit.SECONDS)
             inFlight.decrementAndGet()
+            allFinished.countDown()
         }
         val model = createModel(
             animeSources = List(6) { animeSource(it.toLong(), "A$it", onSearch = blocking) },
@@ -345,12 +346,13 @@ class GlobalSearchScreenModelTest {
         model.setSourceFilter(GlobalSearchSourceFilter.All)
 
         try {
-            assertTrue(firstFive.await(30, TimeUnit.SECONDS))
-            assertFalse(sixth.await(500, TimeUnit.MILLISECONDS))
-            assertEquals(5, inFlight.get())
+            assertTrue(firstFiveStarted.await(30, TimeUnit.SECONDS))
         } finally {
             release.countDown()
         }
+        assertTrue(allFinished.await(30, TimeUnit.SECONDS))
+
+        assertEquals(5, maxInFlight.get())
     }
 
     private fun GlobalSearchScreenModel.searchFor(query: String, filter: GlobalSearchSourceFilter) {
