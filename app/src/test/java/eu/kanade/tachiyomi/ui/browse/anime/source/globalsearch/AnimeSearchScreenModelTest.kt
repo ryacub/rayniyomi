@@ -211,6 +211,27 @@ class AnimeSearchScreenModelTest {
         }
     }
 
+    @Test
+    fun `two sources with the same name and language both stay in items`() = runTest(vt.scheduler) {
+        val sources = listOf(500L, 501L).map { sourceId ->
+            mockk<AnimeCatalogueSource> {
+                every { id } returns sourceId
+                every { name } returns "Same name"
+                every { lang } returns "en"
+                every { supportsLatest } returns true
+                every { getFilterList() } returns AnimeFilterList()
+                coEvery { getSearchAnime(1, "query", any()) } returns AnimesPage(emptyList(), false)
+            }
+        }
+
+        val model = createModel(sources)
+        model.updateSearchQuery("query")
+        model.search()
+        advanceUntilIdle()
+
+        assertEquals(2, model.state.value.items.size)
+    }
+
     private fun createModel(source: AnimeCatalogueSource): AnimeSearchScreenModel = createModel(listOf(source))
 
     private fun createModel(

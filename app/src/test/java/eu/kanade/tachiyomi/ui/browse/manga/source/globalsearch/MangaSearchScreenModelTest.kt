@@ -211,6 +211,27 @@ class MangaSearchScreenModelTest {
         }
     }
 
+    @Test
+    fun `two sources with the same name and language both stay in items`() = runTest(vt.scheduler) {
+        val sources = listOf(500L, 501L).map { sourceId ->
+            mockk<CatalogueSource> {
+                every { id } returns sourceId
+                every { name } returns "Same name"
+                every { lang } returns "en"
+                every { supportsLatest } returns true
+                every { getFilterList() } returns FilterList()
+                coEvery { getSearchManga(1, "query", any()) } returns MangasPage(emptyList(), false)
+            }
+        }
+
+        val model = createModel(sources)
+        model.updateSearchQuery("query")
+        model.search()
+        advanceUntilIdle()
+
+        assertEquals(2, model.state.value.items.size)
+    }
+
     private fun createModel(source: CatalogueSource): MangaSearchScreenModel = createModel(listOf(source))
 
     private fun createModel(
