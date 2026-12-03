@@ -47,6 +47,7 @@ import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.source.manga.service.MangaSourceManager
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -119,8 +120,9 @@ class GlobalSearchScreenModelTest {
     }
 
     @Test
-    fun `a newer search result wins when an older request completes late`() = runTest(vt.scheduler) {
-        val releaseOldRequest = CompletableDeferred<Unit>()
+    fun `a newer search result wins when an older retry completes late`() = runTest(vt.scheduler) {
+        val releaseOldRetry = CompletableDeferred<Unit>()
+        var oldCalls = 0
         val source = mockk<AnimeCatalogueSource> {
             every { id } returns 1L
             every { name } returns "Slow"
@@ -130,7 +132,8 @@ class GlobalSearchScreenModelTest {
             coEvery { getSearchAnime(1, any(), any()) } coAnswers {
                 when (val query = secondArg<String>()) {
                     "old" -> {
-                        withContext(NonCancellable) { releaseOldRequest.await() }
+                        if (++oldCalls == 1) throw IOException("blocked")
+                        withContext(NonCancellable) { releaseOldRetry.await() }
                         AnimesPage(
                             listOf(
                                 SAnime.create().apply {
@@ -156,9 +159,12 @@ class GlobalSearchScreenModelTest {
         }
         val model = createModel(animeSources = listOf(source))
         model.searchFor("old", GlobalSearchSourceFilter.All)
+        val searchSource = model.state.value.items.keys.single()
+        model.retrySource(searchSource)
+        vt.scheduler.advanceUntilIdle()
         model.searchFor("new", GlobalSearchSourceFilter.All)
 
-        releaseOldRequest.complete(Unit)
+        releaseOldRetry.complete(Unit)
         advanceUntilIdle()
 
         val result = assertInstanceOf(SearchResult.AnimeSuccess::class.java, model.state.value.items.values.single())
