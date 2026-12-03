@@ -5,12 +5,13 @@ import eu.kanade.tachiyomi.test.VirtualTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -38,6 +39,7 @@ import tachiyomi.domain.recovery.model.RecoveryItemPair
 import tachiyomi.domain.recovery.model.RecoverySession
 import tachiyomi.domain.recovery.model.RecoveryState
 import tachiyomi.domain.recovery.repository.RecoveryApplier
+import java.util.concurrent.Executors
 
 class RecoveryScreenModelTest {
 
@@ -129,19 +131,30 @@ class RecoveryScreenModelTest {
     private val models = mutableListOf<RecoveryScreenModel>()
 
     private fun model(backend: RecoveryBackend, sourceId: Long? = 1) =
-        RecoveryScreenModel(RecoveryMedia.MANGA, sourceId, emptyList(), backend, now = { 1_000 }).also(models::add)
+        RecoveryScreenModel(
+            RecoveryMedia.MANGA,
+            sourceId,
+            emptyList(),
+            backend,
+            now = { 1_000 },
+            ioDispatcher = vt.io,
+        ).also(models::add)
 
-    private suspend inline fun withDb(block: (MangaRecoveryDb) -> Unit) = MangaRecoveryDb().use { db ->
-        try {
-            block(db)
-        } finally {
-            models.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
-            models.clear()
+    private suspend inline fun withDb(block: (MangaRecoveryDb) -> Unit) {
+        Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { databaseDispatcher ->
+            MangaRecoveryDb(queryDispatcher = databaseDispatcher).use { db ->
+                try {
+                    block(db)
+                } finally {
+                    models.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
+                    models.clear()
+                }
+            }
         }
     }
 
     private suspend fun RecoveryScreenModel.awaitState(predicate: (RecoveryScreenModel.State) -> Boolean) =
-        withContext(Dispatchers.Default.limitedParallelism(1)) { withTimeout(10_000) { state.first(predicate) } }
+        withContext(Dispatchers.Default) { withTimeout(10_000) { state.first(predicate) } }
 
     @Test
     fun `an unfinished session resumes at review instead of starting over`() = runTest {
@@ -454,10 +467,11 @@ class RecoveryScreenModelTest {
             val (first, second) = entry.candidates
 
             model.choose(entry.id, first)
+            runCurrent()
             model.choose(entry.id, second)
             model.awaitState { it.previews[entry.id]?.destination?.url == "/m/b" }
             release.complete(Unit)
-            withContext(Dispatchers.Default) { delay(300) }
+            runCurrent()
 
             val state = model.state.value
             assertEquals("/m/b", state.previews.getValue(entry.id).destination.url)
