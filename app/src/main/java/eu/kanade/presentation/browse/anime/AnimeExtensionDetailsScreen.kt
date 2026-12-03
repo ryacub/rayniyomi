@@ -42,7 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.extension.anime.interactor.AnimeExtensionSourceItem
+import eu.kanade.presentation.browse.ExtensionDetailsActions
+import eu.kanade.presentation.browse.ExtensionDetailsMetadata
+import eu.kanade.presentation.browse.ExtensionDetailsRedesign
+import eu.kanade.presentation.browse.ExtensionDetailsSourceRow
 import eu.kanade.presentation.browse.anime.components.AnimeExtensionIcon
+import eu.kanade.presentation.browse.clearExtensionCookiesAndShowConfirmation
+import eu.kanade.presentation.browse.extensionDetailsSourceTitle
 import eu.kanade.presentation.browse.manga.NsfwWarningDialog
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -52,6 +58,7 @@ import eu.kanade.presentation.more.settings.widget.TrailingWidgetBuffer
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
+import eu.kanade.tachiyomi.ui.browse.BrowseMedia
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeExtensionDetailsScreenModel
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -76,8 +83,10 @@ fun AnimeExtensionDetailsScreen(
     onClickUninstall: () -> Unit,
     onClickSource: (sourceId: Long) -> Unit,
     onClickIncognito: (Boolean) -> Unit,
+    newUi: Boolean = false,
 ) {
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val url = remember(state.extension) {
         val regex = """https://raw.githubusercontent.com/(.+?)/(.+?)/.+""".toRegex()
         regex.find(state.extension?.repoUrl.orEmpty())
@@ -120,7 +129,9 @@ fun AnimeExtensionDetailsScreen(
                                         ),
                                         AppBar.OverflowAction(
                                             title = stringResource(MR.strings.pref_clear_cookies),
-                                            onClick = onClickClearCookies,
+                                            onClick = {
+                                                clearExtensionCookiesAndShowConfirmation(context, onClickClearCookies)
+                                            },
                                         ),
                                     ),
                                 )
@@ -140,17 +151,90 @@ fun AnimeExtensionDetailsScreen(
             return@Scaffold
         }
 
-        AnimeExtensionDetails(
-            contentPadding = paddingValues,
-            extension = state.extension,
-            sources = state.sources,
-            incognitoMode = state.isIncognito,
-            onClickSourcePreferences = onClickSourcePreferences,
-            onClickUninstall = onClickUninstall,
-            onClickSource = onClickSource,
-            onClickIncognito = onClickIncognito,
+        if (newUi) {
+            AnimeExtensionDetailsRedesign(
+                contentPadding = paddingValues,
+                extension = state.extension,
+                sources = state.sources,
+                incognitoMode = state.isIncognito,
+                onClickSourcePreferences = onClickSourcePreferences,
+                onClickUninstall = onClickUninstall,
+                onClickSource = onClickSource,
+                onClickIncognito = onClickIncognito,
+            )
+        } else {
+            AnimeExtensionDetails(
+                contentPadding = paddingValues,
+                extension = state.extension,
+                sources = state.sources,
+                incognitoMode = state.isIncognito,
+                onClickSourcePreferences = onClickSourcePreferences,
+                onClickUninstall = onClickUninstall,
+                onClickSource = onClickSource,
+                onClickIncognito = onClickIncognito,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnimeExtensionDetailsRedesign(
+    contentPadding: PaddingValues,
+    extension: AnimeExtension.Installed,
+    sources: ImmutableList<AnimeExtensionSourceItem>,
+    incognitoMode: Boolean,
+    onClickSourcePreferences: (sourceId: Long) -> Unit,
+    onClickUninstall: () -> Unit,
+    onClickSource: (sourceId: Long) -> Unit,
+    onClickIncognito: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val sourceRows = sources.map { source ->
+        val language = LocaleHelper.getSourceDisplayName(source.source.lang, context)
+        ExtensionDetailsSourceRow(
+            id = source.source.id,
+            title = extensionDetailsSourceTitle(extension.name, source.source.name, language),
+            enabled = source.enabled,
+            configurable = source.source is ConfigurableAnimeSource,
         )
     }
+    val onClickAppInfo = {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", extension.pkgName, null)
+            context.startActivity(this)
+        }
+        Unit
+    }.takeIf { extension.isShared }
+
+    ExtensionDetailsRedesign(
+        contentPadding = contentPadding,
+        metadata = ExtensionDetailsMetadata(
+            name = extension.name,
+            packageName = extension.pkgName,
+            version = extension.versionName,
+            language = LocaleHelper.getSourceDisplayName(extension.lang, context),
+            isNsfw = extension.isNsfw,
+            isObsolete = extension.isObsolete,
+        ),
+        incognitoMode = incognitoMode,
+        sourceRows = sourceRows,
+        media = BrowseMedia.ANIME,
+        extensionIcon = { modifier ->
+            AnimeExtensionIcon(
+                modifier = modifier,
+                extension = extension,
+                density = DisplayMetrics.DENSITY_XXXHIGH,
+            )
+        },
+        actions = ExtensionDetailsActions(
+            onClickHeader = { context.copyToClipboard("Extension Debug information", extension.debugInfo()) },
+            onClickUninstall = onClickUninstall,
+            onClickAppInfo = onClickAppInfo,
+            onClickSourcePreferences = onClickSourcePreferences,
+            onClickSource = onClickSource,
+            onClickIncognito = onClickIncognito,
+        ),
+    )
 }
 
 @Composable
@@ -218,7 +302,7 @@ private fun AnimeExtensionDetails(
 
 @Composable
 private fun DetailsHeader(
-    extension: AnimeExtension,
+    extension: AnimeExtension.Installed,
     extIncognitoMode: Boolean,
     onClickAgeRating: () -> Unit,
     onClickUninstall: () -> Unit,
@@ -237,28 +321,7 @@ private fun DetailsHeader(
                     bottom = MaterialTheme.padding.small,
                 )
                 .clickable {
-                    val extDebugInfo = buildString {
-                        append(
-                            """
-                            Extension name: ${extension.name} (lang: ${extension.lang}; package: ${extension.pkgName})
-                            Extension version: ${extension.versionName} (lib: ${extension.libVersion}; version code: ${extension.versionCode})
-                            NSFW: ${extension.isNsfw}
-                            """.trimIndent(),
-                        )
-
-                        if (extension is AnimeExtension.Installed) {
-                            append("\n\n")
-                            append(
-                                """
-                                Update available: ${extension.hasUpdate}
-                                Obsolete: ${extension.isObsolete}
-                                Shared: ${extension.isShared}
-                                Repository: ${extension.repoUrl}
-                                """.trimIndent(),
-                            )
-                        }
-                    }
-                    context.copyToClipboard("Extension Debug information", extDebugInfo)
+                    context.copyToClipboard("Extension Debug information", extension.debugInfo())
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -452,5 +515,24 @@ private fun SourceSwitchPreference(
             }
         },
         onPreferenceClick = { onClickSource(source.source.id) },
+    )
+}
+
+private fun AnimeExtension.Installed.debugInfo(): String = buildString {
+    append(
+        """
+        Extension name: $name (lang: $lang; package: $pkgName)
+        Extension version: $versionName (lib: $libVersion; version code: $versionCode)
+        NSFW: $isNsfw
+        """.trimIndent(),
+    )
+    append("\n\n")
+    append(
+        """
+        Update available: $hasUpdate
+        Obsolete: $isObsolete
+        Shared: $isShared
+        Repository: $repoUrl
+        """.trimIndent(),
     )
 }

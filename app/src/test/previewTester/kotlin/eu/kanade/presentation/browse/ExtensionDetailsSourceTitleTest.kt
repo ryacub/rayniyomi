@@ -1,7 +1,7 @@
 package eu.kanade.presentation.browse
 
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import eu.kanade.domain.extension.anime.interactor.AnimeExtensionSourceItem
@@ -18,8 +18,6 @@ import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaExtensionDetai
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +27,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class, sdk = [28], qualifiers = "w411dp-h891dp")
@@ -61,6 +61,7 @@ class ExtensionDetailsSourceTitleTest {
                     onClickUninstall = {},
                     onClickSource = {},
                     onClickIncognito = {},
+                    newUi = true,
                 )
             }
         }
@@ -94,6 +95,7 @@ class ExtensionDetailsSourceTitleTest {
                     onClickUninstall = {},
                     onClickSource = {},
                     onClickIncognito = {},
+                    newUi = true,
                 )
             }
         }
