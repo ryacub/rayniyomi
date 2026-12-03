@@ -103,6 +103,17 @@ class GlobalSearchScreenModelTest {
         }
 
     @Test
+    fun `a search that selects no source still counts as a search`() = runTest(vt.scheduler) {
+        val model = createModel(animeSources = listOf(animeSource(1L, "A")))
+        assertFalse(model.state.value.hasSearched)
+
+        model.searchFor("query", GlobalSearchSourceFilter.PinnedOnly)
+
+        assertTrue(model.state.value.items.isEmpty())
+        assertTrue(model.state.value.hasSearched)
+    }
+
+    @Test
     fun `the Anime and Manga chips search one media`() = runTest(vt.scheduler) {
         val model = createModel(
             animeSources = listOf(animeSource(1L, "A")),
