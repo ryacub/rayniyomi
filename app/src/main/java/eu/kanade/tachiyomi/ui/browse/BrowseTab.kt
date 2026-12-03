@@ -51,7 +51,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 
 data object BrowseTab : Tab {
 
@@ -89,8 +88,13 @@ data object BrowseTab : Tab {
 
     @Composable
     override fun Content() {
-        val newUi by remember { appGraph.uiPreferences.newUi() }.collectAsStateWithLifecycle()
-        if (newUi) BrowseRedesignContent() else BrowseLegacyContent()
+        val newUiChanges = remember { appGraph.uiPreferences.newUi().changes() }
+        val newUi by newUiChanges.collectAsStateWithLifecycle(initialValue = null)
+        when (newUi) {
+            true -> BrowseRedesignContent()
+            false -> BrowseLegacyContent()
+            null -> Unit
+        }
     }
 
     @Composable
@@ -171,10 +175,17 @@ data object BrowseTab : Tab {
         val mangaQuery = state.queryFor(BrowseSection.EXTENSIONS, BrowseMedia.MANGA)
         LaunchedEffect(animeQuery) { animeExtensionsScreenModel.search(animeQuery) }
         LaunchedEffect(mangaQuery) { mangaExtensionsScreenModel.search(mangaQuery) }
+        val sourcesMedia = state.shownMedia(BrowseSection.SOURCES)
+        val sources = redesignedSourcesTab(
+            media = sourcesMedia,
+            query = state.queryFor(BrowseSection.SOURCES, sourcesMedia).orEmpty(),
+            active = state.section == BrowseSection.SOURCES,
+            errors = screenModel.sourceLoadErrors,
+            novels = novelSourcesTab(),
+            reselectTargetResolver = reselectTargetResolver,
+        )
         val tabs = mapOf(
-            BrowsePage.ANIME_SOURCES to animeSourcesTab(),
-            BrowsePage.MANGA_SOURCES to mangaSourcesTab(),
-            BrowsePage.NOVEL_SOURCES to novelSourcesTab(),
+            state.pageFor(BrowseSection.SOURCES) to sources,
             BrowsePage.ANIME_EXTENSIONS to animeExtensionsTab(animeExtensionsScreenModel),
             BrowsePage.MANGA_EXTENSIONS to mangaExtensionsTab(mangaExtensionsScreenModel),
             BrowsePage.ANIME_MIGRATE to migrateAnimeSourceTab(),
@@ -205,17 +216,20 @@ data object BrowseTab : Tab {
             extensionsBadge = extensionsBadge,
             actions = actions,
             onSelectSection = screenModel::selectSection,
-            onSelectMedia = screenModel::selectMedia,
+            onSelectMedia = { media ->
+                reselectTargetResolver.updateForMedia(media)
+                screenModel.selectMedia(media)
+            },
             onSearch = screenModel::search,
         )
 
-        LaunchedEffect(state.selectedMedia) {
-            reselectTargetResolver.updateForMedia(state.selectedMedia)
-        }
-
         LaunchedEffect(screenModel) {
+            reselectTargetResolver.updateForRedesign(screenModel.state.value.selectedMedia, screenModel.lastSearchMedia)
+            screenModel.rememberSearchTarget(reselectTargetResolver.resolvedTarget())
             switchToTabNumberChannel.receiveAsFlow().collect { page ->
-                browseMediaForExtensionsPage(page)?.let(screenModel::showExtensions)
+                val media = browseMediaForExtensionsPage(page) ?: return@collect
+                reselectTargetResolver.updateForMedia(media)
+                screenModel.showExtensions(media)
             }
         }
 

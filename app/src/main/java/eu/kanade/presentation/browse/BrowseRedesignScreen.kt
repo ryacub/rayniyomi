@@ -8,14 +8,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,6 +58,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.window.core.layout.WindowSizeClass
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -81,7 +87,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 private val TabIndicatorInset = 48.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun BrowseRedesignScreen(
     state: BrowseScreenModel.State,
@@ -107,9 +113,13 @@ fun BrowseRedesignScreen(
             .collect { onSelectSection(BrowseSection.entries[it]) }
     }
 
+    val typingInShortWindow = WindowInsets.isImeVisible &&
+        LocalConfiguration.current.screenHeightDp < WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
+            if (typingInShortWindow) return@Scaffold
             TopAppBar(
                 title = {
                     Text(
@@ -132,24 +142,32 @@ fun BrowseRedesignScreen(
                 top = contentPadding.calculateTopPadding(),
                 start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
                 end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
-            ),
+            )
+                .imePadding(),
         ) {
-            if (state.section == BrowseSection.EXTENSIONS) {
-                ExtensionSearchField(
+            if (state.section != BrowseSection.MIGRATE) {
+                BrowseSearchField(
+                    placeholder = if (state.section == BrowseSection.SOURCES) {
+                        AYMR.strings.action_search_sources
+                    } else {
+                        AYMR.strings.action_search_extensions
+                    },
                     value = state.query.orEmpty(),
                     onValueChange = { onSearch(it.ifEmpty { null }) },
                 )
             }
-            MediaChipRow(
-                chips = state.chips,
-                selected = state.shownMedia(state.section),
-                onSelect = onSelectMedia,
-            )
-            SectionTabRow(
-                selected = state.section,
-                extensionsBadge = extensionsBadge,
-                onSelect = onSelectSection,
-            )
+            if (!typingInShortWindow) {
+                MediaChipRow(
+                    chips = state.chips,
+                    selected = state.shownMedia(state.section),
+                    onSelect = onSelectMedia,
+                )
+                SectionTabRow(
+                    selected = state.section,
+                    extensionsBadge = extensionsBadge,
+                    onSelect = onSelectSection,
+                )
+            }
             HorizontalPager(
                 modifier = Modifier.fillMaxSize(),
                 state = pagerState,
@@ -169,7 +187,8 @@ fun BrowseRedesignScreen(
 }
 
 @Composable
-private fun ExtensionSearchField(
+private fun BrowseSearchField(
+    placeholder: StringResource,
     value: String,
     onValueChange: (String) -> Unit,
 ) {
@@ -200,7 +219,7 @@ private fun ExtensionSearchField(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
                         Text(
-                            text = stringResource(AYMR.strings.action_search_extensions),
+                            text = stringResource(placeholder),
                             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
                             color = colors.onSurfaceVariant,
                             maxLines = 1,
@@ -348,7 +367,8 @@ private fun BrowseSection.labelRes(): StringResource = when (this) {
     BrowseSection.MIGRATE -> MR.strings.label_migration
 }
 
-private fun BrowseMedia.labelRes(): StringResource = when (this) {
+internal fun BrowseMedia.labelRes(): StringResource = when (this) {
+    BrowseMedia.ALL -> AYMR.strings.label_all
     BrowseMedia.ANIME -> AYMR.strings.label_anime
     BrowseMedia.MANGA -> AYMR.strings.label_manga
     BrowseMedia.NOVELS -> AYMR.strings.label_novels

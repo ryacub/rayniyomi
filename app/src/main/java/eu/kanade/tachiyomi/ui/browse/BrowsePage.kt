@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.browse
 
 internal enum class BrowsePage {
+    ALL_SOURCES,
     ANIME_SOURCES,
     MANGA_SOURCES,
     NOVEL_SOURCES,
@@ -13,6 +14,7 @@ internal enum class BrowsePage {
 internal fun browsePageFor(section: BrowseSection, media: BrowseMedia): BrowsePage {
     return when (section) {
         BrowseSection.SOURCES -> when (media) {
+            BrowseMedia.ALL -> BrowsePage.ALL_SOURCES
             BrowseMedia.ANIME -> BrowsePage.ANIME_SOURCES
             BrowseMedia.MANGA -> BrowsePage.MANGA_SOURCES
             BrowseMedia.NOVELS -> BrowsePage.NOVEL_SOURCES
@@ -20,12 +22,12 @@ internal fun browsePageFor(section: BrowseSection, media: BrowseMedia): BrowsePa
         BrowseSection.EXTENSIONS -> when (media) {
             BrowseMedia.ANIME -> BrowsePage.ANIME_EXTENSIONS
             BrowseMedia.MANGA -> BrowsePage.MANGA_EXTENSIONS
-            BrowseMedia.NOVELS -> throw IllegalArgumentException("Extensions never show Novels")
+            BrowseMedia.ALL, BrowseMedia.NOVELS -> throw IllegalArgumentException("Invalid Extensions media: $media")
         }
         BrowseSection.MIGRATE -> when (media) {
             BrowseMedia.ANIME -> BrowsePage.ANIME_MIGRATE
             BrowseMedia.MANGA -> BrowsePage.MANGA_MIGRATE
-            BrowseMedia.NOVELS -> throw IllegalArgumentException("Migrate never shows Novels")
+            BrowseMedia.ALL, BrowseMedia.NOVELS -> throw IllegalArgumentException("Invalid Migrate media: $media")
         }
     }
 }

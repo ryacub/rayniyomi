@@ -124,6 +124,7 @@ class BrowseMangaSourceScreenModel(
 
         if (!getIncognitoState.await(source.id)) {
             sourcePreferences.lastUsedMangaSource().set(source.id)
+            sourcePreferences.lastUsedMangaSourceTime().set(System.currentTimeMillis())
         }
     }
 

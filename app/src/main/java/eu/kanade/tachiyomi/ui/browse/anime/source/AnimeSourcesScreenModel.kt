@@ -20,13 +20,16 @@ import eu.kanade.tachiyomi.util.system.PINNED_KEY
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import logcat.LogPriority
-import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.anime.model.AnimeSource
 import tachiyomi.domain.source.anime.model.Pin
@@ -41,16 +44,19 @@ class AnimeSourcesScreenModel(
     private val getEnabledAnimeSources: GetEnabledAnimeSources,
     private val toggleSource: ToggleAnimeSource,
     private val toggleSourcePin: ToggleAnimeSourcePin,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : StateViewModel<AnimeSourcesScreenModel.State>(State()) {
 
     private val _events = Channel<Event>(Int.MAX_VALUE)
     val events = _events.receiveAsFlow()
 
     init {
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             getEnabledAnimeSources.subscribe()
-                .catch {
-                    logcat(LogPriority.ERROR, it)
+                .catch { error ->
+                    if (error is CancellationException) throw error
+                    logcat(LogPriority.ERROR, error)
+                    mutableState.update { it.copy(isLoading = false, hasLoadError = true, items = persistentListOf()) }
                     _events.send(Event.FailedFetchingSources)
                 }
                 .collectLatest(::collectLatestAnimeSources)
@@ -99,6 +105,14 @@ class AnimeSourcesScreenModel(
         toggleSource.await(source)
     }
 
+    fun setSourceEnabled(source: AnimeSource, enabled: Boolean) {
+        toggleSource.await(source, enable = enabled)
+    }
+
+    fun setSourcePinned(source: AnimeSource, pinned: Boolean) {
+        toggleSourcePin.await(source, pinned = pinned)
+    }
+
     fun togglePin(source: AnimeSource) {
         toggleSourcePin.await(source)
     }
@@ -121,6 +135,7 @@ class AnimeSourcesScreenModel(
     data class State(
         val dialog: Dialog? = null,
         val isLoading: Boolean = true,
+        val hasLoadError: Boolean = false,
         val items: ImmutableList<AnimeSourceUiModel> = persistentListOf(),
     ) {
         val isEmpty = items.isEmpty()

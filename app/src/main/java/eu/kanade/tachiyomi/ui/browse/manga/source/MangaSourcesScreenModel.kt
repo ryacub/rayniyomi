@@ -22,6 +22,9 @@ import eu.kanade.tachiyomi.util.system.PINNED_KEY
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
@@ -29,8 +32,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import logcat.LogPriority
-import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.manga.model.Pin
 import tachiyomi.domain.source.manga.model.Source
@@ -48,16 +51,19 @@ class MangaSourcesScreenModel(
     // SY -->
     private val toggleExcludeFromMangaDataSaver: ToggleExcludeFromMangaDataSaver,
     // SY <--
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : StateViewModel<MangaSourcesScreenModel.State>(State()) {
 
     private val _events = Channel<Event>(Int.MAX_VALUE)
     val events = _events.receiveAsFlow()
 
     init {
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             getEnabledSources.subscribe()
-                .catch {
-                    logcat(LogPriority.ERROR, it)
+                .catch { error ->
+                    if (error is CancellationException) throw error
+                    logcat(LogPriority.ERROR, error)
+                    mutableState.update { it.copy(isLoading = false, hasLoadError = true, items = persistentListOf()) }
                     _events.send(Event.FailedFetchingSources)
                 }
                 .collectLatest(::collectLatestSources)
@@ -117,6 +123,14 @@ class MangaSourcesScreenModel(
         toggleSource.await(source)
     }
 
+    fun setSourceEnabled(source: Source, enabled: Boolean) {
+        toggleSource.await(source, enable = enabled)
+    }
+
+    fun setSourcePinned(source: Source, pinned: Boolean) {
+        toggleSourcePin.await(source, pinned = pinned)
+    }
+
     fun togglePin(source: Source) {
         toggleSourcePin.await(source)
     }
@@ -145,6 +159,7 @@ class MangaSourcesScreenModel(
     data class State(
         val dialog: Dialog? = null,
         val isLoading: Boolean = true,
+        val hasLoadError: Boolean = false,
         val items: ImmutableList<MangaSourceUiModel> = persistentListOf(),
         // SY -->
         val dataSaverEnabled: Boolean = false,

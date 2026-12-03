@@ -43,11 +43,12 @@ class BrowseScreenModelTest {
     private fun BrowseScreenModel.shown(section: BrowseSection) = state.value.shownMedia(section)
 
     @Test
-    fun `opens on Sources with Anime`() {
+    fun `opens on Sources with All`() {
         val state = newModel().state.value
 
         assertEquals(BrowseSection.SOURCES, state.section)
-        assertEquals(BrowseMedia.ANIME, state.selectedMedia)
+        assertEquals(BrowseMedia.ALL, state.selectedMedia)
+        assertEquals(BrowseMedia.ALL, state.shownMedia(BrowseSection.SOURCES))
     }
 
     @Test
@@ -190,6 +191,35 @@ class BrowseScreenModelTest {
         model.search("a")
         model.search(null)
         assertNull(model.state.value.query)
+    }
+
+    @Test
+    fun `All keeps the saved Manga target after model restoration`() {
+        val model = newModel()
+        model.selectMedia(BrowseMedia.MANGA)
+        model.selectMedia(BrowseMedia.ALL)
+        model.selectSection(BrowseSection.EXTENSIONS)
+        val restored = newModel()
+        val resolver = BrowseReselectTargetResolver()
+        resolver.updateForRedesign(restored.state.value.selectedMedia, restored.lastSearchMedia)
+
+        assertEquals(BrowseMedia.ANIME, restored.shown(BrowseSection.EXTENSIONS))
+        assertEquals(BrowseMedia.ALL, restored.shown(BrowseSection.SOURCES))
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+    }
+
+    @Test
+    fun `All keeps a newer Manga target from the legacy Browse layout`() {
+        val model = newModel()
+        model.selectMedia(BrowseMedia.ANIME)
+        model.selectMedia(BrowseMedia.ALL)
+        val resolver = BrowseReselectTargetResolver()
+        resolver.updateForPage(1)
+        resolver.updateForRedesign(model.state.value.selectedMedia, model.lastSearchMedia)
+        model.rememberSearchTarget(resolver.resolvedTarget())
+
+        assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+        assertEquals(BrowseMedia.MANGA, newModel().lastSearchMedia)
     }
 
     @Test
