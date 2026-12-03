@@ -337,6 +337,7 @@ open class GlobalSearchScreenModel(
         val media: GlobalSearchMedia = GlobalSearchMedia.ALL,
         val sourceFilter: GlobalSearchSourceFilter = GlobalSearchSourceFilter.PinnedOnly,
         val onlyShowHasResults: Boolean = false,
+        val hasSearched: Boolean = false,
         val items: PersistentMap<SearchSource, SearchResult> = persistentMapOf(),
     ) {
         val progress: Int = items.count { it.value !is SearchResult.Loading }
