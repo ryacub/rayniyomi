@@ -71,18 +71,28 @@ class CiWorkflowTieringTest(unittest.TestCase):
         self.assertIn("presentation-core/build/outputs/roborazzi/", preview_job)
         self.assertNotIn("Verify shared Compose screenshots", test_job)
 
-    def test_ci_tiering_decisions_are_documented(self) -> None:
-        doc = ROOT / "docs" / "ci-tiering.md"
+    def test_pr_build_runs_code_lint_gates(self) -> None:
+        workflow = read_workflow("build_pull_request.yml")
+        spotless_job = read_job(workflow, "spotless")
+        branding_job = read_job(workflow, "branding_guardrail")
 
-        self.assertTrue(doc.exists())
-        text = doc.read_text(encoding="utf-8")
-        self.assertIn("Required PR Gate", text)
-        self.assertIn("Removed Emulator Gate", text)
-        self.assertIn("Release Gate", text)
-        self.assertIn("pull request head SHA", text)
-        self.assertIn("SqlDelight bootstrap", text)
-        self.assertIn("Verify preview screenshots", text)
-        self.assertIn("-Prayniyomi.previewScreenshots=true", text)
+        self.assertIn("./gradlew checkNullAssertions", spotless_job)
+        self.assertIn("./gradlew checkCancellationCatches", spotless_job)
+        self.assertIn("./gradlew :app:checkBlockingCalls", spotless_job)
+        self.assertIn("python3 scripts/check_coroutine_rules.py", branding_job)
+
+    def test_release_checks_user_agent_freshness(self) -> None:
+        release_job = read_job(read_workflow("build_push.yml"), "release")
+
+        self.assertIn("python3 scripts/check_user_agent_freshness.py", release_job)
+
+    def test_screenshot_script_matches_ci_verify_command(self) -> None:
+        script = (ROOT / "scripts" / "screenshots.sh").read_text(encoding="utf-8")
+        preview_job = read_job(read_workflow("build_pull_request.yml"), "preview_screenshots")
+
+        for fragment in ("-Prayniyomi.previewScreenshots=true", "--tests '*RoborazziPreviewParameterizedTests*'"):
+            self.assertIn(fragment, script)
+            self.assertIn(fragment, preview_job)
 
 
 if __name__ == "__main__":

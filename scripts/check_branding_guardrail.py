@@ -91,14 +91,29 @@ def load_allowlist(path: Path) -> list[AllowlistEntry]:
                 "Expected '<path_regex>\\t<token_regex>\\t<reason>'.",
             )
         path_regex, token_regex, reason = parts
-        entries.append(
-            AllowlistEntry(
-                path_regex=re.compile(path_regex),
-                token_regex=re.compile(token_regex),
-                reason=reason.strip(),
-            ),
+        entry = AllowlistEntry(
+            path_regex=re.compile(path_regex),
+            token_regex=re.compile(token_regex),
+            reason=reason.strip(),
         )
+        problem = allowlist_entry_problem(entry)
+        if problem:
+            raise ValueError(f"Allowlist rule at {path}:{index} is too broad: {problem}")
+        entries.append(entry)
     return entries
+
+
+CATCH_ALL_PATH = re.compile(r"(?<!\\)\.[*+]|^\^?\$?$")
+
+
+def allowlist_entry_problem(entry: AllowlistEntry) -> str | None:
+    """Return why an allowlist rule is not narrow, or None when it is acceptable."""
+    if not entry.reason:
+        return "the reason column is empty"
+    bare_brand = any(entry.token_regex.search(token) for token in ("Aniyomi", "aniyomi.org"))
+    if bare_brand and CATCH_ALL_PATH.search(entry.path_regex.pattern):
+        return "a bare brand token needs a path regex naming one file, without .* or .+"
+    return None
 
 
 def read_diff(base: str, diff_file: str | None) -> str:
@@ -193,8 +208,11 @@ def main() -> int:
             f"line={violation.line_text!r}",
         )
     print(
-        "\nFix: replace upstream branding in user-facing content, or add a narrow path+token exception "
-        "to scripts/branding_guardrail_allowlist.txt when intentional.",
+        "\nFix: replace upstream branding in user-facing content. If the token is intentional "
+        "(attribution or compatibility), add one rule '<path_regex>\\t<token_regex>\\t<reason>' to "
+        "scripts/branding_guardrail_allowlist.txt and a '## Branding Guardrail Exceptions' section "
+        "to the PR body saying why a narrower rule was not possible. Then re-run "
+        "'python3 scripts/check_branding_guardrail.py --base origin/main'.",
     )
     return 1
 

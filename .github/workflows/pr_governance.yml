@@ -63,6 +63,7 @@ jobs:
               "## Scope",
               "## Verification",
               "## Risk",
+              "## Release Notes",
             ];
             for (const section of requiredSections) {
               if (!normalizedBody.includes(section)) {

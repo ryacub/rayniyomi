@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from scripts.check_branding_guardrail import load_allowlist
 from scripts.check_branding_guardrail import main as guardrail_main
 from scripts.check_branding_guardrail import read_diff
 
@@ -78,6 +79,30 @@ index 1111111..2222222 100644
 """
         allowlist = r"README\.md\tCopyright .+ Aniyomi Open Source Project\tAttribution\n"
         self.assertEqual(self._run(diff, allowlist), 0)
+
+    def test_rejects_bare_brand_rule_with_catch_all_path(self) -> None:
+        for rule in (r"docs/.*\tAniyomi\tAttribution", r".+\taniyomi\.org\tLinks", "\tAniyomi\tAll"):
+            with self.subTest(rule=rule), tempfile.TemporaryDirectory() as tmp:
+                allowlist = Path(tmp) / "allowlist.txt"
+                allowlist.write_text(rule + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "too broad"):
+                    load_allowlist(allowlist)
+
+    def test_rejects_rule_without_reason(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            allowlist = Path(tmp) / "allowlist.txt"
+            allowlist.write_text(r"docs/upstream\.md\tAniyomi\t " + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "reason"):
+                load_allowlist(allowlist)
+
+    def test_accepts_bare_brand_rule_scoped_to_one_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            allowlist = Path(tmp) / "allowlist.txt"
+            allowlist.write_text(r"docs/upstream\.md\tAniyomi\tUpstream attribution" + "\n", encoding="utf-8")
+            self.assertEqual(1, len(load_allowlist(allowlist)))
+
+    def test_repository_allowlist_is_narrow(self) -> None:
+        load_allowlist(self.allowlist)
 
     def test_ignores_excluded_path(self) -> None:
         diff = """\
