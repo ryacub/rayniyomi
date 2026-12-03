@@ -169,6 +169,23 @@ class BrowseExtensionsDataTest {
     }
 
     @Test
+    fun `the All search reaches both models and a media search reaches its own`() {
+        val queries = mapOf(
+            (BrowseSection.EXTENSIONS to BrowseMedia.ALL) to "all",
+            (BrowseSection.EXTENSIONS to BrowseMedia.ANIME) to "anime",
+            (BrowseSection.EXTENSIONS to BrowseMedia.MANGA) to "manga",
+        )
+
+        val all = BrowseScreenModel.State(selectedMedia = BrowseMedia.ALL, queries = queries)
+        assertEquals("all", all.extensionQueryFor(BrowseMedia.ANIME))
+        assertEquals("all", all.extensionQueryFor(BrowseMedia.MANGA))
+
+        val manga = BrowseScreenModel.State(selectedMedia = BrowseMedia.MANGA, queries = queries)
+        assertEquals("anime", manga.extensionQueryFor(BrowseMedia.ANIME))
+        assertEquals("manga", manga.extensionQueryFor(BrowseMedia.MANGA))
+    }
+
+    @Test
     fun `Update all under All updates anime and manga and under Anime only anime`() {
         val fixture = Fixture(
             animeUpdates = listOf(animeInstalled("A1", "a.one", hasUpdate = true)),
