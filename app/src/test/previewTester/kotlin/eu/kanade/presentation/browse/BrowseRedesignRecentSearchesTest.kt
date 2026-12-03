@@ -42,8 +42,7 @@ class BrowseRedesignRecentSearchesTest {
         ),
     )
 
-    @Test
-    fun tappingTheEmptySourcesFieldAfterClearingItOpensRecentSearches() {
+    private fun show() {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 BrowseRedesignScreen(
@@ -70,6 +69,11 @@ class BrowseRedesignRecentSearchesTest {
             }
         }
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun tappingTheEmptySourcesFieldAfterClearingItOpensRecentSearches() {
+        show()
 
         composeRule.onNodeWithContentDescription(
             context.stringResource(AYMR.strings.action_clear_search),
@@ -79,5 +83,19 @@ class BrowseRedesignRecentSearchesTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("bleach").assertIsDisplayed()
+    }
+
+    @Test
+    fun clearingAFieldTappedWhileFilledDoesNotOpenRecentSearches() {
+        show()
+
+        composeRule.onNodeWithText("Naruto").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(
+            context.stringResource(AYMR.strings.action_clear_search),
+        ).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("bleach").assertDoesNotExist()
     }
 }
