@@ -1,0 +1,440 @@
+package eu.kanade.presentation.browse
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.browse.anime.components.AnimeExtensionIcon
+import eu.kanade.presentation.browse.manga.components.MangaExtensionIcon
+import eu.kanade.tachiyomi.extension.InstallStep
+import eu.kanade.tachiyomi.ui.browse.BrowseExtensionActions
+import eu.kanade.tachiyomi.ui.browse.BrowseExtensionGroups
+import eu.kanade.tachiyomi.ui.browse.BrowseExtensionKind
+import eu.kanade.tachiyomi.ui.browse.BrowseExtensionRow
+import eu.kanade.tachiyomi.ui.browse.BrowseMedia
+import eu.kanade.tachiyomi.util.system.LocaleHelper
+import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.components.material.PullRefresh
+import tachiyomi.presentation.core.i18n.pluralStringResource
+import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.util.plus
+
+@Composable
+internal fun BrowseExtensionsContent(
+    media: BrowseMedia,
+    groups: BrowseExtensionGroups,
+    query: String,
+    showPermissionBanner: Boolean,
+    repoCount: Int,
+    noRepos: Boolean,
+    contentPadding: PaddingValues,
+    actions: BrowseExtensionActions,
+) {
+    val context = LocalContext.current
+    PullRefresh(
+        refreshing = groups.isRefreshing,
+        onRefresh = actions.onRefresh,
+        enabled = !groups.isLoading,
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding + PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(browseCardGap),
+        ) {
+            if (showPermissionBanner) {
+                item(key = "permission-banner") {
+                    BrowsePermissionBanner(onClick = { context.launchRequestPackageInstallsPermission() })
+                }
+            }
+            when {
+                groups.isLoading -> item(key = "loading") { LoadingScreen(Modifier.fillParentMaxHeight()) }
+                groups.isEmpty -> item(key = "empty") { BrowseExtensionsEmpty(query, noRepos, actions.onOpenRepos) }
+                else -> {
+                    extensionGroups(media, groups, actions)
+                    item(key = "repos-entry") { BrowseExtensionReposCard(repoCount, actions.onOpenRepos) }
+                    item(key = "extensions-hint") {
+                        Text(
+                            text = stringResource(AYMR.strings.browse_extensions_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.extensionGroups(
+    media: BrowseMedia,
+    groups: BrowseExtensionGroups,
+    actions: BrowseExtensionActions,
+) {
+    if (groups.updates.isNotEmpty()) {
+        item(key = "updates", contentType = "browse-updates") {
+            BrowseUpdatesCard(media, groups.updates, actions)
+        }
+    }
+    if (groups.needsAction.isNotEmpty()) {
+        browseGroupedSection(
+            groupKey = "needs-action",
+            header = { stringResource(AYMR.strings.browse_needs_action) },
+            rows = groups.needsAction,
+            rowKey = BrowseExtensionRow::key,
+        ) { row -> BrowseExtensionItem(row, media, actions) }
+    }
+    if (groups.installed.isNotEmpty()) {
+        browseGroupedSection(
+            groupKey = "installed",
+            header = { stringResource(MR.strings.ext_installed) },
+            rows = groups.installed,
+            rowKey = BrowseExtensionRow::key,
+            shape = BrowseSectionShape.JOINED,
+        ) { row -> BrowseExtensionItem(row, media, actions) }
+    }
+    groups.available.forEach { (lang, rows) ->
+        browseGroupedSection(
+            groupKey = "available-$lang",
+            header = { availableHeader(lang) },
+            rows = rows,
+            rowKey = BrowseExtensionRow::key,
+            shape = BrowseSectionShape.JOINED,
+        ) { row -> BrowseExtensionItem(row, media, actions) }
+    }
+}
+
+@Composable
+private fun availableHeader(lang: String): String {
+    val language = LocaleHelper.getSourceDisplayName(lang, LocalContext.current)
+    return stringResource(AYMR.strings.browse_available_language, language)
+}
+
+@Composable
+private fun BrowseUpdatesCard(
+    media: BrowseMedia,
+    updates: List<BrowseExtensionRow>,
+    actions: BrowseExtensionActions,
+) {
+    BrowseGroupCard {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = pluralStringResource(AYMR.plurals.browse_updates_pending, updates.size, updates.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                FilledTonalButton(
+                    onClick = actions.onUpdateAll,
+                    modifier = Modifier.heightIn(min = 40.dp),
+                ) {
+                    Text(stringResource(MR.strings.ext_update_all))
+                }
+            }
+            updates.forEach { row ->
+                key(row.key) { BrowseExtensionItem(row, media, actions) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowseExtensionItem(
+    row: BrowseExtensionRow,
+    media: BrowseMedia,
+    actions: BrowseExtensionActions,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .combinedClickable(onClick = { actions.onOpen(row) }, onLongClick = { actions.onLongClick(row) })
+            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        BrowseExtensionIcon(row, Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = row.name,
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                BrowseExtensionTags(row)
+            }
+            BrowseExtensionStatus(row, media)
+        }
+        BrowseExtensionActionButtons(row, actions)
+    }
+}
+
+@Composable
+private fun BrowseExtensionIcon(row: BrowseExtensionRow, modifier: Modifier) {
+    when (row) {
+        is BrowseExtensionRow.Anime -> AnimeExtensionIcon(row.item.extension, modifier)
+        is BrowseExtensionRow.Manga -> MangaExtensionIcon(row.item.extension, modifier)
+    }
+}
+
+@Composable
+private fun BrowseExtensionTags(row: BrowseExtensionRow) {
+    val colors = MaterialTheme.colorScheme
+    when {
+        row.isUntrusted -> BrowseExtensionTag(stringResource(MR.strings.ext_untrusted).uppercase(), colors.error)
+        row.isObsolete -> BrowseExtensionTag(stringResource(MR.strings.ext_obsolete).uppercase(), colors.error)
+        row.isNsfw -> BrowseExtensionTag(stringResource(MR.strings.ext_nsfw_short), colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun BrowseExtensionTag(text: String, color: Color) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, color),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+        )
+    }
+}
+
+@Composable
+private fun BrowseExtensionStatus(row: BrowseExtensionRow, media: BrowseMedia) {
+    val colors = MaterialTheme.colorScheme
+    when {
+        !row.installStep.isCompleted() -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(row.installStep.labelRes()),
+                fontSize = 13.sp,
+                color = colors.onSurfaceVariant,
+            )
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.primary,
+                trackColor = colors.surfaceContainerHighest,
+            )
+        }
+        row.installStep == InstallStep.Error -> {
+            val failure = if (row.kind == BrowseExtensionKind.AVAILABLE) {
+                AYMR.strings.ext_install_failed
+            } else {
+                AYMR.strings.ext_update_failed
+            }
+            Text(
+                text = stringResource(failure),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.error,
+            )
+        }
+        else -> Text(
+            text = browseExtensionSubtitle(row, media),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun browseExtensionSubtitle(row: BrowseExtensionRow, media: BrowseMedia): String {
+    val context = LocalContext.current
+    val isAvailable = row.kind == BrowseExtensionKind.AVAILABLE
+    return listOfNotNull(
+        row.media.mediaLabel().takeIf { isAvailable || media == BrowseMedia.ALL },
+        row.lang?.takeIf { !isAvailable && it.isNotEmpty() }?.let { LocaleHelper.getSourceDisplayName(it, context) },
+        row.versionName.takeIf { it.isNotEmpty() },
+    ).joinToString(" · ")
+}
+
+private fun InstallStep.labelRes() = when (this) {
+    InstallStep.Pending -> MR.strings.ext_pending
+    InstallStep.Downloading -> MR.strings.ext_downloading
+    else -> MR.strings.ext_installing
+}
+
+@Composable
+private fun BrowseExtensionActionButtons(row: BrowseExtensionRow, actions: BrowseExtensionActions) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        when {
+            !row.installStep.isCompleted() -> IconButton(onClick = { actions.onCancel(row) }) {
+                Icon(Icons.Outlined.Close, stringResource(MR.strings.action_cancel))
+            }
+            row.installStep == InstallStep.Error -> {
+                IconButton(onClick = { actions.onDismissError(row) }) {
+                    Icon(Icons.Outlined.Close, stringResource(MR.strings.action_close))
+                }
+                if (row.isRetryable) {
+                    IconButton(onClick = { actions.onRetry(row) }) {
+                        Icon(Icons.Outlined.Refresh, stringResource(MR.strings.action_retry))
+                    }
+                }
+            }
+            else -> BrowseExtensionIdleActions(row, actions)
+        }
+    }
+}
+
+@Composable
+private fun BrowseExtensionIdleActions(row: BrowseExtensionRow, actions: BrowseExtensionActions) {
+    when {
+        row.kind == BrowseExtensionKind.UPDATE -> TextButton(onClick = { actions.onUpdate(row) }) {
+            Text(stringResource(MR.strings.ext_update))
+        }
+        row.isUntrusted -> FilledTonalButton(onClick = { actions.onTrust(row) }) {
+            Text(stringResource(MR.strings.ext_trust))
+        }
+        row.kind == BrowseExtensionKind.ACTION -> TextButton(onClick = { actions.onUninstall(row) }) {
+            Text(stringResource(MR.strings.ext_uninstall))
+        }
+        row.kind == BrowseExtensionKind.INSTALLED -> IconButton(onClick = { actions.onDetails(row) }) {
+            Icon(Icons.Outlined.Settings, stringResource(MR.strings.action_settings))
+        }
+        else -> {
+            if (row.hasWebView) {
+                IconButton(onClick = { actions.onWebView(row) }) {
+                    Icon(Icons.Outlined.Public, stringResource(MR.strings.action_open_in_web_view))
+                }
+            }
+            OutlinedButton(onClick = { actions.onInstall(row) }) {
+                Text(stringResource(MR.strings.ext_install))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowsePermissionBanner(onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = browseCardShape,
+        color = colors.errorContainer,
+        contentColor = colors.onErrorContainer,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Filled.Warning, contentDescription = null)
+            Text(
+                text = stringResource(MR.strings.ext_permission_install_apps_warning),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BrowseExtensionsEmpty(query: String, noRepos: Boolean, onOpenRepos: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = stringResource(if (query.isEmpty()) MR.strings.empty_screen else MR.strings.no_results_found),
+            fontSize = 16.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FilledTonalButton(onClick = onOpenRepos) {
+            Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(
+                text = stringResource(MR.strings.label_extension_repos),
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        if (noRepos) {
+            Text(
+                text = stringResource(AYMR.strings.browse_no_repos_for_media),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BrowseExtensionReposCard(repoCount: Int, onClick: () -> Unit) {
+    BrowseGroupCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(MR.strings.label_extension_repos))
+                Text(
+                    text = pluralStringResource(MR.plurals.num_repos, repoCount, repoCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+        }
+    }
+}

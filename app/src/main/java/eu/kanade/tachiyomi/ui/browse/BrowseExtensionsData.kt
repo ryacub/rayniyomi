@@ -16,6 +16,12 @@ internal sealed interface BrowseExtensionRow {
     val name: String
     val pkgName: String
     val lang: String?
+    val versionName: String
+    val isNsfw: Boolean
+    val isUntrusted: Boolean
+    val isObsolete: Boolean
+    val hasWebView: Boolean
+    val isRetryable: Boolean
     val installStep: InstallStep
     val kind: BrowseExtensionKind
 
@@ -30,6 +36,17 @@ internal sealed interface BrowseExtensionRow {
         override val name get() = item.extension.name
         override val pkgName get() = item.extension.pkgName
         override val lang get() = item.extension.lang
+        override val versionName get() = item.extension.versionName
+        override val isNsfw get() = item.extension.isNsfw
+        override val isUntrusted get() = item.extension is AnimeExtension.Untrusted
+        override val isObsolete get() = (item.extension as? AnimeExtension.Installed)?.isObsolete == true
+        override val hasWebView get() = (item.extension as? AnimeExtension.Available)?.sources?.isNotEmpty() == true
+        override val isRetryable
+            get() = when (val extension = item.extension) {
+                is AnimeExtension.Available -> true
+                is AnimeExtension.Installed -> extension.hasUpdate
+                is AnimeExtension.Untrusted -> false
+            }
         override val installStep get() = item.installStep
     }
 
@@ -41,9 +58,37 @@ internal sealed interface BrowseExtensionRow {
         override val name get() = item.extension.name
         override val pkgName get() = item.extension.pkgName
         override val lang get() = item.extension.lang
+        override val versionName get() = item.extension.versionName
+        override val isNsfw get() = item.extension.isNsfw
+        override val isUntrusted get() = item.extension is MangaExtension.Untrusted
+        override val isObsolete get() = (item.extension as? MangaExtension.Installed)?.isObsolete == true
+        override val hasWebView get() = (item.extension as? MangaExtension.Available)?.sources?.isNotEmpty() == true
+        override val isRetryable
+            get() = when (val extension = item.extension) {
+                is MangaExtension.Available -> true
+                is MangaExtension.Installed -> extension.hasUpdate
+                is MangaExtension.Untrusted -> false
+            }
         override val installStep get() = item.installStep
     }
 }
+
+internal data class BrowseExtensionActions(
+    val onOpen: (BrowseExtensionRow) -> Unit = {},
+    val onLongClick: (BrowseExtensionRow) -> Unit = {},
+    val onInstall: (BrowseExtensionRow) -> Unit = {},
+    val onUpdate: (BrowseExtensionRow) -> Unit = {},
+    val onUpdateAll: () -> Unit = {},
+    val onCancel: (BrowseExtensionRow) -> Unit = {},
+    val onRetry: (BrowseExtensionRow) -> Unit = {},
+    val onDismissError: (BrowseExtensionRow) -> Unit = {},
+    val onTrust: (BrowseExtensionRow) -> Unit = {},
+    val onUninstall: (BrowseExtensionRow) -> Unit = {},
+    val onDetails: (BrowseExtensionRow) -> Unit = {},
+    val onWebView: (BrowseExtensionRow) -> Unit = {},
+    val onOpenRepos: () -> Unit = {},
+    val onRefresh: () -> Unit = {},
+)
 
 internal data class BrowseExtensionGroups(
     val updates: List<BrowseExtensionRow>,

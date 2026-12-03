@@ -67,7 +67,9 @@ class BrowseExtensionsContentAndroidTest {
     @Test
     fun failedUpdateShowsUpdateFailedWithRetryAndDismiss() {
         show(
-            groups = groups(updates = listOf(mangaRow("MangaToki", "m.toki", BrowseExtensionKind.UPDATE, InstallStep.Error))),
+            groups = groups(
+                updates = listOf(mangaRow("MangaToki", "m.toki", BrowseExtensionKind.UPDATE, InstallStep.Error)),
+            ),
         )
 
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.ext_update_failed)).assertIsDisplayed()
@@ -86,7 +88,9 @@ class BrowseExtensionsContentAndroidTest {
             ),
         )
 
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.browse_needs_action).uppercase()).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.stringResource(AYMR.strings.browse_needs_action).uppercase(),
+        ).assertIsDisplayed()
         composeRule.onNodeWithText(context.stringResource(MR.strings.ext_untrusted).uppercase()).assertIsDisplayed()
         composeRule.onNodeWithText(context.stringResource(MR.strings.ext_obsolete).uppercase()).assertIsDisplayed()
         composeRule.onNodeWithText(context.stringResource(MR.strings.ext_trust)).assertIsDisplayed()
@@ -106,7 +110,9 @@ class BrowseExtensionsContentAndroidTest {
             actions = BrowseExtensionActions(onUpdateAll = { updatedAll++ }),
         )
 
-        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.browse_updates_pending, 2, 2)).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.browse_updates_pending, 2, 2),
+        ).assertIsDisplayed()
         composeRule.onNodeWithText(context.stringResource(MR.strings.ext_update_all)).performClick()
         assertEquals(1, updatedAll)
         val animeSubtitle = context.stringResource(AYMR.strings.label_anime) + " ·"
@@ -160,7 +166,18 @@ class BrowseExtensionsContentAndroidTest {
         val extension: AnimeExtension = when {
             untrusted -> AnimeExtension.Untrusted(name, pkgName, "1.0", 1, 1.0, "hash")
             kind == BrowseExtensionKind.AVAILABLE -> AnimeExtension.Available(
-                name, pkgName, "1.0", 1, 1.0, "en", false, emptyList(), "$pkgName.apk", "", "https://example.test", "hash",
+                name = name,
+                pkgName = pkgName,
+                versionName = "1.0",
+                versionCode = 1,
+                libVersion = 1.0,
+                lang = "en",
+                isNsfw = false,
+                sources = emptyList(),
+                apkName = "$pkgName.apk",
+                iconUrl = "",
+                repoUrl = "https://example.test",
+                signingKeyFingerprint = "hash",
             )
             else -> AnimeExtension.Installed(
                 name = name,
@@ -192,7 +209,18 @@ class BrowseExtensionsContentAndroidTest {
         val extension: MangaExtension = when {
             untrusted -> MangaExtension.Untrusted(name, pkgName, "1.0", 1, 1.0, "hash")
             kind == BrowseExtensionKind.AVAILABLE -> MangaExtension.Available(
-                name, pkgName, "1.0", 1, 1.0, "en", false, emptyList(), "$pkgName.apk", "", "https://example.test", "hash",
+                name = name,
+                pkgName = pkgName,
+                versionName = "1.0",
+                versionCode = 1,
+                libVersion = 1.0,
+                lang = "en",
+                isNsfw = false,
+                sources = emptyList(),
+                apkName = "$pkgName.apk",
+                iconUrl = "",
+                repoUrl = "https://example.test",
+                signingKeyFingerprint = "hash",
             )
             else -> MangaExtension.Installed(
                 name = name,
