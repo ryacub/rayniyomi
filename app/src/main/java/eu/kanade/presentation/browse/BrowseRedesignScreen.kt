@@ -60,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -183,7 +184,7 @@ fun BrowseRedesignScreen(
                         },
                         value = state.query.orEmpty(),
                         onValueChange = { onSearch(it.ifEmpty { null }) },
-                        onTap = { recentOpen = state.section == BrowseSection.SOURCES && state.query.isNullOrEmpty() },
+                        onTap = { recentOpen = true },
                         onFocusChange = { searchFocused = it },
                     )
                 }
@@ -249,6 +250,7 @@ private fun BrowseSearchField(
     onFocusChange: (Boolean) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val currentOnTap by rememberUpdatedState(onTap)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -263,7 +265,7 @@ private fun BrowseSearchField(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    onTap()
+                    currentOnTap()
                 }
             }
             .background(colors.surfaceContainer, CircleShape)
