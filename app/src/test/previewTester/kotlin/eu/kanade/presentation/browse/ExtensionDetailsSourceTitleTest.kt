@@ -1,7 +1,9 @@
 package eu.kanade.presentation.browse
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import eu.kanade.domain.extension.anime.interactor.AnimeExtensionSourceItem
 import eu.kanade.domain.extension.manga.interactor.MangaExtensionSourceItem
 import eu.kanade.presentation.browse.anime.AnimeExtensionDetailsScreen
@@ -16,11 +18,17 @@ import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaExtensionDetai
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class, sdk = [28], qualifiers = "w411dp-h891dp")
@@ -92,6 +100,43 @@ class ExtensionDetailsSourceTitleTest {
 
         composeRule.onNodeWithText("Different Source (English)").assertExists()
         composeRule.onNodeWithText("English", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun clearCookiesOverflowActionShowsConfirmation() {
+        val clearCookiesCalls = AtomicInteger()
+        val overflowLabel = AtomicReference<String>()
+        val clearCookiesLabel = AtomicReference<String>()
+        val toastLabel = AtomicReference<String>()
+        val state = MangaExtensionDetailsScreenModel.State(
+            extension = mangaExtension("Test Extension"),
+            _sources = persistentListOf(),
+        )
+
+        composeRule.setContent {
+            overflowLabel.set(stringResource(MR.strings.action_menu_overflow_description))
+            clearCookiesLabel.set(stringResource(MR.strings.pref_clear_cookies))
+            toastLabel.set(stringResource(MR.strings.cookies_cleared))
+            TachiyomiPreviewTheme {
+                MangaExtensionDetailsScreen(
+                    navigateUp = {},
+                    state = state,
+                    onClickSourcePreferences = {},
+                    onClickEnableAll = {},
+                    onClickDisableAll = {},
+                    onClickClearCookies = { clearCookiesCalls.incrementAndGet() },
+                    onClickUninstall = {},
+                    onClickSource = {},
+                    onClickIncognito = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(overflowLabel.get()).performClick()
+        composeRule.onNodeWithText(clearCookiesLabel.get()).performClick()
+
+        assertEquals(1, clearCookiesCalls.get())
+        assertEquals(toastLabel.get(), ShadowToast.getTextOfLatestToast())
     }
 
     private fun mangaSource(name: String, language: String) = mockk<MangaSource>(relaxed = true).also { source ->
