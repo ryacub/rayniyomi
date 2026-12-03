@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.ui.browse
 
+import eu.kanade.domain.source.interactor.SetMigrateSorting
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.ui.browse.anime.migration.sources.MigrateAnimeSourceScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.migration.sources.MigrateMangaSourceScreenModel
+import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -51,6 +54,21 @@ class BrowseMigrateDataTest {
         val mangaOnly = result(most.sort, media = BrowseMedia.MANGA)
         assertEquals(most.sort, mangaOnly.sort)
         assertEquals(listOf("MANGA-1", "MANGA-3"), mangaOnly.keys())
+    }
+
+    @Test
+    fun `consecutive sort actions read the preceding preference write`() {
+        val preferences = SourcePreferences(InMemoryPreferenceStore())
+        val onSort = SetMigrateSorting(preferences)::updateBrowseMigrateSort
+
+        onSort(BrowseMigrateSort::switchMode)
+        onSort(BrowseMigrateSort::reverse)
+
+        val sort = BrowseMigrateSort.from(
+            preferences.migrationSortingMode().get(),
+            preferences.migrationSortingDirection().get(),
+        )
+        assertEquals(BrowseMigrateSort.FEWEST_TITLES, sort)
     }
 
     @Test

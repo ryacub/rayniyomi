@@ -55,7 +55,7 @@ internal fun BrowseMigrateContent(
     contentPadding: PaddingValues,
     onOpen: (BrowseMigrateRow) -> Unit,
     onCopy: (BrowseMigrateRow) -> Unit,
-    onSort: (BrowseMigrateSort) -> Unit,
+    onSort: ((BrowseMigrateSort) -> BrowseMigrateSort) -> Unit,
 ) {
     if (state.load.isLoading) {
         LoadingScreen(Modifier.padding(contentPadding))
@@ -101,7 +101,7 @@ internal fun BrowseMigrateContent(
 }
 
 @Composable
-private fun MigrateSortBar(sort: BrowseMigrateSort, onSort: (BrowseMigrateSort) -> Unit) {
+private fun MigrateSortBar(sort: BrowseMigrateSort, onSort: ((BrowseMigrateSort) -> BrowseMigrateSort) -> Unit) {
     val ascending = sort.direction == Direction.ASCENDING
     val modeDescription = if (sort.mode == Mode.ALPHABETICAL) {
         stringResource(MR.strings.migration_sorted_alpha_sort_count, stringResource(sort.label))
@@ -118,13 +118,13 @@ private fun MigrateSortBar(sort: BrowseMigrateSort, onSort: (BrowseMigrateSort) 
             fontSize = 14.sp,
         )
         TextButton(
-            onClick = { onSort(sort.switchMode()) },
+            onClick = { onSort(BrowseMigrateSort::switchMode) },
             modifier = Modifier.semantics { contentDescription = modeDescription },
         ) {
             Icon(Icons.Outlined.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(sort.label), modifier = Modifier.padding(start = 4.dp), maxLines = 1)
         }
-        IconButton(onClick = { onSort(sort.reverse()) }, modifier = Modifier.size(48.dp)) {
+        IconButton(onClick = { onSort(BrowseMigrateSort::reverse) }, modifier = Modifier.size(48.dp)) {
             Icon(
                 if (ascending) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
                 contentDescription = stringResource(

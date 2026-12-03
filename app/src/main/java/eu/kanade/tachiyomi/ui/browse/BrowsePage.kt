@@ -44,7 +44,6 @@ internal fun extensionsBadgeFor(page: BrowsePage, animeUpdates: Int, mangaUpdate
     val updates = when (page) {
         BrowsePage.MANGA_EXTENSIONS -> mangaUpdates
         BrowsePage.ALL_EXTENSIONS -> animeUpdates + mangaUpdates
-        BrowsePage.ALL_MIGRATE -> animeUpdates
         else -> animeUpdates
     }
     return updates.takeIf { it > 0 }

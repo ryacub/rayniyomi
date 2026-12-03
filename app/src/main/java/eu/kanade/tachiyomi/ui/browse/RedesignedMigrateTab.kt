@@ -66,7 +66,7 @@ internal fun redesignedMigrateTab(
                     val id = row.source.id.toString()
                     context.copyToClipboard(id, id)
                 },
-                onSort = { setMigrateSorting.await(it.mode, it.direction) },
+                onSort = setMigrateSorting::updateBrowseMigrateSort,
             )
         },
     )

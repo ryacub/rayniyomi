@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse
 
+import eu.kanade.domain.source.interactor.SetMigrateSorting
 import eu.kanade.domain.source.interactor.SetMigrateSorting.Direction
 import eu.kanade.domain.source.interactor.SetMigrateSorting.Mode
 import eu.kanade.tachiyomi.ui.browse.anime.migration.sources.MigrateAnimeSourceScreenModel
@@ -54,6 +55,13 @@ internal enum class BrowseMigrateSort(val mode: Mode, val direction: Direction) 
     companion object {
         fun from(mode: Mode, direction: Direction): BrowseMigrateSort =
             entries.first { it.mode == mode && it.direction == direction }
+    }
+}
+
+internal fun SetMigrateSorting.updateBrowseMigrateSort(change: (BrowseMigrateSort) -> BrowseMigrateSort) {
+    update { mode, direction ->
+        val sort = change(BrowseMigrateSort.from(mode, direction))
+        sort.mode to sort.direction
     }
 }
 
