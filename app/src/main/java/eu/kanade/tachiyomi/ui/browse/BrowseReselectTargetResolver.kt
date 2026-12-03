@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse
 
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
 import java.util.concurrent.atomic.AtomicReference
 
 internal enum class BrowseSearchTarget {
@@ -77,5 +78,17 @@ internal fun browseMediaForExtensionsPage(page: Int): BrowseMedia? {
         ANIME_EXTENSIONS_PAGE -> BrowseMedia.ANIME
         MANGA_EXTENSIONS_PAGE -> BrowseMedia.MANGA
         else -> null
+    }
+}
+
+internal fun globalSearchStartMedia(shown: BrowseMedia, fallback: BrowseSearchTarget): GlobalSearchMedia {
+    return when (shown) {
+        BrowseMedia.ALL -> GlobalSearchMedia.ALL
+        BrowseMedia.ANIME -> GlobalSearchMedia.ANIME
+        BrowseMedia.MANGA -> GlobalSearchMedia.MANGA
+        BrowseMedia.NOVELS -> when (fallback) {
+            BrowseSearchTarget.MANGA -> GlobalSearchMedia.MANGA
+            BrowseSearchTarget.ANIME, BrowseSearchTarget.UNKNOWN -> GlobalSearchMedia.ANIME
+        }
     }
 }

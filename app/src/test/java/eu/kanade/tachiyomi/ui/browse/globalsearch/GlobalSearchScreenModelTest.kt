@@ -288,7 +288,7 @@ class GlobalSearchScreenModelTest {
     fun `a subclass that turns the save hook off saves nothing`() = runTest(vt.scheduler) {
         savesRecentSearches = false
 
-        createModel(initialQuery = "naruto", animeSources = listOf(animeSource(1L, "A")))
+        createModel(initialQuery = "naruto", animeSources = listOf(animeSource(1L, "A")), pinnedAnime = setOf("1"))
         advanceUntilIdle()
 
         assertTrue(recentSearches.get().isEmpty())
@@ -301,7 +301,7 @@ class GlobalSearchScreenModelTest {
         val firstFive = CountDownLatch(5)
         val sixth = CountDownLatch(6)
         val inFlight = AtomicInteger()
-        val blocking = { _: Long ->
+        val blocking: (Long) -> Unit = {
             inFlight.incrementAndGet()
             firstFive.countDown()
             sixth.countDown()

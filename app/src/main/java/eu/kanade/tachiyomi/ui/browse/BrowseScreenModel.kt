@@ -12,6 +12,9 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
+import eu.kanade.domain.source.model.RecentSearch
+import eu.kanade.domain.source.model.RecentSearches
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginStateManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +40,7 @@ internal fun chipsFor(section: BrowseSection, novelsReady: Boolean): List<Browse
 class BrowseScreenModel(
     @Assisted private val savedState: SavedStateHandle,
     lightNovelPluginStateManager: LightNovelPluginStateManager,
+    sourcePreferences: SourcePreferences,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -51,8 +55,14 @@ class BrowseScreenModel(
     private val mutableState = MutableStateFlow(restoreState())
     val state: StateFlow<State> = mutableState.asStateFlow()
     internal val sourceLoadErrors = BrowseLoadErrorTracker()
+    private val recentSearches = sourcePreferences.recentGlobalSearches()
 
     init {
+        viewModelScope.launch {
+            recentSearches.changes().collectLatest { stored ->
+                mutableState.update { it.copy(recentSearches = RecentSearches.shown(stored)) }
+            }
+        }
         viewModelScope.launch {
             lightNovelPluginStateManager.uiState.collectLatest { uiState ->
                 val ready = shouldShowNovelSourcesTab(uiState)
@@ -104,6 +114,14 @@ class BrowseScreenModel(
         }
     }
 
+    fun removeRecentSearch(term: String) {
+        recentSearches.set(RecentSearches.remove(recentSearches.get(), term))
+    }
+
+    fun clearRecentSearches() {
+        recentSearches.set(emptyList())
+    }
+
     fun showExtensions(media: BrowseMedia) {
         selectSection(BrowseSection.EXTENSIONS)
         selectMedia(media)
@@ -134,6 +152,7 @@ class BrowseScreenModel(
         val selectedMedia: BrowseMedia = BrowseMedia.ALL,
         val novelsReady: Boolean = false,
         val queries: Map<Pair<BrowseSection, BrowseMedia>, String> = emptyMap(),
+        val recentSearches: List<RecentSearch> = emptyList(),
     ) {
         val chips: List<BrowseMedia>
             get() = chipsFor(section, novelsReady)

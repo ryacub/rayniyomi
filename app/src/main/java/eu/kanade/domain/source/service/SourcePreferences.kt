@@ -1,6 +1,8 @@
 package eu.kanade.domain.source.service
 
 import eu.kanade.domain.source.interactor.SetMigrateSorting
+import eu.kanade.domain.source.model.RecentSearch
+import eu.kanade.domain.source.model.RecentSearches
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
@@ -79,6 +81,13 @@ class SourcePreferences(
     fun lastUsedMangaSourceTime() = preferenceStore.getLong(
         Preference.appStateKey("last_catalogue_source_time"),
         0L,
+    )
+
+    fun recentGlobalSearches() = preferenceStore.getObject(
+        Preference.appStateKey("recent_global_searches"),
+        emptyList<RecentSearch>(),
+        RecentSearches::serialize,
+        RecentSearches::deserialize,
     )
 
     fun animeExtensionUpdatesCount() = preferenceStore.getInt("animeext_updates_count", 0)
