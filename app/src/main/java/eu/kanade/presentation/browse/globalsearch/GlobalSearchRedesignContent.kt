@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -164,7 +166,10 @@ fun GlobalSearchRedesignScreen(
         if (!state.hasSearched) {
             GlobalSearchHint(contentPadding)
         } else {
-            LazyColumn(contentPadding = contentPadding) {
+            LazyColumn(
+                modifier = Modifier.consumeWindowInsets(contentPadding).imePadding(),
+                contentPadding = contentPadding,
+            ) {
                 state.filteredItems.forEach { (source, result) ->
                     item(key = "${source.media}-${source.id}") {
                         GlobalSearchResultCard(
