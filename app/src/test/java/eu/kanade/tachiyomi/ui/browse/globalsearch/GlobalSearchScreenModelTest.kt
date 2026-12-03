@@ -202,6 +202,29 @@ class GlobalSearchScreenModelTest {
     }
 
     @Test
+    fun `a second start does not search again or reset the user's choices`() = runTest(vt.scheduler) {
+        val source = animeSource(1L, "A")
+        val model = createModel(
+            initialQuery = "query",
+            animeSources = listOf(source),
+            extensionFilter = "pkg",
+            extensionSources = listOf(source),
+        )
+        advanceUntilIdle()
+        model.setMedia(GlobalSearchMedia.ANIME)
+        model.setSourceFilter(GlobalSearchSourceFilter.PinnedOnly)
+        advanceUntilIdle()
+
+        model.start()
+        advanceUntilIdle()
+
+        assertEquals(GlobalSearchMedia.ANIME, model.state.value.media)
+        assertEquals(GlobalSearchSourceFilter.PinnedOnly, model.state.value.sourceFilter)
+        assertEquals(1, animeCalls.size)
+        assertEquals(1, recentSearches.get().single().count)
+    }
+
+    @Test
     fun `the Anime and Manga chips search one media`() = runTest(vt.scheduler) {
         val model = createModel(
             animeSources = listOf(animeSource(1L, "A")),
