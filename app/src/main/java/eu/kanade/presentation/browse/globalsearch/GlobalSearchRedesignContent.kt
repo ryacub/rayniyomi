@@ -142,7 +142,7 @@ fun GlobalSearchRedesignScreen(
             }
         },
     ) { contentPadding ->
-        if (state.items.isEmpty()) {
+        if (!state.hasSearched) {
             GlobalSearchHint(contentPadding)
         } else {
             LazyColumn(contentPadding = contentPadding) {

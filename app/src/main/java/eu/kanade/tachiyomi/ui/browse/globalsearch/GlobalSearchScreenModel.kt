@@ -234,6 +234,7 @@ open class GlobalSearchScreenModel(
         this.lastMedia = media
 
         saveRecentSearch(query)
+        mutableState.update { it.copy(hasSearched = true) }
 
         searchJob?.cancel()
         val requestId = requestCoordinator.nextRequestId()
