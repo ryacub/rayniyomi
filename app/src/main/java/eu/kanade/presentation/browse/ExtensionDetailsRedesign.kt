@@ -34,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -82,6 +85,16 @@ internal fun extensionDetailsSourceTitle(
     language: String,
 ): String = if (sourceName == extensionName) language else "$sourceName ($language)"
 
+private val extensionPackagePrefixes = listOf(
+    "eu.kanade.tachiyomi.animeextension.",
+    "eu.kanade.tachiyomi.extension.",
+)
+
+private fun displayPackageName(packageName: String): String {
+    val prefix = extensionPackagePrefixes.firstOrNull { packageName.startsWith(it) } ?: return packageName
+    return packageName.removePrefix(prefix)
+}
+
 @Composable
 internal fun ExtensionDetailsRedesign(
     contentPadding: PaddingValues,
@@ -93,12 +106,8 @@ internal fun ExtensionDetailsRedesign(
     actions: ExtensionDetailsActions,
 ) {
     var showNsfwWarning by remember { mutableStateOf(false) }
-    val packagePrefix = when (media) {
-        BrowseMedia.ANIME -> "eu.kanade.tachiyomi.animeextension."
-        BrowseMedia.MANGA -> "eu.kanade.tachiyomi.extension."
-        else -> ""
-    }
-    val displayPackageName = metadata.packageName.removePrefix(packagePrefix)
+    val displayPackage = displayPackageName(metadata.packageName)
+    val incognitoLabel = stringResource(MR.strings.pref_incognito_mode)
 
     ScrollbarLazyColumn(
         contentPadding = contentPadding + PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -137,7 +146,7 @@ internal fun ExtensionDetailsRedesign(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = displayPackageName,
+                    text = displayPackage,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -216,20 +225,31 @@ internal fun ExtensionDetailsRedesign(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(
-                        min = 72.dp,
-                    ).padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 72.dp)
+                        .toggleable(
+                            value = incognitoMode,
+                            role = Role.Switch,
+                            onValueChange = actions.onClickIncognito,
+                        )
+                        .semantics { contentDescription = incognitoLabel }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(MR.strings.pref_incognito_mode), fontWeight = FontWeight.Medium)
+                        Text(incognitoLabel, fontWeight = FontWeight.Medium)
                         Text(
                             text = stringResource(MR.strings.pref_incognito_mode_extension_summary),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(checked = incognitoMode, onCheckedChange = actions.onClickIncognito)
+                    Switch(
+                        checked = incognitoMode,
+                        onCheckedChange = null,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
                 }
             }
         }
@@ -254,7 +274,7 @@ internal fun ExtensionDetailsRedesign(
             groupKey = "extension-sources",
             header = { stringResource(MR.strings.label_sources) },
             rows = sourceRows,
-            rowKey = { it.id.toString() },
+            rowKey = { "${media.name}:${it.id}" },
         ) { source ->
             Row(
                 modifier = Modifier

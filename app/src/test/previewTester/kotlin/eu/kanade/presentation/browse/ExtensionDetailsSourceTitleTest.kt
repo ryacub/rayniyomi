@@ -1,5 +1,7 @@
 package eu.kanade.presentation.browse
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -39,6 +41,7 @@ class ExtensionDetailsSourceTitleTest {
     @Test
     fun mangaSourceTitleUsesNameAndLanguageOnlyWhenNamesDiffer() {
         val extensionName = "Same Extension"
+        val incognitoLabel = AtomicReference<String>()
         val differentName = mangaSource("Different Source", "en")
         val sameName = mangaSource(extensionName, "en")
         val state = MangaExtensionDetailsScreenModel.State(
@@ -50,6 +53,7 @@ class ExtensionDetailsSourceTitleTest {
         )
 
         composeRule.setContent {
+            incognitoLabel.set(stringResource(MR.strings.pref_incognito_mode))
             TachiyomiPreviewTheme {
                 MangaExtensionDetailsScreen(
                     navigateUp = {},
@@ -68,6 +72,8 @@ class ExtensionDetailsSourceTitleTest {
 
         composeRule.onNodeWithText("Different Source (English)").assertExists()
         composeRule.onNodeWithText("English", useUnmergedTree = true).assertExists()
+        val incognitoSwitch = composeRule.onNodeWithContentDescription(incognitoLabel.get())
+        incognitoSwitch.assertIsOff()
     }
 
     @Test
@@ -105,32 +111,61 @@ class ExtensionDetailsSourceTitleTest {
     }
 
     @Test
-    fun clearCookiesOverflowActionShowsConfirmation() {
-        val clearCookiesCalls = AtomicInteger()
-        val overflowLabel = AtomicReference<String>()
-        val clearCookiesLabel = AtomicReference<String>()
-        val toastLabel = AtomicReference<String>()
+    fun mangaClearCookiesOverflowActionShowsConfirmation() {
         val state = MangaExtensionDetailsScreenModel.State(
             extension = mangaExtension("Test Extension"),
             _sources = persistentListOf(),
         )
+
+        assertClearCookiesConfirmation { onClickClearCookies ->
+            MangaExtensionDetailsScreen(
+                navigateUp = {},
+                state = state,
+                onClickSourcePreferences = {},
+                onClickEnableAll = {},
+                onClickDisableAll = {},
+                onClickClearCookies = onClickClearCookies,
+                onClickUninstall = {},
+                onClickSource = {},
+                onClickIncognito = {},
+            )
+        }
+    }
+
+    @Test
+    fun animeClearCookiesOverflowActionShowsConfirmation() {
+        val state = AnimeExtensionDetailsScreenModel.State(
+            extension = animeExtension("Test Extension"),
+            _sources = persistentListOf(),
+        )
+
+        assertClearCookiesConfirmation { onClickClearCookies ->
+            AnimeExtensionDetailsScreen(
+                navigateUp = {},
+                state = state,
+                onClickSourcePreferences = {},
+                onClickEnableAll = {},
+                onClickDisableAll = {},
+                onClickClearCookies = onClickClearCookies,
+                onClickUninstall = {},
+                onClickSource = {},
+                onClickIncognito = {},
+            )
+        }
+    }
+
+    private fun assertClearCookiesConfirmation(screen: @Composable (onClickClearCookies: () -> Unit) -> Unit) {
+        val clearCookiesCalls = AtomicInteger()
+        val overflowLabel = AtomicReference<String>()
+        val clearCookiesLabel = AtomicReference<String>()
+        val toastLabel = AtomicReference<String>()
 
         composeRule.setContent {
             overflowLabel.set(stringResource(MR.strings.action_menu_overflow_description))
             clearCookiesLabel.set(stringResource(MR.strings.pref_clear_cookies))
             toastLabel.set(stringResource(MR.strings.cookies_cleared))
             TachiyomiPreviewTheme {
-                MangaExtensionDetailsScreen(
-                    navigateUp = {},
-                    state = state,
-                    onClickSourcePreferences = {},
-                    onClickEnableAll = {},
-                    onClickDisableAll = {},
-                    onClickClearCookies = { clearCookiesCalls.incrementAndGet() },
-                    onClickUninstall = {},
-                    onClickSource = {},
-                    onClickIncognito = {},
-                )
+                screen { clearCookiesCalls.incrementAndGet() }
             }
         }
 

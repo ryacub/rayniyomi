@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Launch
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -110,7 +111,11 @@ fun AnimeExtensionDetailsScreen(
                                     add(
                                         AppBar.Action(
                                             title = stringResource(MR.strings.action_open_repo),
-                                            icon = Icons.AutoMirrored.Outlined.Launch,
+                                            icon = if (newUi) {
+                                                Icons.Outlined.Code
+                                            } else {
+                                                Icons.AutoMirrored.Outlined.Launch
+                                            },
                                             onClick = {
                                                 uriHandler.openUri(url)
                                             },
