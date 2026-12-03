@@ -41,6 +41,7 @@ class GlobalSearchScreen(
         val screenModel = assistedMetroViewModel<GlobalSearchScreenModel, GlobalSearchScreenModel.Factory> {
             create(initialQuery = searchQuery, initialExtensionFilter = extensionFilter, startMedia = startMedia)
         }
+        remember(screenModel) { screenModel.start() }
         val state by screenModel.state.collectAsStateWithLifecycle()
         var showSingleLoadingScreen by remember {
             mutableStateOf(

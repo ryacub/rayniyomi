@@ -53,8 +53,8 @@ import tachiyomi.domain.source.manga.service.MangaSourceManager
 
 @AssistedInject
 open class GlobalSearchScreenModel(
-    @Assisted initialQuery: String,
-    @Assisted initialExtensionFilter: String?,
+    @Assisted private val initialQuery: String,
+    @Assisted private val initialExtensionFilter: String?,
     @Assisted startMedia: GlobalSearchMedia,
     private val sourcePreferences: SourcePreferences,
     private val animeSourceManager: AnimeSourceManager,
@@ -93,6 +93,7 @@ open class GlobalSearchScreenModel(
     private val countedThisOpening = mutableSetOf<String>()
 
     private val extensionFilter = initialExtensionFilter
+    private var started = false
 
     private var lastQuery: String? = null
     private var lastSourceFilter: GlobalSearchSourceFilter? = null
@@ -104,6 +105,11 @@ open class GlobalSearchScreenModel(
                 mutableState.update { it.copy(onlyShowHasResults = onlyShowHasResults) }
             }
         }
+    }
+
+    fun start() {
+        if (started) return
+        started = true
 
         if (initialQuery.isNotBlank() || !initialExtensionFilter.isNullOrBlank()) {
             if (initialExtensionFilter != null) {

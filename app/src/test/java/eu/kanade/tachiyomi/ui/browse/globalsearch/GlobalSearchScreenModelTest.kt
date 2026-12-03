@@ -497,6 +497,6 @@ class GlobalSearchScreenModelTest {
             override fun now(): Long = clock
 
             override fun savesRecentSearches(): Boolean = if (hookReadsOwnField) ownSaves else savesRecentSearches
-        }
+        }.also { it.start() }
     }
 }
