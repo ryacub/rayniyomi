@@ -105,6 +105,20 @@ class BrowseExtensionsDataTest {
     }
 
     @Test
+    fun `an update row shows the old and the new version and others show their own`() {
+        val groups = browseExtensionGroups(
+            anime = null,
+            manga = mangaState(
+                MR.strings.ext_updates_pending to listOf(mangaInstalled("Alpha", "m.alpha", hasUpdate = true)),
+                MR.strings.ext_installed to listOf(mangaInstalled("Beta", "m.beta")),
+            ).copy(availableVersions = mapOf("m.alpha" to "2.0", "m.beta" to "3.0")),
+        )
+
+        assertEquals("1.0 → 2.0", groups.updates.single().versionLabel)
+        assertEquals("1.0", groups.installed.single().versionLabel)
+    }
+
+    @Test
     fun `one package that is untrusted and installed gets two distinct keys`() {
         val groups = browseExtensionGroups(
             anime = null,
@@ -239,6 +253,7 @@ class BrowseExtensionsDataTest {
 
         refreshExtensions(BrowseMedia.ALL, fixture.anime, fixture.manga)
         coVerify(timeout = 5_000, exactly = 1) { fixture.animeManager.findAvailableExtensions() }
+        coVerify(timeout = 5_000, exactly = 2) { fixture.mangaManager.findAvailableExtensions() }
     }
 
     private class Fixture(

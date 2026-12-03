@@ -2,7 +2,9 @@ package eu.kanade.presentation.more.settings.screen.browse
 
 import eu.kanade.tachiyomi.ui.browse.BrowseMedia
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -51,5 +53,16 @@ class ExtensionReposSectionsTest {
             AddRepoOutcome.ShowError(AYMR.strings.browse_repo_create_failed),
             addRepoOutcome(RepoEvent.CreateFailed),
         )
+    }
+
+    @Test
+    fun `only the three schemes with the add-repo host are repo links`() {
+        assertTrue(isAddRepoLink("aniyomi", "add-repo"))
+        assertTrue(isAddRepoLink("tachiyomi", "add-repo"))
+        assertTrue(isAddRepoLink("rayniyomi", "add-repo"))
+        assertFalse(isAddRepoLink("aniyomi", "other"))
+        assertFalse(isAddRepoLink("https", "add-repo"))
+        assertFalse(isAddRepoLink(null, "add-repo"))
+        assertFalse(isAddRepoLink("aniyomi", null))
     }
 }

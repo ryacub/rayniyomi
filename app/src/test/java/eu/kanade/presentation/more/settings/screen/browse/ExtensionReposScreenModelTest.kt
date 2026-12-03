@@ -22,7 +22,6 @@ import kotlinx.coroutines.withTimeout
 import mihon.domain.extensionrepo.model.ExtensionRepo
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -144,13 +143,6 @@ class ExtensionReposScreenModelTest {
             val event = runBlocking { withTimeout(5_000) { model.events.first() } }
             assertEquals(expected, event)
         }
-    }
-
-    @Test
-    fun `a failed create is not a toast message`() {
-        val events: List<RepoEvent> = listOf(RepoEvent.CreateFailed, RepoEvent.Created)
-
-        events.forEach { assertFalse(it is RepoEvent.LocalizedMessage) }
     }
 
     @Test

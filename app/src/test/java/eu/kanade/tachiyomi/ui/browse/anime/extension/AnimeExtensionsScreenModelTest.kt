@@ -133,6 +133,35 @@ class AnimeExtensionsScreenModelTest {
         verify(exactly = 1) { extensionManager.updateExtension(extension) }
     }
 
+    @Test
+    fun `state carries the available version of each extension`() = runTest {
+        val getExtensions = mockk<GetAnimeExtensionsByType> {
+            every { subscribe() } returns flowOf(
+                AnimeExtensions(
+                    updates = listOf(installedExtension()),
+                    installed = emptyList(),
+                    available = emptyList(),
+                    untrusted = emptyList(),
+                    availableVersions = mapOf("anime.extension" to "2.0"),
+                ),
+            )
+        }
+        val model = AnimeExtensionsScreenModel(
+            preferences = SourcePreferences(InMemoryPreferenceStore()),
+            basePreferences = BasePreferences(mockk(relaxed = true), InMemoryPreferenceStore()),
+            extensionManager = mockk(relaxed = true),
+            getExtensions = getExtensions,
+            application = mockk(relaxed = true),
+            installDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) {
+                model.state.first { it.availableVersions == mapOf("anime.extension" to "2.0") }
+            }
+        }
+    }
+
     private fun retryModel(extensionManager: AnimeExtensionManager, scheduler: TestCoroutineScheduler) =
         AnimeExtensionsScreenModel(
             preferences = SourcePreferences(InMemoryPreferenceStore()),
