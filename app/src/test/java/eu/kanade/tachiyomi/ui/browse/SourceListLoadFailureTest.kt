@@ -12,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -43,8 +44,10 @@ class SourceListLoadFailureTest {
         )
 
         val events = mutableListOf<AnimeSourcesScreenModel.Event>()
-        backgroundScope.launch {
+        val loadingAtEvent = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             model.events.collect {
+                loadingAtEvent += model.state.value.isLoading
                 assertFalse(
                     model.state.value.isLoading,
                     "The anime source list must stop loading after a query failure",
@@ -56,6 +59,7 @@ class SourceListLoadFailureTest {
         runCurrent()
 
         assertEquals(listOf(AnimeSourcesScreenModel.Event.FailedFetchingSources), events)
+        assertEquals(listOf(false), loadingAtEvent)
         assertTrue(model.state.value.isEmpty)
     }
 
@@ -75,8 +79,10 @@ class SourceListLoadFailureTest {
         )
 
         val events = mutableListOf<MangaSourcesScreenModel.Event>()
-        backgroundScope.launch {
+        val loadingAtEvent = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             model.events.collect {
+                loadingAtEvent += model.state.value.isLoading
                 assertFalse(
                     model.state.value.isLoading,
                     "The manga source list must stop loading after a query failure",
@@ -88,6 +94,7 @@ class SourceListLoadFailureTest {
         runCurrent()
 
         assertEquals(listOf(MangaSourcesScreenModel.Event.FailedFetchingSources), events)
+        assertEquals(listOf(false), loadingAtEvent)
         assertTrue(model.state.value.isEmpty)
     }
 }

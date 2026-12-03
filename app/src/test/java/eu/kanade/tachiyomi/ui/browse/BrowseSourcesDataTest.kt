@@ -137,6 +137,30 @@ class BrowseSourcesDataTest {
         assertEquals(notice, BrowseLoadErrorTracker().pending(bothFailed))
     }
 
+    @Test
+    fun `anime load error maps to failed anime media`() {
+        assertEquals(
+            setOf(BrowseMedia.ANIME),
+            AnimeSourcesScreenModel.State(isLoading = false, hasLoadError = true).browseSources().list.failedMedia,
+        )
+        assertTrue(
+            AnimeSourcesScreenModel.State(isLoading = false, hasLoadError = false)
+                .browseSources().list.failedMedia.isEmpty(),
+        )
+    }
+
+    @Test
+    fun `manga load error maps to failed manga media`() {
+        assertEquals(
+            setOf(BrowseMedia.MANGA),
+            MangaSourcesScreenModel.State(isLoading = false, hasLoadError = true).browseSources().list.failedMedia,
+        )
+        assertTrue(
+            MangaSourcesScreenModel.State(isLoading = false, hasLoadError = false)
+                .browseSources().list.failedMedia.isEmpty(),
+        )
+    }
+
     private fun animeSource(id: Long, name: String, lang: String) = AnimeSource(id, lang, name, true, false)
 
     private fun mangaSource(id: Long, name: String, lang: String) = Source(id, lang, name, true, false)
