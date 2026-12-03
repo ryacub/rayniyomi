@@ -65,8 +65,9 @@ import eu.kanade.presentation.components.BatteryOptimizationDialog
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
 import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
 import eu.kanade.presentation.components.IndexingBannerBackgroundColor
-import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionReposScreen
-import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScreen
+import eu.kanade.presentation.more.settings.screen.browse.addRepoMedia
+import eu.kanade.presentation.more.settings.screen.browse.extensionReposScreen
+import eu.kanade.presentation.more.settings.screen.browse.isAddRepoLink
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.LibraryCoverTransitionHost
@@ -588,32 +589,11 @@ class MainActivity : BaseActivity() {
                 if (intent.data.toString().endsWith(".tachibk")) {
                     navigator.popUntilRoot()
                     navigator.push(RestoreBackupScreen(intent.data.toString()))
-                }
-                // Deep link to add anime extension repo
-                else if (intent.scheme == "aniyomi" && intent.data?.host == "add-repo") {
+                } else if (isAddRepoLink(intent.scheme, intent.data?.host)) {
                     intent.data?.getQueryParameter("url")?.let { repoUrl ->
                         navigator.popUntilRoot()
-                        navigator.push(AnimeExtensionReposScreen(repoUrl))
-                    }
-                }
-                // Deep link to add extension repo
-                else if (intent.scheme == "tachiyomi" && intent.data?.host == "add-repo") {
-                    intent.data?.getQueryParameter("url")?.let { repoUrl ->
-                        navigator.popUntilRoot()
-                        navigator.push(MangaExtensionReposScreen(repoUrl))
-                    }
-                }
-                // Fork-owned alias for add-repo links.
-                // Uses explicit type query when provided; defaults to manga for safety.
-                else if (intent.scheme == "rayniyomi" && intent.data?.host == "add-repo") {
-                    intent.data?.getQueryParameter("url")?.let { repoUrl ->
-                        navigator.popUntilRoot()
-                        val type = intent.data?.getQueryParameter("type")
-                        if (type.equals("anime", ignoreCase = true)) {
-                            navigator.push(AnimeExtensionReposScreen(repoUrl))
-                        } else {
-                            navigator.push(MangaExtensionReposScreen(repoUrl))
-                        }
+                        val media = addRepoMedia(intent.scheme, intent.data?.getQueryParameter("type"))
+                        navigator.push(extensionReposScreen(media, repoUrl, appGraph.uiPreferences.newUi().get()))
                     }
                 }
                 null

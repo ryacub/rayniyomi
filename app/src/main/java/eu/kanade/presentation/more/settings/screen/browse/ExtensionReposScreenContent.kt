@@ -3,6 +3,9 @@ package eu.kanade.presentation.more.settings.screen.browse
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -27,8 +30,11 @@ internal fun ExtensionReposScreenContent(
     val navigator = LocalNavigator.currentOrThrow
     val state by screenModel.state.collectAsStateWithLifecycle()
 
+    var confirmRequested by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(url) {
-        url?.let { screenModel.showDialog(RepoDialog.Confirm(it)) }
+        if (url == null || confirmRequested) return@LaunchedEffect
+        confirmRequested = true
+        screenModel.showDialog(RepoDialog.Confirm(url))
     }
 
     if (state is RepoScreenState.Loading) {

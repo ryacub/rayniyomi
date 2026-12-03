@@ -16,6 +16,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Settings > Advanced has a Beta group with a "Use new interface" switch. It is off by default. Screens that are not redesigned yet do not change (#1548).
 - With "Use new interface" on, Browse shows the tabs Sources, Extensions, and Migrate, and a chip row that picks Anime, Manga, or Novels. The Novels chip shows only when the Novels plugin is ready. The tab, the chip, and the extension search survive rotation and process death (#1513).
 - The redesigned Sources tab opens on All and adds source search, a Last used card, and Undo for disabling or unpinning sources (#1514).
+- The redesigned Extensions tab adds an All chip, a Needs action group for untrusted and obsolete extensions, and Update all across anime and manga. A merged Extension repos screen with Anime and Manga sections replaces the two repo screens when "Use new interface" is on (#1515).
 - Extension details use the Browse redesign when "Use new interface" is on. Source rows show the source name and language, and clearing cookies confirms the action (#1516).
 
 ### Improved
@@ -24,6 +25,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Fixed
 - Both Browse interfaces stop showing the Sources spinner when a source query fails (#1514).
+- A failed extension install shows "Install failed" and a failed update shows "Update failed" next to Retry and Dismiss, in both interfaces (#1515).
+- The add-repo confirmation opens when the link is opened before the repo list loads, and an open repo dialog stays open when the repo list refreshes, in both interfaces (#1515).
 - The app returns to the last tab and its state after Android closes it in the background (#1587).
 - NSFW extensions no longer show a "Failed to load extension" toast at each start when "Show in sources and extensions lists" is off. Trusting such an extension now says it stays hidden because NSFW sources are turned off (#1550).
 - When every server fails to play an episode, the player stays open and shows Retry and Back. Retry loads fresh links for the same episode and keeps the playback position and pause state (#1570).

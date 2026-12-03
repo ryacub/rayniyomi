@@ -68,11 +68,33 @@ class BrowseScreenModelTest {
         model.selectMedia(BrowseMedia.NOVELS)
 
         assertEquals(BrowseMedia.NOVELS, model.shown(BrowseSection.SOURCES))
-        assertEquals(BrowseMedia.ANIME, model.shown(BrowseSection.EXTENSIONS))
+        assertEquals(BrowseMedia.ALL, model.shown(BrowseSection.EXTENSIONS))
         assertEquals(BrowseMedia.ANIME, model.shown(BrowseSection.MIGRATE))
         model.selectSection(BrowseSection.EXTENSIONS)
         model.selectSection(BrowseSection.SOURCES)
         assertEquals(BrowseMedia.NOVELS, model.shown(BrowseSection.SOURCES))
+    }
+
+    @Test
+    fun `Extensions offer All Anime and Manga chips and Migrate keeps Anime and Manga`() {
+        assertEquals(
+            listOf(BrowseMedia.ALL, BrowseMedia.ANIME, BrowseMedia.MANGA),
+            chipsFor(BrowseSection.EXTENSIONS, novelsReady = true),
+        )
+        assertEquals(
+            listOf(BrowseMedia.ANIME, BrowseMedia.MANGA),
+            chipsFor(BrowseSection.MIGRATE, novelsReady = true),
+        )
+    }
+
+    @Test
+    fun `All stays All on Extensions and falls back to Anime on Migrate`() {
+        val model = newModel()
+
+        model.selectMedia(BrowseMedia.ALL)
+
+        assertEquals(BrowseMedia.ALL, model.shown(BrowseSection.EXTENSIONS))
+        assertEquals(BrowseMedia.ANIME, model.shown(BrowseSection.MIGRATE))
     }
 
     @Test
@@ -93,6 +115,7 @@ class BrowseScreenModelTest {
     fun `each chip keeps its own query on a section`() {
         val model = newModel()
         model.selectSection(BrowseSection.EXTENSIONS)
+        model.selectMedia(BrowseMedia.ANIME)
 
         model.search("a")
         model.selectMedia(BrowseMedia.MANGA)
@@ -203,7 +226,7 @@ class BrowseScreenModelTest {
         val resolver = BrowseReselectTargetResolver()
         resolver.updateForRedesign(restored.state.value.selectedMedia, restored.lastSearchMedia)
 
-        assertEquals(BrowseMedia.ANIME, restored.shown(BrowseSection.EXTENSIONS))
+        assertEquals(BrowseMedia.ALL, restored.shown(BrowseSection.EXTENSIONS))
         assertEquals(BrowseMedia.ALL, restored.shown(BrowseSection.SOURCES))
         assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
     }

@@ -114,7 +114,7 @@ class AnimeExtensionsScreenModel(
                 state.map { it.searchQuery }.distinctUntilChanged().debounce(SEARCH_DEBOUNCE_MILLIS),
                 currentDownloads,
                 getExtensions.subscribe(),
-            ) { query, downloads, (_updates, _installed, _available, _untrusted) ->
+            ) { query, downloads, (_updates, _installed, _available, _untrusted, _versions) ->
                 val searchQuery = query ?: ""
 
                 val itemsGroups: ItemGroups = mutableMapOf()
@@ -150,13 +150,14 @@ class AnimeExtensionsScreenModel(
                     itemsGroups.putAll(languagesWithExtensions)
                 }
 
-                itemsGroups
+                itemsGroups to _versions
             }
-                .collectLatest {
+                .collectLatest { (groups, versions) ->
                     mutableState.update { state ->
                         state.copy(
                             isLoading = false,
-                            items = it,
+                            items = groups,
+                            availableVersions = versions,
                         )
                     }
                 }
@@ -306,6 +307,7 @@ class AnimeExtensionsScreenModel(
         val updates: Int = 0,
         val installer: BasePreferences.ExtensionInstaller? = null,
         val searchQuery: String? = null,
+        val availableVersions: Map<String, String> = emptyMap(),
     ) {
         val isEmpty = items.isEmpty()
     }

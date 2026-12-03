@@ -742,4 +742,14 @@
     <string name="browse_source_options">Source options</string>
     <string name="browse_source_unpinned">Unpinned %1$s</string>
     <string name="browse_source_disabled">Disabled %1$s</string>
+    <string name="ext_install_failed">Install failed</string>
+    <string name="ext_update_failed">Update failed</string>
+    <string name="browse_needs_action">Needs action</string>
+    <string name="browse_available_language">Available · %1$s</string>
+    <string name="browse_no_repos_for_media">No repos for this media type. Add one in Extension repos to see extensions you can install.</string>
+    <string name="browse_extensions_hint">Pull down to check repos. Long-press an installed extension to uninstall it.</string>
+    <string name="browse_anime_repos">Anime repos</string>
+    <string name="browse_manga_repos">Manga repos</string>
+    <string name="browse_repo_create_failed">Couldn\'t add the repo</string>
+    <string name="browse_repo_url_placeholder">https://…/index.min.json</string>
 </resources>
