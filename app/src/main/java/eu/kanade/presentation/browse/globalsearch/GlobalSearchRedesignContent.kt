@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,7 +88,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.browse.BrowseSourceIcon
 import eu.kanade.presentation.browse.InLibraryBadge
+import eu.kanade.presentation.browse.browseCardShape
 import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -108,12 +111,14 @@ import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.asMangaCover
+import tachiyomi.domain.source.anime.model.StubAnimeSource
+import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-
-private val CardShape = RoundedCornerShape(16.dp)
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
+import tachiyomi.source.local.entries.manga.LocalMangaSource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -163,6 +168,7 @@ fun GlobalSearchRedesignScreen(
                 state.filteredItems.forEach { (source, result) ->
                     item(key = "${source.media}-${source.id}") {
                         GlobalSearchResultCard(
+                            modifier = Modifier.animateItem(),
                             source = source,
                             showMedia = state.media == GlobalSearchMedia.ALL,
                             result = result,
@@ -410,6 +416,7 @@ private fun GlobalSearchHint(contentPadding: PaddingValues) {
 
 @Composable
 private fun GlobalSearchResultCard(
+    modifier: Modifier,
     source: SearchSource,
     showMedia: Boolean,
     result: SearchResult,
@@ -431,10 +438,10 @@ private fun GlobalSearchResultCard(
         language
     }
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-        shape = CardShape,
+        shape = browseCardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column {
@@ -446,7 +453,18 @@ private fun GlobalSearchResultCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SearchSourceIcon(source, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
+                BrowseSourceIcon(
+                    key = "${source.media}-${source.id}",
+                    isLocal = source.isLocal(),
+                    isStub = source.isStub(),
+                    loadIcon = {
+                        when (source) {
+                            is SearchSource.Anime -> appGraph.animeExtensionManager.getAppIconForSource(source.id)
+                            is SearchSource.Manga -> appGraph.mangaExtensionManager.getAppIconForSource(source.id)
+                        }
+                    },
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)),
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = source.name,
@@ -479,6 +497,7 @@ private fun GlobalSearchResultCard(
                             cover = current.asAnimeCover(),
                             isFavorite = current.favorite,
                             onClick = { onClickAnime(current) },
+                            onLongClick = { onClickAnime(current) },
                         )
                     }
                 }
@@ -490,6 +509,7 @@ private fun GlobalSearchResultCard(
                             cover = current.asMangaCover(),
                             isFavorite = current.favorite,
                             onClick = { onClickManga(current) },
+                            onLongClick = { onClickManga(current) },
                         )
                     }
                 }
@@ -528,8 +548,9 @@ private fun SearchCoverItem(
     cover: EntryCover,
     isFavorite: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
-    Column(modifier = Modifier.width(104.dp).clickable(onClick = onClick)) {
+    Column(modifier = Modifier.width(104.dp).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Box(modifier = Modifier.fillMaxWidth().aspectRatio(ItemCover.Book.ratio)) {
             LibraryTransitionCover(
                 data = cover,
@@ -585,26 +606,14 @@ private fun SearchSource.isHttp(): Boolean = when (this) {
     is SearchSource.Manga -> source is HttpSource
 }
 
-@Composable
-private fun SearchSourceIcon(source: SearchSource, modifier: Modifier) {
-    val icon by produceState<ImageBitmap?>(null, source) {
-        value = withIOContext {
-            val drawable = when (source) {
-                is SearchSource.Anime -> appGraph.animeExtensionManager.getAppIconForSource(source.id)
-                is SearchSource.Manga -> appGraph.mangaExtensionManager.getAppIconForSource(source.id)
-            }
-            drawable?.let {
-                val copy = it.constantState?.newDrawable() ?: it
-                synchronized(copy) { copy.toBitmap().asImageBitmap() }
-            }
-        }
-    }
-    val bitmap = icon
-    if (bitmap != null) {
-        Image(bitmap = bitmap, contentDescription = null, modifier = modifier)
-    } else {
-        Image(painter = painterResource(R.mipmap.ic_default_source), contentDescription = null, modifier = modifier)
-    }
+private fun SearchSource.isLocal(): Boolean = when (this) {
+    is SearchSource.Anime -> id == LocalAnimeSource.ID
+    is SearchSource.Manga -> id == LocalMangaSource.ID
+}
+
+private fun SearchSource.isStub(): Boolean = when (this) {
+    is SearchSource.Anime -> source is StubAnimeSource
+    is SearchSource.Manga -> source is StubMangaSource
 }
 
 @PreviewLightDark
