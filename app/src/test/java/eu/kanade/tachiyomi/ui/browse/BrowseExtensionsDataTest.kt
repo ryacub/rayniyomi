@@ -237,7 +237,8 @@ class BrowseExtensionsDataTest {
             basePreferences = BasePreferences(mockk(relaxed = true), InMemoryPreferenceStore()),
             extensionManager = animeManager,
             getExtensions = mockk<GetAnimeExtensionsByType> {
-                every { subscribe() } returns flowOf(AnimeExtensions(animeUpdates, emptyList(), emptyList(), emptyList()))
+                every { subscribe() } returns
+                    flowOf(AnimeExtensions(animeUpdates, emptyList(), emptyList(), emptyList()))
             },
             application = mockk(relaxed = true),
             installDispatcher = Dispatchers.Unconfined,
@@ -247,7 +248,8 @@ class BrowseExtensionsDataTest {
             basePreferences = BasePreferences(mockk(relaxed = true), InMemoryPreferenceStore()),
             extensionManager = mangaManager,
             getExtensions = mockk<GetMangaExtensionsByType> {
-                every { subscribe() } returns flowOf(MangaExtensions(mangaUpdates, emptyList(), emptyList(), emptyList()))
+                every { subscribe() } returns
+                    flowOf(MangaExtensions(mangaUpdates, emptyList(), emptyList(), emptyList()))
             },
             application = mockk(relaxed = true),
             installDispatcher = Dispatchers.Unconfined,
