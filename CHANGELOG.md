@@ -20,6 +20,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Upgrade OkHttp to 5.5.1, okio to 3.18.2 and kotlinx-serialization to 1.13.0. OkHttp now blocks 8 compromised eMudhra certificates on all devices. With DNS over HTTPS on, a failed lookup is cached for 10 seconds (#1563).
 
 ### Fixed
+- The app returns to the last tab and its state after Android closes it in the background (#1587).
 - NSFW extensions no longer show a "Failed to load extension" toast at each start when "Show in sources and extensions lists" is off. Trusting such an extension now says it stays hidden because NSFW sources are turned off (#1550).
 - When every server fails to play an episode, the player stays open and shows Retry and Back. Retry loads fresh links for the same episode and keeps the playback position and pause state (#1570).
 - An episode switch that fails shows an error and stops loading without reusing the previous episode's links.
