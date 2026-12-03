@@ -44,6 +44,11 @@ class CoroutineRulesTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("SLEEP", out)
 
+    def test_flags_wall_clock_wait_in_test(self) -> None:
+        code, out = self._run({TEST: "fun t() {\n    val e = runBlocking { withTimeout(5_000) { m.events.first() } }\n}\n"})
+        self.assertEqual(1, code)
+        self.assertIn("WALLCLOCK", out)
+
     def test_ignores_comments(self) -> None:
         code, _ = self._run({TEST: "fun t() = runTest {\n    // Thread.sleep(10)\n}\n"})
         self.assertEqual(0, code)

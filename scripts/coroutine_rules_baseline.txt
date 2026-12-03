@@ -104,3 +104,6 @@ DISPATCHER	cloudstream-runtime/src/main/java/xyz/rayniyomi/cloudstream/ui/Plugin
 SLEEP	app/src/test/java/eu/kanade/tachiyomi/data/download/anime/AnimeDownloaderTest.kt	Thread.sleep(200)
 SLEEP	app/src/test/java/eu/kanade/tachiyomi/data/download/anime/AnimeDownloaderTest.kt	Thread.sleep(200)
 SLEEP	app/src/test/java/eu/kanade/tachiyomi/ui/player/loader/HosterOrchestratorTest.kt	Thread.sleep(200)
+WALLCLOCK	app/src/test/java/eu/kanade/presentation/more/settings/screen/browse/ExtensionReposScreenModelTest.kt	val event = runBlocking { withTimeout(5_000) { model.events.first() } }
+WALLCLOCK	app/src/test/java/eu/kanade/tachiyomi/data/download/anime/AnimeDownloaderTest.kt	runBlocking { withTimeout(5_000) { downloader.awaitQueueRestore() } }
+WALLCLOCK	app/src/test/java/eu/kanade/tachiyomi/data/download/manga/MangaDownloaderTest.kt	runBlocking { withTimeout(5_000) { downloader.awaitQueueRestore() } }

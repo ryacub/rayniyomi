@@ -8,6 +8,9 @@ pass that dispatcher to every `viewModelScope`/`screenModelScope` launch. A bare
 SLEEP: a test file that uses `runTest` must drive time with the scheduler
 (`advanceUntilIdle()`, `advanceTimeBy(...)`), never with `Thread.sleep`.
 
+WALLCLOCK: a test must not wait on the real clock with `runBlocking { withTimeout(...) }`. That
+wait means production work escaped to a real dispatcher: inject the dispatcher instead.
+
 Pre-existing sites live in scripts/coroutine_rules_baseline.txt as
 `<rule>\t<path>\t<trimmed line>`. Never add an entry; delete entries the change fixes.
 """
@@ -29,10 +32,12 @@ SCOPE_LAUNCH_WITHOUT_DISPATCHER = re.compile(
 )
 RUN_TEST = re.compile(r"\brunTest\b")
 THREAD_SLEEP = re.compile(r"\bThread\.sleep\s*\(")
+WALL_CLOCK_WAIT = re.compile(r"\brunBlocking\s*(\([^)]*\))?\s*\{\s*withTimeout")
 COMMENT_PREFIXES = ("import ", "//", "/*", "*")
 
 FIX = {
     "DISPATCHER": "pass the injected dispatcher: viewModelScope.launch(ioDispatcher) { ... }",
+    "WALLCLOCK": "inject the model's dispatcher (vt.io) and assert under runTest(vt.scheduler) + advanceUntilIdle()",
     "SLEEP": "use runTest(vt.scheduler) with advanceUntilIdle()/advanceTimeBy(...) "
     "(app/src/test/java/eu/kanade/tachiyomi/test/VirtualTime.kt)",
 }
@@ -60,6 +65,8 @@ def find_sites(root: Path) -> list[tuple[str, str, str]]:
                 for line in _code_lines(text)
                 if SCOPE_LAUNCH_WITHOUT_DISPATCHER.search(line)
             ]
+        if is_test:
+            sites += [("WALLCLOCK", relative, line) for line in _code_lines(text) if WALL_CLOCK_WAIT.search(line)]
         if is_test and RUN_TEST.search(text):
             sites += [("SLEEP", relative, line) for line in _code_lines(text) if THREAD_SLEEP.search(line)]
     return sites
