@@ -76,8 +76,8 @@ class GlobalSearchScreen(
                 onChangeMedia = screenModel::setMedia,
                 onChangeSourceFilter = screenModel::setSourceFilter,
                 onToggleResults = screenModel::toggleFilterResults,
-                getAnime = { screenModel.getAnime(it) },
-                getManga = { screenModel.getManga(it) },
+                animeState = { screenModel.animeState(it) },
+                mangaState = { screenModel.mangaState(it) },
                 onClickSource = { source ->
                     when (source) {
                         is SearchSource.Anime -> navigator.push(BrowseAnimeSourceScreen(source.id, state.searchQuery))

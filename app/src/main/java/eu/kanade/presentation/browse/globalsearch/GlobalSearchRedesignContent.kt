@@ -122,8 +122,8 @@ fun GlobalSearchRedesignScreen(
     onChangeMedia: (GlobalSearchMedia) -> Unit,
     onChangeSourceFilter: (GlobalSearchSourceFilter) -> Unit,
     onToggleResults: () -> Unit,
-    getAnime: @Composable (Anime) -> State<Anime>,
-    getManga: @Composable (Manga) -> State<Manga>,
+    animeState: @Composable (Anime) -> State<Anime>,
+    mangaState: @Composable (Manga) -> State<Manga>,
     onClickSource: (SearchSource) -> Unit,
     onRetrySource: (SearchSource) -> Unit,
     onWebViewSource: (SearchSource) -> Unit,
@@ -167,8 +167,8 @@ fun GlobalSearchRedesignScreen(
                             source = source,
                             showMedia = state.media == GlobalSearchMedia.ALL,
                             result = result,
-                            getAnime = getAnime,
-                            getManga = getManga,
+                            animeState = animeState,
+                            mangaState = mangaState,
                             onClickSource = { onClickSource(source) },
                             onRetry = { onRetrySource(source) },
                             onWebView = { onWebViewSource(source) },
@@ -387,8 +387,8 @@ private fun GlobalSearchResultCard(
     source: SearchSource,
     showMedia: Boolean,
     result: SearchResult,
-    getAnime: @Composable (Anime) -> State<Anime>,
-    getManga: @Composable (Manga) -> State<Manga>,
+    animeState: @Composable (Anime) -> State<Anime>,
+    mangaState: @Composable (Manga) -> State<Manga>,
     onClickSource: () -> Unit,
     onRetry: () -> Unit,
     onWebView: () -> Unit,
@@ -458,7 +458,7 @@ private fun GlobalSearchResultCard(
                 }
                 is SearchResult.AnimeSuccess -> CoverRow(isEmpty = result.result.isEmpty()) {
                     items(result.result) { anime ->
-                        val current by getAnime(anime)
+                        val current by animeState(anime)
                         SearchCoverItem(
                             title = current.title,
                             cover = current.asAnimeCover(),
@@ -470,7 +470,7 @@ private fun GlobalSearchResultCard(
                 }
                 is SearchResult.MangaSuccess -> CoverRow(isEmpty = result.result.isEmpty()) {
                     items(result.result) { manga ->
-                        val current by getManga(manga)
+                        val current by mangaState(manga)
                         SearchCoverItem(
                             title = current.title,
                             cover = current.asMangaCover(),
@@ -595,8 +595,8 @@ private fun GlobalSearchHintPreview() {
             onChangeMedia = {},
             onChangeSourceFilter = {},
             onToggleResults = {},
-            getAnime = { mutableStateOf(it) },
-            getManga = { mutableStateOf(it) },
+            animeState = { mutableStateOf(it) },
+            mangaState = { mutableStateOf(it) },
             onClickSource = {},
             onRetrySource = {},
             onWebViewSource = {},

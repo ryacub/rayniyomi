@@ -120,7 +120,7 @@ open class GlobalSearchScreenModel(
     }
 
     @Composable
-    fun getAnime(initialAnime: Anime): androidx.compose.runtime.State<Anime> {
+    fun animeState(initialAnime: Anime): androidx.compose.runtime.State<Anime> {
         return produceState(initialValue = initialAnime) {
             getAnime.subscribe(initialAnime.url, initialAnime.source)
                 .filterNotNull()
@@ -131,7 +131,7 @@ open class GlobalSearchScreenModel(
     }
 
     @Composable
-    fun getManga(initialManga: Manga): androidx.compose.runtime.State<Manga> {
+    fun mangaState(initialManga: Manga): androidx.compose.runtime.State<Manga> {
         return produceState(initialValue = initialManga) {
             getManga.subscribe(initialManga.url, initialManga.source)
                 .filterNotNull()
