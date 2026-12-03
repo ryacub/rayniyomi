@@ -1,0 +1,374 @@
+package eu.kanade.tachiyomi.ui.browse
+
+import dev.icerock.moko.resources.StringResource
+import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.extension.anime.interactor.GetAnimeExtensionsByType
+import eu.kanade.domain.extension.anime.model.AnimeExtensions
+import eu.kanade.domain.extension.manga.interactor.GetMangaExtensionsByType
+import eu.kanade.domain.extension.manga.model.MangaExtensions
+import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.extension.InstallStep
+import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
+import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
+import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import eu.kanade.tachiyomi.ui.browse.anime.extension.AnimeExtensionUiModel
+import eu.kanade.tachiyomi.ui.browse.anime.extension.AnimeExtensionsScreenModel
+import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionUiModel
+import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionsScreenModel
+import io.mockk.clearMocks
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import tachiyomi.i18n.MR
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BrowseExtensionsDataTest {
+
+    @BeforeEach
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @AfterEach
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `an obsolete extension with an update shows once and only in updates`() {
+        val obsoleteWithUpdate = mangaInstalled("Alpha", "m.alpha", hasUpdate = true, isObsolete = true)
+
+        val groups = browseExtensionGroups(
+            anime = null,
+            manga = mangaState(MR.strings.ext_updates_pending to listOf(obsoleteWithUpdate)),
+        )
+
+        assertEquals(listOf("Alpha"), groups.updates.map { it.name })
+        assertTrue(groups.needsAction.isEmpty())
+        assertTrue(groups.installed.isEmpty())
+    }
+
+    @Test
+    fun `untrusted and obsolete rows without an update need action and the rest are installed`() {
+        val groups = browseExtensionGroups(
+            anime = null,
+            manga = mangaState(
+                MR.strings.ext_installed to listOf(
+                    mangaInstalled("Obsolete", "m.obsolete", isObsolete = true),
+                    mangaInstalled("Fine", "m.fine"),
+                    mangaUntrusted("Shady", "m.shady"),
+                ),
+            ),
+        )
+
+        assertEquals(listOf("Obsolete", "Shady"), groups.needsAction.map { it.name })
+        assertEquals(listOf("Fine"), groups.installed.map { it.name })
+        assertTrue(groups.updates.isEmpty())
+    }
+
+    @Test
+    fun `All merges anime and manga rows in one name order and names the media`() {
+        val groups = browseExtensionGroups(
+            anime = animeState(MR.strings.ext_installed to listOf(animeInstalled("beta", "shared.pkg"))),
+            manga = mangaState(
+                MR.strings.ext_installed to listOf(
+                    mangaInstalled("Alpha", "m.alpha"),
+                    mangaInstalled("Gamma", "shared.pkg"),
+                ),
+            ),
+        )
+
+        assertEquals(listOf("Alpha", "beta", "Gamma"), groups.installed.map { it.name })
+        assertEquals(
+            listOf(BrowseMedia.MANGA, BrowseMedia.ANIME, BrowseMedia.MANGA),
+            groups.installed.map { it.media },
+        )
+        assertEquals(groups.installed.size, groups.installed.map { it.key }.toSet().size)
+    }
+
+    @Test
+    fun `one package that is untrusted and installed gets two distinct keys`() {
+        val groups = browseExtensionGroups(
+            anime = null,
+            manga = mangaState(
+                MR.strings.ext_installed to listOf(
+                    mangaInstalled("Twin", "m.twin"),
+                    mangaUntrusted("Twin", "m.twin"),
+                ),
+            ),
+        )
+
+        val keys = (groups.installed + groups.needsAction).map { it.key }
+        assertEquals(2, keys.size)
+        assertEquals(2, keys.toSet().size)
+    }
+
+    @Test
+    fun `available rows group by language across both media`() {
+        val groups = browseExtensionGroups(
+            anime = animeState(
+                "x" to listOf(
+                    animeAvailable("Zeta", "a.zeta", lang = "en"),
+                    animeAvailable("Kana", "a.kana", lang = "ja"),
+                ),
+            ),
+            manga = mangaState(
+                "x" to listOf(
+                    mangaAvailable("Eta", "m.eta", lang = "en"),
+                    mangaAvailable("All lang", "m.all", lang = "all"),
+                ),
+            ),
+        )
+
+        assertEquals(listOf("all", "en", "ja"), groups.available.map { it.first })
+        assertEquals(listOf("Eta", "Zeta"), groups.available[1].second.map { it.name })
+        assertEquals(
+            listOf(BrowseMedia.MANGA, BrowseMedia.ANIME),
+            groups.available[1].second.map { it.media },
+        )
+    }
+
+    @Test
+    fun `All waits for both media and a media that is not covered does not count`() {
+        val loading = MangaExtensionsScreenModel.State(isLoading = true)
+        val ready = animeState(MR.strings.ext_installed to listOf(animeInstalled("A", "a.a")))
+
+        assertTrue(browseExtensionGroups(anime = ready, manga = loading).isLoading)
+        assertFalse(browseExtensionGroups(anime = ready, manga = null).isLoading)
+        assertTrue(
+            browseExtensionGroups(anime = null, manga = loading.copy(isRefreshing = true)).isRefreshing,
+        )
+    }
+
+    @Test
+    fun `repo counts decide the no repos hint for the shown chip`() {
+        assertTrue(hasNoReposFor(BrowseMedia.ANIME, animeRepos = 0, mangaRepos = 2))
+        assertFalse(hasNoReposFor(BrowseMedia.MANGA, animeRepos = 0, mangaRepos = 2))
+        assertFalse(hasNoReposFor(BrowseMedia.ALL, animeRepos = 0, mangaRepos = 2))
+        assertTrue(hasNoReposFor(BrowseMedia.ALL, animeRepos = 0, mangaRepos = 0))
+        assertEquals(5, extensionRepoCountFor(BrowseMedia.ALL, animeRepos = 2, mangaRepos = 3))
+        assertEquals(3, extensionRepoCountFor(BrowseMedia.MANGA, animeRepos = 2, mangaRepos = 3))
+    }
+
+    @Test
+    fun `Update all under All updates anime and manga and under Anime only anime`() {
+        val fixture = Fixture(
+            animeUpdates = listOf(animeInstalled("A1", "a.one", hasUpdate = true)),
+            mangaUpdates = listOf(mangaInstalled("M1", "m.one", hasUpdate = true)),
+        )
+
+        updateAllExtensions(BrowseMedia.ANIME, fixture.anime, fixture.manga)
+        verify(timeout = 5_000, exactly = 1) { fixture.animeManager.updateExtension(any()) }
+        verify(exactly = 0) { fixture.mangaManager.updateExtension(any()) }
+
+        updateAllExtensions(BrowseMedia.ALL, fixture.anime, fixture.manga)
+        verify(timeout = 5_000, exactly = 1) { fixture.mangaManager.updateExtension(any()) }
+    }
+
+    @Test
+    fun `Update all during a search updates only the matches in both media`() {
+        val fixture = Fixture(
+            animeUpdates = listOf(
+                animeInstalled("Alpha anime", "a.alpha", hasUpdate = true),
+                animeInstalled("Beta anime", "a.beta", hasUpdate = true),
+            ),
+            mangaUpdates = listOf(
+                mangaInstalled("Alpha manga", "m.alpha", hasUpdate = true),
+                mangaInstalled("Beta manga", "m.beta", hasUpdate = true),
+            ),
+        )
+        fixture.anime.search("alpha")
+        fixture.manga.search("alpha")
+        fixture.awaitUpdateCounts(anime = 1, manga = 1)
+
+        updateAllExtensions(BrowseMedia.ALL, fixture.anime, fixture.manga)
+
+        verify(timeout = 5_000, exactly = 1) {
+            fixture.animeManager.updateExtension(match { it.pkgName == "a.alpha" })
+        }
+        verify(timeout = 5_000, exactly = 1) {
+            fixture.mangaManager.updateExtension(match { it.pkgName == "m.alpha" })
+        }
+        verify(exactly = 0) { fixture.animeManager.updateExtension(match { it.pkgName == "a.beta" }) }
+        verify(exactly = 0) { fixture.mangaManager.updateExtension(match { it.pkgName == "m.beta" }) }
+    }
+
+    @Test
+    fun `refresh under All refreshes both media and under Manga only manga`() {
+        val fixture = Fixture()
+        fixture.awaitIdle()
+        clearMocks(fixture.animeManager, fixture.mangaManager, answers = false)
+
+        refreshExtensions(BrowseMedia.MANGA, fixture.anime, fixture.manga)
+        coVerify(timeout = 5_000, exactly = 1) { fixture.mangaManager.findAvailableExtensions() }
+        coVerify(exactly = 0) { fixture.animeManager.findAvailableExtensions() }
+
+        refreshExtensions(BrowseMedia.ALL, fixture.anime, fixture.manga)
+        coVerify(timeout = 5_000, exactly = 1) { fixture.animeManager.findAvailableExtensions() }
+    }
+
+    private class Fixture(
+        animeUpdates: List<AnimeExtension.Installed> = emptyList(),
+        mangaUpdates: List<MangaExtension.Installed> = emptyList(),
+    ) {
+        val animeManager = mockk<AnimeExtensionManager>(relaxed = true)
+        val mangaManager = mockk<MangaExtensionManager>(relaxed = true)
+        val anime = AnimeExtensionsScreenModel(
+            preferences = SourcePreferences(InMemoryPreferenceStore()),
+            basePreferences = BasePreferences(mockk(relaxed = true), InMemoryPreferenceStore()),
+            extensionManager = animeManager,
+            getExtensions = mockk<GetAnimeExtensionsByType> {
+                every { subscribe() } returns flowOf(AnimeExtensions(animeUpdates, emptyList(), emptyList(), emptyList()))
+            },
+            application = mockk(relaxed = true),
+            installDispatcher = Dispatchers.Unconfined,
+        )
+        val manga = MangaExtensionsScreenModel(
+            preferences = SourcePreferences(InMemoryPreferenceStore()),
+            basePreferences = BasePreferences(mockk(relaxed = true), InMemoryPreferenceStore()),
+            extensionManager = mangaManager,
+            getExtensions = mockk<GetMangaExtensionsByType> {
+                every { subscribe() } returns flowOf(MangaExtensions(mangaUpdates, emptyList(), emptyList(), emptyList()))
+            },
+            application = mockk(relaxed = true),
+            installDispatcher = Dispatchers.Unconfined,
+        )
+
+        fun awaitIdle() = runBlocking {
+            withTimeout(5_000) {
+                anime.state.first { !it.isLoading }
+                manga.state.first { !it.isLoading }
+            }
+        }
+
+        fun awaitUpdateCounts(anime: Int, manga: Int) = runBlocking {
+            withTimeout(5_000) {
+                this@Fixture.anime.state.first { it.items.values.flatten().size == anime }
+                this@Fixture.manga.state.first { it.items.values.flatten().size == manga }
+            }
+        }
+    }
+
+    private fun animeState(vararg sections: Pair<Any, List<AnimeExtension>>) = AnimeExtensionsScreenModel.State(
+        isLoading = false,
+        items = sections.associateTo(linkedMapOf()) { (header, items) ->
+            val key = when (header) {
+                is StringResource -> AnimeExtensionUiModel.Header.Resource(header)
+                else -> AnimeExtensionUiModel.Header.Text(header.toString())
+            }
+            key to items.map { AnimeExtensionUiModel.Item(it, InstallStep.Idle) }
+        },
+    )
+
+    private fun mangaState(vararg sections: Pair<Any, List<MangaExtension>>) = MangaExtensionsScreenModel.State(
+        isLoading = false,
+        items = sections.associateTo(linkedMapOf()) { (header, items) ->
+            val key = when (header) {
+                is StringResource -> MangaExtensionUiModel.Header.Resource(header)
+                else -> MangaExtensionUiModel.Header.Text(header.toString())
+            }
+            key to items.map { MangaExtensionUiModel.Item(it, InstallStep.Idle) }
+        },
+    )
+
+    private fun mangaInstalled(
+        name: String,
+        pkgName: String,
+        hasUpdate: Boolean = false,
+        isObsolete: Boolean = false,
+    ) = MangaExtension.Installed(
+        name = name,
+        pkgName = pkgName,
+        versionName = "1.0",
+        versionCode = 1,
+        libVersion = 1.0,
+        lang = "en",
+        isNsfw = false,
+        pkgFactory = null,
+        sources = emptyList(),
+        icon = null,
+        hasUpdate = hasUpdate,
+        isObsolete = isObsolete,
+        isShared = false,
+        signatureHash = "hash",
+    )
+
+    private fun animeInstalled(
+        name: String,
+        pkgName: String,
+        hasUpdate: Boolean = false,
+        isObsolete: Boolean = false,
+    ) = AnimeExtension.Installed(
+        name = name,
+        pkgName = pkgName,
+        versionName = "1.0",
+        versionCode = 1,
+        libVersion = 1.0,
+        lang = "en",
+        isNsfw = false,
+        pkgFactory = null,
+        sources = emptyList(),
+        icon = null,
+        hasUpdate = hasUpdate,
+        isObsolete = isObsolete,
+        isShared = false,
+        signatureHash = "hash",
+    )
+
+    private fun mangaUntrusted(name: String, pkgName: String) = MangaExtension.Untrusted(
+        name = name,
+        pkgName = pkgName,
+        versionName = "1.0",
+        versionCode = 1,
+        libVersion = 1.0,
+        signatureHash = "hash",
+    )
+
+    private fun mangaAvailable(name: String, pkgName: String, lang: String) = MangaExtension.Available(
+        name = name,
+        pkgName = pkgName,
+        versionName = "1.0",
+        versionCode = 1,
+        libVersion = 1.0,
+        lang = lang,
+        isNsfw = false,
+        sources = emptyList(),
+        apkName = "$pkgName.apk",
+        iconUrl = "",
+        repoUrl = "https://example.test/repo",
+        signingKeyFingerprint = "fingerprint",
+    )
+
+    private fun animeAvailable(name: String, pkgName: String, lang: String) = AnimeExtension.Available(
+        name = name,
+        pkgName = pkgName,
+        versionName = "1.0",
+        versionCode = 1,
+        libVersion = 1.0,
+        lang = lang,
+        isNsfw = false,
+        sources = emptyList(),
+        apkName = "$pkgName.apk",
+        iconUrl = "",
+        repoUrl = "https://example.test/repo",
+        signingKeyFingerprint = "fingerprint",
+    )
+}

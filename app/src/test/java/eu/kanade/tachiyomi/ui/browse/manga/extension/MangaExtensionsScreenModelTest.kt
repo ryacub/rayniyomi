@@ -112,6 +112,25 @@ class MangaExtensionsScreenModelTest {
         verify(exactly = 1) { extensionManager.updateExtension(extension) }
     }
 
+    @Test
+    fun `retry routes a failed available extension to install`() = runTest {
+        val extensionManager = mockk<MangaExtensionManager>(relaxed = true)
+        val getExtensions = mockk<GetMangaExtensionsByType> {
+            every { subscribe() } returns emptyFlow()
+        }
+        val model = createModel(
+            extensionManager,
+            getExtensions,
+            StandardTestDispatcher(testScheduler),
+        )
+        val extension = availableExtension()
+
+        model.retryInstallUpdateExtension(extension)
+        advanceUntilIdle()
+
+        verify(exactly = 1) { extensionManager.installExtension(extension) }
+    }
+
     private fun createModel(
         extensionManager: MangaExtensionManager,
         getExtensions: GetMangaExtensionsByType,

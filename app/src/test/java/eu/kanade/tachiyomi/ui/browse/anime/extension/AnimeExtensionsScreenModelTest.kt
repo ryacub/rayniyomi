@@ -14,10 +14,12 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -106,4 +108,69 @@ class AnimeExtensionsScreenModelTest {
             }
         }
     }
+
+    @Test
+    fun `retry routes a failed available extension to install`() = runTest {
+        val extensionManager = mockk<AnimeExtensionManager>(relaxed = true)
+        val model = retryModel(extensionManager, testScheduler)
+        val extension = availableExtension()
+
+        model.retryInstallUpdateExtension(extension)
+        advanceUntilIdle()
+
+        verify(exactly = 1) { extensionManager.installExtension(extension) }
+    }
+
+    @Test
+    fun `retry routes a failed installed extension to update`() = runTest {
+        val extensionManager = mockk<AnimeExtensionManager>(relaxed = true)
+        val model = retryModel(extensionManager, testScheduler)
+        val extension = installedExtension()
+
+        model.retryInstallUpdateExtension(extension)
+        advanceUntilIdle()
+
+        verify(exactly = 1) { extensionManager.updateExtension(extension) }
+    }
+
+    private fun retryModel(extensionManager: AnimeExtensionManager, scheduler: TestCoroutineScheduler) =
+        AnimeExtensionsScreenModel(
+            preferences = SourcePreferences(InMemoryPreferenceStore()),
+            basePreferences = BasePreferences(mockk(relaxed = true), InMemoryPreferenceStore()),
+            extensionManager = extensionManager,
+            getExtensions = mockk<GetAnimeExtensionsByType> { every { subscribe() } returns emptyFlow() },
+            application = mockk(relaxed = true),
+            installDispatcher = StandardTestDispatcher(scheduler),
+        )
+
+    private fun availableExtension() = AnimeExtension.Available(
+        name = "Extension",
+        pkgName = "anime.extension",
+        versionName = "1.0",
+        versionCode = 1,
+        libVersion = 1.0,
+        lang = "en",
+        isNsfw = false,
+        sources = emptyList(),
+        apkName = "extension.apk",
+        iconUrl = "",
+        repoUrl = "https://example.test/repo",
+        signingKeyFingerprint = "signature",
+    )
+
+    private fun installedExtension() = AnimeExtension.Installed(
+        name = "Extension",
+        pkgName = "anime.extension",
+        versionName = "1.0",
+        versionCode = 1,
+        libVersion = 1.0,
+        lang = "en",
+        isNsfw = false,
+        pkgFactory = null,
+        sources = emptyList(),
+        icon = null,
+        hasUpdate = true,
+        isShared = false,
+        signatureHash = "signature",
+    )
 }
