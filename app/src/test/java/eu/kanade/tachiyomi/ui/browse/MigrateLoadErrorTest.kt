@@ -53,6 +53,7 @@ class MigrateLoadErrorTest {
         assertEquals(MigrateMangaSourceScreenModel.Event.FailedFetchingSourcesWithCount, model.channel.first())
 
         assertFalse(model.state.value.isLoading)
+        assertTrue(model.state.value.hasLoadError)
         assertTrue(model.state.value.items.isEmpty())
     }
 
@@ -69,6 +70,7 @@ class MigrateLoadErrorTest {
         assertEquals(MigrateAnimeSourceScreenModel.Event.FailedFetchingSourcesWithCount, model.channel.first())
 
         assertFalse(model.state.value.isLoading)
+        assertTrue(model.state.value.hasLoadError)
         assertTrue(model.state.value.items.isEmpty())
     }
 }

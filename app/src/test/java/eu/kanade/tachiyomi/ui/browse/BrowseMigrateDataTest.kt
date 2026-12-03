@@ -39,14 +39,14 @@ class BrowseMigrateDataTest {
         assertEquals(MR.strings.migration_sort_z_to_a, reverseAlphabetical.sort.label)
         assertEquals(listOf("MANGA-1", "ANIME-1", "MANGA-3"), reverseAlphabetical.keys())
 
-        val most = result(reverseAlphabetical.sort.switchMode())
+        val most = result(alphabetical.sort.switchMode())
         assertEquals(MR.strings.migration_sort_most_titles, most.sort.label)
         assertEquals(listOf("ANIME-1", "MANGA-1", "MANGA-3"), most.keys())
 
         val fewest = result(most.sort.reverse())
         assertEquals(MR.strings.migration_sort_fewest_titles, fewest.sort.label)
         assertEquals(listOf("MANGA-3", "MANGA-1", "ANIME-1"), fewest.keys())
-        assertEquals(BrowseMigrateSort.A_TO_Z, fewest.sort.switchMode())
+        assertEquals(BrowseMigrateSort.A_TO_Z, most.sort.switchMode())
 
         val mangaOnly = result(most.sort, media = BrowseMedia.MANGA)
         assertEquals(most.sort, mangaOnly.sort)

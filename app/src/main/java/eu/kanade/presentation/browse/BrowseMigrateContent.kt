@@ -103,13 +103,11 @@ internal fun BrowseMigrateContent(
 @Composable
 private fun MigrateSortBar(sort: BrowseMigrateSort, onSort: (BrowseMigrateSort) -> Unit) {
     val ascending = sort.direction == Direction.ASCENDING
-    val modeDescription = stringResource(
-        if (sort.mode == Mode.ALPHABETICAL) {
-            MR.strings.migration_sorted_alpha_sort_count
-        } else {
-            MR.strings.migration_sorted_count_sort_alpha
-        },
-    )
+    val modeDescription = if (sort.mode == Mode.ALPHABETICAL) {
+        stringResource(MR.strings.migration_sorted_alpha_sort_count, stringResource(sort.label))
+    } else {
+        stringResource(MR.strings.migration_sorted_count_sort_alpha)
+    }
     Row(
         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
         verticalAlignment = Alignment.CenterVertically,
@@ -152,10 +150,11 @@ private fun MigrateSourceRow(
         if (row.isStub) add(stringResource(MR.strings.not_installed))
     }.joinToString(" · ")
 
+    val copyDescription = stringResource(MR.strings.migration_copy_source_id)
     Row(
         modifier = Modifier.fillMaxWidth()
             .heightIn(min = 64.dp)
-            .combinedClickable(onClick = onOpen, onLongClick = onCopy)
+            .combinedClickable(onClick = onOpen, onLongClick = onCopy, onLongClickLabel = copyDescription)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

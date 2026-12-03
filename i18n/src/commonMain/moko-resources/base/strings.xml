@@ -1076,8 +1076,9 @@
     <string name="migration_sort_z_to_a">Z to A</string>
     <string name="migration_sort_ascending">Sort ascending</string>
     <string name="migration_sort_descending">Sort descending</string>
-    <string name="migration_sorted_alpha_sort_count">Sorted A to Z. Sort by number of titles</string>
+    <string name="migration_sorted_alpha_sort_count">Sorted %1$s. Sort by number of titles</string>
     <string name="migration_sorted_count_sort_alpha">Sorted by number of titles. Sort A to Z</string>
+    <string name="migration_copy_source_id">Copy source ID</string>
     <string name="migration_copy_source_id_hint">Long-press a source to copy its ID.</string>
     <string name="migrate">Migrate</string>
     <!-- Make a copy (noun) when migrating. Don't use for copying to clipboard. -->
