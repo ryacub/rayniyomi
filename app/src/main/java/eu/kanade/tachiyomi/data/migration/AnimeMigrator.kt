@@ -30,7 +30,6 @@ import tachiyomi.domain.items.episode.model.toEpisodeUpdate
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
-import java.time.Instant
 
 data class AnimeMigrationRequest(
     val oldId: Long,
@@ -68,6 +67,9 @@ class AnimeMigrator(
     suspend fun migrate(request: AnimeMigrationRequest): MigrationResult {
         val oldAnime = getAnime.await(request.oldId) ?: return MigrationResult.Failure("The old entry is missing")
         val newAnime = getAnime.await(request.newId) ?: return MigrationResult.Failure("The new entry is missing")
+        if (oldAnime.fetchType != newAnime.fetchType) {
+            return MigrationResult.Failure("The entries have different fetch types")
+        }
         val source = sourceManager.get(newAnime.source)
             ?: return MigrationResult.Failure("The source of the new entry is missing")
         val prevSource = sourceManager.get(oldAnime.source)
@@ -83,8 +85,7 @@ class AnimeMigrator(
                 oldAnime = oldAnime,
                 newAnime = newAnime.copy(memo = update.anime.memo),
                 sourceEpisodes = update.episodes,
-                replace = request.replace,
-                flags = request.flags,
+                request = request,
             )
         } catch (e: CancellationException) {
             throw e
@@ -100,9 +101,10 @@ class AnimeMigrator(
         oldAnime: Anime,
         newAnime: Anime,
         sourceEpisodes: List<SEpisode>,
-        replace: Boolean,
-        flags: Int,
+        request: AnimeMigrationRequest,
     ): MigrationResult {
+        val replace = request.replace
+        val flags = request.flags
         val migrateEpisodes = AnimeMigrationFlags.hasEpisodes(flags)
         val migrateCategories = AnimeMigrationFlags.hasCategories(flags)
         val migrateCustomCover = AnimeMigrationFlags.hasCustomCover(flags)
@@ -186,9 +188,9 @@ class AnimeMigrator(
                 id = newAnime.id,
                 favorite = true,
                 memo = newAnime.memo,
-                episodeFlags = oldAnime.episodeFlags,
-                viewerFlags = oldAnime.viewerFlags,
-                dateAdded = if (replace) oldAnime.dateAdded else Instant.now().toEpochMilli(),
+                episodeFlags = request.oldEpisodeFlags,
+                viewerFlags = request.oldViewerFlags,
+                dateAdded = request.newDateAdded,
             ),
         )
         if (!addedToLibrary) return MigrationResult.Failure("The library update was rejected")

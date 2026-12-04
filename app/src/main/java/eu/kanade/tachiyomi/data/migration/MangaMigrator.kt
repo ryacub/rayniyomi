@@ -16,6 +16,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.entries.manga.interactor.GetManga
+import tachiyomi.domain.entries.manga.model.LinkMangaSourcesResult
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
 import tachiyomi.domain.entries.manga.repository.MangaSourceLinkRepository
@@ -25,7 +26,6 @@ import tachiyomi.domain.items.chapter.model.toChapterUpdate
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
 import tachiyomi.domain.track.manga.interactor.InsertMangaTrack
-import java.time.Instant
 
 data class MangaMigrationRequest(
     val oldId: Long,
@@ -76,9 +76,8 @@ class MangaMigrator(
                 newSource = source,
                 oldManga = oldManga,
                 newManga = newManga,
-                replace = request.replace,
-                flags = request.flags,
-            )
+                request = request,
+            ).also { if (it == MigrationResult.Success) moveLink(request) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -92,9 +91,10 @@ class MangaMigrator(
         newSource: MangaSource,
         oldManga: Manga,
         newManga: Manga,
-        replace: Boolean,
-        flags: Int,
+        request: MangaMigrationRequest,
     ): MigrationResult {
+        val replace = request.replace
+        val flags = request.flags
         val migrateChapters = MangaMigrationFlags.hasChapters(flags)
         val migrateCategories = MangaMigrationFlags.hasCategories(flags)
         val migrateCustomCover = MangaMigrationFlags.hasCustomCover(flags)
@@ -167,9 +167,9 @@ class MangaMigrator(
             MangaUpdate(
                 id = newManga.id,
                 favorite = true,
-                chapterFlags = oldManga.chapterFlags,
-                viewerFlags = oldManga.viewerFlags,
-                dateAdded = if (replace) oldManga.dateAdded else Instant.now().toEpochMilli(),
+                chapterFlags = request.oldChapterFlags,
+                viewerFlags = request.oldViewerFlags,
+                dateAdded = request.newDateAdded,
             ),
         )
         if (!addedToLibrary) return MigrationResult.Failure("The library update was rejected")
@@ -181,5 +181,24 @@ class MangaMigrator(
             downloadManager.deleteMangaAndAwait(oldManga, oldSource)
         }
         return MigrationResult.Success
+    }
+
+    private suspend fun moveLink(request: MangaMigrationRequest) {
+        val link = request.link ?: return
+        if (!request.replace) return
+        val result = try {
+            sourceLinkRepository.moveLink(request.oldId, request.newId, link.otherId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Moving the source link failed" }
+            return
+        }
+        val movedOrDropped = result == LinkMangaSourcesResult.Linked ||
+            result == LinkMangaSourcesResult.AlreadyLinked ||
+            link.otherId == request.newId
+        if (!movedOrDropped) {
+            logcat(LogPriority.ERROR) { "Moving the source link gave $result" }
+        }
     }
 }
