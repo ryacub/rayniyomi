@@ -7,8 +7,8 @@ import androidx.paging.PagingState
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListUpdateCallback
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
-import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
@@ -16,8 +16,8 @@ import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.coEvery
-import io.mockk.every
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
@@ -36,10 +36,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
@@ -174,7 +174,7 @@ class BrowseAnimeSourceSubscriptionTest {
     @Test
     fun `replacing a removed anime finalizes its artwork once`() = runTest(vt.scheduler) {
         val first = Anime.create().copy(id = 7L, source = 1L, url = "/7", favorite = true)
-        val second = Anime.create().copy(id = 8L, source = 1L, url = "/8", favorite = true)
+        val second = Anime.create().copy(id = 8L, source = 1L, url = "/8", favorite = true, dateAdded = 123L)
         val stored = mutableMapOf(first.id to first, second.id to second)
         val coverCache = mockk<AnimeCoverCache>(relaxed = true)
         val backgroundCache = mockk<AnimeBackgroundCache>(relaxed = true)
@@ -214,6 +214,12 @@ class BrowseAnimeSourceSubscriptionTest {
             verify(exactly = 1) { coverCache.deleteFromCache(match { it.id == first.id }, true) }
             verify(exactly = 1) { backgroundCache.deleteFromCache(match { it.id == first.id }, true) }
             verify(exactly = 0) { coverCache.deleteFromCache(match { it.id == second.id }, true) }
+
+            val currentUndo = checkNotNull(model.state.value.undoAction)
+            model.undoAnimeLibraryChange(currentUndo.token)
+            advanceUntilIdle()
+            assertEquals(second, stored[second.id])
+            assertNull(model.state.value.undoAction)
         } finally {
             store.clear()
         }

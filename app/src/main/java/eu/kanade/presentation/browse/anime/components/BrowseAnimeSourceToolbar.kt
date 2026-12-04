@@ -1,5 +1,6 @@
 package eu.kanade.presentation.browse.anime.components
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ViewModule
@@ -10,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.RowScope
 import eu.kanade.presentation.browse.BrowseSourceDesignToolbar
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -72,7 +72,12 @@ fun BrowseAnimeSourceToolbar(
                         )
                     }
                     if (isConfigurableSource) {
-                        add(AppBar.OverflowAction(title = stringResource(MR.strings.action_settings), onClick = onSettingsClick))
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(MR.strings.action_settings),
+                                onClick = onSettingsClick,
+                            ),
+                        )
                     }
                 }
                 .build(),

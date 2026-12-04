@@ -40,15 +40,16 @@ fun SourceFilterMangaDialog(
     newUi: Boolean = false,
 ) {
     val updateFilters = { onUpdate(filters) }
+    val headerColor = with(MaterialTheme.colorScheme) {
+        if (newUi) surfaceContainer else background
+    }
 
     BrowseSourceFilterSheet(newUi = newUi, onDismissRequest = onDismissRequest) {
         LazyColumn {
             stickyHeader {
                 Row(
                     modifier = Modifier
-                        .background(
-                            if (newUi) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background,
-                        )
+                        .background(headerColor)
                         .padding(horizontal = if (newUi) 20.dp else 8.dp, vertical = 8.dp),
                 ) {
                     TextButton(onClick = onReset) {

@@ -8,10 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Favorite
@@ -22,8 +22,10 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,9 +41,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cafe.adriel.voyager.core.lifecycle.DisposableEffectIgnoringConfiguration
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import cafe.adriel.voyager.core.lifecycle.DisposableEffectIgnoringConfiguration
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.util.ifMangaSourcesLoaded
@@ -55,8 +57,8 @@ import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.DuplicateEntryDialog
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.presentation.util.sourceHelpUrl
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialog
@@ -105,6 +107,7 @@ data class BrowseMangaSourceScreen(
         val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
         if (newUi == null) return
         DisposableEffectIgnoringConfiguration(screenModel) {
+            screenModel.onBrowseScreenEntered()
             onDispose(screenModel::onBrowseScreenExited)
         }
         val hasLibraryEntries by screenModel.hasLibraryEntries.collectAsStateWithLifecycle()
@@ -162,16 +165,22 @@ data class BrowseMangaSourceScreen(
         val undoActionLabel = stringResource(MR.strings.action_undo)
         val undoMessage = state.undoAction?.let { action ->
             when (action) {
-                is BrowseMangaSourceScreenModel.UndoAction.Added -> stringResource(MR.strings.source_browse_added_to_library, action.title)
-                is BrowseMangaSourceScreenModel.UndoAction.Removed -> stringResource(MR.strings.source_browse_removed_from_library, action.title)
+                is BrowseMangaSourceScreenModel.UndoAction.Added -> stringResource(
+                    MR.strings.source_browse_added_to_library,
+                    action.title,
+                )
+                is BrowseMangaSourceScreenModel.UndoAction.Removed -> stringResource(
+                    MR.strings.source_browse_removed_from_library,
+                    action.title,
+                )
             }
         }
         LaunchedEffect(state.undoAction) {
             val action = state.undoAction ?: return@LaunchedEffect
             val message = checkNotNull(undoMessage)
-            when (undoSnackbarHostState.showSnackbar(message, undoActionLabel)) {
-                androidx.compose.material3.SnackbarResult.ActionPerformed -> screenModel.undoMangaLibraryChange(action.token)
-                androidx.compose.material3.SnackbarResult.Dismissed -> screenModel.dismissMangaUndo(action.token)
+            when (undoSnackbarHostState.showSnackbar(message, undoActionLabel, duration = SnackbarDuration.Long)) {
+                SnackbarResult.ActionPerformed -> screenModel.undoMangaLibraryChange(action.token)
+                SnackbarResult.Dismissed -> screenModel.dismissMangaUndo(action.token)
             }
         }
 

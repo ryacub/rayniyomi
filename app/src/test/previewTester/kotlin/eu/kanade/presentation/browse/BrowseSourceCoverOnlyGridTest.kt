@@ -5,8 +5,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -14,7 +14,6 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import eu.kanade.presentation.browse.anime.BrowseAnimeSourceContent
-import eu.kanade.presentation.browse.manga.BrowseSourceContent as BrowseMangaSourceContent
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.test.create
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +28,7 @@ import org.robolectric.annotation.Config
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.library.model.LibraryDisplayMode
+import eu.kanade.presentation.browse.manga.BrowseSourceContent as BrowseMangaSourceContent
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class, sdk = [28], qualifiers = "w411dp-h891dp")

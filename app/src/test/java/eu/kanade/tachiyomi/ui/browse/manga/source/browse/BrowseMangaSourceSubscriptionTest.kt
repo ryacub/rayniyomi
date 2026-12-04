@@ -7,16 +7,16 @@ import androidx.paging.PagingState
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListUpdateCallback
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
-import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.coEvery
-import io.mockk.every
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
@@ -35,10 +35,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
@@ -147,7 +147,13 @@ class BrowseMangaSourceSubscriptionTest {
         val store = ViewModelStore()
         try {
             val model = store.create {
-                createModel(manga, emptyFlow(), updateManga = updateManga, uiPreferences = uiPreferences, coverCache = coverCache)
+                createModel(
+                    manga,
+                    emptyFlow(),
+                    updateManga = updateManga,
+                    uiPreferences = uiPreferences,
+                    coverCache = coverCache,
+                )
             }
             model.artworkCleanupScopeOverride = backgroundScope
             model.artworkCleanupDispatcherOverride = StandardTestDispatcher(testScheduler)
@@ -164,7 +170,7 @@ class BrowseMangaSourceSubscriptionTest {
     @Test
     fun `replacing a removed manga finalizes its artwork once`() = runTest(vt.scheduler) {
         val first = Manga.create().copy(id = 7L, source = 1L, url = "/7", favorite = true)
-        val second = Manga.create().copy(id = 8L, source = 1L, url = "/8", favorite = true)
+        val second = Manga.create().copy(id = 8L, source = 1L, url = "/8", favorite = true, dateAdded = 123L)
         val stored = mutableMapOf(first.id to first, second.id to second)
         val coverCache = mockk<MangaCoverCache>(relaxed = true)
         val updateManga = mockk<UpdateManga>()
@@ -201,6 +207,12 @@ class BrowseMangaSourceSubscriptionTest {
 
             verify(exactly = 1) { coverCache.deleteFromCache(match { it.id == first.id }, true) }
             verify(exactly = 0) { coverCache.deleteFromCache(match { it.id == second.id }, true) }
+
+            val currentUndo = checkNotNull(model.state.value.undoAction)
+            model.undoMangaLibraryChange(currentUndo.token)
+            advanceUntilIdle()
+            assertEquals(second, stored[second.id])
+            assertNull(model.state.value.undoAction)
         } finally {
             store.clear()
         }
