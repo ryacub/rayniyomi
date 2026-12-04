@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -35,6 +36,7 @@ class BrowseSourceKeyboardLayoutTest {
     @Test
     fun lastRowAndSnackbarClearTheImeWithoutExtraNavigationBarPadding() {
         lateinit var composeView: View
+        val newUi = mutableStateOf(true)
         val imeHeight = 280
         val navigationBarHeight = 32
         composeRule.setContent {
@@ -43,7 +45,7 @@ class BrowseSourceKeyboardLayoutTest {
             TachiyomiPreviewTheme {
                 Box(Modifier.fillMaxSize().testTag("viewport")) {
                     BrowseSourceScaffold(
-                        newUi = true,
+                        newUi = newUi.value,
                         topBar = {},
                         snackbarHost = { Box(Modifier.size(32.dp).testTag("snackbar")) },
                     ) { contentPadding ->
@@ -69,6 +71,14 @@ class BrowseSourceKeyboardLayoutTest {
         val expectedBottoms = mapOf("last row" to keyboardTop, "snackbar" to keyboardTop)
         val actualBottoms = expectedBottoms.keys.associateWith(::bottomOf)
         assertEquals("Bottom edges with the keyboard open", expectedBottoms, actualBottoms)
+
+        composeRule.runOnIdle { newUi.value = false }
+        val navigationBarTop = bottomOf("viewport") - navigationBarHeight
+        assertEquals(
+            "Bottom edges with the redesign off",
+            expectedBottoms.mapValues { navigationBarTop },
+            expectedBottoms.keys.associateWith(::bottomOf),
+        )
     }
 
     private fun bottomOf(tag: String): Int =
