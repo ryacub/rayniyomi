@@ -16,18 +16,9 @@ You do not need to ask for permission nor an assignment.
 
 ## Pull Request policy
 
-- Use Conventional Commit PR titles with the ticket ID suffix: `fix: short summary (R123)`.
-- Fill out all required sections in the PR template.
-- Include verification evidence.
-- For user-facing changes, include a concrete Release Notes section.
-
-See current governance docs:
-- PR validation: [`.github/workflows/pr_governance.yml`](.github/workflows/pr_governance.yml)
-- PR template: [`.github/pull_request_template.md`](.github/pull_request_template.md)
-- CI tiering: [`docs/ci-tiering.md`](docs/ci-tiering.md)
-- Branding guardrail: [`docs/branding-guardrail.md`](docs/branding-guardrail.md)
-- Default user agent (check each release cycle): [`docs/release/user-agent.md`](docs/release/user-agent.md)
-- Coroutine test dispatchers: [`docs/coroutine-test-dispatchers.md`](docs/coroutine-test-dispatchers.md)
+Fill out [the PR template](.github/pull_request_template.md). CI enforces the title, the required
+sections, and the code gates; each failing check prints how to fix it.
+Check the title and description locally with `python3 scripts/check_pr_text.py --title "..." --body-file body.md`.
 
 ## Prerequisites
 
@@ -42,7 +33,6 @@ Before you start, please note that the ability to use following technologies is 
 - Emulator or phone with developer options enabled to test changes.
 - **JDK 21** is required to build and run tests.
   - Recommended: [Eclipse Temurin 21](https://adoptium.net/temurin/releases/?version=21) (matches CI environment)
-  - `buildSrc/src/main/kotlin/mihon/buildlogic/AndroidConfig.kt` sets the bytecode level to Java 17 (`GradleJavaVersion.VERSION_17`).
 
 ## Getting help
 
@@ -66,7 +56,4 @@ When creating a fork, remember to:
     - Change or disable the [app update checker](https://github.com/aniyomiorg/aniyomi/blob/main/app/src/main/java/eu/kanade/tachiyomi/data/updater/AppUpdateChecker.kt)
 - To avoid installation conflicts:
     - Change the `applicationId` in [`build.gradle.kts`](https://github.com/aniyomiorg/aniyomi/blob/main/app/build.gradle.kts)
-- **Crash reporting uses this fork's own Firebase project**:
-    - This fork does not include Firebase Analytics or ACRA.
-    - Firebase Crashlytics is on. [`app/src/main/res/values/firebase_config.xml`](app/src/main/res/values/firebase_config.xml) holds its collection flags.
-    - If you create your own fork, set up your own Firebase project or remove Crashlytics.
+- Set up your own Firebase project or remove Crashlytics (this fork's crash reports go to its own project)

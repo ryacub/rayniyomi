@@ -82,6 +82,9 @@ jobs:
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/check_source_gateway.py
 
+      - name: Check coroutine dispatcher and virtual-time rules
+        run: PYTHONDONTWRITEBYTECODE=1 python3 scripts/check_coroutine_rules.py
+
       - name: Require PR exception section when allowlist grows
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -124,6 +127,9 @@ jobs:
 
       - name: Check catches that swallow cancellation
         run: ./gradlew checkCancellationCatches
+
+      - name: Check runBlocking in UI-layer code
+        run: ./gradlew :app:checkBlockingCalls
 
   build:
     name: Build app

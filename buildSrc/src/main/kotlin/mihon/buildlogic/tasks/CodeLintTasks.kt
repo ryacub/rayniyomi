@@ -65,9 +65,9 @@ abstract class CheckNullAssertionsTask : DefaultTask() {
             throw GradleException(
                 "Found ${violations.size} new production null assertion(s) and " +
                     "${staleBaseline.sumOf { baseline[it] ?: 0 }} stale baseline entry(ies). " +
-                    "Remove `!!`, or update scripts/null_assertion_baseline.txt only for " +
-                    "pre-existing assertions. See docs/null-assertion-baseline.md for " +
-                    "baseline maintenance rules.",
+                    "Remove each new `!!` (use `?:`, `?.let`, or `?: throw IOException(...)`); never add " +
+                    "a new entry to scripts/null_assertion_baseline.txt. Delete each stale entry: its " +
+                    "`!!` was removed. Entries are `<path><TAB><trimmed source line>`.",
             )
         } else {
             logger.lifecycle("checkNullAssertions: No new production null assertions found ✓")
@@ -129,9 +129,10 @@ abstract class CheckCancellationCatchesTask : DefaultTask() {
             throw GradleException(
                 "Found ${violations.size} new catch(es) of Throwable or Exception that do not rethrow " +
                     "CancellationException and ${staleBaseline.sumOf { baseline[it] ?: 0 }} stale " +
-                    "baseline entry(ies). Rethrow cancellation or catch a narrower type. Update " +
-                    "scripts/cancellation_catch_baseline.txt only to remove fixed sites. See " +
-                    "docs/cancellation-catch-baseline.md.",
+                    "baseline entry(ies). Add `catch (e: CancellationException) { throw e }` before the " +
+                    "catch, or `if (e is CancellationException) throw e` as its first line, or catch a " +
+                    "narrower type such as IOException. Never add a new entry to " +
+                    "scripts/cancellation_catch_baseline.txt; delete stale entries.",
             )
         } else {
             logger.lifecycle("checkCancellationCatches: No new catches that swallow cancellation found ✓")
@@ -321,7 +322,9 @@ abstract class CheckBlockingCallsTask : DefaultTask() {
             violations.forEach { logger.error("BLOCKING_CALL: $it") }
             throw GradleException(
                 "Found ${violations.size} runBlocking usage(s) in UI-layer code. " +
-                    "Use coroutine scopes instead (viewModelScope.launchIO, lifecycleScope).",
+                    "Launch on a coroutine scope with an injected dispatcher instead " +
+                    "(viewModelScope.launch(ioDispatcher)). Never add a file to the baseline in " +
+                    "buildSrc/src/main/kotlin/mihon.code.lint.gradle.kts.",
             )
         } else {
             logger.lifecycle("checkBlockingCalls: No blocking calls found in UI-layer code ✓")

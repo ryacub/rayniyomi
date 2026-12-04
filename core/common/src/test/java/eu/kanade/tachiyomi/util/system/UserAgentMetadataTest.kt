@@ -20,6 +20,16 @@ class UserAgentMetadataTest {
     }
 
     @Test
+    fun `shipped default user agent only varies in the reduced Chrome major version`() {
+        val default = NetworkPreferences(InMemoryPreferenceStore()).defaultUserAgent().defaultValue()
+
+        Regex(
+            """Mozilla/5\.0 \(Linux; Android 10; K\) AppleWebKit/537\.36 \(KHTML, like Gecko\) """ +
+                """Chrome/\d+\.0\.0\.0 Mobile Safari/537\.36""",
+        ).matches(default) shouldBe true
+    }
+
+    @Test
     fun `keeps the full version when the user agent carries all four components`() {
         val version = parseChromeUserAgentVersion(
             "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " +

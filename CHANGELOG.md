@@ -21,6 +21,9 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - With "Use new interface" on, global search is one screen with All, Anime and Manga chips and a hint before the first search. Browse opens it on the chip that Browse shows. Tapping the empty Sources search field lists your recent searches, which you can remove one by one or clear (#1543).
 - The redesigned Migrate tab adds an All chip for anime and manga sources, source search, and a labeled sort control (#1517).
 
+### Changed
+- The default user agent now reports Chrome 159 instead of Chrome 149, so sources that reject old browsers keep loading (#1595).
+
 ### Improved
 - Upgrade Compose to 1.13.0 and Material 3 to 1.5.0 (#1560).
 - Upgrade OkHttp to 5.5.1, okio to 3.18.2 and kotlinx-serialization to 1.13.0. OkHttp now blocks 8 compromised eMudhra certificates on all devices. With DNS over HTTPS on, a failed lookup is cached for 10 seconds (#1563).

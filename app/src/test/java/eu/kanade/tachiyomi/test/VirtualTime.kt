@@ -11,6 +11,10 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 
+/**
+ * One shared scheduler for screen-model tests: inject [io] into the model, run the test with
+ * `runTest(scheduler)`. Pattern and rules: docs/coroutine-test-dispatchers.md.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VirtualTime {
     val scheduler = TestCoroutineScheduler()
