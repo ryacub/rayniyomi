@@ -17,8 +17,6 @@ import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.coEvery
-import io.mockk.coAnswers
-import io.mockk.firstArg
 import io.mockk.every
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -40,6 +38,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.withContext
@@ -52,6 +51,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.library.service.LibraryPreferences
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -210,6 +210,7 @@ class BrowseAnimeSourceSubscriptionTest {
             advanceUntilIdle()
             model.removeAnimeFromLibrary(second)
             advanceUntilIdle()
+            runCurrent()
 
             verify(exactly = 1) { coverCache.deleteFromCache(match { it.id == first.id }, true) }
             verify(exactly = 1) { backgroundCache.deleteFromCache(match { it.id == first.id }, true) }
@@ -232,6 +233,7 @@ class BrowseAnimeSourceSubscriptionTest {
             }
             model.addAnimeToLibrary(anime)
             advanceUntilIdle()
+            assertTrue(model.state.value.undoAction is BrowseAnimeSourceScreenModel.UndoAction.Added)
 
             model.onBrowseScreenExited()
 
@@ -315,7 +317,7 @@ class BrowseAnimeSourceSubscriptionTest {
             getAnime = GetAnime(
                 mockk {
                     every { getAnimeByUrlAndSourceIdAsFlow(persisted.url, persisted.source) } returns changes
-                    coEvery { getAnimeById(any()) } coAnswers { storedAnime(firstArg()) }
+                    coEvery { getAnimeById(any()) } coAnswers { checkNotNull(storedAnime(firstArg())) }
                 },
             ),
             networkToLocalAnime = mockk {

@@ -16,8 +16,6 @@ import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.coEvery
-import io.mockk.coAnswers
-import io.mockk.firstArg
 import io.mockk.every
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -39,6 +37,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.withContext
@@ -51,6 +50,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.MangaUpdate
 import tachiyomi.domain.library.service.LibraryPreferences
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -198,6 +198,7 @@ class BrowseMangaSourceSubscriptionTest {
             advanceUntilIdle()
             model.removeMangaFromLibrary(second)
             advanceUntilIdle()
+            runCurrent()
 
             verify(exactly = 1) { coverCache.deleteFromCache(match { it.id == first.id }, true) }
             verify(exactly = 0) { coverCache.deleteFromCache(match { it.id == second.id }, true) }
@@ -219,6 +220,7 @@ class BrowseMangaSourceSubscriptionTest {
             }
             model.addMangaToLibrary(manga)
             advanceUntilIdle()
+            assertTrue(model.state.value.undoAction is BrowseMangaSourceScreenModel.UndoAction.Added)
 
             model.onBrowseScreenExited()
 
@@ -300,7 +302,7 @@ class BrowseMangaSourceSubscriptionTest {
             getManga = GetManga(
                 mockk {
                     every { getMangaByUrlAndSourceIdAsFlow(persisted.url, persisted.source) } returns changes
-                    coEvery { getMangaById(any()) } coAnswers { storedManga(firstArg()) }
+                    coEvery { getMangaById(any()) } coAnswers { checkNotNull(storedManga(firstArg())) }
                 },
             ),
             networkToLocalManga = mockk {
