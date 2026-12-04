@@ -15,6 +15,7 @@ import eu.kanade.presentation.util.StateViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
@@ -42,8 +43,10 @@ class MigrateMangaSourceScreenModel(
     init {
         viewModelScope.launchIO {
             getSourcesWithFavoriteCount.subscribe()
-                .catch {
-                    logcat(LogPriority.ERROR, it)
+                .catch { error ->
+                    if (error is CancellationException) throw error
+                    logcat(LogPriority.ERROR, error)
+                    mutableState.update { it.copy(isLoading = false, hasLoadError = true, items = persistentListOf()) }
                     _channel.send(Event.FailedFetchingSourcesWithCount)
                 }
                 .collectLatest { sources ->
@@ -90,6 +93,7 @@ class MigrateMangaSourceScreenModel(
     @Immutable
     data class State(
         val isLoading: Boolean = true,
+        val hasLoadError: Boolean = false,
         val items: ImmutableList<Pair<Source, Long>> = persistentListOf(),
         val sortingMode: SetMigrateSorting.Mode = SetMigrateSorting.Mode.ALPHABETICAL,
         val sortingDirection: SetMigrateSorting.Direction = SetMigrateSorting.Direction.ASCENDING,

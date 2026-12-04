@@ -19,6 +19,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - The redesigned Extensions tab adds an All chip, a Needs action group for untrusted and obsolete extensions, and Update all across anime and manga. A merged Extension repos screen with Anime and Manga sections replaces the two repo screens when "Use new interface" is on (#1515).
 - Extension details use the Browse redesign when "Use new interface" is on. Source rows show the source name and language, and clearing cookies confirms the action (#1516).
 - With "Use new interface" on, global search is one screen with All, Anime and Manga chips and a hint before the first search. Browse opens it on the chip that Browse shows. Tapping the empty Sources search field lists your recent searches, which you can remove one by one or clear (#1543).
+- The redesigned Migrate tab adds an All chip for anime and manga sources, source search, and a labeled sort control (#1517).
 
 ### Improved
 - Upgrade Compose to 1.13.0 and Material 3 to 1.5.0 (#1560).
@@ -27,6 +28,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ### Fixed
 - Global search no longer drops one of two sources that have the same name and language. The chip row clears the navigation bar and the display cutout in landscape (#1543).
 - Both Browse interfaces stop showing the Sources spinner when a source query fails (#1514).
+- Both Browse interfaces show an error and stop the Migrate spinner when a source query fails (#1517).
 - A failed extension install shows "Install failed" and a failed update shows "Update failed" next to Retry and Dismiss, in both interfaces (#1515).
 - The add-repo confirmation opens when the link is opened before the repo list loads, and an open repo dialog stays open when the repo list refreshes, in both interfaces (#1515).
 - The app returns to the last tab and its state after Android closes it in the background (#1587).

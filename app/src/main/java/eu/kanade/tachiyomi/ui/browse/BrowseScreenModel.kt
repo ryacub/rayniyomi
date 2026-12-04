@@ -29,7 +29,7 @@ enum class BrowseMedia { ANIME, MANGA, NOVELS, ALL }
 
 internal fun chipsFor(section: BrowseSection, novelsReady: Boolean): List<BrowseMedia> {
     return buildList {
-        if (section != BrowseSection.MIGRATE) add(BrowseMedia.ALL)
+        add(BrowseMedia.ALL)
         add(BrowseMedia.ANIME)
         add(BrowseMedia.MANGA)
         if (section == BrowseSection.SOURCES && novelsReady) add(BrowseMedia.NOVELS)
@@ -56,6 +56,7 @@ class BrowseScreenModel(
     val state: StateFlow<State> = mutableState.asStateFlow()
     internal val sourceLoadErrors = BrowseLoadErrorTracker()
     private val recentSearches = sourcePreferences.recentGlobalSearches()
+    internal val migrateLoadErrors = BrowseLoadErrorTracker()
 
     init {
         viewModelScope.launch {
@@ -158,7 +159,7 @@ class BrowseScreenModel(
             get() = chipsFor(section, novelsReady)
 
         fun shownMedia(section: BrowseSection): BrowseMedia {
-            val fallback = if (section == BrowseSection.EXTENSIONS) BrowseMedia.ALL else BrowseMedia.ANIME
+            val fallback = if (section == BrowseSection.SOURCES) BrowseMedia.ANIME else BrowseMedia.ALL
             return selectedMedia.takeIf { it in chipsFor(section, novelsReady) } ?: fallback
         }
 

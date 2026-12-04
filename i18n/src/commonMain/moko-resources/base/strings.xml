@@ -1069,6 +1069,17 @@
     <string name="migration_help_guide">Source migration guide</string>
     <string name="migration_dialog_what_to_include">Select data to include</string>
     <string name="migration_selection_prompt">Select a source to migrate from</string>
+    <string name="migration_search_sources_with_titles">Search sources with titles</string>
+    <string name="migration_sort_most_titles">Most titles</string>
+    <string name="migration_sort_fewest_titles">Fewest titles</string>
+    <string name="migration_sort_a_to_z">A to Z</string>
+    <string name="migration_sort_z_to_a">Z to A</string>
+    <string name="migration_sort_ascending">Sort ascending</string>
+    <string name="migration_sort_descending">Sort descending</string>
+    <string name="migration_sorted_alpha_sort_count">Sorted %1$s. Sort by number of titles</string>
+    <string name="migration_sorted_count_sort_alpha">Sorted by number of titles. Sort A to Z</string>
+    <string name="migration_copy_source_id">Copy source ID</string>
+    <string name="migration_copy_source_id_hint">Long-press a source to copy its ID.</string>
     <string name="migrate">Migrate</string>
     <!-- Make a copy (noun) when migrating. Don't use for copying to clipboard. -->
     <string name="copy">Copy</string>

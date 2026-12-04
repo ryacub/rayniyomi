@@ -171,19 +171,17 @@ fun BrowseRedesignScreen(
                 .imePadding(),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                if (state.section != BrowseSection.MIGRATE) {
-                    BrowseSearchField(
-                        placeholder = if (state.section == BrowseSection.SOURCES) {
-                            AYMR.strings.action_search_sources
-                        } else {
-                            AYMR.strings.action_search_extensions
-                        },
-                        value = state.query.orEmpty(),
-                        onValueChange = { onSearch(it.ifEmpty { null }) },
-                        onTap = { recentOpen = state.section == BrowseSection.SOURCES && state.query.isNullOrEmpty() },
-                        onFocusChange = { searchFocused = it },
-                    )
-                }
+                BrowseSearchField(
+                    placeholder = when (state.section) {
+                        BrowseSection.SOURCES -> AYMR.strings.action_search_sources
+                        BrowseSection.EXTENSIONS -> AYMR.strings.action_search_extensions
+                        BrowseSection.MIGRATE -> MR.strings.migration_search_sources_with_titles
+                    },
+                    value = state.query.orEmpty(),
+                    onValueChange = { onSearch(it.ifEmpty { null }) },
+                    onTap = { recentOpen = state.section == BrowseSection.SOURCES && state.query.isNullOrEmpty() },
+                    onFocusChange = { searchFocused = it },
+                )
                 if (!typingInShortWindow) {
                     MediaChipRow(
                         chips = state.chips,
