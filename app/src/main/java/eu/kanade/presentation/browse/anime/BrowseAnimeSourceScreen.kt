@@ -173,7 +173,6 @@ fun BrowseAnimeSourceContent(
         }
     }
 }
-}
 
 @Composable
 internal fun MissingSourceScreen(

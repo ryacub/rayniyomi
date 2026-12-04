@@ -83,27 +83,27 @@ fun BrowseSourceContent(
     if (mangaList.itemCount <= 0 && errorState != null && errorState is LoadState.Error) {
         val onErrorHelpClick = { onHelpClick(errorState.error) }
         val actions = if (source is LocalMangaSource) {
-                persistentListOf(
-                    EmptyScreenAction(
-                        stringRes = MR.strings.local_source_help_guide,
-                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                        onClick = onLocalSourceHelpClick,
-                    ),
-                )
-            } else {
-                browseSourceErrorActions(canMigrate = onMigrateClick != null)
-                    .map { action ->
-                        action.toEmptyScreenAction(
-                            onClick = when (action) {
-                                SourceErrorAction.Retry -> mangaList::refresh
-                                SourceErrorAction.OpenInWebView -> onWebViewClick
-                                SourceErrorAction.Help -> onErrorHelpClick
-                                SourceErrorAction.Migrate -> checkNotNull(onMigrateClick)
-                            },
-                        )
-                    }
-                    .toImmutableList()
-            },
+            persistentListOf(
+                EmptyScreenAction(
+                    stringRes = MR.strings.local_source_help_guide,
+                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                    onClick = onLocalSourceHelpClick,
+                ),
+            )
+        } else {
+            browseSourceErrorActions(canMigrate = onMigrateClick != null)
+                .map { action ->
+                    action.toEmptyScreenAction(
+                        onClick = when (action) {
+                            SourceErrorAction.Retry -> mangaList::refresh
+                            SourceErrorAction.OpenInWebView -> onWebViewClick
+                            SourceErrorAction.Help -> onErrorHelpClick
+                            SourceErrorAction.Migrate -> checkNotNull(onMigrateClick)
+                        },
+                    )
+                }
+                .toImmutableList()
+        }
         val message = getErrorMessage(errorState)
         val footer = stringResource(MR.strings.source_error_guidance).takeIf { source !is LocalMangaSource }
         if (newUi) {
@@ -172,7 +172,6 @@ fun BrowseSourceContent(
             )
         }
     }
-}
 }
 
 @Composable
