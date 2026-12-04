@@ -6,14 +6,18 @@ import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListUpdateCallback
+import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.coEvery
 import io.mockk.every
+import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -128,6 +133,26 @@ class BrowseMangaSourceSubscriptionTest {
     }
 
     @Test
+    fun `removing manga keeps cached artwork until undo closes`() = runTest(vt.scheduler) {
+        val manga = Manga.create().copy(id = 7L, source = 1L, url = "/7", favorite = true)
+        val coverCache = mockk<MangaCoverCache>(relaxed = true)
+        val updateManga = mockk<UpdateManga>(relaxed = true)
+        val store = ViewModelStore()
+        try {
+            val model = store.create {
+                createModel(manga, emptyFlow(), updateManga = updateManga, coverCache = coverCache)
+            }
+            model.changeMangaFavorite(manga)
+            advanceUntilIdle()
+
+            coVerify { updateManga.await(match { it.favorite == false && it.dateAdded == 0L }) }
+            verify(exactly = 0) { coverCache.deleteFromCache(any(), true) }
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test
     fun `only a non-incognito visit updates the last used source time`() {
         val preferences = SourcePreferences(InMemoryPreferenceStore())
         val source = Manga.create().copy(source = 7L)
@@ -163,6 +188,8 @@ class BrowseMangaSourceSubscriptionTest {
         changes: Flow<Manga?>,
         preferences: SourcePreferences = SourcePreferences(InMemoryPreferenceStore()),
         incognito: Boolean = true,
+        updateManga: UpdateManga = mockk(relaxed = true),
+        coverCache: MangaCoverCache = mockk(relaxed = true),
     ): BrowseMangaSourceScreenModel {
         val remote = SManga.create().apply {
             url = persisted.url
@@ -177,7 +204,7 @@ class BrowseMangaSourceSubscriptionTest {
             },
             sourcePreferences = preferences,
             libraryPreferences = LibraryPreferences(InMemoryPreferenceStore()),
-            coverCache = mockk(relaxed = true),
+            coverCache = coverCache,
             getRemoteManga = mockk {
                 every { subscribe(any(), any(), any()) } answers {
                     object : PagingSource<Long, SManga>() {
@@ -192,12 +219,14 @@ class BrowseMangaSourceSubscriptionTest {
             setMangaCategories = mockk(relaxed = true),
             setMangaDefaultChapterFlags = mockk(relaxed = true),
             getManga = GetManga(
-                mockk { every { getMangaByUrlAndSourceIdAsFlow(persisted.url, persisted.source) } returns changes },
+                mockk {
+                    every { getMangaByUrlAndSourceIdAsFlow(persisted.url, persisted.source) } returns changes
+                },
             ),
             networkToLocalManga = mockk {
                 coEvery { await(any()) } returns persisted.copy(title = "Source title")
             },
-            updateManga = mockk(relaxed = true),
+            updateManga = updateManga,
             addTracks = mockk(relaxed = true),
             getIncognitoState = mockk { every { await(any()) } returns incognito },
             getFavorites = mockk { every { subscribe(any()) } returns emptyFlow() },

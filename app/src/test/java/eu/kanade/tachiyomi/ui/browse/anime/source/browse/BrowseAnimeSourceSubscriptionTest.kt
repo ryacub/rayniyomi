@@ -6,14 +6,19 @@ import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListUpdateCallback
+import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
+import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.coEvery
 import io.mockk.every
+import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,6 +35,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -128,6 +134,34 @@ class BrowseAnimeSourceSubscriptionTest {
     }
 
     @Test
+    fun `removing anime keeps cached artwork until undo closes`() = runTest(vt.scheduler) {
+        val anime = Anime.create().copy(id = 7L, source = 1L, url = "/7", favorite = true)
+        val coverCache = mockk<AnimeCoverCache>(relaxed = true)
+        val backgroundCache = mockk<AnimeBackgroundCache>(relaxed = true)
+        val updateAnime = mockk<UpdateAnime>(relaxed = true)
+        val store = ViewModelStore()
+        try {
+            val model = store.create {
+                createModel(
+                    anime,
+                    emptyFlow(),
+                    updateAnime = updateAnime,
+                    coverCache = coverCache,
+                    backgroundCache = backgroundCache,
+                )
+            }
+            model.changeAnimeFavorite(anime)
+            advanceUntilIdle()
+
+            coVerify { updateAnime.await(match { it.favorite == false && it.dateAdded == 0L }) }
+            verify(exactly = 0) { coverCache.deleteFromCache(any(), true) }
+            verify(exactly = 0) { backgroundCache.deleteFromCache(any(), true) }
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test
     fun `only a non-incognito visit updates the last used source time`() {
         val preferences = SourcePreferences(InMemoryPreferenceStore())
         val source = Anime.create().copy(source = 7L)
@@ -163,6 +197,9 @@ class BrowseAnimeSourceSubscriptionTest {
         changes: Flow<Anime?>,
         preferences: SourcePreferences = SourcePreferences(InMemoryPreferenceStore()),
         incognito: Boolean = true,
+        updateAnime: UpdateAnime = mockk(relaxed = true),
+        coverCache: AnimeCoverCache = mockk(relaxed = true),
+        backgroundCache: AnimeBackgroundCache = mockk(relaxed = true),
     ): BrowseAnimeSourceScreenModel {
         val remote = SAnime.create().apply {
             url = persisted.url
@@ -177,8 +214,8 @@ class BrowseAnimeSourceSubscriptionTest {
             },
             sourcePreferences = preferences,
             libraryPreferences = LibraryPreferences(InMemoryPreferenceStore()),
-            coverCache = mockk(relaxed = true),
-            backgroundCache = mockk(relaxed = true),
+            coverCache = coverCache,
+            backgroundCache = backgroundCache,
             getRemoteAnime = mockk {
                 every { subscribe(any(), any(), any()) } answers {
                     object : PagingSource<Long, SAnime>() {
@@ -193,12 +230,14 @@ class BrowseAnimeSourceSubscriptionTest {
             setAnimeCategories = mockk(relaxed = true),
             setAnimeDefaultEpisodeFlags = mockk(relaxed = true),
             getAnime = GetAnime(
-                mockk { every { getAnimeByUrlAndSourceIdAsFlow(persisted.url, persisted.source) } returns changes },
+                mockk {
+                    every { getAnimeByUrlAndSourceIdAsFlow(persisted.url, persisted.source) } returns changes
+                },
             ),
             networkToLocalAnime = mockk {
                 coEvery { await(any()) } returns persisted.copy(title = "Source title")
             },
-            updateAnime = mockk(relaxed = true),
+            updateAnime = updateAnime,
             addTracks = mockk(relaxed = true),
             getIncognitoState = mockk { every { await(any()) } returns incognito },
             getFavorites = mockk { every { subscribe(any()) } returns emptyFlow() },
