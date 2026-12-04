@@ -102,6 +102,11 @@ internal fun MigrateAnimeDialog(
                 newAnime,
                 replace,
                 AnimeMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
+                AnimeMigrationFlags.savedFlagsBitMap(
+                    screenModel.migrateFlags.get(),
+                    AnimeMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
+                    flags,
+                ),
             )
             withUIContext {
                 if (migrated) onPopScreen() else context.toast(AYMR.strings.migration_failed)
@@ -232,8 +237,9 @@ internal class MigrateAnimeDialogScreenModel(
         newAnime: Anime,
         replace: Boolean,
         flags: Int,
+        savedFlags: Int,
     ): Boolean {
-        migrateFlags.set(flags)
+        migrateFlags.set(savedFlags)
         val source = sourceManager.get(newAnime.source) ?: return false
         val prevSource = sourceManager.get(oldAnime.source)
 
