@@ -3,12 +3,15 @@ package eu.kanade.tachiyomi.ui.browse.sourceprefs
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.StateRestorationTester
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -279,6 +282,56 @@ class SourcePreferencesContentAndroidTest(private val newUi: Boolean) {
     private fun assertSnackbarShown() {
         composeRule.onNodeWithText(context.stringResource(MR.strings.pref_source_preference_rejected, "Test"))
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun switchRow_announcesNewStateAfterTap() {
+        val sharedPrefs = setRefreshContent(
+            SwitchPreferenceCompat(context).apply {
+                key = "switch_key"
+                title = "Switch Pref"
+                setDefaultValue(false)
+            },
+        )
+
+        composeRule.onNodeWithText("Switch Pref").performClick()
+
+        assertEquals(true, sharedPrefs.getBoolean("switch_key", false))
+        composeRule.onNodeWithText("Switch Pref").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.stringResource(MR.strings.on)),
+        )
+    }
+
+    @Test
+    fun listRow_showsNewValueAfterPick() {
+        setRefreshContent(
+            ListPreference(context).apply {
+                key = "list_key"
+                title = "List Pref"
+                entries = arrayOf("First", "Second")
+                entryValues = arrayOf("first", "second")
+                setDefaultValue("first")
+            },
+        )
+
+        composeRule.onNodeWithText("List Pref").performClick()
+        composeRule.onNode(dialogRow("Second")).performClick()
+
+        composeRule.onNodeWithText("List Pref").assertTextContains("Second")
+    }
+
+    private fun setRefreshContent(preference: Preference): SharedPreferences {
+        val sharedPrefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val screen = buildSourcePreferenceScreen(context, sharedPrefs) { it.addPreference(preference) }
+        composeRule.setContent {
+            SourcePreferencesContent(
+                preferenceScreen = screen,
+                sourcePreferences = sharedPrefs,
+                contentPadding = PaddingValues(),
+                newUi = newUi,
+            )
+        }
+        return sharedPrefs
     }
 
     private fun multiSelectPreference() = MultiSelectListPreference(context).apply {
