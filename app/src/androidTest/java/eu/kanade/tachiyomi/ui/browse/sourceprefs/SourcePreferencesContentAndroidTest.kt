@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.waitUntilExactlyOneExists
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
@@ -129,6 +130,7 @@ class SourcePreferencesContentAndroidTest(private val newUi: Boolean) {
         }
 
         onNodeWithText("Multi Pref").performClick()
+        waitUntilExactlyOneExists(dialogRow("Beta"))
         onNode(dialogRow("Beta")).performClick()
         restorationTester.emulateSaveAndRestore()
         onNode(dialogButton(MR.strings.action_ok)).performClick()
@@ -149,6 +151,7 @@ class SourcePreferencesContentAndroidTest(private val newUi: Boolean) {
     @Test
     fun disabledRows_lookDisabledAndDoNotOpen() {
         val sharedPrefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        sharedPrefs.edit().putStringSet("multi_key", setOf("a")).commit()
         var plainClicked = false
         val screen = buildSourcePreferenceScreen(context, sharedPrefs) { preferenceScreen ->
             preferenceScreen.addPreference(
@@ -196,13 +199,14 @@ class SourcePreferencesContentAndroidTest(private val newUi: Boolean) {
             )
         }
 
+        val before = sharedPrefs.all.toMap()
         listOf("Disabled Switch", "Disabled List", "Multi Pref", "Disabled Edit", "Disabled Plain").forEach { title ->
             composeRule.onNodeWithText(title).assertIsNotEnabled()
             composeRule.onNodeWithText(title).performClick()
             composeRule.onNode(isDialog()).assertDoesNotExist()
         }
         assertFalse(plainClicked)
-        assertEquals(emptySet<String>(), sharedPrefs.all.keys)
+        assertEquals(before, sharedPrefs.all)
     }
 
     @Test
@@ -238,7 +242,7 @@ class SourcePreferencesContentAndroidTest(private val newUi: Boolean) {
         composeRule.onNodeWithText("List Pref").performClick()
         composeRule.onNode(dialogRow("Second")).performClick()
 
-        assertEquals(null, sharedPrefs.getString("list_key", null))
+        assertEquals("first", sharedPrefs.getString("list_key", null))
         assertSnackbarShown()
     }
 
