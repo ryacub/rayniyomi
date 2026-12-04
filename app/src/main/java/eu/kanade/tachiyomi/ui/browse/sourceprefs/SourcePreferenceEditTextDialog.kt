@@ -2,9 +2,12 @@ package eu.kanade.tachiyomi.ui.browse.sourceprefs
 
 import android.text.InputType
 import android.widget.EditText
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +51,7 @@ internal data class SourcePreferenceEditTextUiModel(
 internal fun SourcePreferenceEditTextDialog(
     model: SourcePreferenceEditTextUiModel,
     onValueConfirmed: (String) -> Boolean,
+    newUi: Boolean = false,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var validationError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -97,9 +101,25 @@ internal fun SourcePreferenceEditTextDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (newUi) {
+                    Text(
+                        text = model.title.ifBlank { dialogTitleFallback },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 AndroidView(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(
+                            if (newUi) {
+                                Modifier
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            } else {
+                                Modifier
+                            },
+                        )
                         .focusRequester(inputFocus)
                         .focusProperties {
                             next = clearFocus
