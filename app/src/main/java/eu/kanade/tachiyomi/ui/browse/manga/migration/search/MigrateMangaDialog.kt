@@ -32,6 +32,9 @@ import eu.kanade.domain.source.manga.interactor.UpdateMangaFromRemote
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
+import eu.kanade.tachiyomi.data.migration.MangaMigrationRequest
+import eu.kanade.tachiyomi.data.migration.MangaMigrator
+import eu.kanade.tachiyomi.data.migration.MigrationResult
 import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.MangaSource
@@ -153,27 +156,12 @@ internal fun MigrateMangaDialog(
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 internal class MigrateMangaDialogScreenModel(
-    private val sourceManager: MangaSourceManager,
-    private val downloadManager: MangaDownloadManager,
-    private val updateManga: UpdateManga,
-    private val getChaptersByMangaId: GetChaptersByMangaId,
-    private val updateMangaFromRemote: UpdateMangaFromRemote,
-    private val updateChapter: UpdateChapter,
-    private val getCategories: GetMangaCategories,
-    private val setMangaCategories: SetMangaCategories,
-    private val getTracks: GetMangaTracks,
-    private val insertTrack: InsertMangaTrack,
-    private val coverCache: MangaCoverCache,
+    private val migrator: MangaMigrator,
     private val preferenceStore: PreferenceStore,
-    private val trackerManager: TrackerManager,
 ) : StateViewModel<MigrateMangaDialogScreenModel.State>(State()) {
 
     val migrateFlags: Preference<Int> by lazy {
         preferenceStore.getInt("migrate_flags", Int.MAX_VALUE)
-    }
-
-    private val enhancedServices by lazy {
-        trackerManager.trackers.filterIsInstance<EnhancedMangaTracker>()
     }
 
     suspend fun migrateManga(
@@ -184,124 +172,25 @@ internal class MigrateMangaDialogScreenModel(
         savedFlags: Int,
     ): Boolean {
         migrateFlags.set(savedFlags)
-        val source = sourceManager.get(newManga.source) ?: return false
-        val prevSource = sourceManager.get(oldManga.source)
 
         mutableState.update { it.copy(isMigrating = true) }
 
-        val migrated = try {
-            updateMangaFromRemote(newManga, fetchChapters = true).getOrThrow()
-
-            migrateMangaInternal(
-                oldSource = prevSource,
-                newSource = source,
-                oldManga = oldManga,
-                newManga = newManga,
+        val result = migrator.migrate(
+            MangaMigrationRequest(
+                oldId = oldManga.id,
+                newId = newManga.id,
                 replace = replace,
                 flags = flags,
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
-            false
-        }
-        if (!migrated) mutableState.update { it.copy(isMigrating = false) }
-        return migrated
-    }
-
-    private suspend fun migrateMangaInternal(
-        oldSource: MangaSource?,
-        newSource: MangaSource,
-        oldManga: Manga,
-        newManga: Manga,
-        replace: Boolean,
-        flags: Int,
-    ): Boolean {
-        val migrateChapters = MangaMigrationFlags.hasChapters(flags)
-        val migrateCategories = MangaMigrationFlags.hasCategories(flags)
-        val migrateCustomCover = MangaMigrationFlags.hasCustomCover(flags)
-        val deleteDownloaded = MangaMigrationFlags.hasDeleteDownloaded(flags)
-
-        // Update chapters read, bookmark and dateFetch
-        if (migrateChapters) {
-            val prevMangaChapters = getChaptersByMangaId.await(oldManga.id)
-            val mangaChapters = getChaptersByMangaId.await(newManga.id)
-
-            val maxChapterRead = prevMangaChapters
-                .filter { it.read }
-                .maxOfOrNull { it.chapterNumber }
-
-            val updatedMangaChapters = mangaChapters.map { mangaChapter ->
-                var updatedChapter = mangaChapter
-                if (updatedChapter.isRecognizedNumber) {
-                    val prevChapter = prevMangaChapters
-                        .find { it.isRecognizedNumber && it.chapterNumber == updatedChapter.chapterNumber }
-
-                    if (prevChapter != null) {
-                        updatedChapter = updatedChapter.copy(
-                            dateFetch = prevChapter.dateFetch,
-                            bookmark = prevChapter.bookmark,
-                        )
-                    }
-
-                    if (maxChapterRead != null && updatedChapter.chapterNumber <= maxChapterRead) {
-                        updatedChapter = updatedChapter.copy(read = true)
-                    }
-                }
-
-                updatedChapter
-            }
-
-            val chapterUpdates = updatedMangaChapters.map { it.toChapterUpdate() }
-            updateChapter.awaitAll(chapterUpdates)
-        }
-
-        // Update categories
-        if (migrateCategories) {
-            val categoryIds = getCategories.await(oldManga.id).map { it.id }
-            setMangaCategories.await(newManga.id, categoryIds)
-        }
-
-        // Update track
-        getTracks.await(oldManga.id).mapNotNull { track ->
-            val updatedTrack = track.copy(mangaId = newManga.id)
-
-            val service = enhancedServices
-                .firstOrNull { it.isTrackFrom(updatedTrack, oldManga, oldSource) }
-
-            if (service != null) {
-                service.migrateTrack(updatedTrack, newManga, newSource)
-            } else {
-                updatedTrack
-            }
-        }
-            .takeIf { it.isNotEmpty() }
-            ?.let { insertTrack.awaitAll(it) }
-
-        // Update custom cover (recheck if custom cover exists)
-        if (migrateCustomCover && oldManga.hasCustomCover(coverCache)) {
-            coverCache.getCustomCoverFile(oldManga.id).inputStream().use {
-                coverCache.setCustomCoverToCache(newManga, it)
-            }
-        }
-
-        val addedToLibrary = updateManga.await(
-            MangaUpdate(
-                id = newManga.id,
-                favorite = true,
-                chapterFlags = oldManga.chapterFlags,
-                viewerFlags = oldManga.viewerFlags,
-                dateAdded = if (replace) oldManga.dateAdded else Instant.now().toEpochMilli(),
+                oldDateAdded = oldManga.dateAdded,
+                oldChapterFlags = oldManga.chapterFlags,
+                oldViewerFlags = oldManga.viewerFlags,
+                newDateAdded = if (replace) oldManga.dateAdded else Instant.now().toEpochMilli(),
+                link = null,
             ),
         )
-        if (!addedToLibrary) return false
-        if (replace && !updateManga.awaitUpdateFavorite(oldManga.id, favorite = false)) return false
-
-        if (deleteDownloaded && oldSource != null) {
-            downloadManager.deleteManga(oldManga, oldSource)
-        }
-        return true
+        val migrated = result is MigrationResult.Success
+        if (!migrated) mutableState.update { it.copy(isMigrating = false) }
+        return migrated
     }
 
     @Immutable

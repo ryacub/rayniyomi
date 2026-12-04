@@ -113,6 +113,10 @@ class MangaSourceLinkRepositoryImpl(
         }
     }
 
+    override suspend fun moveLink(oldMangaId: Long, newMangaId: Long, otherMangaId: Long): LinkMangaSourcesResult {
+        return LinkMangaSourcesResult.Invalid
+    }
+
     override suspend fun unlink(firstMangaId: Long, secondMangaId: Long): Boolean {
         if (firstMangaId == secondMangaId) return false
 

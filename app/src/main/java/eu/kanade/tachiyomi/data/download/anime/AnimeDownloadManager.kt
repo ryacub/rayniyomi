@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -387,17 +388,27 @@ class AnimeDownloadManager(
      */
     fun deleteAnime(anime: Anime, source: AnimeSource, removeQueued: Boolean = true) {
         scope.launch {
-            if (removeQueued) {
-                removeQueuedAnimeFromQueue(anime)
-            }
-            provider.findAnimeDir(anime.title, source)?.delete()
-            cache.removeAnime(anime)
-            // Delete source directory if empty
-            val sourceDir = provider.findSourceDir(source)
-            if (sourceDir?.listFiles()?.isEmpty() == true) {
-                sourceDir.delete()
-                cache.removeSource(source)
-            }
+            deleteAnimeFiles(anime, source, removeQueued)
+        }
+    }
+
+    suspend fun deleteAnimeAndAwait(anime: Anime, source: AnimeSource, removeQueued: Boolean = true) {
+        scope.async {
+            deleteAnimeFiles(anime, source, removeQueued)
+        }.await()
+    }
+
+    private suspend fun deleteAnimeFiles(anime: Anime, source: AnimeSource, removeQueued: Boolean) {
+        if (removeQueued) {
+            removeQueuedAnimeFromQueue(anime)
+        }
+        provider.findAnimeDir(anime.title, source)?.delete()
+        cache.removeAnime(anime)
+        // Delete source directory if empty
+        val sourceDir = provider.findSourceDir(source)
+        if (sourceDir?.listFiles()?.isEmpty() == true) {
+            sourceDir.delete()
+            cache.removeSource(source)
         }
     }
 
