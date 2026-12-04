@@ -71,6 +71,7 @@ fun BrowseAnimeSourceContent(
             val result = snackbarHostState.showSnackbar(
                 message = getErrorMessage(errorState),
                 actionLabel = context.stringResource(MR.strings.action_retry),
+                withDismissAction = newUi,
                 duration = SnackbarDuration.Indefinite,
             )
             when (result) {

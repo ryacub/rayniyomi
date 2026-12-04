@@ -58,7 +58,6 @@ import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
-import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.entries.manga.interactor.GetManga
@@ -85,7 +84,6 @@ class BrowseMangaSourceScreenModel(
     private val getRemoteManga: GetRemoteManga,
     private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
     private val getCategories: GetMangaCategories,
-    private val setMangaCategories: SetMangaCategories,
     private val setMangaDefaultChapterFlags: SetMangaDefaultChapterFlags,
     private val getManga: GetManga,
     private val networkToLocalManga: NetworkToLocalManga,
@@ -287,21 +285,22 @@ class BrowseMangaSourceScreenModel(
     fun addMangaToLibrary(manga: Manga, categoryIds: List<Long> = emptyList()) {
         val visit = screenVisit
         viewModelScope.launch {
-            favoriteActionMutex.withLock {
-                val current = getManga.await(manga.id) ?: return@withLock
-                if (current.favorite) return@withLock
+            val added = favoriteActionMutex.withLock {
+                val current = getManga.await(manga.id) ?: return@launch
+                if (current.favorite) return@launch
                 val previousCategories = getCategories.await(current.id).map { it.id }
-                val updated = updateManga.await(
+                val updated = updateManga.awaitWithCategories(
                     MangaUpdate(id = current.id, favorite = true, dateAdded = Instant.now().toEpochMilli()),
+                    categoryIds,
                 )
-                if (!updated) return@withLock
-                setMangaCategories.await(current.id, categoryIds)
+                if (!updated) return@launch
                 setMangaDefaultChapterFlags.await(current)
-                addTracks.bindEnhancedTrackers(current, source)
                 if (canOfferUndo(visit)) {
                     recordUndo(UndoAction.Added(++nextUndoToken, current.id, current.title, previousCategories))
                 }
+                current
             }
+            addTracks.bindEnhancedTrackers(added, source)
         }
     }
 
@@ -333,10 +332,10 @@ class BrowseMangaSourceScreenModel(
                     when (action) {
                         is UndoAction.Added -> {
                             if (!current.favorite) return@withContext
-                            val updated = updateManga.await(
+                            updateManga.awaitWithCategories(
                                 MangaUpdate(id = current.id, favorite = false, dateAdded = 0),
+                                action.categoryIds,
                             )
-                            if (updated) setMangaCategories.await(current.id, action.categoryIds)
                         }
                         is UndoAction.Removed -> {
                             if (current.favorite) return@withContext
@@ -387,6 +386,8 @@ class BrowseMangaSourceScreenModel(
         val cleanupDispatcher = artworkCleanupDispatcherOverride ?: Dispatchers.IO
         cleanupScope.launch(cleanupDispatcher) {
             favoriteActionMutex.withLock {
+                val activeUndo = state.value.undoAction
+                if (activeUndo is UndoAction.Removed && activeUndo.mangaId == mangaId) return@withLock
                 val currentManga = getManga.await(mangaId) ?: return@withLock
                 if (currentManga.favorite) return@withLock
                 deleteMangaArtwork(currentManga)

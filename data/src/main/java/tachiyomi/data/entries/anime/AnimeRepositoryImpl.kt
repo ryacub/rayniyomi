@@ -1,6 +1,7 @@
 package tachiyomi.data.entries.anime
 
 import aniyomi.domain.anime.SeasonAnime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
@@ -180,6 +181,21 @@ class AnimeRepositoryImpl(
         return try {
             partialUpdateAnime(update)
             true
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            false
+        }
+    }
+
+    override suspend fun updateAnimeWithCategories(update: AnimeUpdate, categoryIds: List<Long>): Boolean {
+        return try {
+            handler.await(inTransaction = true) {
+                setAnimeCategories(update.id, categoryIds)
+                partialUpdateAnime(update)
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             false

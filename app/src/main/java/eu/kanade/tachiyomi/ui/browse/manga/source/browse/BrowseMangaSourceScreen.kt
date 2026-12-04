@@ -223,8 +223,8 @@ data class BrowseMangaSourceScreen(
 
                     Row(
                         modifier = Modifier
-                            .horizontalScroll(rememberScrollState())
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = MaterialTheme.padding.small),
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                     ) {

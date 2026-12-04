@@ -21,9 +21,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -48,6 +51,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
+import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
@@ -229,7 +234,7 @@ class BrowseAnimeSourceSubscriptionTest {
     fun `screen exit clears an added anime undo action`() = runTest(vt.scheduler) {
         val anime = Anime.create().copy(id = 7L, source = 1L, url = "/7", favorite = false)
         val updateAnime = mockk<UpdateAnime>(relaxed = true)
-        coEvery { updateAnime.await(any()) } returns true
+        coEvery { updateAnime.awaitWithCategories(any(), any()) } returns true
         val uiPreferences = UiPreferences(InMemoryPreferenceStore()).also { it.newUi().set(true) }
         val store = ViewModelStore()
         try {
@@ -243,6 +248,108 @@ class BrowseAnimeSourceSubscriptionTest {
             model.onBrowseScreenExited()
 
             assertNull(model.state.value.undoAction)
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test
+    fun `older anime cleanup waits for the current remove window`() = runTest(vt.scheduler) {
+        val anime = Anime.create().copy(id = 7L, source = 1L, url = "/7", favorite = true)
+        var stored = anime
+        val coverCache = mockk<AnimeCoverCache>(relaxed = true)
+        val updateAnime = mockk<UpdateAnime>()
+        fun persist(update: AnimeUpdate): Boolean {
+            stored = stored.copy(
+                favorite = update.favorite ?: stored.favorite,
+                dateAdded = update.dateAdded ?: stored.dateAdded,
+            )
+            return true
+        }
+        coEvery { updateAnime.await(any()) } coAnswers { persist(firstArg()) }
+        coEvery { updateAnime.awaitWithCategories(any(), any()) } coAnswers { persist(firstArg()) }
+        val uiPreferences = UiPreferences(InMemoryPreferenceStore()).also { it.newUi().set(true) }
+        val cleanupScheduler = TestCoroutineScheduler()
+        val cleanupDispatcher = StandardTestDispatcher(cleanupScheduler)
+        val cleanupScope = CoroutineScope(cleanupDispatcher)
+        val store = ViewModelStore()
+        try {
+            val model = store.create {
+                createModel(
+                    anime,
+                    emptyFlow(),
+                    updateAnime = updateAnime,
+                    uiPreferences = uiPreferences,
+                    coverCache = coverCache,
+                    storedAnime = { stored },
+                )
+            }
+            model.artworkCleanupScopeOverride = cleanupScope
+            model.artworkCleanupDispatcherOverride = cleanupDispatcher
+            model.removeAnimeFromLibrary(stored)
+            runCurrent()
+            model.dismissAnimeUndo(checkNotNull(model.state.value.undoAction).token)
+            model.addAnimeToLibrary(stored)
+            runCurrent()
+            model.removeAnimeFromLibrary(stored)
+            runCurrent()
+
+            cleanupScheduler.runCurrent()
+            assertTrue(model.state.value.undoAction is BrowseAnimeSourceScreenModel.UndoAction.Removed)
+            verify(exactly = 0) { coverCache.deleteFromCache(any(), true) }
+
+            model.onBrowseScreenExited()
+            cleanupScheduler.runCurrent()
+            assertNull(model.state.value.undoAction)
+            verify(exactly = 1) { coverCache.deleteFromCache(any(), true) }
+        } finally {
+            store.clear()
+            cleanupScope.cancel()
+        }
+    }
+
+    @Test
+    fun `undo add restores stored anime categories and clears date added`() = runTest(vt.scheduler) {
+        val anime = Anime.create().copy(id = 7L, source = 1L, url = "/7")
+        var stored = anime
+        var categoryIds = listOf(1L)
+        val categories = mockk<GetAnimeCategories>()
+        coEvery { categories.await(anime.id) } coAnswers {
+            categoryIds.map { id -> Category(id, "Category", order = 0, flags = 0, hidden = false) }
+        }
+        val updateAnime = mockk<UpdateAnime>()
+        coEvery { updateAnime.awaitWithCategories(any(), any()) } coAnswers {
+            val update = firstArg<AnimeUpdate>()
+            stored = stored.copy(
+                favorite = checkNotNull(update.favorite),
+                dateAdded = checkNotNull(update.dateAdded),
+            )
+            categoryIds = secondArg()
+            true
+        }
+        val uiPreferences = UiPreferences(InMemoryPreferenceStore()).also { it.newUi().set(true) }
+        val store = ViewModelStore()
+        try {
+            val model = store.create {
+                createModel(
+                    anime,
+                    emptyFlow(),
+                    updateAnime = updateAnime,
+                    uiPreferences = uiPreferences,
+                    storedAnime = { stored },
+                    getCategories = categories,
+                )
+            }
+            model.addAnimeToLibrary(anime, listOf(2L))
+            runCurrent()
+            assertTrue(stored.favorite)
+            assertEquals(listOf(2L), categoryIds)
+
+            model.undoAnimeLibraryChange(checkNotNull(model.state.value.undoAction).token)
+            runCurrent()
+            assertEquals(false, stored.favorite)
+            assertEquals(0L, stored.dateAdded)
+            assertEquals(listOf(1L), categoryIds)
         } finally {
             store.clear()
         }
@@ -289,6 +396,7 @@ class BrowseAnimeSourceSubscriptionTest {
         coverCache: AnimeCoverCache = mockk(relaxed = true),
         backgroundCache: AnimeBackgroundCache = mockk(relaxed = true),
         storedAnime: (Long) -> Anime? = { id -> persisted.takeIf { it.id == id } },
+        getCategories: GetAnimeCategories = mockk(relaxed = true),
     ): BrowseAnimeSourceScreenModel {
         val remote = SAnime.create().apply {
             url = persisted.url
@@ -316,8 +424,7 @@ class BrowseAnimeSourceSubscriptionTest {
                 }
             },
             getDuplicateAnimelibAnime = mockk(relaxed = true),
-            getCategories = mockk(relaxed = true),
-            setAnimeCategories = mockk(relaxed = true),
+            getCategories = getCategories,
             setAnimeDefaultEpisodeFlags = mockk(relaxed = true),
             getAnime = GetAnime(
                 mockk {

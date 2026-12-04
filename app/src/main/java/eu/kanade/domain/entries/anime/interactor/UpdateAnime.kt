@@ -23,6 +23,9 @@ class UpdateAnime(
         return animeRepository.updateAnime(animeUpdate)
     }
 
+    internal suspend fun awaitWithCategories(update: AnimeUpdate, categoryIds: List<Long>): Boolean =
+        animeRepository.updateAnimeWithCategories(update, categoryIds)
+
     suspend fun awaitAll(animeUpdates: List<AnimeUpdate>): Boolean {
         return animeRepository.updateAllAnime(animeUpdates)
     }

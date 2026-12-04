@@ -60,7 +60,6 @@ import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
-import tachiyomi.domain.category.anime.interactor.SetAnimeCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.interactor.GetAnimeFavorites
@@ -89,7 +88,6 @@ class BrowseAnimeSourceScreenModel(
     private val getRemoteAnime: GetRemoteAnime,
     private val getDuplicateAnimelibAnime: GetDuplicateLibraryAnime,
     private val getCategories: GetAnimeCategories,
-    private val setAnimeCategories: SetAnimeCategories,
     private val setAnimeDefaultEpisodeFlags: SetAnimeDefaultEpisodeFlags,
     private val getAnime: GetAnime,
     private val networkToLocalAnime: NetworkToLocalAnime,
@@ -300,21 +298,22 @@ class BrowseAnimeSourceScreenModel(
     fun addAnimeToLibrary(anime: Anime, categoryIds: List<Long> = emptyList()) {
         val visit = screenVisit
         viewModelScope.launch {
-            favoriteActionMutex.withLock {
-                val current = getAnime.await(anime.id) ?: return@withLock
-                if (current.favorite) return@withLock
+            val added = favoriteActionMutex.withLock {
+                val current = getAnime.await(anime.id) ?: return@launch
+                if (current.favorite) return@launch
                 val previousCategories = getCategories.await(current.id).map { it.id }
-                val updated = updateAnime.await(
+                val updated = updateAnime.awaitWithCategories(
                     AnimeUpdate(id = current.id, favorite = true, dateAdded = Instant.now().toEpochMilli()),
+                    categoryIds,
                 )
-                if (!updated) return@withLock
-                setAnimeCategories.await(current.id, categoryIds)
+                if (!updated) return@launch
                 setAnimeDefaultEpisodeFlags.await(current)
-                addTracks.bindEnhancedTrackers(current, source)
                 if (canOfferUndo(visit)) {
                     recordUndo(UndoAction.Added(++nextUndoToken, current.id, current.title, previousCategories))
                 }
+                current
             }
+            addTracks.bindEnhancedTrackers(added, source)
         }
     }
 
@@ -346,10 +345,10 @@ class BrowseAnimeSourceScreenModel(
                     when (action) {
                         is UndoAction.Added -> {
                             if (!current.favorite) return@withContext
-                            val updated = updateAnime.await(
+                            updateAnime.awaitWithCategories(
                                 AnimeUpdate(id = current.id, favorite = false, dateAdded = 0),
+                                action.categoryIds,
                             )
-                            if (updated) setAnimeCategories.await(current.id, action.categoryIds)
                         }
                         is UndoAction.Removed -> {
                             if (current.favorite) return@withContext
@@ -400,6 +399,8 @@ class BrowseAnimeSourceScreenModel(
         val cleanupDispatcher = artworkCleanupDispatcherOverride ?: Dispatchers.IO
         cleanupScope.launch(cleanupDispatcher) {
             favoriteActionMutex.withLock {
+                val activeUndo = state.value.undoAction
+                if (activeUndo is UndoAction.Removed && activeUndo.animeId == animeId) return@withLock
                 val currentAnime = getAnime.await(animeId) ?: return@withLock
                 if (currentAnime.favorite) return@withLock
                 deleteAnimeArtwork(currentAnime)

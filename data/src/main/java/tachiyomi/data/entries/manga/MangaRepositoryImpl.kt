@@ -1,5 +1,6 @@
 package tachiyomi.data.entries.manga
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
@@ -170,6 +171,21 @@ class MangaRepositoryImpl(
         return try {
             partialUpdateManga(update)
             true
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            false
+        }
+    }
+
+    override suspend fun updateMangaWithCategories(update: MangaUpdate, categoryIds: List<Long>): Boolean {
+        return try {
+            handler.await(inTransaction = true) {
+                setMangaCategories(update.id, categoryIds)
+                partialUpdateManga(update)
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             false
