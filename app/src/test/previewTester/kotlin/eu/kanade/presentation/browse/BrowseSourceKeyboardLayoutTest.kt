@@ -23,7 +23,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import tachiyomi.presentation.core.components.material.Scaffold
 import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
@@ -43,7 +42,9 @@ class BrowseSourceKeyboardLayoutTest {
             SideEffect { composeView = view }
             TachiyomiPreviewTheme {
                 Box(Modifier.fillMaxSize().testTag("viewport")) {
-                    Scaffold(
+                    BrowseSourceScaffold(
+                        newUi = true,
+                        topBar = {},
                         snackbarHost = { Box(Modifier.size(32.dp).testTag("snackbar")) },
                     ) { contentPadding ->
                         Box(Modifier.fillMaxSize().padding(contentPadding)) {
