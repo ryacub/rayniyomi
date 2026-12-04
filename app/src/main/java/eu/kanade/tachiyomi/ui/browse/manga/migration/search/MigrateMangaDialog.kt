@@ -86,6 +86,11 @@ internal fun MigrateMangaDialog(
                 newManga,
                 replace,
                 MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
+                MangaMigrationFlags.savedFlagsBitMap(
+                    screenModel.migrateFlags.get(),
+                    MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
+                    flags,
+                ),
             )
             withUIContext {
                 if (migrated) onPopScreen() else context.toast(AYMR.strings.migration_failed)
@@ -176,8 +181,9 @@ internal class MigrateMangaDialogScreenModel(
         newManga: Manga,
         replace: Boolean,
         flags: Int,
+        savedFlags: Int,
     ): Boolean {
-        migrateFlags.set(flags)
+        migrateFlags.set(savedFlags)
         val source = sourceManager.get(newManga.source) ?: return false
         val prevSource = sourceManager.get(oldManga.source)
 

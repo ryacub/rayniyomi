@@ -68,7 +68,13 @@ class MigrateAnimeDialogScreenModelTest {
     fun `failed episode fetch reports failure and leaves the new entry out of the library`() = runTest {
         coEvery { newSource.getAnimeEpisodeUpdate(any(), any(), false, true) } throws IOException("offline")
 
-        val result: Any? = model.migrateAnime(oldAnime, newAnime, replace = true, flags = allFlags)
+        val result: Any? = model.migrateAnime(
+            oldAnime,
+            newAnime,
+            replace = true,
+            flags = allFlags,
+            savedFlags = allFlags,
+        )
 
         result shouldBe false
         model.state.value.isMigrating shouldBe false
@@ -84,7 +90,7 @@ class MigrateAnimeDialogScreenModelTest {
         coEvery { updateAnime.await(any()) } returns true
         coEvery { updateAnime.awaitUpdateFavorite(any(), any()) } returns true
 
-        val result = model.migrateAnime(oldAnime, newAnime, replace = true, flags = allFlags)
+        val result = model.migrateAnime(oldAnime, newAnime, replace = true, flags = allFlags, savedFlags = allFlags)
 
         result shouldBe false
         verify(exactly = 0) { downloadManager.deleteAnime(any(), any(), any()) }
@@ -97,7 +103,13 @@ class MigrateAnimeDialogScreenModelTest {
             { SAnimeEpisodeUpdate(firstArg(), emptyList()) }
         coEvery { updateAnime.await(any()) } returns false
 
-        val result: Any? = model.migrateAnime(oldAnime, newAnime, replace = true, flags = allFlags)
+        val result: Any? = model.migrateAnime(
+            oldAnime,
+            newAnime,
+            replace = true,
+            flags = allFlags,
+            savedFlags = allFlags,
+        )
 
         result shouldBe false
         verify(exactly = 0) { downloadManager.deleteAnime(any(), any(), any()) }
@@ -111,7 +123,13 @@ class MigrateAnimeDialogScreenModelTest {
         coEvery { updateAnime.await(any()) } returns true
         coEvery { updateAnime.awaitUpdateFavorite(any(), any()) } returns false
 
-        val result: Any? = model.migrateAnime(oldAnime, newAnime, replace = true, flags = allFlags)
+        val result: Any? = model.migrateAnime(
+            oldAnime,
+            newAnime,
+            replace = true,
+            flags = allFlags,
+            savedFlags = allFlags,
+        )
 
         result shouldBe false
         verify(exactly = 0) { downloadManager.deleteAnime(any(), any(), any()) }
@@ -124,7 +142,13 @@ class MigrateAnimeDialogScreenModelTest {
         coEvery { updateAnime.await(any()) } returns true
         coEvery { updateAnime.awaitUpdateFavorite(any(), any()) } returns true
 
-        val result: Any? = model.migrateAnime(oldAnime, newAnime, replace = true, flags = allFlags)
+        val result: Any? = model.migrateAnime(
+            oldAnime,
+            newAnime,
+            replace = true,
+            flags = allFlags,
+            savedFlags = allFlags,
+        )
 
         result shouldBe true
         verify(exactly = 1) { downloadManager.deleteAnime(oldAnime, oldSource, any()) }
@@ -139,7 +163,7 @@ class MigrateAnimeDialogScreenModelTest {
             { SAnimeEpisodeUpdate(firstArg(), secondArg()) }
         coEvery { updateAnime.await(any()) } returns true
 
-        model.migrateAnime(oldAnime, newAnime, replace = false, flags = 0) shouldBe true
+        model.migrateAnime(oldAnime, newAnime, replace = false, flags = 0, savedFlags = 0) shouldBe true
 
         coVerify {
             syncEpisodesWithSource.await(
@@ -158,7 +182,7 @@ class MigrateAnimeDialogScreenModelTest {
             CancellationException("left screen")
 
         val error = runCatching {
-            model.migrateAnime(oldAnime, newAnime, replace = true, flags = allFlags)
+            model.migrateAnime(oldAnime, newAnime, replace = true, flags = allFlags, savedFlags = allFlags)
         }.exceptionOrNull()
 
         error.shouldBeInstanceOf<CancellationException>()

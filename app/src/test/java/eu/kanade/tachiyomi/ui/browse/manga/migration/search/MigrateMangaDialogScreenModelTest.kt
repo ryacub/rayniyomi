@@ -70,7 +70,13 @@ class MigrateMangaDialogScreenModelTest {
             updateMangaFromRemote(any<Manga>(), any(), any(), any(), any())
         } returns Result.failure(IOException("offline"))
 
-        val result: Any? = model.migrateManga(oldManga, newManga, replace = true, flags = allFlags)
+        val result: Any? = model.migrateManga(
+            oldManga,
+            newManga,
+            replace = true,
+            flags = allFlags,
+            savedFlags = allFlags,
+        )
 
         result shouldBe false
         model.state.value.isMigrating shouldBe false
@@ -83,7 +89,13 @@ class MigrateMangaDialogScreenModelTest {
         remoteFetchSucceeds()
         coEvery { updateManga.await(any()) } returns false
 
-        val result: Any? = model.migrateManga(oldManga, newManga, replace = true, flags = allFlags)
+        val result: Any? = model.migrateManga(
+            oldManga,
+            newManga,
+            replace = true,
+            flags = allFlags,
+            savedFlags = allFlags,
+        )
 
         result shouldBe false
         verify(exactly = 0) { downloadManager.deleteManga(any(), any(), any()) }
@@ -96,7 +108,13 @@ class MigrateMangaDialogScreenModelTest {
         coEvery { updateManga.await(any()) } returns true
         coEvery { updateManga.awaitUpdateFavorite(any(), any()) } returns false
 
-        val result: Any? = model.migrateManga(oldManga, newManga, replace = true, flags = allFlags)
+        val result: Any? = model.migrateManga(
+            oldManga,
+            newManga,
+            replace = true,
+            flags = allFlags,
+            savedFlags = allFlags,
+        )
 
         result shouldBe false
         verify(exactly = 0) { downloadManager.deleteManga(any(), any(), any()) }
@@ -108,7 +126,13 @@ class MigrateMangaDialogScreenModelTest {
         coEvery { updateManga.await(any()) } returns true
         coEvery { updateManga.awaitUpdateFavorite(any(), any()) } returns true
 
-        val result: Any? = model.migrateManga(oldManga, newManga, replace = true, flags = allFlags)
+        val result: Any? = model.migrateManga(
+            oldManga,
+            newManga,
+            replace = true,
+            flags = allFlags,
+            savedFlags = allFlags,
+        )
 
         result shouldBe true
         verify(exactly = 1) { downloadManager.deleteManga(oldManga, oldSource, any()) }
@@ -122,7 +146,7 @@ class MigrateMangaDialogScreenModelTest {
         } throws CancellationException("left screen")
 
         val error = runCatching {
-            model.migrateManga(oldManga, newManga, replace = true, flags = allFlags)
+            model.migrateManga(oldManga, newManga, replace = true, flags = allFlags, savedFlags = allFlags)
         }.exceptionOrNull()
 
         error.shouldBeInstanceOf<CancellationException>()
