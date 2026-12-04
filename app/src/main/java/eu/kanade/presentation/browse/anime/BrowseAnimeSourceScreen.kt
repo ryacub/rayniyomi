@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import eu.kanade.presentation.browse.BrowseSourceDesignError
+import eu.kanade.presentation.browse.BrowseSourceMissingMessage
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceComfortableGrid
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceCompactGrid
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceList
@@ -192,7 +193,7 @@ internal fun MissingSourceScreen(
     ) { paddingValues ->
         val message = stringResource(MR.strings.source_not_installed, source.toString())
         if (newUi) {
-            BrowseSourceDesignError(message, emptyList(), null, modifier = Modifier.padding(paddingValues))
+            BrowseSourceMissingMessage(message, modifier = Modifier.padding(paddingValues))
         } else {
             EmptyScreen(message = message, modifier = Modifier.padding(paddingValues))
         }

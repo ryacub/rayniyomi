@@ -225,6 +225,17 @@ private fun BrowseSourceLibraryBadge(
     )
 }
 
+@Composable
+internal fun BrowseSourceMissingMessage(message: String, modifier: Modifier = Modifier) {
+    Text(
+        text = message,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyLarge,
+        textAlign = TextAlign.Center,
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BrowseSourceDesignError(
