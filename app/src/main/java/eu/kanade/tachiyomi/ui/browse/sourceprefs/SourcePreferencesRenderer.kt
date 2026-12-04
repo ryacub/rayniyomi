@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -182,6 +183,8 @@ private fun LazyListScope.joinedSections(sections: List<PreferenceSection>, onCh
     }
 }
 
+// The preference object keeps its value outside snapshot state, so a skipped call would show a stale value.
+@NonSkippableComposable
 @Composable
 private fun SourcePreferenceRow(preference: Preference, newUi: Boolean, onChangeRejected: () -> Unit) {
     val unavailableTemplate = stringResource(MR.strings.pref_source_preference_value_unavailable)
