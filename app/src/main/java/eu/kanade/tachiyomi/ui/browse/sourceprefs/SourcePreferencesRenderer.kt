@@ -65,6 +65,8 @@ fun SourcePreferencesContent(
     preferenceScreen: PreferenceScreen,
     sourcePreferences: SharedPreferences,
     contentPadding: PaddingValues,
+    newUi: Boolean = false,
+    onChangeRejected: () -> Unit = {},
 ) {
     val unavailableTemplate = stringResource(MR.strings.pref_source_preference_value_unavailable)
     val unsupportedSubtitleTemplate = stringResource(MR.strings.pref_source_preference_unsupported_type)

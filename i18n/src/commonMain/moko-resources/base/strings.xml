@@ -925,6 +925,7 @@
     <string name="pref_source_preference_dialog_title_fallback">Edit source preference</string>
     <string name="pref_source_preference_invalid_input">Invalid value. Please update and try again.</string>
     <string name="pref_source_preference_input_a11y">%1$s input, current value: %2$s</string>
+    <string name="pref_source_preference_rejected">%s did not accept this change</string>
     <string name="error_no_match">No match found</string>
     <string name="track_error">%1$s error: %2$s</string>
     <string name="track_remove_date_conf_title">Remove date?</string>
