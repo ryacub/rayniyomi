@@ -229,7 +229,7 @@ private fun BrowseSourceLibraryBadge(
 internal fun BrowseSourceMissingMessage(message: String, modifier: Modifier = Modifier) {
     Text(
         text = message,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        modifier = modifier.fillMaxWidth().padding(start = 32.dp, top = 120.dp, end = 32.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyLarge,
         textAlign = TextAlign.Center,
@@ -248,9 +248,9 @@ internal fun BrowseSourceDesignError(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 24.dp),
+            .padding(start = 24.dp, top = 120.dp, end = 24.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(
             imageVector = Icons.Outlined.SentimentDissatisfied,
