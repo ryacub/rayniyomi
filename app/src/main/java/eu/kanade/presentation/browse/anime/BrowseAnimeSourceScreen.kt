@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import eu.kanade.presentation.browse.BrowseSourceDesignError
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceComfortableGrid
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceCompactGrid
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceList
@@ -54,6 +55,7 @@ fun BrowseAnimeSourceContent(
     onAnimeClick: (Anime) -> Unit,
     onAnimeLongClick: (Anime) -> Unit,
     onMigrateClick: (() -> Unit)? = null,
+    newUi: Boolean = false,
 ) {
     val context = LocalContext.current
 
@@ -72,7 +74,7 @@ fun BrowseAnimeSourceContent(
                 duration = SnackbarDuration.Indefinite,
             )
             when (result) {
-                SnackbarResult.Dismissed -> snackbarHostState.currentSnackbarData?.dismiss()
+                SnackbarResult.Dismissed -> Unit
                 SnackbarResult.ActionPerformed -> animeList.retry()
             }
         }
@@ -80,33 +82,40 @@ fun BrowseAnimeSourceContent(
 
     if (animeList.itemCount <= 0 && errorState != null && errorState is LoadState.Error) {
         val onErrorHelpClick = { onHelpClick(errorState.error) }
-        EmptyScreen(
-            modifier = Modifier.padding(contentPadding),
-            message = getErrorMessage(errorState),
-            actions = if (source is LocalAnimeSource) {
-                persistentListOf(
-                    EmptyScreenAction(
-                        stringRes = MR.strings.local_source_help_guide,
-                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                        onClick = onLocalAnimeSourceHelpClick,
-                    ),
-                )
-            } else {
-                browseSourceErrorActions(canMigrate = onMigrateClick != null)
-                    .map { action ->
-                        action.toEmptyScreenAction(
-                            onClick = when (action) {
-                                SourceErrorAction.Retry -> animeList::refresh
-                                SourceErrorAction.OpenInWebView -> onWebViewClick
-                                SourceErrorAction.Help -> onErrorHelpClick
-                                SourceErrorAction.Migrate -> checkNotNull(onMigrateClick)
-                            },
-                        )
-                    }
-                    .toImmutableList()
-            },
-            footer = stringResource(MR.strings.source_error_guidance).takeIf { source !is LocalAnimeSource },
-        )
+        val actions = if (source is LocalAnimeSource) {
+            persistentListOf(
+                EmptyScreenAction(
+                    stringRes = MR.strings.local_source_help_guide,
+                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                    onClick = onLocalAnimeSourceHelpClick,
+                ),
+            )
+        } else {
+            browseSourceErrorActions(canMigrate = onMigrateClick != null)
+                .map { action ->
+                    action.toEmptyScreenAction(
+                        onClick = when (action) {
+                            SourceErrorAction.Retry -> animeList::refresh
+                            SourceErrorAction.OpenInWebView -> onWebViewClick
+                            SourceErrorAction.Help -> onErrorHelpClick
+                            SourceErrorAction.Migrate -> checkNotNull(onMigrateClick)
+                        },
+                    )
+                }
+                .toImmutableList()
+        }
+        val message = getErrorMessage(errorState)
+        val footer = stringResource(MR.strings.source_error_guidance).takeIf { source !is LocalAnimeSource }
+        if (newUi) {
+            BrowseSourceDesignError(message, actions, footer, modifier = Modifier.padding(contentPadding))
+        } else {
+            EmptyScreen(
+                modifier = Modifier.padding(contentPadding),
+                message = message,
+                actions = actions,
+                footer = footer,
+            )
+        }
 
         return
     }
@@ -120,13 +129,25 @@ fun BrowseAnimeSourceContent(
 
     when (displayMode) {
         LibraryDisplayMode.ComfortableGrid -> {
-            BrowseAnimeSourceComfortableGrid(
-                animeList = animeList,
-                columns = columns,
-                contentPadding = contentPadding,
-                onAnimeClick = onAnimeClick,
-                onAnimeLongClick = onAnimeLongClick,
-            )
+            if (newUi) {
+                BrowseAnimeSourceCompactGrid(
+                    animeList = animeList,
+                    columns = columns,
+                    displayMode = displayMode,
+                    newUi = true,
+                    contentPadding = contentPadding,
+                    onAnimeClick = onAnimeClick,
+                    onAnimeLongClick = onAnimeLongClick,
+                )
+            } else {
+                BrowseAnimeSourceComfortableGrid(
+                    animeList = animeList,
+                    columns = columns,
+                    contentPadding = contentPadding,
+                    onAnimeClick = onAnimeClick,
+                    onAnimeLongClick = onAnimeLongClick,
+                )
+            }
         }
         LibraryDisplayMode.List -> {
             BrowseAnimeSourceList(
@@ -134,6 +155,7 @@ fun BrowseAnimeSourceContent(
                 entries = entries,
                 topBarHeight = topBarHeight,
                 contentPadding = contentPadding,
+                newUi = newUi,
                 onAnimeClick = onAnimeClick,
                 onAnimeLongClick = onAnimeLongClick,
             )
@@ -142,6 +164,8 @@ fun BrowseAnimeSourceContent(
             BrowseAnimeSourceCompactGrid(
                 animeList = animeList,
                 columns = columns,
+                displayMode = displayMode,
+                newUi = newUi,
                 contentPadding = contentPadding,
                 onAnimeClick = onAnimeClick,
                 onAnimeLongClick = onAnimeLongClick,
@@ -149,11 +173,13 @@ fun BrowseAnimeSourceContent(
         }
     }
 }
+}
 
 @Composable
 internal fun MissingSourceScreen(
     source: StubAnimeSource,
     navigateUp: () -> Unit,
+    newUi: Boolean = false,
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
@@ -164,9 +190,11 @@ internal fun MissingSourceScreen(
             )
         },
     ) { paddingValues ->
-        EmptyScreen(
-            message = stringResource(MR.strings.source_not_installed, source.toString()),
-            modifier = Modifier.padding(paddingValues),
-        )
+        val message = stringResource(MR.strings.source_not_installed, source.toString())
+        if (newUi) {
+            BrowseSourceDesignError(message, emptyList(), null, modifier = Modifier.padding(paddingValues))
+        } else {
+            EmptyScreen(message = message, modifier = Modifier.padding(paddingValues))
+        }
     }
 }

@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.browse.anime.source.browse
 
 import android.content.res.Configuration
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -24,6 +26,7 @@ import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.track.anime.interactor.AddAnimeTracks
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.presentation.util.ioCoroutineScope
@@ -45,6 +48,11 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
@@ -57,7 +65,7 @@ import tachiyomi.domain.entries.anime.interactor.GetAnimeFavorites
 import tachiyomi.domain.entries.anime.interactor.GetDuplicateLibraryAnime
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.entries.anime.model.toAnimeUpdate
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.items.episode.interactor.SetAnimeDefaultEpisodeFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
@@ -73,6 +81,7 @@ class BrowseAnimeSourceScreenModel(
     sourceManager: AnimeSourceManager,
     sourcePreferences: SourcePreferences,
     private val libraryPreferences: LibraryPreferences,
+    private val uiPreferences: UiPreferences,
     private val coverCache: AnimeCoverCache,
     private val backgroundCache: AnimeBackgroundCache,
     private val getRemoteAnime: GetRemoteAnime,
@@ -99,6 +108,13 @@ class BrowseAnimeSourceScreenModel(
     }
 
     var displayMode by sourcePreferences.sourceDisplayMode().asState(viewModelScope)
+
+    private var nextUndoToken = 0L
+    private var pendingRemoval: UndoAction.Removed? = null
+    private val favoriteActionMutex = Mutex()
+    @Volatile private var screenVisible = true
+    internal var artworkCleanupScopeOverride: CoroutineScope? = null
+    internal var artworkCleanupDispatcherOverride: CoroutineDispatcher? = null
 
     val source = sourceManager.getOrStub(sourceId)
 
@@ -279,31 +295,170 @@ class BrowseAnimeSourceScreenModel(
         }
     }
 
-    /**
-     * Adds or removes an anime from the library.
-     *
-     * @param anime the anime to update.
-     */
-    fun changeAnimeFavorite(anime: Anime) {
+    fun addAnimeToLibrary(anime: Anime, categoryIds: List<Long> = emptyList()) {
         viewModelScope.launch {
-            var new = anime.copy(
-                favorite = !anime.favorite,
-                dateAdded = when (anime.favorite) {
-                    true -> 0
-                    false -> Instant.now().toEpochMilli()
-                },
+            favoriteActionMutex.withLock {
+            val currentAnime = getAnime.await(anime.id) ?: return@launch
+            if (currentAnime.favorite) return@launch
+            val previousCategoryIds = getCategories.await(anime.id).map { it.id }
+            val updated = updateAnime.await(
+                AnimeUpdate(
+                    id = currentAnime.id,
+                    favorite = true,
+                    dateAdded = Instant.now().toEpochMilli(),
+                ),
             )
-
-            if (!new.favorite) {
-                new = new.removeCovers(coverCache)
-                new = new.removeBackgrounds(backgroundCache)
-            } else {
-                setAnimeDefaultEpisodeFlags.await(anime)
-                addTracks.bindEnhancedTrackers(anime, source)
+            if (!updated) return@launch
+            setAnimeCategories.await(currentAnime.id, categoryIds)
+            setAnimeDefaultEpisodeFlags.await(currentAnime)
+            addTracks.bindEnhancedTrackers(currentAnime, source)
+            if (uiPreferences.newUi().get() && screenVisible) {
+                recordUndo(UndoAction.Added(nextToken(), currentAnime.id, currentAnime.title, previousCategoryIds))
             }
-
-            updateAnime.await(new.toAnimeUpdate())
+            }
         }
+    }
+
+    fun removeAnimeFromLibrary(anime: Anime) {
+        viewModelScope.launch {
+            favoriteActionMutex.withLock {
+            val currentAnime = getAnime.await(anime.id) ?: return@launch
+            if (!currentAnime.favorite) return@launch
+            val undoAction = UndoAction.Removed(nextToken(), currentAnime.id, currentAnime.title, currentAnime.dateAdded)
+            pendingRemoval = undoAction
+            val updated = updateAnime.await(
+                AnimeUpdate(id = currentAnime.id, favorite = false, dateAdded = 0),
+            )
+            if (!updated) {
+                clearPendingRemoval(undoAction.token)
+                return@launch
+            }
+            if (uiPreferences.newUi().get() && screenVisible) {
+                recordUndo(undoAction)
+            } else {
+                if (clearPendingRemoval(undoAction.token)) finalizeAnimeRemoval(undoAction.animeId)
+            }
+            }
+        }
+    }
+
+    fun undoAnimeLibraryChange(token: Long) {
+        viewModelScope.launch {
+            favoriteActionMutex.withLock {
+            val action = state.value.undoAction?.takeIf { it.token == token } ?: return@launch
+            val currentAnime = getAnime.await(action.animeId) ?: return@launch
+            when (action) {
+                is UndoAction.Added -> {
+                    if (!currentAnime.favorite) {
+                        clearUndo(token)
+                        return@launch
+                    }
+                    val updated = updateAnime.await(
+                        AnimeUpdate(id = action.animeId, favorite = false, dateAdded = 0),
+                    )
+                    if (!updated) return@launch
+                    setAnimeCategories.await(action.animeId, action.categoryIds)
+                }
+                is UndoAction.Removed -> {
+                    if (currentAnime.favorite) {
+                        clearPendingRemoval(token)
+                        clearUndo(token)
+                        return@launch
+                    }
+                    val updated = updateAnime.await(
+                        AnimeUpdate(id = action.animeId, favorite = true, dateAdded = action.dateAdded),
+                    )
+                    if (!updated) return@launch
+                }
+            }
+            clearUndo(token)
+            if (action is UndoAction.Removed) clearPendingRemoval(token)
+            }
+        }
+    }
+
+    fun dismissAnimeUndo(token: Long) {
+        val action = state.value.undoAction?.takeIf { it.token == token } ?: return
+        clearUndo(token)
+        if (action is UndoAction.Removed) {
+            if (clearPendingRemoval(token)) finalizeAnimeRemoval(action.animeId)
+        }
+    }
+
+    private fun nextToken() = ++nextUndoToken
+
+    private fun recordUndo(action: UndoAction) {
+        val previous = state.value.undoAction
+        if (previous is UndoAction.Removed && previous.token != action.token) {
+            if (clearPendingRemoval(previous.token)) finalizeAnimeRemoval(previous.animeId)
+        }
+        mutableState.update { it.copy(undoAction = action) }
+    }
+
+    private fun clearUndo(token: Long) {
+        mutableState.update { current ->
+            if (current.undoAction?.token == token) current.copy(undoAction = null) else current
+        }
+    }
+
+    private fun clearPendingRemoval(token: Long): Boolean {
+        if (pendingRemoval?.token != token) return false
+        pendingRemoval = null
+        return true
+    }
+
+    fun onBrowseScreenExited() {
+        screenVisible = false
+        val action = state.value.undoAction as? UndoAction.Removed ?: return
+        clearUndo(action.token)
+        if (clearPendingRemoval(action.token)) finalizeAnimeRemoval(action.animeId)
+    }
+
+    fun finalizeAnimeRemoval(animeId: Long) {
+        val cleanupScope = artworkCleanupScopeOverride ?: ProcessLifecycleOwner.get().lifecycleScope
+        val cleanupDispatcher = artworkCleanupDispatcherOverride ?: Dispatchers.IO
+        cleanupScope.launch(cleanupDispatcher) {
+            favoriteActionMutex.withLock {
+                val currentAnime = getAnime.await(animeId) ?: return@withLock
+                if (currentAnime.favorite) return@withLock
+                deleteAnimeArtwork(currentAnime)
+            }
+        }
+    }
+
+    private suspend fun deleteAnimeArtwork(anime: Anime) {
+        val updatedAnime = anime.removeCovers(coverCache).removeBackgrounds(backgroundCache)
+        val update = AnimeUpdate(
+            id = anime.id,
+            coverLastModified = updatedAnime.coverLastModified.takeIf { it != anime.coverLastModified },
+            backgroundLastModified = updatedAnime.backgroundLastModified.takeIf { it != anime.backgroundLastModified },
+        )
+        if (update.coverLastModified != null || update.backgroundLastModified != null) {
+            updateAnime.await(update)
+        }
+    }
+
+    override fun onCleared() {
+        onBrowseScreenExited()
+        super.onCleared()
+    }
+
+    sealed interface UndoAction {
+        val token: Long
+        val animeId: Long
+        val title: String
+        data class Added(
+            override val token: Long,
+            override val animeId: Long,
+            override val title: String,
+            val categoryIds: List<Long>,
+        ) : UndoAction
+        data class Removed(
+            override val token: Long,
+            override val animeId: Long,
+            override val title: String,
+            val dateAdded: Long,
+        ) : UndoAction
     }
 
     fun addFavorite(anime: Anime) {
@@ -315,15 +470,11 @@ class BrowseAnimeSourceScreenModel(
             when {
                 // Default category set
                 defaultCategory != null -> {
-                    moveAnimeToCategories(anime, defaultCategory)
-
-                    changeAnimeFavorite(anime)
+                    addAnimeToLibrary(anime, listOf(defaultCategory.id))
                 }
                 // Automatic 'Default' or no categories
                 defaultCategoryId == 0 || categories.isEmpty() -> {
-                    moveAnimeToCategories(anime)
-
-                    changeAnimeFavorite(anime)
+                    addAnimeToLibrary(anime)
                 }
 
                 // Choose a category
@@ -354,19 +505,6 @@ class BrowseAnimeSourceScreenModel(
 
     suspend fun getDuplicateAnimelibAnime(anime: Anime): Anime? {
         return getDuplicateAnimelibAnime.await(anime).getOrNull(0)
-    }
-
-    private fun moveAnimeToCategories(anime: Anime, vararg categories: Category) {
-        moveAnimeToCategories(anime, categories.filter { it.id != 0L }.map { it.id })
-    }
-
-    fun moveAnimeToCategories(anime: Anime, categoryIds: List<Long>) {
-        viewModelScope.launchIO {
-            setAnimeCategories.await(
-                animeId = anime.id,
-                categoryIds = categoryIds.toList(),
-            )
-        }
     }
 
     fun openFilterSheet() {
@@ -424,6 +562,7 @@ class BrowseAnimeSourceScreenModel(
         val filtersFailed: Boolean = false,
         val toolbarQuery: String? = null,
         val dialog: Dialog? = null,
+        val undoAction: UndoAction? = null,
     ) {
         val isUserQuery get() = listing is Listing.Search && !listing.query.isNullOrEmpty()
     }

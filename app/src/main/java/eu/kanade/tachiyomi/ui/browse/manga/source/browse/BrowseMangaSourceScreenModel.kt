@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.browse.manga.source.browse
 
 import android.content.res.Configuration
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -24,6 +26,7 @@ import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.track.manga.interactor.AddMangaTracks
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.presentation.util.ioCoroutineScope
@@ -43,6 +46,11 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
@@ -55,7 +63,7 @@ import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.GetMangaFavorites
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.model.Manga
-import tachiyomi.domain.entries.manga.model.toMangaUpdate
+import tachiyomi.domain.entries.manga.model.MangaUpdate
 import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.interactor.GetRemoteManga
@@ -70,6 +78,7 @@ class BrowseMangaSourceScreenModel(
     sourceManager: MangaSourceManager,
     sourcePreferences: SourcePreferences,
     private val libraryPreferences: LibraryPreferences,
+    private val uiPreferences: UiPreferences,
     private val coverCache: MangaCoverCache,
     private val getRemoteManga: GetRemoteManga,
     private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
@@ -95,6 +104,13 @@ class BrowseMangaSourceScreenModel(
     }
 
     var displayMode by sourcePreferences.sourceDisplayMode().asState(viewModelScope)
+
+    private var nextUndoToken = 0L
+    private var pendingRemoval: UndoAction.Removed? = null
+    private val favoriteActionMutex = Mutex()
+    @Volatile private var screenVisible = true
+    internal var artworkCleanupScopeOverride: CoroutineScope? = null
+    internal var artworkCleanupDispatcherOverride: CoroutineDispatcher? = null
 
     val source = sourceManager.getOrStub(sourceId)
 
@@ -266,30 +282,168 @@ class BrowseMangaSourceScreenModel(
         }
     }
 
-    /**
-     * Adds or removes a manga from the library.
-     *
-     * @param manga the manga to update.
-     */
-    fun changeMangaFavorite(manga: Manga) {
+    fun addMangaToLibrary(manga: Manga, categoryIds: List<Long> = emptyList()) {
         viewModelScope.launch {
-            var new = manga.copy(
-                favorite = !manga.favorite,
-                dateAdded = when (manga.favorite) {
-                    true -> 0
-                    false -> Instant.now().toEpochMilli()
-                },
+            favoriteActionMutex.withLock {
+            val currentManga = getManga.await(manga.id) ?: return@launch
+            if (currentManga.favorite) return@launch
+            val previousCategoryIds = getCategories.await(manga.id).map { it.id }
+            val updated = updateManga.await(
+                MangaUpdate(
+                    id = currentManga.id,
+                    favorite = true,
+                    dateAdded = Instant.now().toEpochMilli(),
+                ),
             )
-
-            if (!new.favorite) {
-                new = new.removeCovers(coverCache)
-            } else {
-                setMangaDefaultChapterFlags.await(manga)
-                addTracks.bindEnhancedTrackers(manga, source)
+            if (!updated) return@launch
+            setMangaCategories.await(currentManga.id, categoryIds)
+            setMangaDefaultChapterFlags.await(currentManga)
+            addTracks.bindEnhancedTrackers(currentManga, source)
+            if (uiPreferences.newUi().get() && screenVisible) {
+                recordUndo(UndoAction.Added(nextToken(), currentManga.id, currentManga.title, previousCategoryIds))
             }
-
-            updateManga.await(new.toMangaUpdate())
+            }
         }
+    }
+
+    fun removeMangaFromLibrary(manga: Manga) {
+        viewModelScope.launch {
+            favoriteActionMutex.withLock {
+            val currentManga = getManga.await(manga.id) ?: return@launch
+            if (!currentManga.favorite) return@launch
+            val undoAction = UndoAction.Removed(nextToken(), currentManga.id, currentManga.title, currentManga.dateAdded)
+            pendingRemoval = undoAction
+            val updated = updateManga.await(
+                MangaUpdate(id = currentManga.id, favorite = false, dateAdded = 0),
+            )
+            if (!updated) {
+                clearPendingRemoval(undoAction.token)
+                return@launch
+            }
+            if (uiPreferences.newUi().get() && screenVisible) {
+                recordUndo(undoAction)
+            } else {
+                if (clearPendingRemoval(undoAction.token)) finalizeMangaRemoval(undoAction.mangaId)
+            }
+            }
+        }
+    }
+
+    fun undoMangaLibraryChange(token: Long) {
+        viewModelScope.launch {
+            favoriteActionMutex.withLock {
+            val action = state.value.undoAction?.takeIf { it.token == token } ?: return@launch
+            val currentManga = getManga.await(action.mangaId) ?: return@launch
+            when (action) {
+                is UndoAction.Added -> {
+                    if (!currentManga.favorite) {
+                        clearUndo(token)
+                        return@launch
+                    }
+                    val updated = updateManga.await(
+                        MangaUpdate(id = action.mangaId, favorite = false, dateAdded = 0),
+                    )
+                    if (!updated) return@launch
+                    setMangaCategories.await(action.mangaId, action.categoryIds)
+                }
+                is UndoAction.Removed -> {
+                    if (currentManga.favorite) {
+                        clearPendingRemoval(token)
+                        clearUndo(token)
+                        return@launch
+                    }
+                    val updated = updateManga.await(
+                        MangaUpdate(id = action.mangaId, favorite = true, dateAdded = action.dateAdded),
+                    )
+                    if (!updated) return@launch
+                }
+            }
+            clearUndo(token)
+            if (action is UndoAction.Removed) clearPendingRemoval(token)
+            }
+        }
+    }
+
+    fun dismissMangaUndo(token: Long) {
+        val action = state.value.undoAction?.takeIf { it.token == token } ?: return
+        clearUndo(token)
+        if (action is UndoAction.Removed) {
+            if (clearPendingRemoval(token)) finalizeMangaRemoval(action.mangaId)
+        }
+    }
+
+    private fun nextToken() = ++nextUndoToken
+
+    private fun recordUndo(action: UndoAction) {
+        val previous = state.value.undoAction
+        if (previous is UndoAction.Removed && previous.token != action.token) {
+            if (clearPendingRemoval(previous.token)) finalizeMangaRemoval(previous.mangaId)
+        }
+        mutableState.update { it.copy(undoAction = action) }
+    }
+
+    private fun clearUndo(token: Long) {
+        mutableState.update { current ->
+            if (current.undoAction?.token == token) current.copy(undoAction = null) else current
+        }
+    }
+
+    private fun clearPendingRemoval(token: Long): Boolean {
+        if (pendingRemoval?.token != token) return false
+        pendingRemoval = null
+        return true
+    }
+
+    fun onBrowseScreenExited() {
+        screenVisible = false
+        val action = state.value.undoAction as? UndoAction.Removed ?: return
+        clearUndo(action.token)
+        if (clearPendingRemoval(action.token)) finalizeMangaRemoval(action.mangaId)
+    }
+
+    fun finalizeMangaRemoval(mangaId: Long) {
+        val cleanupScope = artworkCleanupScopeOverride ?: ProcessLifecycleOwner.get().lifecycleScope
+        val cleanupDispatcher = artworkCleanupDispatcherOverride ?: Dispatchers.IO
+        cleanupScope.launch(cleanupDispatcher) {
+            favoriteActionMutex.withLock {
+                val currentManga = getManga.await(mangaId) ?: return@withLock
+                if (currentManga.favorite) return@withLock
+                deleteMangaArtwork(currentManga)
+            }
+        }
+    }
+
+    private suspend fun deleteMangaArtwork(manga: Manga) {
+        val updatedManga = manga.removeCovers(coverCache)
+        val coverLastModified = updatedManga.coverLastModified.takeIf {
+            it != manga.coverLastModified
+        }
+        if (coverLastModified != null) {
+            updateManga.await(MangaUpdate(id = manga.id, coverLastModified = coverLastModified))
+        }
+    }
+
+    override fun onCleared() {
+        onBrowseScreenExited()
+        super.onCleared()
+    }
+
+    sealed interface UndoAction {
+        val token: Long
+        val mangaId: Long
+        val title: String
+        data class Added(
+            override val token: Long,
+            override val mangaId: Long,
+            override val title: String,
+            val categoryIds: List<Long>,
+        ) : UndoAction
+        data class Removed(
+            override val token: Long,
+            override val mangaId: Long,
+            override val title: String,
+            val dateAdded: Long,
+        ) : UndoAction
     }
 
     fun addFavorite(manga: Manga) {
@@ -301,16 +455,12 @@ class BrowseMangaSourceScreenModel(
             when {
                 // Default category set
                 defaultCategory != null -> {
-                    moveMangaToCategories(manga, defaultCategory)
-
-                    changeMangaFavorite(manga)
+                    addMangaToLibrary(manga, listOf(defaultCategory.id))
                 }
 
                 // Automatic 'Default' or no categories
                 defaultCategoryId == 0 || categories.isEmpty() -> {
-                    moveMangaToCategories(manga)
-
-                    changeMangaFavorite(manga)
+                    addMangaToLibrary(manga)
                 }
 
                 // Choose a category
@@ -341,19 +491,6 @@ class BrowseMangaSourceScreenModel(
 
     suspend fun getDuplicateLibraryManga(manga: Manga): Manga? {
         return getDuplicateLibraryManga.await(manga).getOrNull(0)
-    }
-
-    private fun moveMangaToCategories(manga: Manga, vararg categories: Category) {
-        moveMangaToCategories(manga, categories.filter { it.id != 0L }.map { it.id })
-    }
-
-    fun moveMangaToCategories(manga: Manga, categoryIds: List<Long>) {
-        viewModelScope.launchIO {
-            setMangaCategories.await(
-                mangaId = manga.id,
-                categoryIds = categoryIds.toList(),
-            )
-        }
     }
 
     fun openFilterSheet() {
@@ -405,6 +542,7 @@ class BrowseMangaSourceScreenModel(
         val filtersFailed: Boolean = false,
         val toolbarQuery: String? = null,
         val dialog: Dialog? = null,
+        val undoAction: UndoAction? = null,
     ) {
         val isUserQuery get() = listing is Listing.Search && !listing.query.isNullOrEmpty()
     }

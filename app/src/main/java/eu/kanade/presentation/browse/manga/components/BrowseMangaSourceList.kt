@@ -11,10 +11,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import eu.kanade.presentation.browse.BrowseSourceDesignListItem
 import eu.kanade.presentation.browse.BrowseSourceLoadingItem
 import eu.kanade.presentation.browse.InLibraryBadge
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.library.components.EntryListItem
+import eu.kanade.presentation.util.LibraryTransitionCover
 import kotlinx.coroutines.flow.StateFlow
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaCover
@@ -26,6 +28,7 @@ fun BrowseMangaSourceList(
     entries: Int,
     topBarHeight: Int,
     contentPadding: PaddingValues,
+    newUi: Boolean = false,
     onMangaClick: (Manga) -> Unit,
     onMangaLongClick: (Manga) -> Unit,
 ) {
@@ -52,6 +55,7 @@ fun BrowseMangaSourceList(
                     onLongClick = { onMangaLongClick(manga) },
                     entries = entries,
                     containerHeight = containerHeightPx - topBarHeight,
+                    newUi = newUi,
                 )
             }
 
@@ -73,16 +77,28 @@ private fun BrowseMangaSourceListItem(
     onLongClick: () -> Unit = onClick,
     entries: Int,
     containerHeight: Int,
+    newUi: Boolean,
 ) {
+    val cover = MangaCover(
+        mangaId = manga.id,
+        sourceId = manga.source,
+        isMangaFavorite = manga.favorite,
+        url = manga.thumbnailUrl,
+        lastModified = manga.coverLastModified,
+    )
+    if (newUi) {
+        BrowseSourceDesignListItem(
+            title = manga.title,
+            cover = { modifier -> LibraryTransitionCover(data = cover, modifier = modifier, source = true) },
+            inLibrary = manga.favorite,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+        return
+    }
     EntryListItem(
         title = manga.title,
-        coverData = MangaCover(
-            mangaId = manga.id,
-            sourceId = manga.source,
-            isMangaFavorite = manga.favorite,
-            url = manga.thumbnailUrl,
-            lastModified = manga.coverLastModified,
-        ),
+        coverData = cover,
         coverAlpha = if (manga.favorite) CommonEntryItemDefaults.BrowseFavoriteCoverAlpha else 1f,
         badge = {
             InLibraryBadge(enabled = manga.favorite)

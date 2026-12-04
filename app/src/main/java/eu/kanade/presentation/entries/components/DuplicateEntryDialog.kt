@@ -1,18 +1,24 @@
 package eu.kanade.presentation.entries.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -20,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,7 +46,13 @@ fun DuplicateEntryDialog(
     onMigrate: () -> Unit,
     isManga: Boolean,
     modifier: Modifier = Modifier,
+    newUi: Boolean = false,
 ) {
+    if (newUi) {
+        BrowseDuplicateEntryDialog(onDismissRequest, onConfirm, onOpenEntry, onMigrate, isManga, modifier)
+        return
+    }
+
     val minHeight = LocalPreferenceMinHeight.current
 
     AdaptiveSheet(
@@ -121,6 +134,54 @@ fun DuplicateEntryDialog(
             }
         }
     }
+}
+
+@Composable
+private fun BrowseDuplicateEntryDialog(
+    onDismissRequest: () -> Unit,
+    onConfirm: () -> Unit,
+    onOpenEntry: () -> Unit,
+    onMigrate: () -> Unit,
+    isManga: Boolean,
+    modifier: Modifier,
+) {
+    val openLabel = if (isManga) AYMR.strings.action_show_manga else AYMR.strings.action_show_anime
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        title = { Text(stringResource(MR.strings.are_you_sure)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(MR.strings.confirm_add_duplicate_manga))
+                Spacer(Modifier.height(16.dp))
+                val actions = listOf(
+                    openLabel to onOpenEntry,
+                    MR.strings.action_migrate_duplicate to onMigrate,
+                    MR.strings.action_add_anyway to onConfirm,
+                )
+                actions.forEach { (label, action) ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button) {
+                                onDismissRequest()
+                                action()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(text = stringResource(label), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            OutlinedButton(onClick = onDismissRequest, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(MR.strings.action_cancel))
+            }
+        },
+    )
 }
 
 @PreviewLightDark

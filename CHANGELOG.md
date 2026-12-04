@@ -20,6 +20,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Extension details use the Browse redesign when "Use new interface" is on. Source rows show the source name and language, and clearing cookies confirms the action (#1516).
 - With "Use new interface" on, global search is one screen with All, Anime and Manga chips and a hint before the first search. Browse opens it on the chip that Browse shows. Tapping the empty Sources search field lists your recent searches, which you can remove one by one or clear (#1543).
 - The redesigned Migrate tab adds an All chip for anime and manga sources, source search, and a labeled sort control (#1517).
+- Browse source screens use the new toolbar, filter chips, result cards, and error layout when "Use new interface" is on. Cover-only display works for saved display modes. Add and remove actions offer Undo, and removed artwork stays available until Undo closes (#1542).
 
 ### Changed
 - The default user agent now reports Chrome 159 instead of Chrome 149, so sources that reject old browsers keep loading (#1595).

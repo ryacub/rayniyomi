@@ -7,6 +7,7 @@ import androidx.paging.PagingState
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListUpdateCallback
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
@@ -139,6 +140,8 @@ class BrowseAnimeSourceSubscriptionTest {
         val coverCache = mockk<AnimeCoverCache>(relaxed = true)
         val backgroundCache = mockk<AnimeBackgroundCache>(relaxed = true)
         val updateAnime = mockk<UpdateAnime>(relaxed = true)
+        coEvery { updateAnime.await(any()) } returns true
+        val uiPreferences = UiPreferences(InMemoryPreferenceStore()).also { it.newUi().set(true) }
         val store = ViewModelStore()
         try {
             val model = store.create {
@@ -146,11 +149,12 @@ class BrowseAnimeSourceSubscriptionTest {
                     anime,
                     emptyFlow(),
                     updateAnime = updateAnime,
+                    uiPreferences = uiPreferences,
                     coverCache = coverCache,
                     backgroundCache = backgroundCache,
                 )
             }
-            model.changeAnimeFavorite(anime)
+            model.removeAnimeFromLibrary(anime)
             advanceUntilIdle()
 
             coVerify { updateAnime.await(match { it.favorite == false && it.dateAdded == 0L }) }
@@ -198,6 +202,7 @@ class BrowseAnimeSourceSubscriptionTest {
         preferences: SourcePreferences = SourcePreferences(InMemoryPreferenceStore()),
         incognito: Boolean = true,
         updateAnime: UpdateAnime = mockk(relaxed = true),
+        uiPreferences: UiPreferences = UiPreferences(InMemoryPreferenceStore()),
         coverCache: AnimeCoverCache = mockk(relaxed = true),
         backgroundCache: AnimeBackgroundCache = mockk(relaxed = true),
     ): BrowseAnimeSourceScreenModel {
@@ -214,6 +219,7 @@ class BrowseAnimeSourceSubscriptionTest {
             },
             sourcePreferences = preferences,
             libraryPreferences = LibraryPreferences(InMemoryPreferenceStore()),
+            uiPreferences = uiPreferences,
             coverCache = coverCache,
             backgroundCache = backgroundCache,
             getRemoteAnime = mockk {
@@ -232,6 +238,7 @@ class BrowseAnimeSourceSubscriptionTest {
             getAnime = GetAnime(
                 mockk {
                     every { getAnimeByUrlAndSourceIdAsFlow(persisted.url, persisted.source) } returns changes
+                    coEvery { getAnimeById(persisted.id) } returns persisted
                 },
             ),
             networkToLocalAnime = mockk {

@@ -7,6 +7,7 @@ import androidx.paging.PagingState
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListUpdateCallback
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
@@ -137,12 +138,14 @@ class BrowseMangaSourceSubscriptionTest {
         val manga = Manga.create().copy(id = 7L, source = 1L, url = "/7", favorite = true)
         val coverCache = mockk<MangaCoverCache>(relaxed = true)
         val updateManga = mockk<UpdateManga>(relaxed = true)
+        coEvery { updateManga.await(any()) } returns true
+        val uiPreferences = UiPreferences(InMemoryPreferenceStore()).also { it.newUi().set(true) }
         val store = ViewModelStore()
         try {
             val model = store.create {
-                createModel(manga, emptyFlow(), updateManga = updateManga, coverCache = coverCache)
+                createModel(manga, emptyFlow(), updateManga = updateManga, uiPreferences = uiPreferences, coverCache = coverCache)
             }
-            model.changeMangaFavorite(manga)
+            model.removeMangaFromLibrary(manga)
             advanceUntilIdle()
 
             coVerify { updateManga.await(match { it.favorite == false && it.dateAdded == 0L }) }
@@ -189,6 +192,7 @@ class BrowseMangaSourceSubscriptionTest {
         preferences: SourcePreferences = SourcePreferences(InMemoryPreferenceStore()),
         incognito: Boolean = true,
         updateManga: UpdateManga = mockk(relaxed = true),
+        uiPreferences: UiPreferences = UiPreferences(InMemoryPreferenceStore()),
         coverCache: MangaCoverCache = mockk(relaxed = true),
     ): BrowseMangaSourceScreenModel {
         val remote = SManga.create().apply {
@@ -204,6 +208,7 @@ class BrowseMangaSourceSubscriptionTest {
             },
             sourcePreferences = preferences,
             libraryPreferences = LibraryPreferences(InMemoryPreferenceStore()),
+            uiPreferences = uiPreferences,
             coverCache = coverCache,
             getRemoteManga = mockk {
                 every { subscribe(any(), any(), any()) } answers {
@@ -221,6 +226,7 @@ class BrowseMangaSourceSubscriptionTest {
             getManga = GetManga(
                 mockk {
                     every { getMangaByUrlAndSourceIdAsFlow(persisted.url, persisted.source) } returns changes
+                    coEvery { getMangaById(persisted.id) } returns persisted
                 },
             ),
             networkToLocalManga = mockk {

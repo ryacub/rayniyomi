@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import eu.kanade.presentation.browse.BrowseSourceDesignError
 import eu.kanade.presentation.browse.manga.components.BrowseMangaSourceComfortableGrid
 import eu.kanade.presentation.browse.manga.components.BrowseMangaSourceCompactGrid
 import eu.kanade.presentation.browse.manga.components.BrowseMangaSourceList
@@ -54,6 +55,7 @@ fun BrowseSourceContent(
     onMangaClick: (Manga) -> Unit,
     onMangaLongClick: (Manga) -> Unit,
     onMigrateClick: (() -> Unit)? = null,
+    newUi: Boolean = false,
 ) {
     val context = LocalContext.current
 
@@ -72,7 +74,7 @@ fun BrowseSourceContent(
                 duration = SnackbarDuration.Indefinite,
             )
             when (result) {
-                SnackbarResult.Dismissed -> snackbarHostState.currentSnackbarData?.dismiss()
+                SnackbarResult.Dismissed -> Unit
                 SnackbarResult.ActionPerformed -> mangaList.retry()
             }
         }
@@ -80,10 +82,7 @@ fun BrowseSourceContent(
 
     if (mangaList.itemCount <= 0 && errorState != null && errorState is LoadState.Error) {
         val onErrorHelpClick = { onHelpClick(errorState.error) }
-        EmptyScreen(
-            modifier = Modifier.padding(contentPadding),
-            message = getErrorMessage(errorState),
-            actions = if (source is LocalMangaSource) {
+        val actions = if (source is LocalMangaSource) {
                 persistentListOf(
                     EmptyScreenAction(
                         stringRes = MR.strings.local_source_help_guide,
@@ -105,8 +104,18 @@ fun BrowseSourceContent(
                     }
                     .toImmutableList()
             },
-            footer = stringResource(MR.strings.source_error_guidance).takeIf { source !is LocalMangaSource },
-        )
+        val message = getErrorMessage(errorState)
+        val footer = stringResource(MR.strings.source_error_guidance).takeIf { source !is LocalMangaSource }
+        if (newUi) {
+            BrowseSourceDesignError(message, actions, footer, modifier = Modifier.padding(contentPadding))
+        } else {
+            EmptyScreen(
+                modifier = Modifier.padding(contentPadding),
+                message = message,
+                actions = actions,
+                footer = footer,
+            )
+        }
 
         return
     }
@@ -120,13 +129,25 @@ fun BrowseSourceContent(
 
     when (displayMode) {
         LibraryDisplayMode.ComfortableGrid -> {
-            BrowseMangaSourceComfortableGrid(
-                mangaList = mangaList,
-                columns = columns,
-                contentPadding = contentPadding,
-                onMangaClick = onMangaClick,
-                onMangaLongClick = onMangaLongClick,
-            )
+            if (newUi) {
+                BrowseMangaSourceCompactGrid(
+                    mangaList = mangaList,
+                    columns = columns,
+                    displayMode = displayMode,
+                    newUi = true,
+                    contentPadding = contentPadding,
+                    onMangaClick = onMangaClick,
+                    onMangaLongClick = onMangaLongClick,
+                )
+            } else {
+                BrowseMangaSourceComfortableGrid(
+                    mangaList = mangaList,
+                    columns = columns,
+                    contentPadding = contentPadding,
+                    onMangaClick = onMangaClick,
+                    onMangaLongClick = onMangaLongClick,
+                )
+            }
         }
         LibraryDisplayMode.List -> {
             BrowseMangaSourceList(
@@ -134,6 +155,7 @@ fun BrowseSourceContent(
                 entries = entries,
                 topBarHeight = topBarHeight,
                 contentPadding = contentPadding,
+                newUi = newUi,
                 onMangaClick = onMangaClick,
                 onMangaLongClick = onMangaLongClick,
             )
@@ -142,6 +164,8 @@ fun BrowseSourceContent(
             BrowseMangaSourceCompactGrid(
                 mangaList = mangaList,
                 columns = columns,
+                displayMode = displayMode,
+                newUi = newUi,
                 contentPadding = contentPadding,
                 onMangaClick = onMangaClick,
                 onMangaLongClick = onMangaLongClick,
@@ -149,11 +173,13 @@ fun BrowseSourceContent(
         }
     }
 }
+}
 
 @Composable
 internal fun MissingSourceScreen(
     source: StubMangaSource,
     navigateUp: () -> Unit,
+    newUi: Boolean = false,
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
@@ -164,9 +190,11 @@ internal fun MissingSourceScreen(
             )
         },
     ) { paddingValues ->
-        EmptyScreen(
-            message = stringResource(MR.strings.source_not_installed, source.toString()),
-            modifier = Modifier.padding(paddingValues),
-        )
+        val message = stringResource(MR.strings.source_not_installed, source.toString())
+        if (newUi) {
+            BrowseSourceDesignError(message, emptyList(), null, modifier = Modifier.padding(paddingValues))
+        } else {
+            EmptyScreen(message = message, modifier = Modifier.padding(paddingValues))
+        }
     }
 }
