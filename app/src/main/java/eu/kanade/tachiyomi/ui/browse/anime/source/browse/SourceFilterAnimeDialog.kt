@@ -16,14 +16,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.presentation.browse.BrowseSourceFilterHeading
+import eu.kanade.presentation.browse.BrowseSourceFilterSheet
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.CollapsibleBox
-import tachiyomi.presentation.core.components.HeadingItem
 import tachiyomi.presentation.core.components.SelectItem
 import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.components.TextItem
@@ -37,16 +37,20 @@ fun SourceFilterAnimeDialog(
     onReset: () -> Unit,
     onFilter: () -> Unit,
     onUpdate: (AnimeFilterList) -> Unit,
+    newUi: Boolean = false,
 ) {
     val updateFilters = { onUpdate(filters) }
+    val headerColor = with(MaterialTheme.colorScheme) {
+        if (newUi) surfaceContainer else background
+    }
 
-    AdaptiveSheet(onDismissRequest = onDismissRequest) {
+    BrowseSourceFilterSheet(newUi = newUi, onDismissRequest = onDismissRequest) {
         LazyColumn {
             stickyHeader {
                 Row(
                     modifier = Modifier
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(8.dp),
+                        .background(headerColor)
+                        .padding(horizontal = if (newUi) 20.dp else 8.dp, vertical = 8.dp),
                 ) {
                     TextButton(onClick = onReset) {
                         Text(
@@ -70,17 +74,17 @@ fun SourceFilterAnimeDialog(
             }
 
             items(filters) {
-                FilterItem(it, updateFilters)
+                FilterItem(it, newUi, updateFilters)
             }
         }
     }
 }
 
 @Composable
-private fun FilterItem(filter: AnimeFilter<*>, onUpdate: () -> Unit) {
+private fun FilterItem(filter: AnimeFilter<*>, newUi: Boolean, onUpdate: () -> Unit) {
     when (filter) {
         is AnimeFilter.Header -> {
-            HeadingItem(filter.name)
+            BrowseSourceFilterHeading(filter.name, newUi)
         }
         is AnimeFilter.Separator -> {
             HorizontalDivider()
@@ -156,7 +160,7 @@ private fun FilterItem(filter: AnimeFilter<*>, onUpdate: () -> Unit) {
                 Column {
                     filter.state
                         .filterIsInstance<AnimeFilter<*>>()
-                        .map { FilterItem(filter = it, onUpdate = onUpdate) }
+                        .map { FilterItem(filter = it, newUi = newUi, onUpdate = onUpdate) }
                 }
             }
         }

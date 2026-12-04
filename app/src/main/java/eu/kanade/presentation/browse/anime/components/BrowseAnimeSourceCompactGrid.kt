@@ -11,19 +11,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import eu.kanade.presentation.browse.BrowseSourceDesignGridItem
 import eu.kanade.presentation.browse.BrowseSourceLoadingItem
 import eu.kanade.presentation.browse.InLibraryBadge
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.library.components.EntryCompactGridItem
+import eu.kanade.presentation.util.LibraryTransitionCover
 import kotlinx.coroutines.flow.StateFlow
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeCover
+import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.presentation.core.util.plus
 
 @Composable
 fun BrowseAnimeSourceCompactGrid(
     animeList: LazyPagingItems<StateFlow<Anime>>,
     columns: GridCells,
+    displayMode: LibraryDisplayMode,
+    newUi: Boolean = false,
     contentPadding: PaddingValues,
     onAnimeClick: (Anime) -> Unit,
     onAnimeLongClick: (Anime) -> Unit,
@@ -45,6 +50,8 @@ fun BrowseAnimeSourceCompactGrid(
             BrowseAnimeSourceCompactGridItem(
                 anime = anime,
                 onClick = { onAnimeClick(anime) },
+                displayMode = displayMode,
+                newUi = newUi,
                 onLongClick = { onAnimeLongClick(anime) },
             )
         }
@@ -60,23 +67,36 @@ fun BrowseAnimeSourceCompactGrid(
 @Composable
 private fun BrowseAnimeSourceCompactGridItem(
     anime: Anime,
+    displayMode: LibraryDisplayMode,
+    newUi: Boolean,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = onClick,
 ) {
-    EntryCompactGridItem(
-        title = anime.title,
-        coverData = AnimeCover(
-            animeId = anime.id,
-            sourceId = anime.source,
-            isAnimeFavorite = anime.favorite,
-            url = anime.thumbnailUrl,
-            lastModified = anime.coverLastModified,
-        ),
-        coverAlpha = if (anime.favorite) CommonEntryItemDefaults.BrowseFavoriteCoverAlpha else 1f,
-        coverBadgeStart = {
-            InLibraryBadge(enabled = anime.favorite)
-        },
-        onLongClick = onLongClick,
-        onClick = onClick,
+    val cover = AnimeCover(
+        animeId = anime.id,
+        sourceId = anime.source,
+        isAnimeFavorite = anime.favorite,
+        url = anime.thumbnailUrl,
+        lastModified = anime.coverLastModified,
     )
+    if (newUi) {
+        BrowseSourceDesignGridItem(
+            title = anime.title,
+            cover = { modifier -> LibraryTransitionCover(data = cover, modifier = modifier, source = true) },
+            inLibrary = anime.favorite,
+            displayMode = displayMode,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+    } else {
+        EntryCompactGridItem(
+            title = anime.title.takeUnless { displayMode == LibraryDisplayMode.CoverOnlyGrid },
+            contentDescription = anime.title,
+            coverData = cover,
+            coverAlpha = if (anime.favorite) CommonEntryItemDefaults.BrowseFavoriteCoverAlpha else 1f,
+            coverBadgeStart = { InLibraryBadge(enabled = anime.favorite) },
+            onLongClick = onLongClick,
+            onClick = onClick,
+        )
+    }
 }

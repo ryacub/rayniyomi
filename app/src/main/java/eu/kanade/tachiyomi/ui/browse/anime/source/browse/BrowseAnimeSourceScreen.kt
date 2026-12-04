@@ -5,8 +5,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Favorite
@@ -17,8 +22,10 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,11 +41,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cafe.adriel.voyager.core.lifecycle.DisposableEffectIgnoringConfiguration
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.util.ifAnimeSourcesLoaded
+import eu.kanade.presentation.browse.BrowseSourceDesignChip
+import eu.kanade.presentation.browse.BrowseSourceIncognitoCard
 import eu.kanade.presentation.browse.RemoveEntryDialog
 import eu.kanade.presentation.browse.anime.BrowseAnimeSourceContent
 import eu.kanade.presentation.browse.anime.MissingSourceScreen
@@ -49,6 +59,7 @@ import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.sourceHelpUrl
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialog
@@ -94,7 +105,16 @@ data class BrowseAnimeSourceScreen(
                 create(sourceId = sourceId, listingQuery = listingQuery)
             }
         val state by screenModel.state.collectAsStateWithLifecycle()
+        val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
+        val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
+        if (newUi == null) return
+        DisposableEffectIgnoringConfiguration(screenModel) {
+            screenModel.onBrowseScreenEntered()
+            onDispose(screenModel::onBrowseScreenExited)
+        }
         val hasLibraryEntries by screenModel.hasLibraryEntries.collectAsStateWithLifecycle()
+        val isIncognito by remember(screenModel) { appGraph.getAnimeIncognitoState.subscribe(sourceId) }
+            .collectAsStateWithLifecycle(initialValue = false)
 
         val navigator = LocalNavigator.currentOrThrow
         val navigateUp: () -> Unit = {
@@ -110,6 +130,7 @@ data class BrowseAnimeSourceScreen(
             MissingSourceScreen(
                 source = screenModel.source,
                 navigateUp = navigateUp,
+                newUi = newUi == true,
             )
             return
         }
@@ -118,6 +139,7 @@ data class BrowseAnimeSourceScreen(
         val haptic = LocalHapticFeedback.current
         val uriHandler = LocalUriHandler.current
         val snackbarHostState = remember { SnackbarHostState() }
+        val undoSnackbarHostState = remember { SnackbarHostState() }
 
         val onHelpClick = { uriHandler.openUri(LocalAnimeSource.HELP_URL) }
         val onWebViewClick = f@{
@@ -142,9 +164,45 @@ data class BrowseAnimeSourceScreen(
                 screenModel.onFiltersFailureShown()
             }
         }
+        val undoActionLabel = stringResource(MR.strings.action_undo)
+        val undoMessage = state.undoAction?.let { action ->
+            when (action) {
+                is BrowseAnimeSourceScreenModel.UndoAction.Added -> stringResource(
+                    MR.strings.source_browse_added_to_library,
+                    action.title,
+                )
+                is BrowseAnimeSourceScreenModel.UndoAction.Removed -> stringResource(
+                    MR.strings.source_browse_removed_from_library,
+                    action.title,
+                )
+            }
+        }
+        LaunchedEffect(state.undoAction) {
+            val action = state.undoAction ?: return@LaunchedEffect
+            val message = checkNotNull(undoMessage)
+            when (undoSnackbarHostState.showSnackbar(message, undoActionLabel, duration = SnackbarDuration.Long)) {
+                SnackbarResult.ActionPerformed -> screenModel.undoAnimeLibraryChange(action.token)
+                SnackbarResult.Dismissed -> screenModel.dismissAnimeUndo(action.token)
+            }
+        }
 
         var topBarHeight by remember { mutableIntStateOf(0) }
         Scaffold(
+            bottomBar = {
+                if (newUi == true && isIncognito) {
+                    BrowseSourceIncognitoCard(
+                        onDisable = {
+                            appGraph.basePreferences.incognitoMode().set(false)
+                            appGraph.animeExtensionManager.getExtensionPackage(sourceId)?.let { packageName ->
+                                appGraph.sourcePreferences.incognitoAnimeExtensions().set(
+                                    appGraph.sourcePreferences.incognitoAnimeExtensions().get() - packageName,
+                                )
+                            }
+                            navigator.popUntilRoot()
+                        },
+                    )
+                }
+            },
             topBar = {
                 Column(
                     modifier = Modifier
@@ -162,75 +220,89 @@ data class BrowseAnimeSourceScreen(
                         onHelpClick = onHelpClick,
                         onSettingsClick = { navigator.push(AnimeSourcePreferencesScreen(sourceId)) },
                         onSearch = screenModel::search,
+                        newUi = newUi == true,
                     )
 
                     Row(
                         modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .horizontalScroll(rememberScrollState())
                             .padding(horizontal = MaterialTheme.padding.small),
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                     ) {
-                        FilterChip(
-                            selected = state.listing == Listing.Popular,
-                            onClick = {
-                                screenModel.resetFilters()
-                                screenModel.setListing(Listing.Popular)
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Favorite,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(FilterChipDefaults.IconSize),
-                                )
-                            },
-                            label = {
-                                Text(text = stringResource(MR.strings.popular))
-                            },
-                        )
-                        if (screenModel.source.supportsLatest) {
-                            FilterChip(
-                                selected = state.listing == Listing.Latest,
+                        if (newUi == true) {
+                            BrowseSourceDesignChip(
+                                label = stringResource(MR.strings.popular),
+                                selected = state.listing == Listing.Popular,
                                 onClick = {
                                     screenModel.resetFilters()
-                                    screenModel.setListing(Listing.Latest)
+                                    screenModel.setListing(Listing.Popular)
                                 },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.NewReleases,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(FilterChipDefaults.IconSize),
-                                    )
+                                leadingIcon = Icons.Outlined.Favorite,
+                            )
+                        } else {
+                            FilterChip(
+                                selected = state.listing == Listing.Popular,
+                                onClick = {
+                                    screenModel.resetFilters()
+                                    screenModel.setListing(Listing.Popular)
                                 },
-                                label = {
-                                    Text(text = stringResource(MR.strings.latest))
-                                },
+                                leadingIcon = { Icon(Icons.Outlined.Favorite, contentDescription = null) },
+                                label = { Text(stringResource(MR.strings.popular)) },
                             )
                         }
+                        if (screenModel.source.supportsLatest) {
+                            if (newUi == true) {
+                                BrowseSourceDesignChip(
+                                    label = stringResource(MR.strings.latest),
+                                    selected = state.listing == Listing.Latest,
+                                    onClick = {
+                                        screenModel.resetFilters()
+                                        screenModel.setListing(Listing.Latest)
+                                    },
+                                    leadingIcon = Icons.Outlined.NewReleases,
+                                )
+                            } else {
+                                FilterChip(
+                                    selected = state.listing == Listing.Latest,
+                                    onClick = {
+                                        screenModel.resetFilters()
+                                        screenModel.setListing(Listing.Latest)
+                                    },
+                                    leadingIcon = { Icon(Icons.Outlined.NewReleases, contentDescription = null) },
+                                    label = { Text(stringResource(MR.strings.latest)) },
+                                )
+                            }
+                        }
                         if (state.filters.isNotEmpty()) {
-                            FilterChip(
-                                selected = state.listing is Listing.Search,
-                                onClick = screenModel::openFilterSheet,
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.FilterList,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(FilterChipDefaults.IconSize),
-                                    )
-                                },
-                                label = {
-                                    Text(text = stringResource(MR.strings.action_filter))
-                                },
-                            )
+                            if (newUi == true) {
+                                BrowseSourceDesignChip(
+                                    label = stringResource(MR.strings.action_filter),
+                                    selected = state.listing is Listing.Search,
+                                    onClick = screenModel::openFilterSheet,
+                                    leadingIcon = Icons.Outlined.FilterList,
+                                )
+                            } else {
+                                FilterChip(
+                                    selected = state.listing is Listing.Search,
+                                    onClick = screenModel::openFilterSheet,
+                                    leadingIcon = { Icon(Icons.Outlined.FilterList, contentDescription = null) },
+                                    label = { Text(stringResource(MR.strings.action_filter)) },
+                                )
+                            }
                         }
                     }
 
                     HorizontalDivider()
                 }
             },
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {
+                if (newUi == true && undoSnackbarHostState.currentSnackbarData != null) {
+                    SnackbarHost(hostState = undoSnackbarHostState)
+                } else {
+                    SnackbarHost(hostState = snackbarHostState)
+                }
+            },
         ) { paddingValues ->
             BrowseAnimeSourceContent(
                 source = screenModel.source,
@@ -244,11 +316,13 @@ data class BrowseAnimeSourceScreen(
                 onWebViewClick = onWebViewClick,
                 onHelpClick = { uriHandler.openUri(sourceHelpUrl(it)) },
                 onLocalAnimeSourceHelpClick = onHelpClick,
+                newUi = newUi == true,
                 onMigrateClick = {
                     navigator.push(RecoveryScreen(RecoveryMedia.ANIME, sourceId, screenModel.source.name))
                 }.takeIf { hasLibraryEntries },
                 onAnimeClick = { navigator.push((AnimeScreen(it.id, true))) },
                 onAnimeLongClick = { anime ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     scope.launchIO {
                         val duplicateAnime = screenModel.getDuplicateAnimelibAnime(anime)
                         when {
@@ -263,7 +337,6 @@ data class BrowseAnimeSourceScreen(
                             )
                             else -> screenModel.addFavorite(anime)
                         }
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
                 },
             )
@@ -278,6 +351,7 @@ data class BrowseAnimeSourceScreen(
                     onReset = screenModel::resetFilters,
                     onFilter = { screenModel.search(filters = state.filters) },
                     onUpdate = screenModel::setFilters,
+                    newUi = newUi == true,
                 )
             }
             is BrowseAnimeSourceScreenModel.Dialog.AddDuplicateAnime -> {
@@ -291,6 +365,7 @@ data class BrowseAnimeSourceScreen(
                         )
                     },
                     isManga = false,
+                    newUi = newUi == true,
                 )
             }
 
@@ -311,7 +386,7 @@ data class BrowseAnimeSourceScreen(
                 RemoveEntryDialog(
                     onDismissRequest = onDismissRequest,
                     onConfirm = {
-                        screenModel.changeAnimeFavorite(dialog.anime)
+                        screenModel.removeAnimeFromLibrary(dialog.anime)
                     },
                     entryToRemove = dialog.anime.title,
                 )
@@ -322,9 +397,9 @@ data class BrowseAnimeSourceScreen(
                     onDismissRequest = onDismissRequest,
                     onEditCategories = { navigator.push(CategoriesTab) },
                     onConfirm = { include, _ ->
-                        screenModel.changeAnimeFavorite(dialog.anime)
-                        screenModel.moveAnimeToCategories(dialog.anime, include)
+                        screenModel.addAnimeToLibrary(dialog.anime, include)
                     },
+                    editLabel = if (newUi == true) MR.strings.action_edit_categories else MR.strings.action_edit,
                 )
             }
             else -> {}

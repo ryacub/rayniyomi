@@ -11,10 +11,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import eu.kanade.presentation.browse.BrowseSourceDesignListItem
 import eu.kanade.presentation.browse.BrowseSourceLoadingItem
 import eu.kanade.presentation.browse.InLibraryBadge
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.library.components.EntryListItem
+import eu.kanade.presentation.util.LibraryTransitionCover
 import kotlinx.coroutines.flow.StateFlow
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeCover
@@ -26,6 +28,7 @@ fun BrowseAnimeSourceList(
     entries: Int,
     topBarHeight: Int,
     contentPadding: PaddingValues,
+    newUi: Boolean = false,
     onAnimeClick: (Anime) -> Unit,
     onAnimeLongClick: (Anime) -> Unit,
 ) {
@@ -52,6 +55,7 @@ fun BrowseAnimeSourceList(
                     onLongClick = { onAnimeLongClick(anime) },
                     entries = entries,
                     containerHeight = containerHeightPx - topBarHeight,
+                    newUi = newUi,
                 )
             }
 
@@ -73,16 +77,28 @@ private fun BrowseAnimeSourceListItem(
     onLongClick: () -> Unit = onClick,
     entries: Int,
     containerHeight: Int,
+    newUi: Boolean,
 ) {
+    val cover = AnimeCover(
+        animeId = anime.id,
+        sourceId = anime.source,
+        isAnimeFavorite = anime.favorite,
+        url = anime.thumbnailUrl,
+        lastModified = anime.coverLastModified,
+    )
+    if (newUi) {
+        BrowseSourceDesignListItem(
+            title = anime.title,
+            cover = { modifier -> LibraryTransitionCover(data = cover, modifier = modifier, source = true) },
+            inLibrary = anime.favorite,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+        return
+    }
     EntryListItem(
         title = anime.title,
-        coverData = AnimeCover(
-            animeId = anime.id,
-            sourceId = anime.source,
-            isAnimeFavorite = anime.favorite,
-            url = anime.thumbnailUrl,
-            lastModified = anime.coverLastModified,
-        ),
+        coverData = cover,
         coverAlpha = if (anime.favorite) CommonEntryItemDefaults.BrowseFavoriteCoverAlpha else 1f,
         badge = {
             InLibraryBadge(enabled = anime.favorite)

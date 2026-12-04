@@ -48,6 +48,8 @@ interface AnimeRepository {
 
     suspend fun updateAnime(update: AnimeUpdate): Boolean
 
+    suspend fun updateAnimeWithCategories(update: AnimeUpdate, categoryIds: List<Long>): Boolean
+
     suspend fun updateAllAnime(animeUpdates: List<AnimeUpdate>): Boolean
 
     suspend fun getAnimeSeasonsById(parentId: Long): List<SeasonAnime>

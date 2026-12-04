@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -80,6 +81,7 @@ fun EntryCompactGridItem(
     isSelected: Boolean = false,
     inSelectionMode: Boolean = false,
     title: String? = null,
+    contentDescription: String? = null,
     onClickContinueViewing: (() -> Unit)? = null,
     coverAlpha: Float = 1f,
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
@@ -90,6 +92,9 @@ fun EntryCompactGridItem(
         inSelectionMode = inSelectionMode,
         onClick = onClick,
         onLongClick = onLongClick,
+        modifier = Modifier.semantics {
+            if (contentDescription != null) this.contentDescription = contentDescription
+        },
     ) {
         EntryGridCover(
             cover = {

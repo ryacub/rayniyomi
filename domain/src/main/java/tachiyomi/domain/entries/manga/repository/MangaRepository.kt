@@ -46,5 +46,7 @@ interface MangaRepository {
 
     suspend fun updateManga(update: MangaUpdate): Boolean
 
+    suspend fun updateMangaWithCategories(update: MangaUpdate, categoryIds: List<Long>): Boolean
+
     suspend fun updateAllManga(mangaUpdates: List<MangaUpdate>): Boolean
 }

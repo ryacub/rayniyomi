@@ -16,6 +16,9 @@ class UpdateManga(
         return mangaRepository.updateManga(mangaUpdate)
     }
 
+    internal suspend fun awaitWithCategories(update: MangaUpdate, categoryIds: List<Long>): Boolean =
+        mangaRepository.updateMangaWithCategories(update, categoryIds)
+
     suspend fun awaitAll(mangaUpdates: List<MangaUpdate>): Boolean {
         return mangaRepository.updateAllManga(mangaUpdates)
     }
