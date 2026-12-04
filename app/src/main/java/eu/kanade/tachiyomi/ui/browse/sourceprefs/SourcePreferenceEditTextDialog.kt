@@ -89,6 +89,7 @@ internal fun SourcePreferenceEditTextDialog(
     val confirmFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
     var editTextRef by remember { mutableStateOf<EditText?>(null) }
+    var inputFocused by remember { mutableStateOf(false) }
     val dialogTitle = model.dialogTitle
         ?.takeUnless { it.isBlank() }
         ?: model.title.takeUnless { it.isBlank() }
@@ -114,7 +115,15 @@ internal fun SourcePreferenceEditTextDialog(
                         .then(
                             if (newUi) {
                                 Modifier
-                                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+                                    .border(
+                                        width = if (inputFocused) 2.dp else 1.dp,
+                                        color = if (inputFocused) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outline
+                                        },
+                                        shape = RoundedCornerShape(4.dp),
+                                    )
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
                             } else {
                                 Modifier
@@ -135,6 +144,10 @@ internal fun SourcePreferenceEditTextDialog(
                         TachiyomiTextInputEditText(context).apply {
                             inputType = InputType.TYPE_CLASS_TEXT
                             setIncognito(scope)
+                            if (newUi) {
+                                background = null
+                                setOnFocusChangeListener { _, hasFocus -> inputFocused = hasFocus }
+                            }
                             model.onBindEditText?.invoke(this)
                             setText(model.currentValue)
                             setSelection(text?.length ?: 0)
