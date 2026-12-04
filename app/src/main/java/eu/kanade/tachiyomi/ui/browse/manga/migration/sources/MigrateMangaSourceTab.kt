@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.browse.manga.migration.sources
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,6 +25,7 @@ fun Screen.migrateMangaSourceTab(): TabContent {
     val navigator = LocalNavigator.currentOrThrow
     val screenModel = metroViewModel<MigrateMangaSourceScreenModel>()
     val state by screenModel.state.collectAsStateWithLifecycle()
+    val internalError = stringResource(MR.strings.internal_error)
 
     return TabContent(
         titleRes = MR.strings.label_migration,
@@ -36,7 +38,10 @@ fun Screen.migrateMangaSourceTab(): TabContent {
                 },
             ),
         ),
-        content = { contentPadding, _ ->
+        content = { contentPadding, snackbar ->
+            LaunchedEffect(screenModel) {
+                screenModel.channel.collect { snackbar.showSnackbar(internalError) }
+            }
             MigrateMangaSourceScreen(
                 state = state,
                 contentPadding = contentPadding,

@@ -22,39 +22,45 @@ class BrowsePageTest {
     }
 
     @Test
-    fun `migrate section maps anime and manga to their pages`() {
+    fun `migrate section maps all anime and manga to their pages`() {
         assertEquals(BrowsePage.ANIME_MIGRATE, browsePageFor(BrowseSection.MIGRATE, BrowseMedia.ANIME))
         assertEquals(BrowsePage.MANGA_MIGRATE, browsePageFor(BrowseSection.MIGRATE, BrowseMedia.MANGA))
+        assertEquals(BrowsePage.ALL_MIGRATE, browsePageFor(BrowseSection.MIGRATE, BrowseMedia.ALL))
     }
 
     @Test
-    fun `extensions and migrate have no novels page and migrate has no all page`() {
+    fun `extensions and migrate have no novels page`() {
         assertThrows(IllegalArgumentException::class.java) {
             browsePageFor(BrowseSection.EXTENSIONS, BrowseMedia.NOVELS)
         }
         assertThrows(IllegalArgumentException::class.java) {
             browsePageFor(BrowseSection.MIGRATE, BrowseMedia.NOVELS)
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            browsePageFor(BrowseSection.MIGRATE, BrowseMedia.ALL)
-        }
     }
 
     @Test
-    fun `state shows all extensions and anime migrate pages while novels is selected`() {
+    fun `state shows all extensions and migrate pages while novels is selected`() {
         val state = BrowseScreenModel.State(selectedMedia = BrowseMedia.NOVELS, novelsReady = true)
 
         assertEquals(BrowsePage.NOVEL_SOURCES, state.pageFor(BrowseSection.SOURCES))
         assertEquals(BrowsePage.ALL_EXTENSIONS, state.pageFor(BrowseSection.EXTENSIONS))
-        assertEquals(BrowsePage.ANIME_MIGRATE, state.pageFor(BrowseSection.MIGRATE))
+        assertEquals(BrowsePage.ALL_MIGRATE, state.pageFor(BrowseSection.MIGRATE))
     }
 
     @Test
-    fun `state shows all extensions and anime migrate pages while all is selected`() {
+    fun `state shows all extensions and migrate pages while all is selected`() {
         val state = BrowseScreenModel.State(selectedMedia = BrowseMedia.ALL)
 
         assertEquals(BrowsePage.ALL_EXTENSIONS, state.pageFor(BrowseSection.EXTENSIONS))
-        assertEquals(BrowsePage.ANIME_MIGRATE, state.pageFor(BrowseSection.MIGRATE))
+        assertEquals(BrowseMedia.ALL, state.shownMedia(BrowseSection.MIGRATE))
+    }
+
+    @Test
+    fun `migrate section offers the all chip`() {
+        assertEquals(
+            listOf(BrowseMedia.ALL, BrowseMedia.ANIME, BrowseMedia.MANGA),
+            chipsFor(BrowseSection.MIGRATE, false),
+        )
     }
 
     @Test

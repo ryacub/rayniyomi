@@ -69,32 +69,32 @@ class BrowseScreenModelTest {
 
         assertEquals(BrowseMedia.NOVELS, model.shown(BrowseSection.SOURCES))
         assertEquals(BrowseMedia.ALL, model.shown(BrowseSection.EXTENSIONS))
-        assertEquals(BrowseMedia.ANIME, model.shown(BrowseSection.MIGRATE))
+        assertEquals(BrowseMedia.ALL, model.shown(BrowseSection.MIGRATE))
         model.selectSection(BrowseSection.EXTENSIONS)
         model.selectSection(BrowseSection.SOURCES)
         assertEquals(BrowseMedia.NOVELS, model.shown(BrowseSection.SOURCES))
     }
 
     @Test
-    fun `Extensions offer All Anime and Manga chips and Migrate keeps Anime and Manga`() {
+    fun `Extensions and Migrate offer All Anime and Manga chips`() {
         assertEquals(
             listOf(BrowseMedia.ALL, BrowseMedia.ANIME, BrowseMedia.MANGA),
             chipsFor(BrowseSection.EXTENSIONS, novelsReady = true),
         )
         assertEquals(
-            listOf(BrowseMedia.ANIME, BrowseMedia.MANGA),
+            listOf(BrowseMedia.ALL, BrowseMedia.ANIME, BrowseMedia.MANGA),
             chipsFor(BrowseSection.MIGRATE, novelsReady = true),
         )
     }
 
     @Test
-    fun `All stays All on Extensions and falls back to Anime on Migrate`() {
+    fun `All stays All on Extensions and Migrate`() {
         val model = newModel()
 
         model.selectMedia(BrowseMedia.ALL)
 
         assertEquals(BrowseMedia.ALL, model.shown(BrowseSection.EXTENSIONS))
-        assertEquals(BrowseMedia.ANIME, model.shown(BrowseSection.MIGRATE))
+        assertEquals(BrowseMedia.ALL, model.shown(BrowseSection.MIGRATE))
     }
 
     @Test

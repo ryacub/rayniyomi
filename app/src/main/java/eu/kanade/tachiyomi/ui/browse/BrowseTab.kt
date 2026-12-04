@@ -180,11 +180,17 @@ data object BrowseTab : Tab {
             animeModel = animeExtensionsScreenModel,
             mangaModel = mangaExtensionsScreenModel,
         )
+        val migrateMedia = state.shownMedia(BrowseSection.MIGRATE)
+        val migrate = redesignedMigrateTab(
+            media = migrateMedia,
+            query = state.queryFor(BrowseSection.MIGRATE, migrateMedia).orEmpty(),
+            active = state.section == BrowseSection.MIGRATE,
+            errors = screenModel.migrateLoadErrors,
+        )
         val tabs = mapOf(
             state.pageFor(BrowseSection.SOURCES) to sources,
             state.pageFor(BrowseSection.EXTENSIONS) to extensions,
-            BrowsePage.ANIME_MIGRATE to migrateAnimeSourceTab(),
-            BrowsePage.MANGA_MIGRATE to migrateMangaSourceTab(),
+            state.pageFor(BrowseSection.MIGRATE) to migrate,
         )
         val extensionsBadge = extensionsBadgeFor(
             page = state.pageFor(BrowseSection.EXTENSIONS),

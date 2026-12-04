@@ -11,6 +11,14 @@ class SetMigrateSorting(
         preferences.migrationSortingDirection().set(direction)
     }
 
+    fun update(change: (Mode, Direction) -> Pair<Mode, Direction>) {
+        val (mode, direction) = change(
+            preferences.migrationSortingMode().get(),
+            preferences.migrationSortingDirection().get(),
+        )
+        await(mode, direction)
+    }
+
     enum class Mode {
         ALPHABETICAL,
         TOTAL,
