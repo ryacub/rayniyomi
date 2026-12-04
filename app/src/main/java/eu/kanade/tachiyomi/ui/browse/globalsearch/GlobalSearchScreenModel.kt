@@ -293,11 +293,11 @@ open class GlobalSearchScreenModel(
                     is SearchSource.Manga -> searchManga(source.source, query)
                 }
             }
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: LinkageError) {
             // A defective extension fails to link against the app's shared libraries.
             SearchResult.Error(e)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             SearchResult.Error(e)
         }

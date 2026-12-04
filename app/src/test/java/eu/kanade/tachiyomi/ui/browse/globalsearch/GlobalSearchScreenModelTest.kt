@@ -5,9 +5,11 @@ import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.model.RecentSearch
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
+import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
@@ -26,7 +28,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -45,6 +50,7 @@ import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import java.io.IOException
@@ -570,8 +576,14 @@ class GlobalSearchScreenModelTest {
         val sourcePreferences = spyk(SourcePreferences(store)) {
             every { recentGlobalSearches() } returns recentSearches
         }
-        val animeSourceManager = mockk<AnimeSourceManager> {
-            every { getCatalogueSources() } returns animeSources
+        val animeSourceManager = object : AnimeSourceManager {
+            override val isInitialized: StateFlow<Boolean> = MutableStateFlow(true)
+            override val catalogueSources: Flow<List<AnimeSource>> = flowOf(animeSources)
+            override fun get(sourceKey: Long): AnimeSource? = null
+            override fun getOrStub(sourceKey: Long): AnimeSource = error("Not used in this test")
+            override fun getOnlineSources(): List<AnimeHttpSource> = emptyList()
+            override fun getCatalogueSources(): List<AnimeSource> = animeSources
+            override fun getStubSources(): List<StubAnimeSource> = emptyList()
         }
         val mangaSourceManager = mockk<MangaSourceManager> {
             every { getAll() } returns mangaSources
