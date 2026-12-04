@@ -132,10 +132,11 @@ fun SourcePreferencesContent(
                             subtitle = summary,
                             checked = checked,
                             onCheckedChanged = { newValue ->
-                                if (preference.isEnabled && preference.callChangeListener(newValue)) {
+                                if (preference.callChangeListener(newValue)) {
                                     preference.isChecked = newValue
                                 }
                             },
+                            enabled = preference.isEnabled,
                         )
                     }
 
@@ -154,10 +155,11 @@ fun SourcePreferencesContent(
                             icon = null,
                             entries = entryMap,
                             onValueChange = { newValue ->
-                                if (preference.isEnabled && preference.callChangeListener(newValue)) {
+                                if (preference.callChangeListener(newValue)) {
                                     preference.value = newValue
                                 }
                             },
+                            enabled = preference.isEnabled,
                         )
                     }
 
@@ -211,10 +213,8 @@ fun SourcePreferencesContent(
                                 modifier = Modifier.semantics { role = Role.Button },
                                 title = preference.title?.toString(),
                                 subtitle = summary,
-                                onPreferenceClick = {
-                                    if (!preference.isEnabled) return@TextPreferenceWidget
-                                    dispatchPreferenceClick(preference)
-                                },
+                                onPreferenceClick = { dispatchPreferenceClick(preference) },
+                                enabled = preference.isEnabled,
                             )
                         } else {
                             val fallbackTitle = preference.title?.toString()

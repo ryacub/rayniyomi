@@ -20,6 +20,7 @@ fun SwitchPreferenceWidget(
     icon: ImageVector? = null,
     checked: Boolean = false,
     onCheckedChanged: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     TextPreferenceWidget(
         modifier = modifier,
@@ -30,10 +31,12 @@ fun SwitchPreferenceWidget(
             Switch(
                 checked = checked,
                 onCheckedChange = null,
+                enabled = enabled,
                 modifier = Modifier.padding(start = TrailingWidgetBuffer),
             )
         },
         onPreferenceClick = { onCheckedChanged(!checked) },
+        enabled = enabled,
     )
 }
 

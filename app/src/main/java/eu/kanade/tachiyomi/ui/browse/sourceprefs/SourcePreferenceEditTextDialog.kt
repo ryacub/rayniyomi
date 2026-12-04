@@ -71,12 +71,11 @@ internal fun SourcePreferenceEditTextDialog(
         title = model.title,
         subtitle = model.subtitle,
         onPreferenceClick = {
-            if (model.enabled) {
-                draft = model.currentValue
-                validationError = null
-                showDialog = true
-            }
+            draft = model.currentValue
+            validationError = null
+            showDialog = true
         },
+        enabled = model.enabled,
     )
 
     if (!showDialog) return
