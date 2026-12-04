@@ -30,6 +30,21 @@ class CoroutineRulesTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("DISPATCHER", out)
 
+    def test_flags_hard_coded_real_dispatcher(self) -> None:
+        for call in ("viewModelScope.launch(Dispatchers.IO) { load() }", "withContext(Dispatchers.Default) { load() }",
+                     "flow.flowOn(Dispatchers.IO)", "withIOContext { load() }"):
+            with self.subTest(call=call):
+                code, out = self._run({MODEL: "class M(private val io: CoroutineDispatcher = Dispatchers.IO) {\n"
+                                              f"  fun f() {{ {call} }}\n}}\n"})
+                self.assertEqual(1, code)
+                self.assertIn("DISPATCHER", out)
+
+    def test_accepts_main_launch_and_main_dispatcher(self) -> None:
+        code, _ = self._run({MODEL: "class M(private val io: CoroutineDispatcher = Dispatchers.IO) {\n"
+                                    "  fun f() { screenModelScope.launch { snackbar.show() } }\n"
+                                    "  fun g() { scope.launch(Dispatchers.Main) { show() } }\n}\n"})
+        self.assertEqual(0, code)
+
     def test_accepts_launch_with_injected_dispatcher(self) -> None:
         code, _ = self._run({MODEL: "class M(private val io: CoroutineDispatcher) {\n"
                                     "  init { viewModelScope.launch(io) { load() } }\n}\n"})

@@ -86,6 +86,13 @@ class CiWorkflowTieringTest(unittest.TestCase):
 
         self.assertIn("python3 scripts/check_user_agent_freshness.py", release_job)
 
+    def test_user_agent_freshness_runs_before_tagging(self) -> None:
+        workflow = read_workflow("user_agent_freshness.yml")
+
+        self.assertIn("schedule:", workflow)
+        self.assertIn("- main", workflow)
+        self.assertIn("python3 scripts/check_user_agent_freshness.py", read_job(workflow, "check"))
+
     def test_screenshot_script_matches_ci_verify_command(self) -> None:
         script = (ROOT / "scripts" / "screenshots.sh").read_text(encoding="utf-8")
         preview_job = read_job(read_workflow("build_pull_request.yml"), "preview_screenshots")

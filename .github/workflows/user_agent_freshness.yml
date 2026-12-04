@@ -1,0 +1,25 @@
+name: User agent freshness
+
+# Surfaces a stale default user agent on main and weekly, before a tag reaches the release gate
+# in build_push.yml.
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check default user agent is within two Chrome majors of stable
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Clone repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Check default user agent freshness
+        run: python3 scripts/check_user_agent_freshness.py

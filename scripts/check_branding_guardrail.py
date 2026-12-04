@@ -103,7 +103,8 @@ def load_allowlist(path: Path) -> list[AllowlistEntry]:
     return entries
 
 
-CATCH_ALL_PATH = re.compile(r"(?<!\\)\.[*+]|^\^?\$?$")
+# A repository-relative file path: literal characters, with only `\.` escaped.
+EXACT_FILE_PATH = re.compile(r"(?:[\w/-]|\\\.)+\\\.\w+")
 
 
 def allowlist_entry_problem(entry: AllowlistEntry) -> str | None:
@@ -111,8 +112,8 @@ def allowlist_entry_problem(entry: AllowlistEntry) -> str | None:
     if not entry.reason:
         return "the reason column is empty"
     bare_brand = any(entry.token_regex.search(token) for token in ("Aniyomi", "aniyomi.org"))
-    if bare_brand and CATCH_ALL_PATH.search(entry.path_regex.pattern):
-        return "a bare brand token needs a path regex naming one file, without .* or .+"
+    if bare_brand and not EXACT_FILE_PATH.fullmatch(entry.path_regex.pattern):
+        return "a bare brand token needs one exact repository-relative file path, like docs/upstream\\.md"
     return None
 
 
@@ -159,7 +160,7 @@ def parse_added_lines(diff_text: str) -> list[AddedLine]:
 
 def is_allowlisted(path: str, text: str, entries: list[AllowlistEntry]) -> bool:
     for entry in entries:
-        if entry.path_regex.search(path) and entry.token_regex.search(text):
+        if entry.path_regex.fullmatch(path) and entry.token_regex.search(text):
             return True
     return False
 
@@ -209,7 +210,9 @@ def main() -> int:
         )
     print(
         "\nFix: replace upstream branding in user-facing content. If the token is intentional "
-        "(attribution or compatibility), add one rule '<path_regex>\\t<token_regex>\\t<reason>' to "
+        "(attribution or compatibility), add one rule '<path_regex>\\t<token_regex>\\t<reason>' "
+        "(path_regex must match the whole repository-relative path; for Aniyomi or aniyomi.org, one exact "
+        "file such as docs/upstream\\\\.md) to "
         "scripts/branding_guardrail_allowlist.txt and a '## Branding Guardrail Exceptions' section "
         "to the PR body saying why a narrower rule was not possible. Then re-run "
         "'python3 scripts/check_branding_guardrail.py --base origin/main'.",
