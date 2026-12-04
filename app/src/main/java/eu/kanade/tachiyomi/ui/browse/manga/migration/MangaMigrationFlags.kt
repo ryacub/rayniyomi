@@ -89,6 +89,7 @@ object MangaMigrationFlags {
 
     /** Returns the bit map to save as the next default. */
     fun savedFlagsBitMap(savedBitMap: Int, selectedBitMap: Int, shownFlags: List<MangaMigrationFlag>): Int {
-        return selectedBitMap
+        val shownMask = shownFlags.fold(0) { acc, flag -> acc or flag.flag }
+        return (savedBitMap and shownMask.inv()) or selectedBitMap
     }
 }
