@@ -54,7 +54,8 @@ import eu.kanade.tachiyomi.data.library.launchLibraryUpdateCancellation
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
 import eu.kanade.tachiyomi.data.library.toLibraryUpdateProgressOrNull
 import eu.kanade.tachiyomi.di.appGraph
-import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
+import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
@@ -321,7 +322,11 @@ data object MangaLibraryTab : Tab {
                         onRefresh = onClickRefresh,
                         onGlobalSearchClicked = {
                             navigator.push(
-                                GlobalMangaSearchScreen(screenModel.state.value.searchQuery ?: ""),
+                                globalSearchScreen(
+                                    GlobalSearchMedia.MANGA,
+                                    screenModel.state.value.searchQuery ?: "",
+                                    newUi = appGraph.uiPreferences.newUi().get(),
+                                ),
                             )
                         },
                         getNumberOfMangaForCategory = { state.getMangaCountForCategory(it) },

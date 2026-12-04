@@ -12,7 +12,10 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.formattedMessage
-import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
+import eu.kanade.tachiyomi.di.appGraph
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
+import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
+import eu.kanade.tachiyomi.ui.deeplink.DeepLinkNoResults
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import tachiyomi.i18n.MR
@@ -55,7 +58,15 @@ class DeepLinkMangaScreen(
                     )
                 }
                 is DeepLinkMangaScreenModel.State.NoResults -> {
-                    navigator.replace(GlobalMangaSearchScreen(query))
+                    DeepLinkNoResults {
+                        navigator.replace(
+                            globalSearchScreen(
+                                GlobalSearchMedia.MANGA,
+                                query,
+                                newUi = appGraph.uiPreferences.newUi().get(),
+                            ),
+                        )
+                    }
                 }
                 is DeepLinkMangaScreenModel.State.Result -> {
                     val resultState = state as DeepLinkMangaScreenModel.State.Result

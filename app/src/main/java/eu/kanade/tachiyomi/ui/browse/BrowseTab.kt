@@ -25,11 +25,11 @@ import eu.kanade.tachiyomi.ui.browse.anime.extension.AnimeExtensionsScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.extension.animeExtensionsTab
 import eu.kanade.tachiyomi.ui.browse.anime.migration.sources.migrateAnimeSourceTab
 import eu.kanade.tachiyomi.ui.browse.anime.source.animeSourcesTab
-import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
+import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionsScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.extension.mangaExtensionsTab
 import eu.kanade.tachiyomi.ui.browse.manga.migration.sources.migrateMangaSourceTab
-import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.mangaSourcesTab
 import eu.kanade.tachiyomi.ui.browse.novel.source.novelSourcesTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -58,11 +58,16 @@ data object BrowseTab : Tab {
         }
 
     override suspend fun onReselect(navigator: Navigator) {
-        when (reselectTargetResolver.resolvedTarget()) {
-            BrowseSearchTarget.ANIME -> navigator.push(GlobalAnimeSearchScreen())
-            BrowseSearchTarget.MANGA -> navigator.push(GlobalMangaSearchScreen())
-            BrowseSearchTarget.UNKNOWN -> navigator.push(GlobalAnimeSearchScreen())
+        val target = reselectTargetResolver.resolvedTarget()
+        val newUi = appGraph.uiPreferences.newUi().get()
+        val media = if (newUi) {
+            globalSearchStartMedia(reselectTargetResolver.shownMedia ?: BrowseMedia.ALL, target)
+        } else if (target == BrowseSearchTarget.MANGA) {
+            GlobalSearchMedia.MANGA
+        } else {
+            GlobalSearchMedia.ANIME
         }
+        navigator.push(globalSearchScreen(media, newUi = newUi))
     }
 
     private val switchToTabNumberChannel = Channel<Int>(1, BufferOverflow.DROP_OLDEST)
@@ -211,7 +216,12 @@ data object BrowseTab : Tab {
                 screenModel.selectMedia(media)
             },
             onSearch = screenModel::search,
+            onRemoveRecentSearch = screenModel::removeRecentSearch,
+            onClearRecentSearches = screenModel::clearRecentSearches,
         )
+
+        val shownMedia = state.shownMedia(state.section)
+        LaunchedEffect(shownMedia) { reselectTargetResolver.shownMedia = shownMedia }
 
         LaunchedEffect(screenModel) {
             reselectTargetResolver.updateForRedesign(screenModel.state.value.selectedMedia, screenModel.lastSearchMedia)

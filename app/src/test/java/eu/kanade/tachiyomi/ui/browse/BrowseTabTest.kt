@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.feature.novel.LightNovelPluginCompatibilityCategory
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginDiagnostics
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginManager
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginUiState
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -129,5 +130,30 @@ class BrowseTabTest {
     @Test
     fun `other pages map to no media`() {
         listOf(0, 1, 4, 5, 6, -1).forEach { assertNull(browseMediaForExtensionsPage(it)) }
+    }
+
+    @Test
+    fun `the global search starts on the chip that Browse shows for All Anime and Manga`() {
+        BrowseSearchTarget.entries.forEach { fallback ->
+            assertEquals(GlobalSearchMedia.ALL, globalSearchStartMedia(BrowseMedia.ALL, fallback))
+            assertEquals(GlobalSearchMedia.ANIME, globalSearchStartMedia(BrowseMedia.ANIME, fallback))
+            assertEquals(GlobalSearchMedia.MANGA, globalSearchStartMedia(BrowseMedia.MANGA, fallback))
+        }
+    }
+
+    @Test
+    fun `the global search starts on the last Anime or Manga target for Novels`() {
+        assertEquals(
+            GlobalSearchMedia.ANIME,
+            globalSearchStartMedia(BrowseMedia.NOVELS, BrowseSearchTarget.ANIME),
+        )
+        assertEquals(
+            GlobalSearchMedia.MANGA,
+            globalSearchStartMedia(BrowseMedia.NOVELS, BrowseSearchTarget.MANGA),
+        )
+        assertEquals(
+            GlobalSearchMedia.ANIME,
+            globalSearchStartMedia(BrowseMedia.NOVELS, BrowseSearchTarget.UNKNOWN),
+        )
     }
 }

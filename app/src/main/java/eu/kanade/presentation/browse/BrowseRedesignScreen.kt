@@ -1,8 +1,12 @@
 package eu.kanade.presentation.browse
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,13 +34,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,13 +53,21 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -97,6 +106,8 @@ fun BrowseRedesignScreen(
     onSelectSection: (BrowseSection) -> Unit,
     onSelectMedia: (BrowseMedia) -> Unit,
     onSearch: (String?) -> Unit,
+    onRemoveRecentSearch: (String) -> Unit,
+    onClearRecentSearches: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val pagerState = rememberPagerState(initialPage = state.section.ordinal) { BrowseSection.entries.size }
@@ -113,7 +124,21 @@ fun BrowseRedesignScreen(
             .collect { onSelectSection(BrowseSection.entries[it]) }
     }
 
-    val typingInShortWindow = WindowInsets.isImeVisible &&
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+    var recentOpen by remember { mutableStateOf(false) }
+    var searchFocused by remember { mutableStateOf(false) }
+    val showRecent = recentOpen && searchFocused && state.section == BrowseSection.SOURCES &&
+        state.query.isNullOrEmpty() && state.recentSearches.isNotEmpty()
+    val closeRecent = {
+        recentOpen = false
+        focusManager.clearFocus()
+    }
+    LaunchedEffect(imeVisible) { if (!imeVisible) recentOpen = false }
+    LaunchedEffect(state.query.isNullOrEmpty()) { if (!state.query.isNullOrEmpty()) recentOpen = false }
+    BackHandler(enabled = showRecent, onBack = closeRecent)
+
+    val typingInShortWindow = imeVisible &&
         LocalConfiguration.current.screenHeightDp < WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND
 
     Scaffold(
@@ -137,7 +162,7 @@ fun BrowseRedesignScreen(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { contentPadding ->
-        Column(
+        Box(
             modifier = Modifier.padding(
                 top = contentPadding.calculateTopPadding(),
                 start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
@@ -145,38 +170,63 @@ fun BrowseRedesignScreen(
             )
                 .imePadding(),
         ) {
-            BrowseSearchField(
-                placeholder = when (state.section) {
-                    BrowseSection.SOURCES -> AYMR.strings.action_search_sources
-                    BrowseSection.EXTENSIONS -> AYMR.strings.action_search_extensions
-                    BrowseSection.MIGRATE -> MR.strings.migration_search_sources_with_titles
-                },
-                value = state.query.orEmpty(),
-                onValueChange = { onSearch(it.ifEmpty { null }) },
-            )
-            if (!typingInShortWindow) {
-                MediaChipRow(
-                    chips = state.chips,
-                    selected = state.shownMedia(state.section),
-                    onSelect = onSelectMedia,
+            Column(modifier = Modifier.fillMaxSize()) {
+                BrowseSearchField(
+                    placeholder = when (state.section) {
+                        BrowseSection.SOURCES -> AYMR.strings.action_search_sources
+                        BrowseSection.EXTENSIONS -> AYMR.strings.action_search_extensions
+                        BrowseSection.MIGRATE -> MR.strings.migration_search_sources_with_titles
+                    },
+                    value = state.query.orEmpty(),
+                    onValueChange = { onSearch(it.ifEmpty { null }) },
+                    onTap = { recentOpen = state.section == BrowseSection.SOURCES && state.query.isNullOrEmpty() },
+                    onFocusChange = { searchFocused = it },
                 )
-                SectionTabRow(
-                    selected = state.section,
-                    extensionsBadge = extensionsBadge,
-                    onSelect = onSelectSection,
-                )
+                if (!typingInShortWindow) {
+                    MediaChipRow(
+                        chips = state.chips,
+                        selected = state.shownMedia(state.section),
+                        onSelect = onSelectMedia,
+                    )
+                    SectionTabRow(
+                        selected = state.section,
+                        extensionsBadge = extensionsBadge,
+                        onSelect = onSelectSection,
+                    )
+                }
+                HorizontalPager(
+                    modifier = Modifier.fillMaxSize(),
+                    state = pagerState,
+                    verticalAlignment = Alignment.Top,
+                ) { index ->
+                    val section = BrowseSection.entries[index]
+                    val media = state.shownMedia(section)
+                    stateHolder.SaveableStateProvider("$section-$media") {
+                        page(section, media).content(
+                            PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                            snackbarHostState,
+                        )
+                    }
+                }
             }
-            HorizontalPager(
-                modifier = Modifier.fillMaxSize(),
-                state = pagerState,
-                verticalAlignment = Alignment.Top,
-            ) { index ->
-                val section = BrowseSection.entries[index]
-                val media = state.shownMedia(section)
-                stateHolder.SaveableStateProvider("$section-$media") {
-                    page(section, media).content(
-                        PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                        snackbarHostState,
+            if (showRecent) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 56.dp)
+                            .pointerInput(Unit) { detectTapGestures { closeRecent() } },
+                    )
+                    RecentSearchesPanel(
+                        searches = state.recentSearches,
+                        onSelect = { term ->
+                            onSearch(term)
+                            closeRecent()
+                        },
+                        onRemove = onRemoveRecentSearch,
+                        onClear = onClearRecentSearches,
+                        maxHeight = (maxHeight - 56.dp).coerceAtLeast(0.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 56.dp),
                     )
                 }
             }
@@ -189,8 +239,11 @@ private fun BrowseSearchField(
     placeholder: StringResource,
     value: String,
     onValueChange: (String) -> Unit,
+    onTap: () -> Unit,
+    onFocusChange: (Boolean) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val currentOnTap by rememberUpdatedState(onTap)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -201,6 +254,13 @@ private fun BrowseSearchField(
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
             .height(52.dp)
+            .onFocusChanged { onFocusChange(it.isFocused) }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    currentOnTap()
+                }
+            }
             .background(colors.surfaceContainer, CircleShape)
             .border(BorderStroke(1.dp, colors.outlineVariant), CircleShape),
         decorationBox = { innerTextField ->
@@ -246,7 +306,6 @@ private fun MediaChipRow(
     selected: BrowseMedia,
     onSelect: (BrowseMedia) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -255,37 +314,10 @@ private fun MediaChipRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         chips.forEach { media ->
-            val isSelected = media == selected
-            FilterChip(
-                selected = isSelected,
+            BrowseRedesignChip(
+                label = stringResource(media.labelRes()),
+                selected = media == selected,
                 onClick = { onSelect(media) },
-                label = { Text(text = stringResource(media.labelRes()), fontSize = 14.sp) },
-                leadingIcon = if (isSelected) {
-                    {
-                        Icon(
-                            imageVector = Icons.Outlined.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                } else {
-                    null
-                },
-                shape = CircleShape,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = colors.surfaceContainerHighest,
-                    labelColor = colors.onSurfaceVariant,
-                    selectedContainerColor = colors.primary,
-                    selectedLabelColor = colors.onPrimary,
-                    selectedLeadingIconColor = colors.onPrimary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isSelected,
-                    borderColor = colors.outlineVariant,
-                    selectedBorderColor = colors.primary,
-                ),
-                modifier = Modifier.height(32.dp),
             )
         }
     }
@@ -392,6 +424,8 @@ private fun BrowseRedesignScreenPreview() {
             onSelectSection = {},
             onSelectMedia = {},
             onSearch = {},
+            onRemoveRecentSearch = {},
+            onClearRecentSearches = {},
         )
     }
 }

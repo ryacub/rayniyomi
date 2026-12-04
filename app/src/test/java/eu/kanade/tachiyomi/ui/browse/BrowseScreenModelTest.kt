@@ -1,10 +1,14 @@
 package eu.kanade.tachiyomi.ui.browse
 
 import androidx.lifecycle.SavedStateHandle
+import eu.kanade.domain.source.model.RecentSearch
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginStateManager
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginUiState
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +22,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.InMemoryPreferenceStore
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BrowseScreenModelTest {
@@ -27,6 +32,10 @@ class BrowseScreenModelTest {
         every { uiState } returns pluginState
     }
     private val savedState = SavedStateHandle()
+    private val recentSearches = InMemoryPreferenceStore.InMemoryPreference("recent", null, emptyList<RecentSearch>())
+    private val sourcePreferences = spyk(SourcePreferences(InMemoryPreferenceStore())) {
+        every { recentGlobalSearches() } returns recentSearches
+    }
 
     @BeforeEach
     fun setUp() {
@@ -38,7 +47,11 @@ class BrowseScreenModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun newModel(handle: SavedStateHandle = savedState) = BrowseScreenModel(handle, pluginStateManager)
+    private fun newModel(handle: SavedStateHandle = savedState) = BrowseScreenModel(
+        handle,
+        pluginStateManager,
+        sourcePreferences,
+    )
 
     private fun BrowseScreenModel.shown(section: BrowseSection) = state.value.shownMedia(section)
 
@@ -217,7 +230,7 @@ class BrowseScreenModelTest {
     }
 
     @Test
-    fun `All keeps the saved Manga target after model restoration`() {
+    fun `All opens global search on All after model restoration`() {
         val model = newModel()
         model.selectMedia(BrowseMedia.MANGA)
         model.selectMedia(BrowseMedia.ALL)
@@ -229,10 +242,14 @@ class BrowseScreenModelTest {
         assertEquals(BrowseMedia.ALL, restored.shown(BrowseSection.EXTENSIONS))
         assertEquals(BrowseMedia.ALL, restored.shown(BrowseSection.SOURCES))
         assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
+        assertEquals(
+            GlobalSearchMedia.ALL,
+            globalSearchStartMedia(restored.shown(BrowseSection.SOURCES), resolver.resolvedTarget()),
+        )
     }
 
     @Test
-    fun `All keeps a newer Manga target from the legacy Browse layout`() {
+    fun `the legacy Manga target applies only on Novels`() {
         val model = newModel()
         model.selectMedia(BrowseMedia.ANIME)
         model.selectMedia(BrowseMedia.ALL)
@@ -243,6 +260,55 @@ class BrowseScreenModelTest {
 
         assertEquals(BrowseSearchTarget.MANGA, resolver.resolvedTarget())
         assertEquals(BrowseMedia.MANGA, newModel().lastSearchMedia)
+        assertEquals(
+            GlobalSearchMedia.ALL,
+            globalSearchStartMedia(BrowseMedia.ALL, resolver.resolvedTarget()),
+        )
+        assertEquals(
+            GlobalSearchMedia.MANGA,
+            globalSearchStartMedia(BrowseMedia.NOVELS, resolver.resolvedTarget()),
+        )
+    }
+
+    @Test
+    fun `recentSearches shows the top 5 stored terms`() {
+        recentSearches.set(List(7) { RecentSearch("t$it", it + 1, it.toLong()) })
+
+        val shown = newModel().state.value.recentSearches
+
+        assertEquals(listOf("t6", "t5", "t4", "t3", "t2"), shown.map { it.term })
+    }
+
+    @Test
+    fun `recentSearches follows the store`() {
+        val model = newModel()
+        assertEquals(emptyList<RecentSearch>(), model.state.value.recentSearches)
+
+        recentSearches.set(listOf(RecentSearch("naruto", 1, 1L)))
+
+        assertEquals(listOf("naruto"), model.state.value.recentSearches.map { it.term })
+    }
+
+    @Test
+    fun `removeRecentSearch writes the store without that term`() {
+        recentSearches.set(listOf(RecentSearch("Naruto", 1, 1L), RecentSearch("bleach", 1, 2L)))
+        val model = newModel()
+
+        model.removeRecentSearch("naruto")
+
+        assertEquals(listOf("bleach"), recentSearches.get().map { it.term })
+        assertEquals(listOf("bleach"), model.state.value.recentSearches.map { it.term })
+    }
+
+    @Test
+    fun `clearRecentSearches empties the store`() {
+        recentSearches.set(listOf(RecentSearch("naruto", 1, 1L)))
+        val model = newModel()
+
+        model.clearRecentSearches()
+
+        assertEquals(emptyList<RecentSearch>(), recentSearches.get())
+        assertEquals(emptyList<RecentSearch>(), model.state.value.recentSearches)
     }
 
     @Test

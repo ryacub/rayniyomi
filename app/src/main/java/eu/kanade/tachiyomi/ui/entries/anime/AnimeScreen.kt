@@ -43,12 +43,14 @@ import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialog
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialogScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeSearchScreen
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
-import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
+import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
+import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.track.EntryType
 import eu.kanade.tachiyomi.ui.entries.track.TrackInfoDialogHomeScreen
@@ -134,7 +136,11 @@ class AnimeScreen(
             state = successState,
             relatedAnime = relatedAnime,
             onRelatedClick = { navigator.push(AnimeScreen(it.id, fromSource = !it.favorite)) },
-            onRelatedLongClick = { navigator.push(GlobalAnimeSearchScreen(it.title)) },
+            onRelatedLongClick = {
+                navigator.push(
+                    globalSearchScreen(GlobalSearchMedia.ANIME, it.title, newUi = appGraph.uiPreferences.newUi().get()),
+                )
+            },
             snackbarHostState = screenModel.snackbarHostState,
             nextUpdate = successState.anime.expectedNextUpdate,
             isTabletUi = isTabletUi(),
@@ -475,7 +481,9 @@ class AnimeScreen(
      */
     private suspend fun performSearch(navigator: Navigator, query: String, global: Boolean) {
         if (global) {
-            navigator.push(GlobalAnimeSearchScreen(query))
+            navigator.push(
+                globalSearchScreen(GlobalSearchMedia.ANIME, query, newUi = appGraph.uiPreferences.newUi().get()),
+            )
             return
         }
 

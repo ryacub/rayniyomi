@@ -31,10 +31,9 @@ import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.anime.source.AnimeSourcesScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
-import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
+import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.MangaSourcesScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
-import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
@@ -70,15 +69,8 @@ internal fun redesignedSourcesTab(
     val scope = rememberCoroutineScope()
 
     val globalSearch: () -> Unit = {
-        val target = when (media) {
-            BrowseMedia.ANIME -> BrowseSearchTarget.ANIME
-            BrowseMedia.MANGA -> BrowseSearchTarget.MANGA
-            else -> reselectTargetResolver.resolvedTarget()
-        }
-        when (target) {
-            BrowseSearchTarget.MANGA -> navigator.push(GlobalMangaSearchScreen(query))
-            else -> navigator.push(GlobalAnimeSearchScreen(query))
-        }
+        val startMedia = globalSearchStartMedia(media, reselectTargetResolver.resolvedTarget())
+        navigator.push(globalSearchScreen(startMedia, query, newUi = graph.uiPreferences.newUi().get()))
     }
 
     if (media == BrowseMedia.NOVELS) {
