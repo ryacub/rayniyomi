@@ -23,7 +23,6 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.icerock.moko.resources.StringResource
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,11 +31,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 
-@RunWith(AndroidJUnit4::class)
-class SourcePreferencesContentAndroidTest {
+@RunWith(Parameterized::class)
+class SourcePreferencesContentAndroidTest(private val newUi: Boolean) {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -85,6 +85,7 @@ class SourcePreferencesContentAndroidTest {
                 preferenceScreen = screen,
                 sourcePreferences = sharedPrefs,
                 contentPadding = PaddingValues(),
+                newUi = newUi,
             )
         }
 
@@ -123,6 +124,7 @@ class SourcePreferencesContentAndroidTest {
                 preferenceScreen = screen,
                 sourcePreferences = sharedPrefs,
                 contentPadding = PaddingValues(),
+                newUi = newUi,
             )
         }
 
@@ -190,6 +192,7 @@ class SourcePreferencesContentAndroidTest {
                 preferenceScreen = screen,
                 sourcePreferences = sharedPrefs,
                 contentPadding = PaddingValues(),
+                newUi = newUi,
             )
         }
 
@@ -200,6 +203,78 @@ class SourcePreferencesContentAndroidTest {
         }
         assertFalse(plainClicked)
         assertEquals(emptySet<String>(), sharedPrefs.all.keys)
+    }
+
+    @Test
+    fun rejectedSwitch_keepsOldValueAndShowsSnackbar() {
+        val sharedPrefs = setRejectingContent(
+            SwitchPreferenceCompat(context).apply {
+                key = "switch_key"
+                title = "Switch Pref"
+                setDefaultValue(false)
+                setOnPreferenceChangeListener { _, _ -> false }
+            },
+        )
+
+        composeRule.onNodeWithText("Switch Pref").performClick()
+
+        assertEquals(false, sharedPrefs.getBoolean("switch_key", false))
+        assertSnackbarShown()
+    }
+
+    @Test
+    fun rejectedList_keepsOldValueAndShowsSnackbar() {
+        val sharedPrefs = setRejectingContent(
+            ListPreference(context).apply {
+                key = "list_key"
+                title = "List Pref"
+                entries = arrayOf("First", "Second")
+                entryValues = arrayOf("first", "second")
+                setDefaultValue("first")
+                setOnPreferenceChangeListener { _, _ -> false }
+            },
+        )
+
+        composeRule.onNodeWithText("List Pref").performClick()
+        composeRule.onNode(dialogRow("Second")).performClick()
+
+        assertEquals(null, sharedPrefs.getString("list_key", null))
+        assertSnackbarShown()
+    }
+
+    @Test
+    fun rejectedMultiSelect_keepsOldValueAndShowsSnackbar() {
+        val sharedPrefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        sharedPrefs.edit().putStringSet("multi_key", setOf("a")).commit()
+        setRejectingContent(multiSelectPreference().apply { setOnPreferenceChangeListener { _, _ -> false } })
+
+        composeRule.onNodeWithText("Multi Pref").performClick()
+        composeRule.onNode(dialogRow("Beta")).performClick()
+        composeRule.onNode(dialogButton(MR.strings.action_ok)).performClick()
+
+        assertEquals(setOf("a"), sharedPrefs.getStringSet("multi_key", null))
+        assertSnackbarShown()
+    }
+
+    private fun setRejectingContent(preference: Preference): SharedPreferences {
+        val sharedPrefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val screen = buildSourcePreferenceScreen(context, sharedPrefs) { it.addPreference(preference) }
+        composeRule.setContent {
+            SourcePreferencesScaffold(
+                title = "Test (EN)",
+                sourceName = "Test",
+                preferenceScreen = screen,
+                sourcePreferences = sharedPrefs,
+                newUi = newUi,
+                navigateUp = {},
+            )
+        }
+        return sharedPrefs
+    }
+
+    private fun assertSnackbarShown() {
+        composeRule.onNodeWithText(context.stringResource(MR.strings.pref_source_preference_rejected, "Test"))
+            .assertIsDisplayed()
     }
 
     private fun multiSelectPreference() = MultiSelectListPreference(context).apply {
@@ -218,6 +293,7 @@ class SourcePreferencesContentAndroidTest {
                 preferenceScreen = screen,
                 sourcePreferences = sharedPrefs,
                 contentPadding = PaddingValues(),
+                newUi = newUi,
             )
         }
         return sharedPrefs
@@ -227,4 +303,10 @@ class SourcePreferencesContentAndroidTest {
 
     private fun dialogButton(text: StringResource): SemanticsMatcher =
         hasText(context.stringResource(text)) and hasAnyAncestor(isDialog())
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "newUi={0}")
+        fun newUiValues() = listOf(false, true)
+    }
 }
