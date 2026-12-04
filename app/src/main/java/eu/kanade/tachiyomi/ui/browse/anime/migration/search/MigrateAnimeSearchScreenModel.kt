@@ -13,6 +13,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.di.ViewModelSearchDispatcher
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.AnimeSearchItemResult
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.AnimeSearchScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.AnimeSourceFilter
 import kotlinx.coroutines.CoroutineDispatcher
@@ -70,13 +71,14 @@ class MigrateAnimeSearchScreenModel(
 
     override fun getEnabledSources(): List<AnimeSource> {
         return super.getEnabledSources()
-            .filter { state.value.sourceFilter != AnimeSourceFilter.PinnedOnly || "${it.id}" in pinnedSources }
-            .sortedWith(
-                compareBy(
-                    { it.id != state.value.fromSourceId },
-                    { "${it.id}" !in pinnedSources },
-                    { "${it.name.lowercase()} (${it.lang})" },
-                ),
-            )
+            .filter {
+                state.value.sourceFilter != AnimeSourceFilter.PinnedOnly ||
+                    it.id == state.value.fromSourceId ||
+                    "${it.id}" in pinnedSources
+            }
+    }
+
+    override fun sortComparator(map: Map<AnimeSource, AnimeSearchItemResult>): Comparator<AnimeSource> {
+        return compareBy<AnimeSource> { it.id != state.value.fromSourceId }.then(super.sortComparator(map))
     }
 }
