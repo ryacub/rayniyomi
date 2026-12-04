@@ -254,7 +254,7 @@ class BrowseAnimeSourceSubscriptionTest {
     }
 
     @Test
-    fun `older anime cleanup waits for the current remove window`() = runTest(vt.scheduler) {
+    fun `older anime cleanup waits for the remove window on a new screen`() = runTest(vt.scheduler) {
         val anime = Anime.create().copy(id = 7L, source = 1L, url = "/7", favorite = true)
         var stored = anime
         val coverCache = mockk<AnimeCoverCache>(relaxed = true)
@@ -272,9 +272,9 @@ class BrowseAnimeSourceSubscriptionTest {
         val cleanupScheduler = TestCoroutineScheduler()
         val cleanupDispatcher = StandardTestDispatcher(cleanupScheduler)
         val cleanupScope = CoroutineScope(cleanupDispatcher)
-        val store = ViewModelStore()
-        try {
-            val model = store.create {
+        val firstStore = ViewModelStore()
+        val reopenedStore = ViewModelStore()
+        fun open(store: ViewModelStore) = store.create {
                 createModel(
                     anime,
                     emptyFlow(),
@@ -283,12 +283,17 @@ class BrowseAnimeSourceSubscriptionTest {
                     coverCache = coverCache,
                     storedAnime = { stored },
                 )
-            }
+        }.also { model ->
             model.artworkCleanupScopeOverride = cleanupScope
             model.artworkCleanupDispatcherOverride = cleanupDispatcher
-            model.removeAnimeFromLibrary(stored)
+        }
+        try {
+            val firstModel = open(firstStore)
+            firstModel.removeAnimeFromLibrary(stored)
             runCurrent()
-            model.dismissAnimeUndo(checkNotNull(model.state.value.undoAction).token)
+            firstStore.clear()
+
+            val model = open(reopenedStore)
             model.addAnimeToLibrary(stored)
             runCurrent()
             model.removeAnimeFromLibrary(stored)
@@ -303,7 +308,8 @@ class BrowseAnimeSourceSubscriptionTest {
             assertNull(model.state.value.undoAction)
             verify(exactly = 1) { coverCache.deleteFromCache(any(), true) }
         } finally {
-            store.clear()
+            firstStore.clear()
+            reopenedStore.clear()
             cleanupScope.cancel()
         }
     }
