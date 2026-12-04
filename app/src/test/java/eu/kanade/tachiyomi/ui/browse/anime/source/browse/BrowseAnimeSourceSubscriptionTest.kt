@@ -7,6 +7,7 @@ import androidx.paging.PagingState
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListUpdateCallback
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
+import eu.kanade.domain.entries.anime.model.AnimeUpdate
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -16,6 +17,8 @@ import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.coEvery
+import io.mockk.coAnswers
+import io.mockk.firstArg
 import io.mockk.every
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -38,10 +41,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -154,12 +159,83 @@ class BrowseAnimeSourceSubscriptionTest {
                     backgroundCache = backgroundCache,
                 )
             }
+            model.artworkCleanupScopeOverride = backgroundScope
+            model.artworkCleanupDispatcherOverride = StandardTestDispatcher(testScheduler)
             model.removeAnimeFromLibrary(anime)
             advanceUntilIdle()
 
             coVerify { updateAnime.await(match { it.favorite == false && it.dateAdded == 0L }) }
             verify(exactly = 0) { coverCache.deleteFromCache(any(), true) }
             verify(exactly = 0) { backgroundCache.deleteFromCache(any(), true) }
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test
+    fun `replacing a removed anime finalizes its artwork once`() = runTest(vt.scheduler) {
+        val first = Anime.create().copy(id = 7L, source = 1L, url = "/7", favorite = true)
+        val second = Anime.create().copy(id = 8L, source = 1L, url = "/8", favorite = true)
+        val stored = mutableMapOf(first.id to first, second.id to second)
+        val coverCache = mockk<AnimeCoverCache>(relaxed = true)
+        val backgroundCache = mockk<AnimeBackgroundCache>(relaxed = true)
+        val updateAnime = mockk<UpdateAnime>()
+        coEvery { updateAnime.await(any()) } coAnswers {
+            val update = firstArg<AnimeUpdate>()
+            val current = checkNotNull(stored[update.id])
+            stored[update.id] = current.copy(
+                favorite = update.favorite ?: current.favorite,
+                dateAdded = update.dateAdded ?: current.dateAdded,
+            )
+            true
+        }
+        val uiPreferences = UiPreferences(InMemoryPreferenceStore()).also { it.newUi().set(true) }
+        val store = ViewModelStore()
+        try {
+            val model = store.create {
+                createModel(
+                    first,
+                    emptyFlow(),
+                    updateAnime = updateAnime,
+                    uiPreferences = uiPreferences,
+                    coverCache = coverCache,
+                    backgroundCache = backgroundCache,
+                    storedAnime = stored::get,
+                )
+            }
+            model.artworkCleanupScopeOverride = backgroundScope
+            model.artworkCleanupDispatcherOverride = StandardTestDispatcher(testScheduler)
+
+            model.removeAnimeFromLibrary(first)
+            advanceUntilIdle()
+            model.removeAnimeFromLibrary(second)
+            advanceUntilIdle()
+
+            verify(exactly = 1) { coverCache.deleteFromCache(match { it.id == first.id }, true) }
+            verify(exactly = 1) { backgroundCache.deleteFromCache(match { it.id == first.id }, true) }
+            verify(exactly = 0) { coverCache.deleteFromCache(match { it.id == second.id }, true) }
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test
+    fun `screen exit clears an added anime undo action`() = runTest(vt.scheduler) {
+        val anime = Anime.create().copy(id = 7L, source = 1L, url = "/7", favorite = false)
+        val updateAnime = mockk<UpdateAnime>(relaxed = true)
+        coEvery { updateAnime.await(any()) } returns true
+        val uiPreferences = UiPreferences(InMemoryPreferenceStore()).also { it.newUi().set(true) }
+        val store = ViewModelStore()
+        try {
+            val model = store.create {
+                createModel(anime, emptyFlow(), updateAnime = updateAnime, uiPreferences = uiPreferences)
+            }
+            model.addAnimeToLibrary(anime)
+            advanceUntilIdle()
+
+            model.onBrowseScreenExited()
+
+            assertNull(model.state.value.undoAction)
         } finally {
             store.clear()
         }
@@ -205,6 +281,7 @@ class BrowseAnimeSourceSubscriptionTest {
         uiPreferences: UiPreferences = UiPreferences(InMemoryPreferenceStore()),
         coverCache: AnimeCoverCache = mockk(relaxed = true),
         backgroundCache: AnimeBackgroundCache = mockk(relaxed = true),
+        storedAnime: (Long) -> Anime? = { id -> persisted.takeIf { it.id == id } },
     ): BrowseAnimeSourceScreenModel {
         val remote = SAnime.create().apply {
             url = persisted.url
@@ -238,7 +315,7 @@ class BrowseAnimeSourceSubscriptionTest {
             getAnime = GetAnime(
                 mockk {
                     every { getAnimeByUrlAndSourceIdAsFlow(persisted.url, persisted.source) } returns changes
-                    coEvery { getAnimeById(persisted.id) } returns persisted
+                    coEvery { getAnimeById(any()) } coAnswers { storedAnime(firstArg()) }
                 },
             ),
             networkToLocalAnime = mockk {

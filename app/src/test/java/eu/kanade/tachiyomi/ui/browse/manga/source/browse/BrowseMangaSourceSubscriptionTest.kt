@@ -7,6 +7,7 @@ import androidx.paging.PagingState
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListUpdateCallback
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
+import eu.kanade.domain.entries.manga.model.MangaUpdate
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.model.SManga
@@ -15,6 +16,8 @@ import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.coEvery
+import io.mockk.coAnswers
+import io.mockk.firstArg
 import io.mockk.every
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -37,10 +40,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -145,11 +150,79 @@ class BrowseMangaSourceSubscriptionTest {
             val model = store.create {
                 createModel(manga, emptyFlow(), updateManga = updateManga, uiPreferences = uiPreferences, coverCache = coverCache)
             }
+            model.artworkCleanupScopeOverride = backgroundScope
+            model.artworkCleanupDispatcherOverride = StandardTestDispatcher(testScheduler)
             model.removeMangaFromLibrary(manga)
             advanceUntilIdle()
 
             coVerify { updateManga.await(match { it.favorite == false && it.dateAdded == 0L }) }
             verify(exactly = 0) { coverCache.deleteFromCache(any(), true) }
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test
+    fun `replacing a removed manga finalizes its artwork once`() = runTest(vt.scheduler) {
+        val first = Manga.create().copy(id = 7L, source = 1L, url = "/7", favorite = true)
+        val second = Manga.create().copy(id = 8L, source = 1L, url = "/8", favorite = true)
+        val stored = mutableMapOf(first.id to first, second.id to second)
+        val coverCache = mockk<MangaCoverCache>(relaxed = true)
+        val updateManga = mockk<UpdateManga>()
+        coEvery { updateManga.await(any()) } coAnswers {
+            val update = firstArg<MangaUpdate>()
+            val current = checkNotNull(stored[update.id])
+            stored[update.id] = current.copy(
+                favorite = update.favorite ?: current.favorite,
+                dateAdded = update.dateAdded ?: current.dateAdded,
+            )
+            true
+        }
+        val uiPreferences = UiPreferences(InMemoryPreferenceStore()).also { it.newUi().set(true) }
+        val store = ViewModelStore()
+        try {
+            val model = store.create {
+                createModel(
+                    first,
+                    emptyFlow(),
+                    updateManga = updateManga,
+                    uiPreferences = uiPreferences,
+                    coverCache = coverCache,
+                    storedManga = stored::get,
+                )
+            }
+            model.artworkCleanupScopeOverride = backgroundScope
+            model.artworkCleanupDispatcherOverride = StandardTestDispatcher(testScheduler)
+
+            model.removeMangaFromLibrary(first)
+            advanceUntilIdle()
+            model.removeMangaFromLibrary(second)
+            advanceUntilIdle()
+
+            verify(exactly = 1) { coverCache.deleteFromCache(match { it.id == first.id }, true) }
+            verify(exactly = 0) { coverCache.deleteFromCache(match { it.id == second.id }, true) }
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test
+    fun `screen exit clears an added manga undo action`() = runTest(vt.scheduler) {
+        val manga = Manga.create().copy(id = 7L, source = 1L, url = "/7", favorite = false)
+        val updateManga = mockk<UpdateManga>(relaxed = true)
+        coEvery { updateManga.await(any()) } returns true
+        val uiPreferences = UiPreferences(InMemoryPreferenceStore()).also { it.newUi().set(true) }
+        val store = ViewModelStore()
+        try {
+            val model = store.create {
+                createModel(manga, emptyFlow(), updateManga = updateManga, uiPreferences = uiPreferences)
+            }
+            model.addMangaToLibrary(manga)
+            advanceUntilIdle()
+
+            model.onBrowseScreenExited()
+
+            assertNull(model.state.value.undoAction)
         } finally {
             store.clear()
         }
@@ -194,6 +267,7 @@ class BrowseMangaSourceSubscriptionTest {
         updateManga: UpdateManga = mockk(relaxed = true),
         uiPreferences: UiPreferences = UiPreferences(InMemoryPreferenceStore()),
         coverCache: MangaCoverCache = mockk(relaxed = true),
+        storedManga: (Long) -> Manga? = { id -> persisted.takeIf { it.id == id } },
     ): BrowseMangaSourceScreenModel {
         val remote = SManga.create().apply {
             url = persisted.url
@@ -226,7 +300,7 @@ class BrowseMangaSourceSubscriptionTest {
             getManga = GetManga(
                 mockk {
                     every { getMangaByUrlAndSourceIdAsFlow(persisted.url, persisted.source) } returns changes
-                    coEvery { getMangaById(persisted.id) } returns persisted
+                    coEvery { getMangaById(any()) } coAnswers { storedManga(firstArg()) }
                 },
             ),
             networkToLocalManga = mockk {
