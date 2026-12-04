@@ -47,6 +47,9 @@ import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.migration.AnimeMigrationRequest
+import eu.kanade.tachiyomi.data.migration.AnimeMigrator
+import eu.kanade.tachiyomi.data.migration.MigrationResult
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.browse.anime.migration.AnimeMigrationFlags
@@ -208,28 +211,12 @@ internal fun MigrateAnimeDialog(
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 internal class MigrateAnimeDialogScreenModel(
-    private val sourceManager: AnimeSourceManager,
-    private val downloadManager: AnimeDownloadManager,
-    private val updateAnime: UpdateAnime,
-    private val getEpisodesByAnimeId: GetEpisodesByAnimeId,
-    private val syncEpisodesWithSource: SyncEpisodesWithSource,
-    private val updateEpisode: UpdateEpisode,
-    private val getCategories: GetAnimeCategories,
-    private val setAnimeCategories: SetAnimeCategories,
-    private val getTracks: GetAnimeTracks,
-    private val insertTrack: InsertAnimeTrack,
-    private val coverCache: AnimeCoverCache,
-    private val backgroundCache: AnimeBackgroundCache,
+    private val migrator: AnimeMigrator,
     private val preferenceStore: PreferenceStore,
-    private val trackerManager: TrackerManager,
 ) : StateViewModel<MigrateAnimeDialogScreenModel.State>(State()) {
 
     val migrateFlags: Preference<Int> by lazy {
         preferenceStore.getInt("migrate_flags", Int.MAX_VALUE)
-    }
-
-    private val enhancedServices by lazy {
-        trackerManager.trackers.filterIsInstance<EnhancedAnimeTracker>()
     }
 
     suspend fun migrateAnime(
@@ -240,139 +227,24 @@ internal class MigrateAnimeDialogScreenModel(
         savedFlags: Int,
     ): Boolean {
         migrateFlags.set(savedFlags)
-        val source = sourceManager.get(newAnime.source) ?: return false
-        val prevSource = sourceManager.get(oldAnime.source)
 
         mutableState.update { it.copy(isMigrating = true) }
 
-        val migrated = try {
-            val update = AnimeSourceGateway.episodeSnapshot(source, newAnime.toSAnime()) {
-                getEpisodesByAnimeId.await(newAnime.id).toSourceEpisodes()
-            }
-
-            migrateAnimeInternal(
-                oldSource = prevSource,
-                newSource = source,
-                oldAnime = oldAnime,
-                newAnime = newAnime.copy(memo = update.anime.memo),
-                sourceEpisodes = update.episodes,
+        val result = migrator.migrate(
+            AnimeMigrationRequest(
+                oldId = oldAnime.id,
+                newId = newAnime.id,
                 replace = replace,
                 flags = flags,
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
-            false
-        }
-        if (!migrated) mutableState.update { it.copy(isMigrating = false) }
-        return migrated
-    }
-
-    private suspend fun migrateAnimeInternal(
-        oldSource: AnimeSource?,
-        newSource: AnimeSource,
-        oldAnime: Anime,
-        newAnime: Anime,
-        sourceEpisodes: List<SEpisode>,
-        replace: Boolean,
-        flags: Int,
-    ): Boolean {
-        val migrateEpisodes = AnimeMigrationFlags.hasEpisodes(flags)
-        val migrateCategories = AnimeMigrationFlags.hasCategories(flags)
-        val migrateCustomCover = AnimeMigrationFlags.hasCustomCover(flags)
-        val migrateCustomBackground = AnimeMigrationFlags.hasCustomBackground(flags)
-        val deleteDownloaded = AnimeMigrationFlags.hasDeleteDownloaded(flags)
-
-        syncEpisodesWithSource.await(sourceEpisodes, newAnime, newSource)
-
-        // Update chapters read, bookmark and dateFetch
-        if (migrateEpisodes) {
-            val prevAnimeEpisodes = getEpisodesByAnimeId.await(oldAnime.id)
-            val animeEpisodes = getEpisodesByAnimeId.await(newAnime.id)
-
-            val maxEpisodeSeen = prevAnimeEpisodes
-                .filter { it.seen }
-                .maxOfOrNull { it.episodeNumber }
-
-            val updatedAnimeEpisodes = animeEpisodes.map { animeEpisode ->
-                var updatedEpisode = animeEpisode
-                if (updatedEpisode.isRecognizedNumber) {
-                    val prevEpisode = prevAnimeEpisodes
-                        .find { it.isRecognizedNumber && it.episodeNumber == updatedEpisode.episodeNumber }
-
-                    if (prevEpisode != null) {
-                        updatedEpisode = updatedEpisode.copy(
-                            dateFetch = prevEpisode.dateFetch,
-                            bookmark = prevEpisode.bookmark,
-                        )
-                    }
-
-                    if (maxEpisodeSeen != null && updatedEpisode.episodeNumber <= maxEpisodeSeen) {
-                        updatedEpisode = updatedEpisode.copy(seen = true)
-                    }
-                }
-
-                updatedEpisode
-            }
-
-            val episodeUpdates = updatedAnimeEpisodes.map { it.toEpisodeUpdate() }
-            updateEpisode.awaitAll(episodeUpdates)
-        }
-
-        // Update categories
-        if (migrateCategories) {
-            val categoryIds = getCategories.await(oldAnime.id).map { it.id }
-            setAnimeCategories.await(newAnime.id, categoryIds)
-        }
-
-        // Update track
-        getTracks.await(oldAnime.id).mapNotNull { track ->
-            val updatedTrack = track.copy(animeId = newAnime.id)
-
-            val service = enhancedServices
-                .firstOrNull { it.isTrackFrom(updatedTrack, oldAnime, oldSource) }
-
-            if (service != null) {
-                service.migrateTrack(updatedTrack, newAnime, newSource)
-            } else {
-                updatedTrack
-            }
-        }
-            .takeIf { it.isNotEmpty() }
-            ?.let { insertTrack.awaitAll(it) }
-
-        // Update custom cover (recheck if custom cover exists)
-        if (migrateCustomCover && oldAnime.hasCustomCover(coverCache)) {
-            coverCache.getCustomCoverFile(oldAnime.id).inputStream().use {
-                coverCache.setCustomCoverToCache(newAnime, it)
-            }
-        }
-
-        // Update custom background (recheck if custom background exists)
-        if (migrateCustomBackground && oldAnime.hasCustomBackground(backgroundCache)) {
-            backgroundCache.getCustomBackgroundFile(oldAnime.id).inputStream().use {
-                backgroundCache.setCustomBackgroundToCache(newAnime, it)
-            }
-        }
-
-        val addedToLibrary = updateAnime.await(
-            AnimeUpdate(
-                id = newAnime.id,
-                favorite = true,
-                memo = newAnime.memo,
-                episodeFlags = oldAnime.episodeFlags,
-                viewerFlags = oldAnime.viewerFlags,
-                dateAdded = if (replace) oldAnime.dateAdded else Instant.now().toEpochMilli(),
+                oldDateAdded = oldAnime.dateAdded,
+                oldEpisodeFlags = oldAnime.episodeFlags,
+                oldViewerFlags = oldAnime.viewerFlags,
+                newDateAdded = if (replace) oldAnime.dateAdded else Instant.now().toEpochMilli(),
             ),
         )
-        if (!addedToLibrary) return false
-        if (replace && !updateAnime.awaitUpdateFavorite(oldAnime.id, favorite = false)) return false
-
-        if (deleteDownloaded && oldSource != null) {
-            downloadManager.deleteAnime(oldAnime, oldSource)
-        }
-        return true
+        val migrated = result is MigrationResult.Success
+        if (!migrated) mutableState.update { it.copy(isMigrating = false) }
+        return migrated
     }
 
     @Immutable
