@@ -49,6 +49,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ### Removed
 
 ### CI
+- Outside contributors can pass PR validation without a Rayniyomi ticket number (#1597).
 - Pull requests now check screenshots of shared Compose components on phone and foldable layouts (#1555).
 - Pull requests now check a screenshot of every Compose preview in `:app` and `:presentation-core` in a separate "Verify preview screenshots" job, and fail when a preview reads a random value or the clock (#1562).
 
