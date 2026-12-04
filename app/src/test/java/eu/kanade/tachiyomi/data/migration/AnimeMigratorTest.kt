@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.migration
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.items.episode.interactor.SyncEpisodesWithSource
 import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
@@ -175,5 +177,62 @@ class AnimeMigratorTest {
         }.exceptionOrNull()
 
         error.shouldBeInstanceOf<CancellationException>()
+    }
+
+    private val updates = mutableListOf<AnimeUpdate>()
+
+    private fun libraryUpdatesAreRecorded() {
+        coEvery { newSource.getAnimeEpisodeUpdate(any(), any(), false, true) } answers
+            { SAnimeEpisodeUpdate(firstArg(), emptyList()) }
+        coEvery { updateAnime.await(any()) } coAnswers {
+            updates += firstArg<AnimeUpdate>()
+            true
+        }
+        coEvery { updateAnime.awaitUpdateFavorite(any(), any()) } returns true
+    }
+
+    private fun savedRequest(replace: Boolean) = AnimeMigrationRequest(
+        oldId = oldAnime.id,
+        newId = newAnime.id,
+        replace = replace,
+        flags = allFlags,
+        oldDateAdded = 7_000L,
+        oldEpisodeFlags = 3L,
+        oldViewerFlags = 5L,
+        newDateAdded = if (replace) 7_000L else 9_000L,
+    )
+
+    @Test
+    fun `a Migrate run twice writes the date added and flags of the request both times`() = runTest {
+        libraryUpdatesAreRecorded()
+        val request = savedRequest(replace = true)
+
+        migrator.migrate(request) shouldBe MigrationResult.Success
+        coEvery { getAnime.await(1L) } returns oldAnime.copy(favorite = false, dateAdded = 0L, episodeFlags = 0L)
+        migrator.migrate(request) shouldBe MigrationResult.Success
+
+        updates.map { Triple(it.dateAdded, it.episodeFlags, it.viewerFlags) } shouldBe
+            List(2) { Triple(7_000L, 3L, 5L) }
+    }
+
+    @Test
+    fun `a Copy run twice writes the new date added of the request`() = runTest {
+        libraryUpdatesAreRecorded()
+        val request = savedRequest(replace = false)
+
+        migrator.migrate(request) shouldBe MigrationResult.Success
+        migrator.migrate(request) shouldBe MigrationResult.Success
+
+        updates.map { it.dateAdded } shouldBe listOf(9_000L, 9_000L)
+    }
+
+    @Test
+    fun `entries with different fetch types give Failure and write nothing`() = runTest {
+        libraryUpdatesAreRecorded()
+        coEvery { getAnime.await(2L) } returns newAnime.copy(fetchType = FetchType.Seasons)
+
+        migrator.migrate(savedRequest(replace = true)).shouldBeInstanceOf<MigrationResult.Failure>()
+
+        updates shouldBe emptyList()
     }
 }
