@@ -275,14 +275,14 @@ class BrowseAnimeSourceSubscriptionTest {
         val firstStore = ViewModelStore()
         val reopenedStore = ViewModelStore()
         fun open(store: ViewModelStore) = store.create {
-                createModel(
-                    anime,
-                    emptyFlow(),
-                    updateAnime = updateAnime,
-                    uiPreferences = uiPreferences,
-                    coverCache = coverCache,
-                    storedAnime = { stored },
-                )
+            createModel(
+                anime,
+                emptyFlow(),
+                updateAnime = updateAnime,
+                uiPreferences = uiPreferences,
+                coverCache = coverCache,
+                storedAnime = { stored },
+            )
         }.also { model ->
             model.artworkCleanupScopeOverride = cleanupScope
             model.artworkCleanupDispatcherOverride = cleanupDispatcher

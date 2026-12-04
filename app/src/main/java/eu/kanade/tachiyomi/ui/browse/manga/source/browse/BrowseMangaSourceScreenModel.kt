@@ -33,6 +33,7 @@ import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.ui.browse.BrowseLibraryChanges
 import eu.kanade.tachiyomi.util.getFilterListOrNull
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
@@ -51,7 +52,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import tachiyomi.core.common.preference.CheckboxState
@@ -105,8 +105,7 @@ class BrowseMangaSourceScreenModel(
 
     var displayMode by sourcePreferences.sourceDisplayMode().asState(viewModelScope)
 
-    private var nextUndoToken = 0L
-    private val favoriteActionMutex = Mutex()
+    private val libraryChanges = BrowseLibraryChanges.manga
     private var screenVisible = true
     private var screenVisit = 0L
     internal var artworkCleanupScopeOverride: CoroutineScope? = null
@@ -285,20 +284,24 @@ class BrowseMangaSourceScreenModel(
     fun addMangaToLibrary(manga: Manga, categoryIds: List<Long> = emptyList()) {
         val visit = screenVisit
         viewModelScope.launch {
-            val added = favoriteActionMutex.withLock {
+            val added = libraryChanges.writes.withLock {
                 val current = getManga.await(manga.id) ?: return@launch
                 if (current.favorite) return@launch
                 val previousCategories = getCategories.await(current.id).map { it.id }
-                val updated = updateManga.awaitWithCategories(
-                    MangaUpdate(id = current.id, favorite = true, dateAdded = Instant.now().toEpochMilli()),
-                    categoryIds,
-                )
-                if (!updated) return@launch
-                setMangaDefaultChapterFlags.await(current)
-                if (canOfferUndo(visit)) {
-                    recordUndo(UndoAction.Added(++nextUndoToken, current.id, current.title, previousCategories))
-                }
-                current
+                withContext(NonCancellable) {
+                    val updated = updateManga.awaitWithCategories(
+                        MangaUpdate(id = current.id, favorite = true, dateAdded = Instant.now().toEpochMilli()),
+                        categoryIds,
+                    )
+                    if (!updated) return@withContext null
+                    setMangaDefaultChapterFlags.await(current)
+                    if (canOfferUndo(visit)) {
+                        recordUndo(
+                            UndoAction.Added(libraryChanges.token(), current.id, current.title, previousCategories),
+                        )
+                    }
+                    current
+                } ?: return@launch
             }
             addTracks.bindEnhancedTrackers(added, source)
         }
@@ -307,14 +310,16 @@ class BrowseMangaSourceScreenModel(
     fun removeMangaFromLibrary(manga: Manga) {
         val visit = screenVisit
         viewModelScope.launch {
-            favoriteActionMutex.withLock {
+            libraryChanges.writes.withLock {
                 val current = getManga.await(manga.id) ?: return@withLock
                 if (!current.favorite) return@withLock
                 withContext(NonCancellable) {
                     val updated = updateManga.await(MangaUpdate(id = current.id, favorite = false, dateAdded = 0))
                     if (!updated) return@withContext
                     if (canOfferUndo(visit)) {
-                        recordUndo(UndoAction.Removed(++nextUndoToken, current.id, current.title, current.dateAdded))
+                        recordUndo(
+                            UndoAction.Removed(libraryChanges.token(), current.id, current.title, current.dateAdded),
+                        )
                     } else {
                         finalizeMangaRemoval(current.id)
                     }
@@ -325,7 +330,7 @@ class BrowseMangaSourceScreenModel(
 
     fun undoMangaLibraryChange(token: Long) {
         viewModelScope.launch {
-            favoriteActionMutex.withLock {
+            libraryChanges.writes.withLock {
                 val action = takeUndo(token) ?: return@withLock
                 withContext(NonCancellable) {
                     val current = getManga.await(action.mangaId) ?: return@withContext
@@ -370,6 +375,7 @@ class BrowseMangaSourceScreenModel(
 
     private fun recordUndo(action: UndoAction) {
         state.value.undoAction?.let { dismissMangaUndo(it.token) }
+        if (action is UndoAction.Removed) libraryChanges.registerRemoval(action.mangaId, action.token)
         mutableState.update { it.copy(undoAction = action) }
     }
 
@@ -378,6 +384,7 @@ class BrowseMangaSourceScreenModel(
         mutableState.update { current ->
             if (current.undoAction?.token == token) current.copy(undoAction = null) else current
         }
+        if (action is UndoAction.Removed) libraryChanges.closeRemoval(action.mangaId, action.token)
         return action
     }
 
@@ -385,9 +392,8 @@ class BrowseMangaSourceScreenModel(
         val cleanupScope = artworkCleanupScopeOverride ?: ProcessLifecycleOwner.get().lifecycleScope
         val cleanupDispatcher = artworkCleanupDispatcherOverride ?: Dispatchers.IO
         cleanupScope.launch(cleanupDispatcher) {
-            favoriteActionMutex.withLock {
-                val activeUndo = state.value.undoAction
-                if (activeUndo is UndoAction.Removed && activeUndo.mangaId == mangaId) return@withLock
+            libraryChanges.writes.withLock {
+                if (libraryChanges.hasPendingRemoval(mangaId)) return@withLock
                 val currentManga = getManga.await(mangaId) ?: return@withLock
                 if (currentManga.favorite) return@withLock
                 deleteMangaArtwork(currentManga)

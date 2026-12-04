@@ -268,14 +268,14 @@ class BrowseMangaSourceSubscriptionTest {
         val firstStore = ViewModelStore()
         val reopenedStore = ViewModelStore()
         fun open(store: ViewModelStore) = store.create {
-                createModel(
-                    manga,
-                    emptyFlow(),
-                    updateManga = updateManga,
-                    uiPreferences = uiPreferences,
-                    coverCache = coverCache,
-                    storedManga = { stored },
-                )
+            createModel(
+                manga,
+                emptyFlow(),
+                updateManga = updateManga,
+                uiPreferences = uiPreferences,
+                coverCache = coverCache,
+                storedManga = { stored },
+            )
         }.also { model ->
             model.artworkCleanupScopeOverride = cleanupScope
             model.artworkCleanupDispatcherOverride = cleanupDispatcher
