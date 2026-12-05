@@ -18,10 +18,7 @@ import kotlinx.coroutines.flow.first
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 
-/**
- * Runs one migration. A migration that fails still returns [Result.success] with a failed outcome,
- * so the jobs queued behind it run.
- */
+// A failed migration returns Result.success with a failed outcome: WorkManager fails every job queued behind a failure.
 class MigrationJob(
     context: Context,
     workerParams: WorkerParameters,

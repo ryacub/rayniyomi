@@ -77,9 +77,6 @@ object Notifications {
     private fun slot(chapterId: Long): Int =
         (chapterId.hashCode().toLong().absoluteValue % 50_000L).toInt()
 
-    /**
-     * Notification channels and ids used by the migration job.
-     */
     const val CHANNEL_MIGRATION_PROGRESS = "migration_progress_channel"
     const val CHANNEL_MIGRATION_RESULT = "migration_result_channel"
     const val ID_MIGRATION_PROGRESS = -801
