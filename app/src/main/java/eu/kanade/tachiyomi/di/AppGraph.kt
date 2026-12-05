@@ -65,6 +65,9 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadProvider
 import eu.kanade.tachiyomi.data.filler.AnimeFillerSource
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSummaryStore
+import eu.kanade.tachiyomi.data.migration.MigrationJobRunner
+import eu.kanade.tachiyomi.data.migration.MigrationJobScheduler
+import eu.kanade.tachiyomi.data.migration.MigrationNotifier
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.translation.TranslationEngineFactory
 import eu.kanade.tachiyomi.data.translation.TranslationManager
@@ -309,6 +312,9 @@ interface AppGraph : LocalSourceGraph, WidgetGraph, ViewModelGraph {
     val syncSeasonsWithSource: SyncSeasonsWithSource
     val mangaRepository: MangaRepository
     val mangaSourceLinkRepository: MangaSourceLinkRepository
+    val migrationJobRunner: MigrationJobRunner
+    val migrationNotifier: MigrationNotifier
+    val migrationJobScheduler: MigrationJobScheduler
     val getMangaFavorites: GetMangaFavorites
     val getLibraryManga: GetLibraryManga
     val getMangaByUrlAndSourceId: GetMangaByUrlAndSourceId

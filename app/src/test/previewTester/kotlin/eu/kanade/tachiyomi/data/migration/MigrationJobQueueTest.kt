@@ -13,6 +13,7 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,9 +61,16 @@ class MigrationJobQueueTest {
         val first = scheduler.enqueue(request(oldId = 1L, newId = 2L)) as EnqueueResult.Enqueued
         val second = scheduler.enqueue(request(oldId = 3L, newId = 4L)) as EnqueueResult.Enqueued
 
+        val firstState = withTimeout(10_000) {
+            scheduler.observe(first.jobId, newId = 2L).first { it is MigrationJobState.Failed }
+        }
+        val secondState = withTimeout(10_000) {
+            scheduler.observe(second.jobId, newId = 4L).first { it is MigrationJobState.Succeeded }
+        }
+
         assertEquals(listOf(1L to 2L, 3L to 4L), migrated)
-        assertEquals(MigrationJobState.Failed("boom"), scheduler.observe(first.jobId, newId = 2L).first())
-        assertEquals(MigrationJobState.Succeeded(4L), scheduler.observe(second.jobId, newId = 4L).first())
+        assertEquals(MigrationJobState.Failed("boom"), firstState)
+        assertEquals(MigrationJobState.Succeeded(4L), secondState)
     }
 
     @Test

@@ -28,6 +28,7 @@ lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel", versi
 lifecycle-viewmodelcompose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle_version" }
 
 workmanager = "androidx.work:work-runtime:2.12.0"
+workmanager-testing = "androidx.work:work-testing:2.12.0"
 
 paging-common = { module = "androidx.paging:paging-common", version.ref = "paging_version" }
 paging-runtime = { module = "androidx.paging:paging-runtime", version.ref = "paging_version" }
