@@ -247,7 +247,7 @@ internal class MigrateAnimeDialogScreenModel(
         eventChannel.tryReceive()
         mutableState.value = State()
         watching = viewModelScope.launch {
-            scheduler.findActive(MigrationMedia.Anime, old.id, new.id)?.let { watch(it, new.id) }
+            scheduler.findActive(MigrationMedia.Anime, old.id, new.id)?.let { watch(it.jobId, new.id) }
         }
     }
 
@@ -332,6 +332,7 @@ internal class MigrateAnimeDialogScreenModel(
         val job: MigrationJobState? = null,
         val refused: Boolean = false,
         val failed: Boolean = false,
+        val runningReplace: Boolean? = null,
     ) {
         val isMigrating: Boolean
             get() = job is MigrationJobState.Waiting || job is MigrationJobState.Running

@@ -20,6 +20,8 @@ import eu.kanade.tachiyomi.ui.browse.globalsearch.SearchResult
 import eu.kanade.tachiyomi.ui.browse.globalsearch.SearchSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
@@ -77,6 +79,7 @@ class MigrateSearchScreenModel(
         MigrationMedia.Manga -> GlobalSearchMedia.MANGA
     }
     private var originSourceId: Long? = null
+    val originSource: StateFlow<Long?> = MutableStateFlow(null)
 
     init {
         viewModelScope.launch {

@@ -8,7 +8,7 @@ import java.util.UUID
 class FakeMigrationJobScheduler : MigrationJobScheduler {
     val requests = mutableListOf<MigrationJobRequest>()
     var enqueueResult: EnqueueResult = EnqueueResult.Enqueued(UUID.randomUUID())
-    var active: UUID? = null
+    var active: ActiveMigrationJob? = null
     var enqueueGate: CompletableDeferred<Unit>? = null
     val states = MutableSharedFlow<MigrationJobState>(replay = 1, extraBufferCapacity = 8)
 
@@ -18,7 +18,7 @@ class FakeMigrationJobScheduler : MigrationJobScheduler {
         return enqueueResult
     }
 
-    override suspend fun findActive(media: MigrationMedia, oldId: Long, newId: Long): UUID? = active
+    override suspend fun findActive(media: MigrationMedia, oldId: Long, newId: Long): ActiveMigrationJob? = active
 
     override fun observe(jobId: UUID, newId: Long): Flow<MigrationJobState> = states
 }

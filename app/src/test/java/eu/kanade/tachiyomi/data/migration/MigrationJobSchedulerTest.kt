@@ -25,7 +25,7 @@ class MigrationJobSchedulerTest {
 
     @Test
     fun `the tags of a job name the queue, both entries, the pair and the sequence`() {
-        migrationJobTags(MigrationMedia.Manga, oldId = 1L, newId = 2L, sequence = 7L) shouldBe setOf(
+        migrationJobTags(MigrationMedia.Manga, oldId = 1L, newId = 2L, sequence = 7L, replace = true) shouldBe setOf(
             "migration",
             "migration-manga-1",
             "migration-manga-2",
