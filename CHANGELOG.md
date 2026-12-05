@@ -32,6 +32,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Fixed
 - Source settings: a disabled setting looks disabled and does not open. The multi-select dialog opens with the saved values checked, keeps your choices after the app restarts, and no longer saves an empty set on OK without a change (#1545).
+- With "Use new interface" on, anime and manga source results and their Retry and Undo messages stay above the keyboard (#1601).
 - Global search no longer drops one of two sources that have the same name and language. The chip row clears the navigation bar and the display cutout in landscape (#1543).
 - Both Browse interfaces stop showing the Sources spinner when a source query fails (#1514).
 - Both Browse interfaces show an error and stop the Migrate spinner when a source query fails (#1517).
