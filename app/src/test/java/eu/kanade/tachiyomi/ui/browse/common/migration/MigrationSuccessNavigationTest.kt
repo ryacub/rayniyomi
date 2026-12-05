@@ -35,9 +35,9 @@ class MigrationSuccessNavigationTest {
     }
 
     @Test
-    fun `manga HistoryDuplicate gives its step`() {
+    fun `manga HistoryDuplicate pushes the new entry`() {
         step(MigrationCaller.HistoryDuplicate, MigrationMedia.Manga) shouldBe
-            MigrationSuccessStep.ReplaceWithEntry(MigrationMedia.Manga, new, popIfEntryOnTop = false)
+            MigrationSuccessStep.PushEntry(MigrationMedia.Manga, new)
     }
 
     @Test
@@ -69,9 +69,9 @@ class MigrationSuccessNavigationTest {
     }
 
     @Test
-    fun `anime HistoryDuplicate with the old id gives its step`() {
+    fun `anime HistoryDuplicate pushes the new entry`() {
         step(MigrationCaller.HistoryDuplicate, MigrationMedia.Anime) shouldBe
-            MigrationSuccessStep.ReplaceWithEntry(MigrationMedia.Anime, old, popIfEntryOnTop = false)
+            MigrationSuccessStep.PushEntry(MigrationMedia.Anime, new)
     }
 
     @Test
