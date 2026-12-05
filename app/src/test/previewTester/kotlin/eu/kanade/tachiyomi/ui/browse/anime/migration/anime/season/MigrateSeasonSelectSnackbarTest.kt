@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.paging.LoadState
 import androidx.paging.LoadStates
@@ -65,11 +66,8 @@ class MigrateSeasonSelectSnackbarTest {
         }
 
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithTextCount("Retry") > 0
+            composeRule.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Retry").assertExists()
     }
-
-    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTextCount(text: String): Int =
-        androidx.compose.ui.test.onAllNodesWithText(text).fetchSemanticsNodes().size
 }
