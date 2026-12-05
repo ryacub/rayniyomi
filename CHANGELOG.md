@@ -21,6 +21,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - With "Use new interface" on, global search is one screen with All, Anime and Manga chips and a hint before the first search. Browse opens it on the chip that Browse shows. Tapping the empty Sources search field lists your recent searches, which you can remove one by one or clear (#1543).
 - The redesigned Migrate tab adds an All chip for anime and manga sources, source search, and a labeled sort control (#1517).
 - Browse source screens use the new toolbar, filter chips, result cards, and error layout when "Use new interface" is on. Cover-only display works for saved display modes. Add and remove actions offer Undo, and removed artwork stays available until Undo closes (#1542).
+- Source settings use the Browse redesign when "Use new interface" is on: joined section cards, a bar while loading, and a snackbar when a source rejects a change (#1545).
 
 ### Changed
 - The default user agent now reports Chrome 159 instead of Chrome 149, so sources that reject old browsers keep loading (#1595).
@@ -30,6 +31,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Upgrade OkHttp to 5.5.1, okio to 3.18.2 and kotlinx-serialization to 1.13.0. OkHttp now blocks 8 compromised eMudhra certificates on all devices. With DNS over HTTPS on, a failed lookup is cached for 10 seconds (#1563).
 
 ### Fixed
+- Source settings: a disabled setting looks disabled and does not open. The multi-select dialog opens with the saved values checked, keeps your choices after the app restarts, and no longer saves an empty set on OK without a change (#1545).
 - With "Use new interface" on, anime and manga source results and their Retry and Undo messages stay above the keyboard (#1601).
 - Global search no longer drops one of two sources that have the same name and language. The chip row clears the navigation bar and the display cutout in landscape (#1543).
 - Both Browse interfaces stop showing the Sources spinner when a source query fails (#1514).

@@ -2,9 +2,12 @@ package eu.kanade.tachiyomi.ui.browse.sourceprefs
 
 import android.text.InputType
 import android.widget.EditText
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +51,7 @@ internal data class SourcePreferenceEditTextUiModel(
 internal fun SourcePreferenceEditTextDialog(
     model: SourcePreferenceEditTextUiModel,
     onValueConfirmed: (String) -> Boolean,
+    newUi: Boolean = false,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var validationError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -71,12 +75,11 @@ internal fun SourcePreferenceEditTextDialog(
         title = model.title,
         subtitle = model.subtitle,
         onPreferenceClick = {
-            if (model.enabled) {
-                draft = model.currentValue
-                validationError = null
-                showDialog = true
-            }
+            draft = model.currentValue
+            validationError = null
+            showDialog = true
         },
+        enabled = model.enabled,
     )
 
     if (!showDialog) return
@@ -86,6 +89,7 @@ internal fun SourcePreferenceEditTextDialog(
     val confirmFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
     var editTextRef by remember { mutableStateOf<EditText?>(null) }
+    var inputFocused by remember { mutableStateOf(false) }
     val dialogTitle = model.dialogTitle
         ?.takeUnless { it.isBlank() }
         ?: model.title.takeUnless { it.isBlank() }
@@ -98,9 +102,33 @@ internal fun SourcePreferenceEditTextDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (newUi) {
+                    Text(
+                        text = model.title.ifBlank { dialogTitleFallback },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 AndroidView(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(
+                            if (newUi) {
+                                Modifier
+                                    .border(
+                                        width = if (inputFocused) 2.dp else 1.dp,
+                                        color = if (inputFocused) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outline
+                                        },
+                                        shape = RoundedCornerShape(4.dp),
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            } else {
+                                Modifier
+                            },
+                        )
                         .focusRequester(inputFocus)
                         .focusProperties {
                             next = clearFocus
@@ -116,6 +144,10 @@ internal fun SourcePreferenceEditTextDialog(
                         TachiyomiTextInputEditText(context).apply {
                             inputType = InputType.TYPE_CLASS_TEXT
                             setIncognito(scope)
+                            if (newUi) {
+                                background = null
+                                setOnFocusChangeListener { _, hasFocus -> inputFocused = hasFocus }
+                            }
                             model.onBindEditText?.invoke(this)
                             setText(model.currentValue)
                             setSelection(text?.length ?: 0)

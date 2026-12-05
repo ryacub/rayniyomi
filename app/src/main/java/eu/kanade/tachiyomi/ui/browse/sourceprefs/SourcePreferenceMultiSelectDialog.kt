@@ -6,9 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -16,6 +14,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.LabeledCheckbox
@@ -35,8 +35,7 @@ internal fun SourcePreferenceMultiSelectDialog(
     model: SourcePreferenceMultiSelectUiModel,
     onValuesConfirmed: (Set<String>) -> Unit,
 ) {
-    var showDialog by rememberSaveable { mutableStateOf(false) }
-    val selected = remember(showDialog) { mutableStateListOf<String>() }
+    var draft by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     val currentSummary = model.subtitle
         ?: model.selectedValues
@@ -52,31 +51,26 @@ internal fun SourcePreferenceMultiSelectDialog(
         },
         title = model.title,
         subtitle = currentSummary,
-        onPreferenceClick = {
-            if (!model.enabled) return@TextPreferenceWidget
-            selected.clear()
-            selected.addAll(model.selectedValues)
-            showDialog = true
-        },
+        onPreferenceClick = { draft = model.selectedValues.toList() },
+        enabled = model.enabled,
     )
 
-    if (!showDialog) return
+    val selected = draft ?: return
 
     AlertDialog(
-        onDismissRequest = { showDialog = false },
+        onDismissRequest = { draft = null },
         title = { Text(text = model.title) },
         text = {
             ScrollbarLazyColumn {
                 items(model.entries.entries.toList(), key = { it.key }) { (key, value) ->
+                    val checked = key in selected
                     LabeledCheckbox(
+                        modifier = Modifier.semantics { toggleableState = ToggleableState(checked) },
                         label = value,
-                        checked = selected.contains(key),
-                        onCheckedChange = { checked ->
-                            if (checked) {
-                                if (!selected.contains(key)) selected.add(key)
-                            } else {
-                                selected.remove(key)
-                            }
+                        checked = checked,
+                        onCheckedChange = { nowChecked ->
+                            val others = selected - key
+                            draft = if (nowChecked) others + key else others
                         },
                     )
                 }
@@ -86,14 +80,14 @@ internal fun SourcePreferenceMultiSelectDialog(
             TextButton(
                 onClick = {
                     onValuesConfirmed(selected.toSet())
-                    showDialog = false
+                    draft = null
                 },
             ) {
                 Text(text = stringResource(MR.strings.action_ok))
             }
         },
         dismissButton = {
-            TextButton(onClick = { showDialog = false }) {
+            TextButton(onClick = { draft = null }) {
                 Text(text = stringResource(MR.strings.action_cancel))
             }
         },
