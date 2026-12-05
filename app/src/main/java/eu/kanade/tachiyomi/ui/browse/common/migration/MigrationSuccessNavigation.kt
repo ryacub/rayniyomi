@@ -43,11 +43,7 @@ fun migrationSuccessStep(
     MigrationCaller.SourceSearch -> MigrationSuccessStep.OpenBrowseThenPush(media, newEntryId)
     MigrationCaller.SeasonSelect, MigrationCaller.BrowseSourceDuplicate -> MigrationSuccessStep.DismissDialog
     MigrationCaller.EntryDuplicate -> MigrationSuccessStep.ReplaceWithEntry(media, newEntryId, popIfEntryOnTop = false)
-    MigrationCaller.HistoryDuplicate -> MigrationSuccessStep.ReplaceWithEntry(
-        media,
-        if (media == MigrationMedia.Anime) oldEntryId else newEntryId,
-        popIfEntryOnTop = false,
-    )
+    MigrationCaller.HistoryDuplicate -> MigrationSuccessStep.PushEntry(media, newEntryId)
 }
 
 fun applyMigrationSuccess(
