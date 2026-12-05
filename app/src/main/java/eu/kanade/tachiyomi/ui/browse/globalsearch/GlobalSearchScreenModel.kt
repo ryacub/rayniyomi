@@ -155,7 +155,7 @@ open class GlobalSearchScreenModel(
         )
     }
 
-    protected fun isPinned(source: SearchSource): Boolean {
+    protected open fun isPinned(source: SearchSource): Boolean {
         return when (source) {
             is SearchSource.Anime -> "${source.id}" in pinnedAnimeSources
             is SearchSource.Manga -> "${source.id}" in pinnedMangaSources
