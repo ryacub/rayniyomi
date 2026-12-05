@@ -129,6 +129,10 @@ fun GlobalSearchRedesignScreen(
     onWebViewSource: (SearchSource) -> Unit,
     onClickAnime: (Anime) -> Unit,
     onClickManga: (Manga) -> Unit,
+    onLongClickAnime: (Anime) -> Unit = onClickAnime,
+    onLongClickManga: (Manga) -> Unit = onClickManga,
+    showMediaChips: Boolean = true,
+    originSourceId: Long? = null,
 ) {
     Scaffold(
         topBar = {
@@ -143,6 +147,7 @@ fun GlobalSearchRedesignScreen(
                 )
                 GlobalSearchChipRows(
                     media = state.media,
+                    showMediaChips = showMediaChips,
                     sourceFilter = state.sourceFilter,
                     onlyShowHasResults = state.onlyShowHasResults,
                     onChangeMedia = onChangeMedia,
@@ -166,6 +171,7 @@ fun GlobalSearchRedesignScreen(
                             modifier = Modifier.animateItem(),
                             source = source,
                             showMedia = state.media == GlobalSearchMedia.ALL,
+                            isOrigin = originSourceId != null && source.id == originSourceId,
                             result = result,
                             animeState = animeState,
                             mangaState = mangaState,
@@ -174,6 +180,8 @@ fun GlobalSearchRedesignScreen(
                             onWebView = { onWebViewSource(source) },
                             onClickAnime = onClickAnime,
                             onClickManga = onClickManga,
+                            onLongClickAnime = onLongClickAnime,
+                            onLongClickManga = onLongClickManga,
                         )
                     }
                 }
@@ -282,6 +290,7 @@ private fun GlobalSearchTopBar(
 @Composable
 private fun GlobalSearchChipRows(
     media: GlobalSearchMedia,
+    showMediaChips: Boolean,
     sourceFilter: GlobalSearchSourceFilter,
     onlyShowHasResults: Boolean,
     onChangeMedia: (GlobalSearchMedia) -> Unit,
@@ -294,20 +303,24 @@ private fun GlobalSearchChipRows(
         modifier = Modifier.windowInsetsPadding(horizontalInsets),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ChipRow {
-            MediaChip(AYMR.strings.label_all, AYMR.strings.global_search_media_all, media == GlobalSearchMedia.ALL) {
-                onChangeMedia(GlobalSearchMedia.ALL)
+        if (showMediaChips) {
+            ChipRow {
+                MediaChip(
+                    AYMR.strings.label_all,
+                    AYMR.strings.global_search_media_all,
+                    media == GlobalSearchMedia.ALL,
+                ) { onChangeMedia(GlobalSearchMedia.ALL) }
+                MediaChip(
+                    AYMR.strings.label_anime,
+                    AYMR.strings.global_search_media_anime,
+                    media == GlobalSearchMedia.ANIME,
+                ) { onChangeMedia(GlobalSearchMedia.ANIME) }
+                MediaChip(
+                    AYMR.strings.label_manga,
+                    AYMR.strings.global_search_media_manga,
+                    media == GlobalSearchMedia.MANGA,
+                ) { onChangeMedia(GlobalSearchMedia.MANGA) }
             }
-            MediaChip(
-                AYMR.strings.label_anime,
-                AYMR.strings.global_search_media_anime,
-                media == GlobalSearchMedia.ANIME,
-            ) { onChangeMedia(GlobalSearchMedia.ANIME) }
-            MediaChip(
-                AYMR.strings.label_manga,
-                AYMR.strings.global_search_media_manga,
-                media == GlobalSearchMedia.MANGA,
-            ) { onChangeMedia(GlobalSearchMedia.MANGA) }
         }
         ChipRow {
             MediaChip(
@@ -381,11 +394,14 @@ private fun GlobalSearchHint(contentPadding: PaddingValues) {
     }
 }
 
+private const val ORIGIN_MARKER = "▶ "
+
 @Composable
 private fun GlobalSearchResultCard(
     modifier: Modifier,
     source: SearchSource,
     showMedia: Boolean,
+    isOrigin: Boolean,
     result: SearchResult,
     animeState: @Composable (Anime) -> State<Anime>,
     mangaState: @Composable (Manga) -> State<Manga>,
@@ -394,6 +410,8 @@ private fun GlobalSearchResultCard(
     onWebView: () -> Unit,
     onClickAnime: (Anime) -> Unit,
     onClickManga: (Manga) -> Unit,
+    onLongClickAnime: (Anime) -> Unit,
+    onLongClickManga: (Manga) -> Unit,
 ) {
     val language = LocaleHelper.getLocalizedDisplayName(source.lang)
     val subtitle = if (showMedia) {
@@ -434,7 +452,7 @@ private fun GlobalSearchResultCard(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = source.name,
+                        text = if (isOrigin) "$ORIGIN_MARKER${source.name}" else source.name,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -464,7 +482,7 @@ private fun GlobalSearchResultCard(
                             cover = current.asAnimeCover(),
                             isFavorite = current.favorite,
                             onClick = { onClickAnime(current) },
-                            onLongClick = { onClickAnime(current) },
+                            onLongClick = { onLongClickAnime(current) },
                         )
                     }
                 }
@@ -476,7 +494,7 @@ private fun GlobalSearchResultCard(
                             cover = current.asMangaCover(),
                             isFavorite = current.favorite,
                             onClick = { onClickManga(current) },
-                            onLongClick = { onClickManga(current) },
+                            onLongClick = { onLongClickManga(current) },
                         )
                     }
                 }
