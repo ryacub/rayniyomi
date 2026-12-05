@@ -31,7 +31,27 @@ class MigrationJobSchedulerTest {
             "migration-manga-2",
             "migration-manga-1-2",
             "migration-seq-7",
+            "migration-mode-migrate",
         )
+    }
+
+    @Test
+    fun `a Copy job carries the copy mode tag`() {
+        migrationJobTags(MigrationMedia.Manga, oldId = 1L, newId = 2L, sequence = 7L, replace = false) shouldBe setOf(
+            "migration",
+            "migration-manga-1",
+            "migration-manga-2",
+            "migration-manga-1-2",
+            "migration-seq-7",
+            "migration-mode-copy",
+        )
+    }
+
+    @Test
+    fun `the mode of a job is read from its tags`() {
+        migrationJobMode(setOf("migration", "migration-mode-migrate")) shouldBe true
+        migrationJobMode(setOf("migration", "migration-mode-copy")) shouldBe false
+        migrationJobMode(setOf("migration")) shouldBe null
     }
 
     @Test
