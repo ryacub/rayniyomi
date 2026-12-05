@@ -243,9 +243,11 @@ internal class MigrateMangaDialogScreenModel(
 
     private var watching: Job? = null
     private var isOpen = false
+    private var session = 0
 
     fun open(old: Manga, new: Manga) {
         isOpen = true
+        session++
         watching?.cancel()
         eventChannel.tryReceive()
         mutableState.value = State()
@@ -282,6 +284,8 @@ internal class MigrateMangaDialogScreenModel(
             )
         }
 
+        val startedIn = session
+
         viewModelScope.launch {
             val result = try {
                 val linkOtherId = if (replace) {
@@ -316,7 +320,7 @@ internal class MigrateMangaDialogScreenModel(
 
             when (result) {
                 EnqueueResult.Refused -> mutableState.update { it.copy(job = null, refused = true) }
-                is EnqueueResult.Enqueued -> if (isOpen) {
+                is EnqueueResult.Enqueued -> if (isOpen && session == startedIn) {
                     watching?.cancel()
                     watching = viewModelScope.launch { watch(result.jobId, newManga.id) }
                 }
@@ -336,7 +340,10 @@ internal class MigrateMangaDialogScreenModel(
     private fun onJobState(jobState: MigrationJobState, newId: Long) {
         when (jobState) {
             is MigrationJobState.Waiting, MigrationJobState.Running -> mutableState.update { it.copy(job = jobState) }
-            is MigrationJobState.Failed -> mutableState.update { it.copy(job = null, failed = true) }
+            is MigrationJobState.Failed -> {
+                mutableState.update { it.copy(job = null, failed = true) }
+                notifier.cancelResult(MigrationMedia.Manga, newId)
+            }
             is MigrationJobState.Succeeded -> {
                 mutableState.update { it.copy(job = null) }
                 notifier.cancelResult(MigrationMedia.Manga, newId)
