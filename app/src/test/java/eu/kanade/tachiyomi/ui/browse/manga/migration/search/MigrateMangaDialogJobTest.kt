@@ -57,7 +57,6 @@ class MigrateMangaDialogJobTest {
     }
 
     private fun model() = MigrateMangaDialogScreenModel(
-        migrator = mockk(relaxed = true),
         scheduler = scheduler,
         notifier = notifier,
         sourceLinkRepository = links,
