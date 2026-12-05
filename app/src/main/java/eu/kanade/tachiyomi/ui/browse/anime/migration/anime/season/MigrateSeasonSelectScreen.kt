@@ -1,14 +1,18 @@
 package eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season
 
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -23,6 +27,7 @@ import eu.kanade.presentation.util.sourceHelpUrl
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.migration.MigrationMedia
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialog
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialogScreenModel
 import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationCaller
@@ -61,6 +66,9 @@ data class MigrateSeasonSelectScreen(
         val state by screenModel.state.collectAsStateWithLifecycle()
 
         val snackbarHostState = remember { SnackbarHostState() }
+        val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
+        val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
+        if (newUi == null) return
 
         val openMigrateDialog: (Anime) -> Unit = {
             screenModel.setDialog(MigrateSeasonSelectScreenModel.Dialog.Migrate(newAnime = it, oldAnime = oldAnime))
@@ -87,6 +95,7 @@ data class MigrateSeasonSelectScreen(
             onLocalAnimeSourceHelpClick = { uriHandler.openUri(LocalAnimeSource.HELP_URL) },
             onAnimeClick = openMigrateDialog,
             onAnimeLongClick = { navigator.push(AnimeScreen(it.id, true)) },
+            newUi = newUi == true,
         )
 
         val onDismissRequest = { screenModel.setDialog(null) }
@@ -133,14 +142,32 @@ internal fun MigrateSeasonSelectContent(
     onLocalAnimeSourceHelpClick: () -> Unit,
     onAnimeClick: (Anime) -> Unit,
     onAnimeLongClick: (Anime) -> Unit,
+    newUi: Boolean = false,
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
-            AppBar(
-                title = title,
-                navigateUp = onNavigateUp,
-                scrollBehavior = scrollBehavior,
-            )
+            if (newUi) {
+                AppBar(
+                    titleContent = {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    backgroundColor = MaterialTheme.colorScheme.background,
+                    navigateUp = onNavigateUp,
+                    scrollBehavior = scrollBehavior,
+                )
+            } else {
+                AppBar(
+                    title = title,
+                    navigateUp = onNavigateUp,
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { paddingValues ->
@@ -156,6 +183,7 @@ internal fun MigrateSeasonSelectContent(
             onLocalAnimeSourceHelpClick = onLocalAnimeSourceHelpClick,
             onAnimeClick = onAnimeClick,
             onAnimeLongClick = onAnimeLongClick,
+            newUi = newUi,
         )
     }
 }
