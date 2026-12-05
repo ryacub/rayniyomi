@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.browse.anime.migration.search
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -9,7 +10,11 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.browse.anime.MigrateAnimeSearchScreen
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
+import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationCaller
+import eu.kanade.tachiyomi.ui.browse.common.migration.applyMigrationSuccess
+import eu.kanade.tachiyomi.ui.browse.common.migration.migrationSuccessStep
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.webview.sourceWebViewScreen
 
@@ -18,6 +23,7 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val scope = rememberCoroutineScope()
 
         val screenModel =
             assistedMetroViewModel<MigrateAnimeSearchScreenModel, MigrateAnimeSearchScreenModel.Factory> {
@@ -69,13 +75,17 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
                     },
                     onClickSeasons = { navigator.push(MigrateSeasonSelectScreen(dialogState.anime!!, dialog.anime)) },
                     onPopScreen = {
-                        if (navigator.lastItem is AnimeScreen) {
-                            val lastItem = navigator.lastItem
-                            navigator.popUntil { navigator.items.contains(lastItem) }
-                            navigator.push(AnimeScreen(dialog.anime.id))
-                        } else {
-                            navigator.replace(AnimeScreen(dialog.anime.id))
-                        }
+                        applyMigrationSuccess(
+                            migrationSuccessStep(
+                                MigrationCaller.MigrationSearch,
+                                MigrationMedia.Anime,
+                                dialogState.anime!!.id,
+                                dialog.anime.id,
+                            ),
+                            navigator,
+                            scope,
+                            { dialogScreenModel.setDialog(null) },
+                        )
                     },
                 )
             }

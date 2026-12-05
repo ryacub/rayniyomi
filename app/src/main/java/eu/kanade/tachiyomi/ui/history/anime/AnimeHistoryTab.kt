@@ -20,10 +20,14 @@ import eu.kanade.presentation.entries.components.DuplicateEntryDialog
 import eu.kanade.presentation.history.HistoryDeleteAllDialog
 import eu.kanade.presentation.history.HistoryDeleteDialog
 import eu.kanade.presentation.history.anime.AnimeHistoryScreen
+import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialog
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialogScreenModel
+import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationCaller
+import eu.kanade.tachiyomi.ui.browse.common.migration.applyMigrationSuccess
+import eu.kanade.tachiyomi.ui.browse.common.migration.migrationSuccessStep
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
@@ -145,7 +149,19 @@ fun Screen.animeHistoryTab(
                         onClickSeasons = {
                             navigator.push(MigrateSeasonSelectScreen(dialog.oldAnime, dialog.newAnime))
                         },
-                        onPopScreen = { navigator.replace(AnimeScreen(dialog.oldAnime.id)) },
+                        onPopScreen = {
+                            applyMigrationSuccess(
+                                migrationSuccessStep(
+                                    MigrationCaller.HistoryDuplicate,
+                                    MigrationMedia.Anime,
+                                    dialog.oldAnime.id,
+                                    dialog.newAnime.id,
+                                ),
+                                navigator,
+                                scope,
+                                onDismissRequest,
+                            )
+                        },
                     )
                 }
                 null -> {}
