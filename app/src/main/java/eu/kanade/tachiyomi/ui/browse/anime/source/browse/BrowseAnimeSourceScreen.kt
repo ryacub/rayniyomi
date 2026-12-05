@@ -387,7 +387,6 @@ data class BrowseAnimeSourceScreen(
                             migrationSuccessStep(
                                 MigrationCaller.BrowseSourceDuplicate,
                                 MigrationMedia.Anime,
-                                dialog.oldAnime.id,
                                 dialog.newAnime.id,
                             ),
                             navigator,

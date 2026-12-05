@@ -65,7 +65,6 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
                             migrationSuccessStep(
                                 MigrationCaller.MigrationSearch,
                                 MigrationMedia.Anime,
-                                animeId,
                                 dialog.anime.id,
                             ),
                             navigator,

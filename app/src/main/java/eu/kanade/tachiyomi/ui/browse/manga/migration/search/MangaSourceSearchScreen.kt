@@ -33,9 +33,7 @@ import eu.kanade.tachiyomi.ui.browse.common.migration.migrationSuccessStep
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.SourceFilterMangaDialog
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
-import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
-import kotlinx.coroutines.launch
 import mihon.presentation.core.util.collectAsLazyPagingItems
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.i18n.MR
@@ -157,7 +155,6 @@ data class MangaSourceSearchScreen(
                             migrationSuccessStep(
                                 MigrationCaller.SourceSearch,
                                 MigrationMedia.Manga,
-                                oldManga.id,
                                 dialog.newManga.id,
                             ),
                             navigator,

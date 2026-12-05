@@ -35,32 +35,19 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import eu.kanade.domain.entries.anime.interactor.UpdateAnime
-import eu.kanade.domain.entries.anime.model.hasCustomBackground
-import eu.kanade.domain.entries.anime.model.hasCustomCover
-import eu.kanade.domain.entries.anime.model.toSAnime
-import eu.kanade.domain.items.episode.interactor.SyncEpisodesWithSource
-import eu.kanade.domain.items.episode.model.toSourceEpisodes
 import eu.kanade.presentation.browse.migration.MigrationDialogRedesign
 import eu.kanade.presentation.browse.migration.MigrationFlagRow
 import eu.kanade.presentation.browse.migration.migrationProgressKind
 import eu.kanade.presentation.browse.migration.migrationProgressText
 import eu.kanade.presentation.components.IndicatorSize
 import eu.kanade.presentation.util.StateViewModel
-import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
-import eu.kanade.tachiyomi.animesource.model.SEpisode
-import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
-import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
-import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.migration.EnqueueResult
 import eu.kanade.tachiyomi.data.migration.MigrationJobRequest
 import eu.kanade.tachiyomi.data.migration.MigrationJobScheduler
 import eu.kanade.tachiyomi.data.migration.MigrationJobState
 import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.data.migration.MigrationNotifier
-import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
-import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.anime.migration.AnimeMigrationFlags
 import eu.kanade.tachiyomi.util.system.toast
@@ -76,17 +63,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.data.source.anime.AnimeSourceGateway
-import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
-import tachiyomi.domain.category.anime.interactor.SetAnimeCategories
 import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.entries.anime.model.AnimeUpdate
-import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
-import tachiyomi.domain.items.episode.interactor.UpdateEpisode
-import tachiyomi.domain.items.episode.model.toEpisodeUpdate
-import tachiyomi.domain.source.anime.service.AnimeSourceManager
-import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
-import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.LabeledCheckbox
@@ -108,6 +85,8 @@ internal fun MigrateAnimeDialog(
 ) {
     val context = LocalContext.current
     val state by screenModel.state.collectAsStateWithLifecycle()
+    val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
+    val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
 
     val flags = remember { AnimeMigrationFlags.getFlags(oldAnime, screenModel.migrateFlags.get()) }
     val selectedFlags = remember { flags.map { it.isDefaultSelected }.toMutableStateList() }
@@ -119,8 +98,8 @@ internal fun MigrateAnimeDialog(
     LaunchedEffect(screenModel) {
         screenModel.events.collect { onPopScreen() }
     }
-    LaunchedEffect(state.failed) {
-        if (state.failed) context.toast(AYMR.strings.migration_failed)
+    LaunchedEffect(state.failed, newUi) {
+        if (state.failed && newUi == false) context.toast(AYMR.strings.migration_failed)
     }
     LaunchedEffect(state.refused) {
         if (state.refused) context.toast(AYMR.strings.migration_already_running)
@@ -138,8 +117,6 @@ internal fun MigrateAnimeDialog(
     }
     val canMigrate = remember { oldAnime.fetchType == newAnime.fetchType }
 
-    val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
-    val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
     if (newUi == null) return
 
     if (newUi == true) {
@@ -339,7 +316,6 @@ internal class MigrateAnimeDialogScreenModel(
                         title = newAnime.title,
                         replace = replace,
                         flags = flags,
-                        oldDateAdded = oldAnime.dateAdded,
                         oldItemFlags = oldAnime.episodeFlags,
                         oldViewerFlags = oldAnime.viewerFlags,
                         newDateAdded = if (replace) oldAnime.dateAdded else Instant.now().toEpochMilli(),

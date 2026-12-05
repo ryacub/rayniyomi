@@ -154,7 +154,6 @@ fun Screen.animeHistoryTab(
                                 migrationSuccessStep(
                                     MigrationCaller.HistoryDuplicate,
                                     MigrationMedia.Anime,
-                                    dialog.oldAnime.id,
                                     dialog.newAnime.id,
                                 ),
                                 navigator,

@@ -9,7 +9,6 @@ import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.data.migration.MigrationNotifier
 import eu.kanade.tachiyomi.test.VirtualTime
 import io.kotest.matchers.shouldBe
-import io.mockk.coEvery
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
@@ -75,7 +74,6 @@ class MigrateAnimeDialogJobTest {
                 title = "New",
                 replace = true,
                 flags = 3,
-                oldDateAdded = 7_000L,
                 oldItemFlags = 3L,
                 oldViewerFlags = 5L,
                 newDateAdded = 7_000L,

@@ -151,7 +151,6 @@ fun Screen.mangaHistoryTab(
                                 migrationSuccessStep(
                                     MigrationCaller.HistoryDuplicate,
                                     MigrationMedia.Manga,
-                                    dialog.oldManga.id,
                                     dialog.newManga.id,
                                 ),
                                 navigator,

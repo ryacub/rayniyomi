@@ -15,7 +15,6 @@ data class MigrationJobRequest(
     val title: String,
     val replace: Boolean,
     val flags: Int,
-    val oldDateAdded: Long,
     val oldItemFlags: Long,
     val oldViewerFlags: Long,
     val newDateAdded: Long,
@@ -46,7 +45,6 @@ object MigrationJobData {
     private const val TITLE = "title"
     private const val REPLACE = "replace"
     private const val FLAGS = "flags"
-    private const val OLD_DATE_ADDED = "old_date_added"
     private const val OLD_ITEM_FLAGS = "old_item_flags"
     private const val OLD_VIEWER_FLAGS = "old_viewer_flags"
     private const val NEW_DATE_ADDED = "new_date_added"
@@ -68,7 +66,6 @@ object MigrationJobData {
         TITLE,
         REPLACE,
         FLAGS,
-        OLD_DATE_ADDED,
         OLD_ITEM_FLAGS,
         OLD_VIEWER_FLAGS,
         NEW_DATE_ADDED,
@@ -84,7 +81,6 @@ object MigrationJobData {
         TITLE to request.title,
         REPLACE to request.replace,
         FLAGS to request.flags,
-        OLD_DATE_ADDED to request.oldDateAdded,
         OLD_ITEM_FLAGS to request.oldItemFlags,
         OLD_VIEWER_FLAGS to request.oldViewerFlags,
         NEW_DATE_ADDED to request.newDateAdded,
@@ -98,7 +94,6 @@ object MigrationJobData {
         title = data.getString(TITLE).orEmpty(),
         replace = data.getBoolean(REPLACE, false),
         flags = data.getInt(FLAGS, 0),
-        oldDateAdded = data.getLong(OLD_DATE_ADDED, 0L),
         oldItemFlags = data.getLong(OLD_ITEM_FLAGS, 0L),
         oldViewerFlags = data.getLong(OLD_VIEWER_FLAGS, 0L),
         newDateAdded = data.getLong(NEW_DATE_ADDED, 0L),

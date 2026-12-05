@@ -291,7 +291,6 @@ class AnimeScreen(
                             migrationSuccessStep(
                                 MigrationCaller.EntryDuplicate,
                                 MigrationMedia.Anime,
-                                dialog.oldAnime.id,
                                 dialog.newAnime.id,
                             ),
                             navigator,

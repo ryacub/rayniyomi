@@ -37,26 +37,18 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import eu.kanade.domain.entries.manga.interactor.UpdateManga
-import eu.kanade.domain.entries.manga.model.hasCustomCover
-import eu.kanade.domain.source.manga.interactor.UpdateMangaFromRemote
 import eu.kanade.presentation.browse.migration.MigrationDialogRedesign
 import eu.kanade.presentation.browse.migration.MigrationFlagRow
 import eu.kanade.presentation.browse.migration.migrationProgressKind
 import eu.kanade.presentation.browse.migration.migrationProgressText
 import eu.kanade.presentation.util.StateViewModel
-import eu.kanade.tachiyomi.data.cache.MangaCoverCache
-import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.migration.EnqueueResult
 import eu.kanade.tachiyomi.data.migration.MigrationJobRequest
 import eu.kanade.tachiyomi.data.migration.MigrationJobScheduler
 import eu.kanade.tachiyomi.data.migration.MigrationJobState
 import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.data.migration.MigrationNotifier
-import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
-import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.appGraph
-import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.ui.browse.manga.migration.MangaMigrationFlags
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
@@ -71,17 +63,8 @@ import logcat.LogPriority
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.domain.category.manga.interactor.GetMangaCategories
-import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.entries.manga.model.Manga
-import tachiyomi.domain.entries.manga.model.MangaUpdate
 import tachiyomi.domain.entries.manga.repository.MangaSourceLinkRepository
-import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
-import tachiyomi.domain.items.chapter.interactor.UpdateChapter
-import tachiyomi.domain.items.chapter.model.toChapterUpdate
-import tachiyomi.domain.source.manga.service.MangaSourceManager
-import tachiyomi.domain.track.manga.interactor.GetMangaTracks
-import tachiyomi.domain.track.manga.interactor.InsertMangaTrack
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.LabeledCheckbox
@@ -102,6 +85,8 @@ internal fun MigrateMangaDialog(
 ) {
     val context = LocalContext.current
     val state by screenModel.state.collectAsStateWithLifecycle()
+    val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
+    val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
 
     val flags = remember { MangaMigrationFlags.getFlags(oldManga, screenModel.migrateFlags.get()) }
     val selectedFlags = remember { flags.map { it.isDefaultSelected }.toMutableStateList() }
@@ -113,8 +98,8 @@ internal fun MigrateMangaDialog(
     LaunchedEffect(screenModel) {
         screenModel.events.collect { onPopScreen() }
     }
-    LaunchedEffect(state.failed) {
-        if (state.failed) context.toast(AYMR.strings.migration_failed)
+    LaunchedEffect(state.failed, newUi) {
+        if (state.failed && newUi == false) context.toast(AYMR.strings.migration_failed)
     }
     LaunchedEffect(state.refused) {
         if (state.refused) context.toast(AYMR.strings.migration_already_running)
@@ -131,8 +116,6 @@ internal fun MigrateMangaDialog(
         )
     }
 
-    val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
-    val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
     if (newUi == null) return
 
     if (newUi == true) {
@@ -303,7 +286,6 @@ internal class MigrateMangaDialogScreenModel(
                         title = newManga.title,
                         replace = replace,
                         flags = flags,
-                        oldDateAdded = oldManga.dateAdded,
                         oldItemFlags = oldManga.chapterFlags,
                         oldViewerFlags = oldManga.viewerFlags,
                         newDateAdded = if (replace) oldManga.dateAdded else Instant.now().toEpochMilli(),
