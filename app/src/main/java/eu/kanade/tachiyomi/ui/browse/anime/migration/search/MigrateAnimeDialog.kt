@@ -49,12 +49,17 @@ import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.migration.AnimeMigrationRequest
 import eu.kanade.tachiyomi.data.migration.AnimeMigrator
+import eu.kanade.tachiyomi.data.migration.MigrationJobScheduler
+import eu.kanade.tachiyomi.data.migration.MigrationJobState
+import eu.kanade.tachiyomi.data.migration.MigrationNotifier
 import eu.kanade.tachiyomi.data.migration.MigrationResult
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.browse.anime.migration.AnimeMigrationFlags
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import logcat.LogPriority
 import tachiyomi.core.common.preference.Preference
@@ -212,6 +217,8 @@ internal fun MigrateAnimeDialog(
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 internal class MigrateAnimeDialogScreenModel(
     private val migrator: AnimeMigrator,
+    private val scheduler: MigrationJobScheduler,
+    private val notifier: MigrationNotifier,
     private val preferenceStore: PreferenceStore,
 ) : StateViewModel<MigrateAnimeDialogScreenModel.State>(State()) {
 
@@ -247,8 +254,21 @@ internal class MigrateAnimeDialogScreenModel(
         return migrated
     }
 
+    val events: Flow<Event> = emptyFlow()
+
+    fun open(old: Anime, new: Anime) = Unit
+
+    fun close() = Unit
+
+    sealed interface Event {
+        data object Succeeded : Event
+    }
+
     @Immutable
     data class State(
         val isMigrating: Boolean = false,
+        val job: MigrationJobState? = null,
+        val refused: Boolean = false,
+        val failed: Boolean = false,
     )
 }
