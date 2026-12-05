@@ -49,6 +49,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.util.ifMangaSourcesLoaded
 import eu.kanade.presentation.browse.BrowseSourceDesignChip
 import eu.kanade.presentation.browse.BrowseSourceIncognitoCard
+import eu.kanade.presentation.browse.BrowseSourceScaffold
 import eu.kanade.presentation.browse.RemoveEntryDialog
 import eu.kanade.presentation.browse.manga.BrowseSourceContent
 import eu.kanade.presentation.browse.manga.MissingSourceScreen
@@ -76,7 +77,6 @@ import mihon.presentation.core.util.collectAsLazyPagingItems
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -185,7 +185,8 @@ data class BrowseMangaSourceScreen(
         }
 
         var topBarHeight by remember { mutableIntStateOf(0) }
-        Scaffold(
+        BrowseSourceScaffold(
+            newUi = newUi == true,
             bottomBar = {
                 if (newUi == true && isIncognito) {
                     BrowseSourceIncognitoCard(

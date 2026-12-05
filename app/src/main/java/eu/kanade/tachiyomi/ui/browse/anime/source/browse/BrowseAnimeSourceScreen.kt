@@ -49,6 +49,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.util.ifAnimeSourcesLoaded
 import eu.kanade.presentation.browse.BrowseSourceDesignChip
 import eu.kanade.presentation.browse.BrowseSourceIncognitoCard
+import eu.kanade.presentation.browse.BrowseSourceScaffold
 import eu.kanade.presentation.browse.RemoveEntryDialog
 import eu.kanade.presentation.browse.anime.BrowseAnimeSourceContent
 import eu.kanade.presentation.browse.anime.MissingSourceScreen
@@ -78,7 +79,6 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.data.source.anime.AnimeSourceGateway
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -187,7 +187,8 @@ data class BrowseAnimeSourceScreen(
         }
 
         var topBarHeight by remember { mutableIntStateOf(0) }
-        Scaffold(
+        BrowseSourceScaffold(
+            newUi = newUi == true,
             bottomBar = {
                 if (newUi == true && isIncognito) {
                     BrowseSourceIncognitoCard(
