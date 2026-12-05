@@ -1,5 +1,7 @@
 package eu.kanade.domain
 
+import android.app.Application
+import androidx.work.WorkManager
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Provides
@@ -12,8 +14,12 @@ import eu.kanade.domain.entries.manga.interactor.GetExcludedScanlators
 import eu.kanade.domain.entries.manga.interactor.SetExcludedScanlators
 import eu.kanade.domain.entries.manga.interactor.SetMangaViewerFlags
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
+import eu.kanade.tachiyomi.data.migration.MigrationJobScheduler
+import eu.kanade.tachiyomi.data.migration.WorkManagerMigrationJobScheduler
 import mihon.domain.upcoming.anime.interactor.GetUpcomingAnime
 import mihon.domain.upcoming.manga.interactor.GetUpcomingManga
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.data.entries.anime.AnimeRelationRepositoryImpl
 import tachiyomi.data.entries.anime.AnimeRepositoryImpl
 import tachiyomi.data.entries.manga.MangaRepositoryImpl
@@ -165,6 +171,18 @@ object EntryBindings {
     @SingleIn(AppScope::class)
     fun provideMangaRepository(handler: MangaDatabaseHandler): MangaRepository =
         MangaRepositoryImpl(handler = handler)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideMigrationJobScheduler(
+        application: Application,
+        preferenceStore: PreferenceStore,
+    ): MigrationJobScheduler {
+        val sequence = preferenceStore.getLong(Preference.appStateKey("migration_job_sequence"), 0L)
+        return WorkManagerMigrationJobScheduler(WorkManager.getInstance(application)) {
+            sequence.get().also { sequence.set(it + 1) }
+        }
+    }
 
     @Provides
     @SingleIn(AppScope::class)

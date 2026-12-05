@@ -78,6 +78,17 @@ object Notifications {
         (chapterId.hashCode().toLong().absoluteValue % 50_000L).toInt()
 
     /**
+     * Notification channels and ids used by the migration job.
+     */
+    const val CHANNEL_MIGRATION_PROGRESS = "migration_progress_channel"
+    const val CHANNEL_MIGRATION_RESULT = "migration_result_channel"
+    const val ID_MIGRATION_PROGRESS = -801
+    private const val ID_MIGRATION_RESULT_BASE = 250_000
+
+    fun migrationResultId(isManga: Boolean, newId: Long): Int =
+        ID_MIGRATION_RESULT_BASE + slot(newId) * 2 + if (isManga) 1 else 0
+
+    /**
      * Notification channel and ids used by the library updater.
      */
     const val CHANNEL_NEW_CHAPTERS_EPISODES = "new_chapters_episodes_channel"
@@ -186,6 +197,13 @@ object Notifications {
                     setName(context.stringResource(MR.strings.channel_errors))
                     setGroup(GROUP_DOWNLOADER)
                     setShowBadge(false)
+                },
+                buildNotificationChannel(CHANNEL_MIGRATION_PROGRESS, IMPORTANCE_LOW) {
+                    setName(context.stringResource(AYMR.strings.channel_migration))
+                    setShowBadge(false)
+                },
+                buildNotificationChannel(CHANNEL_MIGRATION_RESULT, IMPORTANCE_DEFAULT) {
+                    setName(context.stringResource(AYMR.strings.channel_migration_result))
                 },
                 buildNotificationChannel(CHANNEL_TRANSLATION_PROGRESS, IMPORTANCE_LOW) {
                     setName(context.stringResource(MR.strings.channel_progress))
