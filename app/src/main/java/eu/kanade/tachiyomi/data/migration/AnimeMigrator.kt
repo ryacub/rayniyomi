@@ -36,7 +36,6 @@ data class AnimeMigrationRequest(
     val newId: Long,
     val replace: Boolean,
     val flags: Int,
-    val oldDateAdded: Long,
     val oldEpisodeFlags: Long,
     val oldViewerFlags: Long,
     val newDateAdded: Long,

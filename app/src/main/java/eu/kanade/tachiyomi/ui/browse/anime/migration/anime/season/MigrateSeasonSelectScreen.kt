@@ -113,7 +113,6 @@ data class MigrateSeasonSelectScreen(
                             migrationSuccessStep(
                                 MigrationCaller.SeasonSelect,
                                 MigrationMedia.Anime,
-                                dialog.oldAnime.id,
                                 dialog.newAnime.id,
                             ),
                             navigator,

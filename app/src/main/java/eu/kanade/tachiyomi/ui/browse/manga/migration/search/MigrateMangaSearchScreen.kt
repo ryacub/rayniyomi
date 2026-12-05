@@ -63,7 +63,6 @@ class MigrateMangaSearchScreen(private val mangaId: Long) : Screen() {
                             migrationSuccessStep(
                                 MigrationCaller.MigrationSearch,
                                 MigrationMedia.Manga,
-                                mangaId,
                                 dialog.manga.id,
                             ),
                             navigator,

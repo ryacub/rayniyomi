@@ -384,7 +384,6 @@ data class BrowseMangaSourceScreen(
                             migrationSuccessStep(
                                 MigrationCaller.BrowseSourceDuplicate,
                                 MigrationMedia.Manga,
-                                dialog.oldManga.id,
                                 dialog.newManga.id,
                             ),
                             navigator,

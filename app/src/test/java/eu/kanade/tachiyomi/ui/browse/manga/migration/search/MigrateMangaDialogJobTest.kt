@@ -82,7 +82,6 @@ class MigrateMangaDialogJobTest {
                 title = "New",
                 replace = true,
                 flags = 3,
-                oldDateAdded = 7_000L,
                 oldItemFlags = 3L,
                 oldViewerFlags = 5L,
                 newDateAdded = 7_000L,

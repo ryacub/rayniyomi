@@ -32,7 +32,6 @@ data class MangaMigrationRequest(
     val newId: Long,
     val replace: Boolean,
     val flags: Int,
-    val oldDateAdded: Long,
     val oldChapterFlags: Long,
     val oldViewerFlags: Long,
     val newDateAdded: Long,

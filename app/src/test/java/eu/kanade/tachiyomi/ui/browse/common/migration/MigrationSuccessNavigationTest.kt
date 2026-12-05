@@ -6,10 +6,9 @@ import org.junit.jupiter.api.Test
 
 class MigrationSuccessNavigationTest {
 
-    private val old = 1L
     private val new = 2L
 
-    private fun step(caller: MigrationCaller, media: MigrationMedia) = migrationSuccessStep(caller, media, old, new)
+    private fun step(caller: MigrationCaller, media: MigrationMedia) = migrationSuccessStep(caller, media, new)
 
     @Test
     fun `manga MigrationSearch gives its step`() {

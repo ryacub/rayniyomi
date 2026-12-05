@@ -35,7 +35,6 @@ sealed interface MigrationSuccessStep {
 fun migrationSuccessStep(
     caller: MigrationCaller,
     media: MigrationMedia,
-    oldEntryId: Long,
     newEntryId: Long,
 ): MigrationSuccessStep = when (caller) {
     MigrationCaller.MigrationSearch ->
@@ -57,7 +56,6 @@ fun applyMigrationSuccess(
             val screen = entryScreen(step.media, step.entryId)
             val lastItem = navigator.lastItem
             if (step.popIfEntryOnTop && lastItem.isEntryScreen(step.media)) {
-                navigator.popUntil { navigator.items.contains(lastItem) }
                 navigator.push(screen)
             } else {
                 navigator.replace(screen)

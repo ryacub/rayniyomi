@@ -14,7 +14,6 @@ class MigrationJobDataTest {
         title = "New",
         replace = true,
         flags = 0b10011,
-        oldDateAdded = 7_000L,
         oldItemFlags = 3L,
         oldViewerFlags = 5L,
         newDateAdded = 7_000L,

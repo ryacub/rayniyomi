@@ -364,7 +364,6 @@ class MangaScreen(
                             migrationSuccessStep(
                                 MigrationCaller.EntryDuplicate,
                                 MigrationMedia.Manga,
-                                dialog.oldManga.id,
                                 dialog.newManga.id,
                             ),
                             navigator,
