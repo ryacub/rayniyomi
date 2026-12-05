@@ -14,6 +14,9 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.entries.anime.interactor.GetAnime
@@ -33,7 +36,9 @@ class AnimeMigratorTest {
 
     private val oldSource = mockk<AnimeSource>(relaxed = true)
     private val newSource = mockk<AnimeSource>(relaxed = true)
+    private val initialized = MutableStateFlow(true)
     private val sourceManager = mockk<AnimeSourceManager> {
+        every { isInitialized } returns initialized
         every { get(10L) } returns oldSource
         every { get(20L) } returns newSource
     }
@@ -232,5 +237,21 @@ class AnimeMigratorTest {
         migrator.migrate(savedRequest(replace = true)).shouldBeInstanceOf<MigrationResult.Failure>()
 
         updates shouldBe emptyList()
+    }
+
+    @Test
+    fun `a migration waits for the sources to load before it looks up the new source`() = runTest {
+        coEvery { newSource.getAnimeEpisodeUpdate(any(), any(), false, true) } answers
+            { SAnimeEpisodeUpdate(firstArg(), secondArg()) }
+        coEvery { updateAnime.await(any()) } returns true
+        initialized.value = false
+        every { sourceManager.get(20L) } returns null
+
+        val result = async { migrator.migrate(request(replace = false, flags = 0)) }
+        runCurrent()
+        every { sourceManager.get(20L) } returns newSource
+        initialized.value = true
+
+        result.await() shouldBe MigrationResult.Success
     }
 }

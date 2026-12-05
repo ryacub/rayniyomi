@@ -13,6 +13,9 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.entries.manga.interactor.GetManga
@@ -32,7 +35,9 @@ class MangaMigratorTest {
 
     private val oldSource = mockk<MangaSource>(relaxed = true)
     private val newSource = mockk<MangaSource>(relaxed = true)
+    private val initialized = MutableStateFlow(true)
     private val sourceManager = mockk<MangaSourceManager> {
+        every { isInitialized } returns initialized
         every { get(10L) } returns oldSource
         every { get(20L) } returns newSource
     }
@@ -232,5 +237,21 @@ class MangaMigratorTest {
 
         coVerify(exactly = 0) { linkRepository.moveLink(any(), any(), any()) }
         coVerify(exactly = 0) { linkRepository.link(any(), any()) }
+    }
+
+    @Test
+    fun `a migration waits for the sources to load before it looks up the new source`() = runTest {
+        remoteFetchSucceeds()
+        coEvery { updateManga.await(any()) } returns true
+        coEvery { updateManga.awaitUpdateFavorite(any(), any()) } returns true
+        initialized.value = false
+        every { sourceManager.get(20L) } returns null
+
+        val result = async { migrator.migrate(request(replace = true, flags = allFlags)) }
+        runCurrent()
+        every { sourceManager.get(20L) } returns newSource
+        initialized.value = true
+
+        result.await() shouldBe MigrationResult.Success
     }
 }
