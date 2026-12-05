@@ -82,6 +82,7 @@ internal abstract class MigrationDialogScreenModel(
         }
 
         val startedIn = session
+        fun isStale() = !isOpen || session != startedIn
 
         viewModelScope.launch {
             val result = try {
@@ -90,13 +91,15 @@ internal abstract class MigrationDialogScreenModel(
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
-                mutableState.update { it.copy(job = null, failed = true) }
+                if (!isStale()) mutableState.update { it.copy(job = null, failed = true) }
                 return@launch
             }
 
+            if (isStale()) return@launch
+
             when (result) {
                 EnqueueResult.Refused -> mutableState.update { it.copy(job = null, refused = true) }
-                is EnqueueResult.Enqueued -> if (isOpen && session == startedIn) {
+                is EnqueueResult.Enqueued -> {
                     watching?.cancel()
                     watching = viewModelScope.launch { watch(result.jobId, newId) }
                 }
