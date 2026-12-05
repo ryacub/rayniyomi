@@ -161,6 +161,22 @@ class MigrationJobQueueTest {
         assertTrue(second is EnqueueResult.Enqueued)
     }
 
+    @Test
+    fun jobsOfDifferentPairsJoinOneUniqueChain() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val scheduler = newScheduler(gate)
+
+        val first = scheduler.enqueue(request(oldId = 1L, newId = 2L)) as EnqueueResult.Enqueued
+        val second = scheduler.enqueue(request(oldId = 3L, newId = 4L)) as EnqueueResult.Enqueued
+        val chain = WorkManager.getInstance(ApplicationProvider.getApplicationContext<Context>())
+            .getWorkInfosForUniqueWork(WorkManagerMigrationJobScheduler.UNIQUE_NAME)
+            .get()
+            .map { it.id }
+        gate.complete(Unit)
+
+        assertTrue(chain.containsAll(listOf(first.jobId, second.jobId)))
+    }
+
     private fun newScheduler(gate: CompletableDeferred<Unit>?): WorkManagerMigrationJobScheduler {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val mangaMigrator = mockk<MangaMigrator> {

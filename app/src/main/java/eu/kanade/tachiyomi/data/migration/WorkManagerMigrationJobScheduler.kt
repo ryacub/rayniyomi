@@ -39,7 +39,7 @@ class WorkManagerMigrationJobScheduler(
     }
 
     override fun observe(jobId: UUID, newId: Long): Flow<MigrationJobState> {
-        return workManager.getWorkInfosByTagFlow(UNIQUE_NAME).map { infos ->
+        return workManager.getWorkInfosByTagFlow(MIGRATION_QUEUE_TAG).map { infos ->
             val info = infos.firstOrNull { it.id == jobId } ?: return@map null
             val mine = migrationJobSequence(info.tags) ?: Long.MAX_VALUE
             val position = infos.count { other ->

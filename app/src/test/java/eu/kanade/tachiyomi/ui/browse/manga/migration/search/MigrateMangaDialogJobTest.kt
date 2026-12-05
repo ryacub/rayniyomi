@@ -80,7 +80,7 @@ class MigrateMangaDialogJobTest {
                 media = MigrationMedia.Manga,
                 oldId = 1L,
                 newId = 2L,
-                title = "New",
+                title = "Old",
                 replace = true,
                 flags = 3,
                 oldItemFlags = 3L,
