@@ -242,6 +242,12 @@ private fun GlobalSearchTopBar(
                         modifier = Modifier.fillMaxSize().padding(start = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 12.dp),
+                            tint = colors.onSurfaceVariant,
+                        )
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                             if (query.isEmpty()) {
                                 Text(
