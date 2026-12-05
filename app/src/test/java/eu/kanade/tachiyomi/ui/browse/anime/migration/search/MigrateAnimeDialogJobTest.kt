@@ -258,4 +258,37 @@ class MigrateAnimeDialogJobTest {
         model.migrateAnime(oldAnime, newAnime, replace = true, flags = 3, savedFlags = 3)
         model.state.value.runningReplace shouldBe true
     }
+
+    @Test
+    fun `an enqueue that returns after another pair opened does not watch or succeed on it`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        scheduler.enqueueGate = gate
+        val model = model()
+        val events = mutableListOf<MigrateAnimeDialogScreenModel.Event>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.events.collect { events += it } }
+        model.open(oldAnime, newAnime)
+        launch { model.migrateAnime(oldAnime, newAnime, replace = true, flags = 3, savedFlags = 3) }
+        runCurrent()
+
+        model.close()
+        model.open(otherOld, otherNew)
+        scheduler.states.tryEmit(MigrationJobState.Succeeded(2L))
+        gate.complete(Unit)
+        runCurrent()
+
+        scheduler.requests.size shouldBe 1
+        model.state.value.job shouldBe null
+        events shouldBe emptyList()
+    }
+
+    @Test
+    fun `a failed job clears the result notification`() = runTest {
+        val model = model()
+        model.open(oldAnime, newAnime)
+        model.migrateAnime(oldAnime, newAnime, replace = true, flags = 3, savedFlags = 3)
+
+        scheduler.states.tryEmit(MigrationJobState.Failed("boom"))
+
+        verify(exactly = 1) { notifier.cancelResult(MigrationMedia.Anime, 2L) }
+    }
 }
