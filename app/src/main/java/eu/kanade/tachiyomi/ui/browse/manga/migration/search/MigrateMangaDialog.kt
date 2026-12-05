@@ -40,6 +40,10 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.hasCustomCover
 import eu.kanade.domain.source.manga.interactor.UpdateMangaFromRemote
+import eu.kanade.presentation.browse.migration.MigrationDialogRedesign
+import eu.kanade.presentation.browse.migration.MigrationFlagRow
+import eu.kanade.presentation.browse.migration.migrationProgressKind
+import eu.kanade.presentation.browse.migration.migrationProgressText
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
@@ -51,6 +55,7 @@ import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.data.migration.MigrationNotifier
 import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.ui.browse.manga.migration.MangaMigrationFlags
 import eu.kanade.tachiyomi.util.system.toast
@@ -126,7 +131,33 @@ internal fun MigrateMangaDialog(
         )
     }
 
-    if (state.isMigrating) {
+    val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
+    val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
+    if (newUi == null) return
+
+    if (newUi == true) {
+        val newSourceName = remember(newManga.source) { appGraph.mangaSourceManager.getOrStub(newManga.source).name }
+        val progressKind = migrationProgressKind(state.job, state.runningReplace)
+        MigrationDialogRedesign(
+            flags = flags.mapIndexed { index, flag ->
+                MigrationFlagRow(stringResource(flag.titleId), selectedFlags[index])
+            },
+            onToggleFlag = { selectedFlags[it] = !selectedFlags[it] },
+            showLinkedSource = state.hasLink,
+            failed = state.failed,
+            progressText = progressKind?.let { migrationProgressText(it, newManga.title, newSourceName) },
+            mismatchMessage = null,
+            showEntryLabel = stringResource(AYMR.strings.action_show_manga),
+            onShowEntry = {
+                onDismissRequest()
+                onClickTitle()
+            },
+            onShowSeasons = null,
+            onCopy = { migrate(replace = false) },
+            onMigrate = { migrate(replace = true) },
+            onDismissRequest = onDismissRequest,
+        )
+    } else if (state.isMigrating) {
         LoadingScreen(
             modifier = Modifier
                 .background(MaterialTheme.colorScheme.background.copy(alpha = 0.7f)),

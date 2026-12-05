@@ -737,6 +737,10 @@
     <string name="channel_migration_result">Migration results</string>
     <string name="migration_notification_title">Migrating %1$s</string>
     <string name="migration_notification_waiting">%1$d waiting</string>
+    <string name="migration_progress_migrating">Migrating %1$s to %2$s</string>
+    <string name="migration_progress_copying">Copying %1$s to %2$s</string>
+    <string name="migration_progress_waiting_migrate">Waiting to migrate %1$s to %2$s</string>
+    <string name="migration_progress_waiting_copy">Waiting to copy %1$s to %2$s</string>
     <string name="migration_notification_success">Migrated %1$s</string>
     <string name="migration_notification_failure">Migration of %1$s failed</string>
     <string name="action_search_sources">Search sources</string>
