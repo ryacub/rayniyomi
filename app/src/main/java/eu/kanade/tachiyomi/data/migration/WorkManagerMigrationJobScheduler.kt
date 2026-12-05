@@ -33,10 +33,10 @@ class WorkManagerMigrationJobScheduler(
         EnqueueResult.Enqueued(work.id)
     }
 
-    override suspend fun findActive(media: MigrationMedia, oldId: Long, newId: Long): UUID? {
+    override suspend fun findActive(media: MigrationMedia, oldId: Long, newId: Long): ActiveMigrationJob? {
         return workManager.getWorkInfosByTagFlow(migrationPairTag(media, oldId, newId)).first()
             .firstOrNull { !it.state.isFinished }
-            ?.id
+            ?.let { ActiveMigrationJob(it.id, migrationJobMode(it.tags)) }
     }
 
     override fun observe(jobId: UUID, newId: Long): Flow<MigrationJobState> {
@@ -58,7 +58,13 @@ class WorkManagerMigrationJobScheduler(
             return OneTimeWorkRequestBuilder<MigrationJob>()
                 .setInputData(MigrationJobData.toData(request))
                 .apply {
-                    migrationJobTags(request.media, request.oldId, request.newId, sequence).forEach(::addTag)
+                    migrationJobTags(
+                        request.media,
+                        request.oldId,
+                        request.newId,
+                        sequence,
+                        request.replace,
+                    ).forEach(::addTag)
                 }
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .build()

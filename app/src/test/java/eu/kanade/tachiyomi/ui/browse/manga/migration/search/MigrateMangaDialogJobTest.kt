@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.manga.migration.search
 
+import eu.kanade.tachiyomi.data.migration.ActiveMigrationJob
 import eu.kanade.tachiyomi.data.migration.EnqueueResult
 import eu.kanade.tachiyomi.data.migration.FakeMigrationJobScheduler
 import eu.kanade.tachiyomi.data.migration.MigrationJobRequest
@@ -183,7 +184,7 @@ class MigrateMangaDialogJobTest {
 
     @Test
     fun `opening a dialog shows the job that already runs for the pair`() = runTest {
-        scheduler.active = UUID.randomUUID()
+        scheduler.active = ActiveMigrationJob(UUID.randomUUID(), replace = null)
         scheduler.states.tryEmit(MigrationJobState.Running)
         val model = model()
 

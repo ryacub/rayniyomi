@@ -141,7 +141,13 @@ fun migrationEntryTag(media: MigrationMedia, id: Long): String = "$QUEUE_TAG-${m
 fun migrationPairTag(media: MigrationMedia, oldId: Long, newId: Long): String =
     "${migrationEntryTag(media, oldId)}-$newId"
 
-fun migrationJobTags(media: MigrationMedia, oldId: Long, newId: Long, sequence: Long): Set<String> = setOf(
+fun migrationJobTags(
+    media: MigrationMedia,
+    oldId: Long,
+    newId: Long,
+    sequence: Long,
+    replace: Boolean,
+): Set<String> = setOf(
     QUEUE_TAG,
     migrationEntryTag(media, oldId),
     migrationEntryTag(media, newId),
@@ -155,10 +161,14 @@ fun migrationJobSequence(tags: Set<String>): Long? =
     }
         ?.toLongOrNull()
 
+data class ActiveMigrationJob(val jobId: UUID, val replace: Boolean?)
+
+fun migrationJobMode(tags: Set<String>): Boolean? = null
+
 interface MigrationJobScheduler {
     suspend fun enqueue(request: MigrationJobRequest): EnqueueResult
 
-    suspend fun findActive(media: MigrationMedia, oldId: Long, newId: Long): UUID?
+    suspend fun findActive(media: MigrationMedia, oldId: Long, newId: Long): ActiveMigrationJob?
 
     fun observe(jobId: UUID, newId: Long): Flow<MigrationJobState>
 }
