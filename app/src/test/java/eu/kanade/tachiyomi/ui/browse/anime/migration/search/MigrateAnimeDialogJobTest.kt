@@ -11,9 +11,11 @@ import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -183,6 +185,41 @@ class MigrateAnimeDialogJobTest {
         model.close()
         scheduler.states.tryEmit(MigrationJobState.Failed("boom"))
 
+        model.state.value.failed shouldBe false
+    }
+
+    @Test
+    fun `a caller that is cancelled during the enqueue does not stop the job from starting`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        scheduler.enqueueGate = gate
+        val model = model()
+        model.open(oldAnime, newAnime)
+        val caller = launch { model.migrateAnime(oldAnime, newAnime, replace = true, flags = 3, savedFlags = 3) }
+        runCurrent()
+
+        caller.cancel()
+        gate.complete(Unit)
+        runCurrent()
+        scheduler.states.tryEmit(MigrationJobState.Failed("boom"))
+
+        model.state.value.failed shouldBe true
+    }
+
+    @Test
+    fun `closing the dialog during the enqueue still enqueues and then does not watch`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        scheduler.enqueueGate = gate
+        val model = model()
+        model.open(oldAnime, newAnime)
+        launch { model.migrateAnime(oldAnime, newAnime, replace = true, flags = 3, savedFlags = 3) }
+        runCurrent()
+
+        model.close()
+        gate.complete(Unit)
+        runCurrent()
+        scheduler.states.tryEmit(MigrationJobState.Failed("boom"))
+
+        scheduler.requests.size shouldBe 1
         model.state.value.failed shouldBe false
     }
 }
