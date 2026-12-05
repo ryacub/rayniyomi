@@ -19,11 +19,13 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.util.ifMangaSourcesLoaded
+import eu.kanade.presentation.browse.BrowseSourceDesignToolbar
 import eu.kanade.presentation.browse.manga.BrowseSourceContent
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.sourceHelpUrl
 import eu.kanade.tachiyomi.data.migration.MigrationMedia
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationCaller
 import eu.kanade.tachiyomi.ui.browse.common.migration.applyMigrationSuccess
@@ -67,16 +69,31 @@ data class MangaSourceSearchScreen(
         val state by screenModel.state.collectAsStateWithLifecycle()
 
         val snackbarHostState = remember { SnackbarHostState() }
+        val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
+        val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
+        if (newUi == null) return
 
         Scaffold(
             topBar = { scrollBehavior ->
-                SearchToolbar(
-                    searchQuery = state.toolbarQuery ?: "",
-                    onChangeSearchQuery = screenModel::setToolbarQuery,
-                    onClickCloseSearch = navigator::pop,
-                    onSearch = screenModel::search,
-                    scrollBehavior = scrollBehavior,
-                )
+                if (newUi == true) {
+                    BrowseSourceDesignToolbar(
+                        title = screenModel.source.name,
+                        searchQuery = state.toolbarQuery ?: "",
+                        onSearchQueryChange = screenModel::setToolbarQuery,
+                        navigateUp = navigator::pop,
+                        onSearch = screenModel::search,
+                        scrollBehavior = scrollBehavior,
+                        actions = {},
+                    )
+                } else {
+                    SearchToolbar(
+                        searchQuery = state.toolbarQuery ?: "",
+                        onChangeSearchQuery = screenModel::setToolbarQuery,
+                        onClickCloseSearch = navigator::pop,
+                        onSearch = screenModel::search,
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
             },
             floatingActionButton = {
                 AnimatedVisibility(visible = state.filters.isNotEmpty()) {
@@ -113,6 +130,7 @@ data class MangaSourceSearchScreen(
                 onLocalSourceHelpClick = { uriHandler.openUri(LocalMangaSource.HELP_URL) },
                 onMangaClick = openMigrateDialog,
                 onMangaLongClick = { navigator.push(MangaScreen(it.id, true)) },
+                newUi = newUi == true,
             )
         }
 
