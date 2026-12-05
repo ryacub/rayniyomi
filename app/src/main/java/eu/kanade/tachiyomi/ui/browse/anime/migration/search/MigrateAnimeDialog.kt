@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,7 +28,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -40,29 +38,16 @@ import eu.kanade.presentation.browse.migration.MigrationFlagRow
 import eu.kanade.presentation.browse.migration.migrationProgressKind
 import eu.kanade.presentation.browse.migration.migrationProgressText
 import eu.kanade.presentation.components.IndicatorSize
-import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.animesource.model.FetchType
-import eu.kanade.tachiyomi.data.migration.EnqueueResult
 import eu.kanade.tachiyomi.data.migration.MigrationJobRequest
 import eu.kanade.tachiyomi.data.migration.MigrationJobScheduler
-import eu.kanade.tachiyomi.data.migration.MigrationJobState
 import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.data.migration.MigrationNotifier
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.anime.migration.AnimeMigrationFlags
+import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationDialogScreenModel
 import eu.kanade.tachiyomi.util.system.toast
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.transformWhile
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import logcat.LogPriority
-import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
-import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -71,7 +56,6 @@ import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
 import java.time.Instant
-import java.util.UUID
 
 @Composable
 internal fun MigrateAnimeDialog(
@@ -251,40 +235,12 @@ internal fun MigrateAnimeDialog(
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 internal class MigrateAnimeDialogScreenModel(
-    private val scheduler: MigrationJobScheduler,
-    private val notifier: MigrationNotifier,
-    private val preferenceStore: PreferenceStore,
-) : StateViewModel<MigrateAnimeDialogScreenModel.State>(State()) {
+    scheduler: MigrationJobScheduler,
+    notifier: MigrationNotifier,
+    preferenceStore: PreferenceStore,
+) : MigrationDialogScreenModel(MigrationMedia.Anime, scheduler, notifier, preferenceStore) {
 
-    val migrateFlags: Preference<Int> by lazy {
-        preferenceStore.getInt("migrate_flags", Int.MAX_VALUE)
-    }
-
-    private val eventChannel = Channel<Event>(Channel.CONFLATED)
-    val events: Flow<Event> = eventChannel.receiveAsFlow()
-
-    private var watching: Job? = null
-    private var isOpen = false
-    private var session = 0
-
-    fun open(old: Anime, new: Anime) {
-        isOpen = true
-        session++
-        watching?.cancel()
-        eventChannel.tryReceive()
-        mutableState.value = State()
-        watching = viewModelScope.launch {
-            scheduler.findActive(MigrationMedia.Anime, old.id, new.id)?.let {
-                mutableState.update { state -> state.copy(runningReplace = it.replace) }
-                watch(it.jobId, new.id)
-            }
-        }
-    }
-
-    fun close() {
-        isOpen = false
-        watching?.cancel()
-    }
+    fun open(old: Anime, new: Anime) = openDialog(old.id, new.id)
 
     fun migrateAnime(
         oldAnime: Anime,
@@ -293,89 +249,19 @@ internal class MigrateAnimeDialogScreenModel(
         flags: Int,
         savedFlags: Int,
     ) {
-        if (state.value.isMigrating) return
-        migrateFlags.set(savedFlags)
-        mutableState.update {
-            it.copy(
-                job = MigrationJobState.Waiting(0),
-                refused = false,
-                failed = false,
-                runningReplace = replace,
+        enqueue(newAnime.id, replace, savedFlags) {
+            MigrationJobRequest(
+                media = MigrationMedia.Anime,
+                oldId = oldAnime.id,
+                newId = newAnime.id,
+                title = newAnime.title,
+                replace = replace,
+                flags = flags,
+                oldItemFlags = oldAnime.episodeFlags,
+                oldViewerFlags = oldAnime.viewerFlags,
+                newDateAdded = if (replace) oldAnime.dateAdded else Instant.now().toEpochMilli(),
+                linkOtherId = null,
             )
         }
-
-        val startedIn = session
-
-        viewModelScope.launch {
-            val result = try {
-                scheduler.enqueue(
-                    MigrationJobRequest(
-                        media = MigrationMedia.Anime,
-                        oldId = oldAnime.id,
-                        newId = newAnime.id,
-                        title = newAnime.title,
-                        replace = replace,
-                        flags = flags,
-                        oldItemFlags = oldAnime.episodeFlags,
-                        oldViewerFlags = oldAnime.viewerFlags,
-                        newDateAdded = if (replace) oldAnime.dateAdded else Instant.now().toEpochMilli(),
-                        linkOtherId = null,
-                    ),
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logcat(LogPriority.ERROR, e)
-                mutableState.update { it.copy(job = null, failed = true) }
-                return@launch
-            }
-
-            when (result) {
-                EnqueueResult.Refused -> mutableState.update { it.copy(job = null, refused = true) }
-                is EnqueueResult.Enqueued -> if (isOpen && session == startedIn) {
-                    watching?.cancel()
-                    watching = viewModelScope.launch { watch(result.jobId, newAnime.id) }
-                }
-            }
-        }
-    }
-
-    private suspend fun watch(jobId: UUID, newId: Long) {
-        scheduler.observe(jobId, newId)
-            .transformWhile {
-                emit(it)
-                it is MigrationJobState.Waiting || it is MigrationJobState.Running
-            }
-            .collect { onJobState(it, newId) }
-    }
-
-    private fun onJobState(jobState: MigrationJobState, newId: Long) {
-        when (jobState) {
-            is MigrationJobState.Waiting, MigrationJobState.Running -> mutableState.update { it.copy(job = jobState) }
-            is MigrationJobState.Failed -> {
-                mutableState.update { it.copy(job = null, failed = true) }
-                notifier.cancelResult(MigrationMedia.Anime, newId)
-            }
-            is MigrationJobState.Succeeded -> {
-                mutableState.update { it.copy(job = null) }
-                notifier.cancelResult(MigrationMedia.Anime, newId)
-                eventChannel.trySend(Event.Succeeded)
-            }
-        }
-    }
-
-    sealed interface Event {
-        data object Succeeded : Event
-    }
-
-    @Immutable
-    data class State(
-        val job: MigrationJobState? = null,
-        val refused: Boolean = false,
-        val failed: Boolean = false,
-        val runningReplace: Boolean? = null,
-    ) {
-        val isMigrating: Boolean
-            get() = job is MigrationJobState.Waiting || job is MigrationJobState.Running
     }
 }

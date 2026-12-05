@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.data.migration.MigrationJobState
 import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.data.migration.MigrationNotifier
 import eu.kanade.tachiyomi.test.VirtualTime
+import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationDialogEvent
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import io.mockk.verify
@@ -119,14 +120,14 @@ class MigrateAnimeDialogJobTest {
     @Test
     fun `a succeeded job emits one success event, clears the notification and resets to idle`() = runTest {
         val model = model()
-        val events = mutableListOf<MigrateAnimeDialogScreenModel.Event>()
+        val events = mutableListOf<MigrationDialogEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.events.collect { events += it } }
         model.open(oldAnime, newAnime)
         model.migrateAnime(oldAnime, newAnime, replace = true, flags = 3, savedFlags = 3)
 
         scheduler.states.tryEmit(MigrationJobState.Succeeded(2L))
 
-        events shouldBe listOf(MigrateAnimeDialogScreenModel.Event.Succeeded)
+        events shouldBe listOf(MigrationDialogEvent.Succeeded)
         model.state.value.job shouldBe null
         model.state.value.isMigrating shouldBe false
         verify(exactly = 1) { notifier.cancelResult(MigrationMedia.Anime, 2L) }
@@ -262,7 +263,7 @@ class MigrateAnimeDialogJobTest {
         val gate = CompletableDeferred<Unit>()
         scheduler.enqueueGate = gate
         val model = model()
-        val events = mutableListOf<MigrateAnimeDialogScreenModel.Event>()
+        val events = mutableListOf<MigrationDialogEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.events.collect { events += it } }
         model.open(oldAnime, newAnime)
         launch { model.migrateAnime(oldAnime, newAnime, replace = true, flags = 3, savedFlags = 3) }
