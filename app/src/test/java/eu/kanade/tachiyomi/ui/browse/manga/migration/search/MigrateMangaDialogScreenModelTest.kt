@@ -17,7 +17,13 @@ class MigrateMangaDialogScreenModelTest {
     private val oldManga = Manga.create().copy(id = 1L, source = 10L, title = "Old", dateAdded = 7_000L)
     private val newManga = Manga.create().copy(id = 2L, source = 20L, title = "New")
     private val migrator = mockk<MangaMigrator>()
-    private val model = MigrateMangaDialogScreenModel(migrator, mockk<PreferenceStore>(relaxed = true))
+    private val model = MigrateMangaDialogScreenModel(
+        migrator = migrator,
+        scheduler = mockk(),
+        notifier = mockk(),
+        sourceLinkRepository = mockk(),
+        preferenceStore = mockk<PreferenceStore>(relaxed = true),
+    )
 
     @Test
     fun `a failed migration leaves the migrating state off`() = runTest {

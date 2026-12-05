@@ -34,6 +34,9 @@ import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.migration.MangaMigrationRequest
 import eu.kanade.tachiyomi.data.migration.MangaMigrator
+import eu.kanade.tachiyomi.data.migration.MigrationJobScheduler
+import eu.kanade.tachiyomi.data.migration.MigrationJobState
+import eu.kanade.tachiyomi.data.migration.MigrationNotifier
 import eu.kanade.tachiyomi.data.migration.MigrationResult
 import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -41,6 +44,8 @@ import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.ui.browse.manga.migration.MangaMigrationFlags
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import logcat.LogPriority
 import tachiyomi.core.common.preference.Preference
@@ -52,6 +57,7 @@ import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
+import tachiyomi.domain.entries.manga.repository.MangaSourceLinkRepository
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.interactor.UpdateChapter
 import tachiyomi.domain.items.chapter.model.toChapterUpdate
@@ -157,6 +163,9 @@ internal fun MigrateMangaDialog(
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 internal class MigrateMangaDialogScreenModel(
     private val migrator: MangaMigrator,
+    private val scheduler: MigrationJobScheduler,
+    private val notifier: MigrationNotifier,
+    private val sourceLinkRepository: MangaSourceLinkRepository,
     private val preferenceStore: PreferenceStore,
 ) : StateViewModel<MigrateMangaDialogScreenModel.State>(State()) {
 
@@ -193,8 +202,22 @@ internal class MigrateMangaDialogScreenModel(
         return migrated
     }
 
+    val events: Flow<Event> = emptyFlow()
+
+    fun open(old: Manga, new: Manga) = Unit
+
+    fun close() = Unit
+
+    sealed interface Event {
+        data object Succeeded : Event
+    }
+
     @Immutable
     data class State(
         val isMigrating: Boolean = false,
+        val job: MigrationJobState? = null,
+        val refused: Boolean = false,
+        val failed: Boolean = false,
+        val hasLink: Boolean = false,
     )
 }

@@ -17,7 +17,12 @@ class MigrateAnimeDialogScreenModelTest {
     private val oldAnime = Anime.create().copy(id = 1L, source = 10L, title = "Old", dateAdded = 7_000L)
     private val newAnime = Anime.create().copy(id = 2L, source = 20L, title = "New")
     private val migrator = mockk<AnimeMigrator>()
-    private val model = MigrateAnimeDialogScreenModel(migrator, mockk<PreferenceStore>(relaxed = true))
+    private val model = MigrateAnimeDialogScreenModel(
+        migrator = migrator,
+        scheduler = mockk(),
+        notifier = mockk(),
+        preferenceStore = mockk<PreferenceStore>(relaxed = true),
+    )
 
     @Test
     fun `a failed migration leaves the migrating state off`() = runTest {
