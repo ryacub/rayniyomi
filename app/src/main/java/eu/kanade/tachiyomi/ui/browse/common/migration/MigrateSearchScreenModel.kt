@@ -78,8 +78,8 @@ class MigrateSearchScreenModel(
         MigrationMedia.Anime -> GlobalSearchMedia.ANIME
         MigrationMedia.Manga -> GlobalSearchMedia.MANGA
     }
-    private var originSourceId: Long? = null
-    val originSource: StateFlow<Long?> = MutableStateFlow(null)
+    private val mutableOriginSource = MutableStateFlow<Long?>(null)
+    val originSource: StateFlow<Long?> = mutableOriginSource
 
     init {
         viewModelScope.launch {
@@ -87,7 +87,7 @@ class MigrateSearchScreenModel(
                 MigrationMedia.Anime -> getAnime.await(entryId)!!.let { it.source to it.title }
                 MigrationMedia.Manga -> getManga.await(entryId)!!.let { it.source to it.title }
             }
-            originSourceId = sourceId
+            mutableOriginSource.value = sourceId
             updateSearchQuery(title)
             search()
         }
@@ -102,5 +102,5 @@ class MigrateSearchScreenModel(
     }
 
     private fun isOrigin(source: SearchSource): Boolean =
-        source.media == originMedia && source.id == originSourceId
+        source.media == originMedia && source.id == mutableOriginSource.value
 }
