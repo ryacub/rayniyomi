@@ -60,6 +60,9 @@ class GlobalSearchFieldLayoutTest {
         ).getUnclippedBoundsInRoot()
 
         val leadingSpace = placeholder.left - back.right
-        assertTrue("Expected at least 52 dp between Back and the placeholder, found $leadingSpace", leadingSpace >= 52.dp)
+        assertTrue(
+            "Expected at least 52 dp between Back and the placeholder, found $leadingSpace",
+            leadingSpace >= 52.dp,
+        )
     }
 }

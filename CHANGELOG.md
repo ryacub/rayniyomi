@@ -31,6 +31,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Upgrade OkHttp to 5.5.1, okio to 3.18.2 and kotlinx-serialization to 1.13.0. OkHttp now blocks 8 compromised eMudhra certificates on all devices. With DNS over HTTPS on, a failed lookup is cached for 10 seconds (#1563).
 
 ### Fixed
+- With "Use new interface" on, the global search field shows a search icon before the query (#1598).
 - Source settings: a disabled setting looks disabled and does not open. The multi-select dialog opens with the saved values checked, keeps your choices after the app restarts, and no longer saves an empty set on OK without a change (#1545).
 - With "Use new interface" on, anime and manga source results and their Retry and Undo messages stay above the keyboard (#1601).
 - Global search no longer drops one of two sources that have the same name and language. The chip row clears the navigation bar and the display cutout in landscape (#1543).
