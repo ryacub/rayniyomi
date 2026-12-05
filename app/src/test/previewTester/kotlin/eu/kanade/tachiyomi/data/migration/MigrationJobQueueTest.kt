@@ -11,6 +11,7 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.mockk.coEvery
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -79,6 +80,46 @@ class MigrationJobQueueTest {
 
         assertTrue(work.tags.containsAll(setOf("migration", "migration-manga-1", "migration-manga-2")))
         assertTrue(work.workSpec.expedited)
+    }
+
+    @Test
+    fun findActiveGivesTheModeOfARunningJob() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val gate = CompletableDeferred<Unit>()
+        val mangaMigrator = mockk<MangaMigrator> {
+            coEvery { migrate(any()) } coAnswers {
+                gate.await()
+                MigrationResult.Success
+            }
+        }
+        val runner = MigrationJobRunner(mangaMigrator, mockk(), mockk<MigrationNotifier>(relaxed = true))
+        val factory = object : WorkerFactory() {
+            override fun createWorker(
+                appContext: Context,
+                workerClassName: String,
+                workerParameters: WorkerParameters,
+            ): ListenableWorker? {
+                return if (workerClassName == MigrationJob::class.java.name) {
+                    MigrationJob(appContext, workerParameters, runner)
+                } else {
+                    null
+                }
+            }
+        }
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            context,
+            Configuration.Builder().setExecutor(SynchronousExecutor()).setWorkerFactory(factory).build(),
+        )
+        var sequence = 0L
+        val scheduler = WorkManagerMigrationJobScheduler(WorkManager.getInstance(context)) { sequence++ }
+
+        val enqueued = scheduler.enqueue(
+            request(oldId = 1L, newId = 2L).copy(replace = false),
+        ) as EnqueueResult.Enqueued
+        val active = scheduler.findActive(MigrationMedia.Manga, 1L, 2L)
+        gate.complete(Unit)
+
+        assertEquals(ActiveMigrationJob(enqueued.jobId, replace = false), active)
     }
 
     private fun request(oldId: Long, newId: Long) = MigrationJobRequest(

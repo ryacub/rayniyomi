@@ -196,6 +196,18 @@ class MigrateSearchScreenModelTest {
     }
 
     @Test
+    fun `the origin source id is exposed once the entry loads`() = runTest(vt.scheduler) {
+        val model = createModel(
+            media = MigrationMedia.Manga,
+            mangaSources = listOf(mangaSource(1L, "Origin")),
+            pinned = setOf("1"),
+        )
+        advanceUntilIdle()
+
+        assertEquals(1L, model.originSource.value)
+    }
+
+    @Test
     fun `a search writes no recent search`() = runTest(vt.scheduler) {
         createModel(
             media = MigrationMedia.Manga,

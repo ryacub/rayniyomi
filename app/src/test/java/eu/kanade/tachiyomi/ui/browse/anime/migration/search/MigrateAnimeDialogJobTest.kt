@@ -223,4 +223,39 @@ class MigrateAnimeDialogJobTest {
         scheduler.requests.size shouldBe 1
         model.state.value.failed shouldBe false
     }
+
+    @Test
+    fun `a re-attached Copy job shows that it copies`() = runTest {
+        scheduler.active = ActiveMigrationJob(UUID.randomUUID(), replace = false)
+        scheduler.states.tryEmit(MigrationJobState.Running)
+        val model = model()
+
+        model.open(oldAnime, newAnime)
+
+        model.state.value.runningReplace shouldBe false
+    }
+
+    @Test
+    fun `a re-attached Migrate job shows that it migrates`() = runTest {
+        scheduler.active = ActiveMigrationJob(UUID.randomUUID(), replace = true)
+        scheduler.states.tryEmit(MigrationJobState.Running)
+        val model = model()
+
+        model.open(oldAnime, newAnime)
+
+        model.state.value.runningReplace shouldBe true
+    }
+
+    @Test
+    fun `a tapped Copy and a tapped Migrate set the running mode`() = runTest {
+        val model = model()
+        model.open(oldAnime, newAnime)
+
+        model.migrateAnime(oldAnime, newAnime, replace = false, flags = 3, savedFlags = 3)
+        model.state.value.runningReplace shouldBe false
+
+        model.open(oldAnime, newAnime)
+        model.migrateAnime(oldAnime, newAnime, replace = true, flags = 3, savedFlags = 3)
+        model.state.value.runningReplace shouldBe true
+    }
 }
