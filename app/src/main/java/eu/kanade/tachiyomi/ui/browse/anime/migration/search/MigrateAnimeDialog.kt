@@ -41,6 +41,10 @@ import eu.kanade.domain.entries.anime.model.hasCustomCover
 import eu.kanade.domain.entries.anime.model.toSAnime
 import eu.kanade.domain.items.episode.interactor.SyncEpisodesWithSource
 import eu.kanade.domain.items.episode.model.toSourceEpisodes
+import eu.kanade.presentation.browse.migration.MigrationDialogRedesign
+import eu.kanade.presentation.browse.migration.MigrationFlagRow
+import eu.kanade.presentation.browse.migration.migrationProgressKind
+import eu.kanade.presentation.browse.migration.migrationProgressText
 import eu.kanade.presentation.components.IndicatorSize
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.animesource.AnimeSource
@@ -57,6 +61,7 @@ import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.data.migration.MigrationNotifier
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.anime.migration.AnimeMigrationFlags
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
@@ -133,7 +138,50 @@ internal fun MigrateAnimeDialog(
     }
     val canMigrate = remember { oldAnime.fetchType == newAnime.fetchType }
 
-    if (state.isMigrating) {
+    val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
+    val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
+    if (newUi == null) return
+
+    if (newUi == true) {
+        val newSourceName = remember(newAnime.source) { appGraph.animeSourceManager.getOrStub(newAnime.source).name }
+        val progressKind = migrationProgressKind(state.job, state.runningReplace)
+        MigrationDialogRedesign(
+            flags = flags.mapIndexed { index, flag ->
+                MigrationFlagRow(stringResource(flag.titleId), selectedFlags[index])
+            },
+            onToggleFlag = { selectedFlags[it] = !selectedFlags[it] },
+            showLinkedSource = false,
+            failed = state.failed,
+            progressText = progressKind?.let { migrationProgressText(it, newAnime.title, newSourceName) },
+            mismatchMessage = if (canMigrate) {
+                null
+            } else {
+                stringResource(
+                    if (oldAnime.fetchType == FetchType.Seasons) {
+                        AYMR.strings.label_cant_migrate_season
+                    } else {
+                        AYMR.strings.label_cant_migrate_episode
+                    },
+                )
+            },
+            showEntryLabel = stringResource(AYMR.strings.action_show_anime),
+            onShowEntry = {
+                onDismissRequest()
+                onClickTitle()
+            },
+            onShowSeasons = if (newAnime.fetchType != FetchType.Episodes) {
+                {
+                    onDismissRequest()
+                    onClickSeasons()
+                }
+            } else {
+                null
+            },
+            onCopy = { migrate(replace = false) },
+            onMigrate = { migrate(replace = true) },
+            onDismissRequest = onDismissRequest,
+        )
+    } else if (state.isMigrating) {
         LoadingScreen(
             modifier = Modifier
                 .background(MaterialTheme.colorScheme.background.copy(alpha = 0.7f)),
