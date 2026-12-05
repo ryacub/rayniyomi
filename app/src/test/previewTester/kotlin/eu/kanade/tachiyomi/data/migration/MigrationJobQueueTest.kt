@@ -122,6 +122,75 @@ class MigrationJobQueueTest {
         assertEquals(ActiveMigrationJob(enqueued.jobId, replace = false), active)
     }
 
+    @Test
+    fun theSamePairEnqueuedTwiceIsRefused() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val scheduler = newScheduler(gate)
+
+        val first = scheduler.enqueue(request(oldId = 1L, newId = 2L))
+        val second = scheduler.enqueue(request(oldId = 1L, newId = 2L))
+        gate.complete(Unit)
+
+        assertTrue(first is EnqueueResult.Enqueued)
+        assertEquals(EnqueueResult.Refused, second)
+    }
+
+    @Test
+    fun aDifferentPairThatSharesTheNewEntryIsRefused() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val scheduler = newScheduler(gate)
+
+        val first = scheduler.enqueue(request(oldId = 1L, newId = 2L))
+        val second = scheduler.enqueue(request(oldId = 3L, newId = 2L))
+        gate.complete(Unit)
+
+        assertTrue(first is EnqueueResult.Enqueued)
+        assertEquals(EnqueueResult.Refused, second)
+    }
+
+    @Test
+    fun aFinishedJobForThePairDoesNotRefuseTheNextEnqueue() = runBlocking {
+        val scheduler = newScheduler(gate = null)
+
+        val first = scheduler.enqueue(request(oldId = 1L, newId = 2L)) as EnqueueResult.Enqueued
+        withTimeout(10_000) {
+            scheduler.observe(first.jobId, newId = 2L).first { it is MigrationJobState.Succeeded }
+        }
+        val second = scheduler.enqueue(request(oldId = 1L, newId = 2L))
+
+        assertTrue(second is EnqueueResult.Enqueued)
+    }
+
+    private fun newScheduler(gate: CompletableDeferred<Unit>?): WorkManagerMigrationJobScheduler {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val mangaMigrator = mockk<MangaMigrator> {
+            coEvery { migrate(any()) } coAnswers {
+                gate?.await()
+                MigrationResult.Success
+            }
+        }
+        val runner = MigrationJobRunner(mangaMigrator, mockk(), mockk<MigrationNotifier>(relaxed = true))
+        val factory = object : WorkerFactory() {
+            override fun createWorker(
+                appContext: Context,
+                workerClassName: String,
+                workerParameters: WorkerParameters,
+            ): ListenableWorker? {
+                return if (workerClassName == MigrationJob::class.java.name) {
+                    MigrationJob(appContext, workerParameters, runner)
+                } else {
+                    null
+                }
+            }
+        }
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            context,
+            Configuration.Builder().setExecutor(SynchronousExecutor()).setWorkerFactory(factory).build(),
+        )
+        var sequence = 0L
+        return WorkManagerMigrationJobScheduler(WorkManager.getInstance(context)) { sequence++ }
+    }
+
     private fun request(oldId: Long, newId: Long) = MigrationJobRequest(
         media = MigrationMedia.Manga,
         oldId = oldId,
@@ -129,7 +198,6 @@ class MigrationJobQueueTest {
         title = "T",
         replace = true,
         flags = 0,
-        oldDateAdded = 1L,
         oldItemFlags = 0L,
         oldViewerFlags = 0L,
         newDateAdded = 1L,
