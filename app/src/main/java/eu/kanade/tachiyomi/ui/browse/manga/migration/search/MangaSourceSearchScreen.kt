@@ -19,17 +19,21 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.util.ifMangaSourcesLoaded
+import eu.kanade.presentation.browse.BrowseSourceDesignToolbar
 import eu.kanade.presentation.browse.manga.BrowseSourceContent
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.sourceHelpUrl
+import eu.kanade.tachiyomi.data.migration.MigrationMedia
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationCaller
+import eu.kanade.tachiyomi.ui.browse.common.migration.applyMigrationSuccess
+import eu.kanade.tachiyomi.ui.browse.common.migration.migrationSuccessStep
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.SourceFilterMangaDialog
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
-import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
-import kotlinx.coroutines.launch
 import mihon.presentation.core.util.collectAsLazyPagingItems
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.i18n.MR
@@ -63,16 +67,31 @@ data class MangaSourceSearchScreen(
         val state by screenModel.state.collectAsStateWithLifecycle()
 
         val snackbarHostState = remember { SnackbarHostState() }
+        val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
+        val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
+        if (newUi == null) return
 
         Scaffold(
             topBar = { scrollBehavior ->
-                SearchToolbar(
-                    searchQuery = state.toolbarQuery ?: "",
-                    onChangeSearchQuery = screenModel::setToolbarQuery,
-                    onClickCloseSearch = navigator::pop,
-                    onSearch = screenModel::search,
-                    scrollBehavior = scrollBehavior,
-                )
+                if (newUi == true) {
+                    BrowseSourceDesignToolbar(
+                        title = screenModel.source.name,
+                        searchQuery = state.toolbarQuery ?: "",
+                        onSearchQueryChange = screenModel::setToolbarQuery,
+                        navigateUp = navigator::pop,
+                        onSearch = screenModel::search,
+                        scrollBehavior = scrollBehavior,
+                        actions = {},
+                    )
+                } else {
+                    SearchToolbar(
+                        searchQuery = state.toolbarQuery ?: "",
+                        onChangeSearchQuery = screenModel::setToolbarQuery,
+                        onClickCloseSearch = navigator::pop,
+                        onSearch = screenModel::search,
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
             },
             floatingActionButton = {
                 AnimatedVisibility(visible = state.filters.isNotEmpty()) {
@@ -109,6 +128,7 @@ data class MangaSourceSearchScreen(
                 onLocalSourceHelpClick = { uriHandler.openUri(LocalMangaSource.HELP_URL) },
                 onMangaClick = openMigrateDialog,
                 onMangaLongClick = { navigator.push(MangaScreen(it.id, true)) },
+                newUi = newUi == true,
             )
         }
 
@@ -131,11 +151,16 @@ data class MangaSourceSearchScreen(
                     onDismissRequest = onDismissRequest,
                     onClickTitle = { navigator.push(MangaScreen(dialog.newManga.id)) },
                     onPopScreen = {
-                        scope.launch {
-                            navigator.popUntilRoot()
-                            HomeScreen.openTab(HomeScreen.Tab.Browse())
-                            navigator.push(MangaScreen(dialog.newManga.id))
-                        }
+                        applyMigrationSuccess(
+                            migrationSuccessStep(
+                                MigrationCaller.SourceSearch,
+                                MigrationMedia.Manga,
+                                dialog.newManga.id,
+                            ),
+                            navigator,
+                            scope,
+                            onDismissRequest,
+                        )
                     },
                 )
             }

@@ -731,6 +731,18 @@
     <string name="light_novel_plugin_status_blocked">Plugin not available</string>
 
     <string name="migration_failed">Migration failed</string>
+    <string name="migration_already_running">This entry is already being migrated</string>
+    <string name="migration_linked_source">Linked source</string>
+    <string name="channel_migration">Migration</string>
+    <string name="channel_migration_result">Migration results</string>
+    <string name="migration_notification_title">Migrating %1$s</string>
+    <string name="migration_notification_waiting">%1$d waiting</string>
+    <string name="migration_progress_migrating">Migrating %1$s to %2$s</string>
+    <string name="migration_progress_copying">Copying %1$s to %2$s</string>
+    <string name="migration_progress_waiting_migrate">Waiting to migrate %1$s to %2$s</string>
+    <string name="migration_progress_waiting_copy">Waiting to copy %1$s to %2$s</string>
+    <string name="migration_notification_success">Migrated %1$s</string>
+    <string name="migration_notification_failure">Migration of %1$s failed</string>
     <string name="action_search_sources">Search sources</string>
     <string name="browse_search_all_sources">Search all sources</string>
     <string name="browse_search_all_query">for “%1$s”</string>

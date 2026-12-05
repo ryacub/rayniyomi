@@ -86,4 +86,9 @@ object MangaMigrationFlags {
             .map { (_, flag) -> flag.flag }
             .reduceOrNull { acc, mask -> acc or mask } ?: 0
     }
+
+    fun savedFlagsBitMap(savedBitMap: Int, selectedBitMap: Int, shownFlags: List<MangaMigrationFlag>): Int {
+        val shownMask = shownFlags.fold(0) { acc, flag -> acc or flag.flag }
+        return (savedBitMap and shownMask.inv()) or selectedBitMap
+    }
 }

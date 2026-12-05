@@ -56,8 +56,8 @@ abstract class MangaSearchScreenModel(
 
     protected var extensionFilter: String? = null
 
-    private val sortComparator = { map: Map<MangaSource, MangaSearchItemResult> ->
-        compareBy<MangaSource>(
+    protected open fun sortComparator(map: Map<MangaSource, MangaSearchItemResult>): Comparator<MangaSource> {
+        return compareBy(
             { (map[it] as? MangaSearchItemResult.Success)?.isEmpty ?: true },
             { "${it.id}" !in pinnedSources },
             { "${it.name.lowercase()} (${it.lang})" },
