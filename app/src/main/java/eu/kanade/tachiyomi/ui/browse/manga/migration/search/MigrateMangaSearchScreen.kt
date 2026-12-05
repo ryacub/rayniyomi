@@ -45,7 +45,7 @@ class MigrateMangaSearchScreen(private val mangaId: Long) : Screen() {
         if (newUi == true) {
             RedesignBody(dialogScreenModel, dialogState.manga)
         } else {
-            LegacyBody(dialogScreenModel, dialogState.manga)
+            LegacyBody(dialogScreenModel, dialogState)
         }
 
         when (val dialog = dialogState.dialog) {
@@ -63,7 +63,7 @@ class MigrateMangaSearchScreen(private val mangaId: Long) : Screen() {
                             migrationSuccessStep(
                                 MigrationCaller.MigrationSearch,
                                 MigrationMedia.Manga,
-                                dialogState.manga!!.id,
+                                mangaId,
                                 dialog.manga.id,
                             ),
                             navigator,
@@ -100,8 +100,9 @@ class MigrateMangaSearchScreen(private val mangaId: Long) : Screen() {
             animeState = { screenModel.animeState(it) },
             mangaState = { screenModel.mangaState(it) },
             onClickSource = { source ->
-                if (source is SearchSource.Manga) {
-                    navigator.push(MangaSourceSearchScreen(dialogManga!!, source.id, state.searchQuery))
+                val old = dialogManga
+                if (source is SearchSource.Manga && old != null) {
+                    navigator.push(MangaSourceSearchScreen(old, source.id, state.searchQuery))
                 }
             },
             onRetrySource = screenModel::retrySource,
@@ -125,7 +126,7 @@ class MigrateMangaSearchScreen(private val mangaId: Long) : Screen() {
     @Composable
     private fun LegacyBody(
         dialogScreenModel: MangaMigrateSearchScreenDialogScreenModel,
-        dialogManga: Manga?,
+        dialogState: MangaMigrateSearchScreenDialogScreenModel.State,
     ) {
         val navigator = LocalNavigator.currentOrThrow
         val screenModel =
@@ -136,7 +137,7 @@ class MigrateMangaSearchScreen(private val mangaId: Long) : Screen() {
 
         MigrateMangaSearchScreen(
             state = state,
-            fromSourceId = dialogManga?.source,
+            fromSourceId = dialogState.manga?.source,
             navigateUp = navigator::pop,
             onChangeSearchQuery = screenModel::updateSearchQuery,
             onSearch = { screenModel.search() },
@@ -147,7 +148,7 @@ class MigrateMangaSearchScreen(private val mangaId: Long) : Screen() {
             onWebViewSource = { source -> sourceWebViewScreen(source)?.let(navigator::push) },
             onClickSource = {
                 navigator.push(
-                    MangaSourceSearchScreen(dialogManga!!, it.id, state.searchQuery),
+                    MangaSourceSearchScreen(dialogState.manga!!, it.id, state.searchQuery),
                 )
             },
             onClickItem = {

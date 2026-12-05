@@ -83,10 +83,11 @@ class MigrateSearchScreenModel(
 
     init {
         viewModelScope.launch {
-            val (sourceId, title) = when (migrationMedia) {
-                MigrationMedia.Anime -> getAnime.await(entryId)!!.let { it.source to it.title }
-                MigrationMedia.Manga -> getManga.await(entryId)!!.let { it.source to it.title }
+            val origin = when (migrationMedia) {
+                MigrationMedia.Anime -> getAnime.await(entryId)?.let { it.source to it.title }
+                MigrationMedia.Manga -> getManga.await(entryId)?.let { it.source to it.title }
             }
+            val (sourceId, title) = origin ?: return@launch
             mutableOriginSource.value = sourceId
             updateSearchQuery(title)
             search()

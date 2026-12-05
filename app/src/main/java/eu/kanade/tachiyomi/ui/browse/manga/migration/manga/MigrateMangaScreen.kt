@@ -51,7 +51,7 @@ data class MigrateMangaScreen(
         }
         if (newUi == true) {
             MigrationTitleListRedesign(
-                title = state.source!!.name,
+                title = state.source?.name.orEmpty(),
                 titles = state.titles.map { MigrationTitleItem(it.id, it.title, it) },
                 navigateUp = navigator::pop,
                 onClickItem = { navigator.push(MigrateMangaSearchScreen(it)) },

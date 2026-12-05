@@ -46,7 +46,7 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
         if (newUi == true) {
             RedesignBody(dialogScreenModel, dialogState.anime)
         } else {
-            LegacyBody(dialogScreenModel, dialogState.anime)
+            LegacyBody(dialogScreenModel, dialogState)
         }
 
         when (val dialog = dialogState.dialog) {
@@ -65,7 +65,7 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
                             migrationSuccessStep(
                                 MigrationCaller.MigrationSearch,
                                 MigrationMedia.Anime,
-                                dialogState.anime!!.id,
+                                animeId,
                                 dialog.anime.id,
                             ),
                             navigator,
@@ -102,8 +102,9 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
             animeState = { screenModel.animeState(it) },
             mangaState = { screenModel.mangaState(it) },
             onClickSource = { source ->
-                if (source is SearchSource.Anime) {
-                    navigator.push(AnimeSourceSearchScreen(dialogAnime!!, source.id, state.searchQuery))
+                val old = dialogAnime
+                if (source is SearchSource.Anime && old != null) {
+                    navigator.push(AnimeSourceSearchScreen(old, source.id, state.searchQuery))
                 }
             },
             onRetrySource = screenModel::retrySource,
@@ -127,7 +128,7 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
     @Composable
     private fun LegacyBody(
         dialogScreenModel: AnimeMigrateSearchScreenDialogScreenModel,
-        dialogAnime: Anime?,
+        dialogState: AnimeMigrateSearchScreenDialogScreenModel.State,
     ) {
         val navigator = LocalNavigator.currentOrThrow
         val screenModel =
@@ -138,7 +139,7 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
 
         MigrateAnimeSearchScreen(
             state = state,
-            fromSourceId = dialogAnime?.source,
+            fromSourceId = dialogState.anime?.source,
             navigateUp = navigator::pop,
             onChangeSearchQuery = screenModel::updateSearchQuery,
             onSearch = { screenModel.search() },
@@ -149,7 +150,7 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
             onWebViewSource = { source -> sourceWebViewScreen(source)?.let(navigator::push) },
             onClickSource = {
                 navigator.push(
-                    AnimeSourceSearchScreen(dialogAnime!!, it.id, state.searchQuery),
+                    AnimeSourceSearchScreen(dialogState.anime!!, it.id, state.searchQuery),
                 )
             },
             onClickItem = {
