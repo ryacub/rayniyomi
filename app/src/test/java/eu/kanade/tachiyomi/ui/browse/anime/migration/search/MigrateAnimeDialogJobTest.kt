@@ -52,7 +52,6 @@ class MigrateAnimeDialogJobTest {
     }
 
     private fun model() = MigrateAnimeDialogScreenModel(
-        migrator = mockk(relaxed = true),
         scheduler = scheduler,
         notifier = notifier,
         preferenceStore = mockk<PreferenceStore>(relaxed = true),
