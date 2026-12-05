@@ -1,0 +1,89 @@
+package eu.kanade.tachiyomi.data.migration
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.ListenableWorker
+import androidx.work.WorkManager
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
+import io.mockk.coEvery
+import io.mockk.mockk
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class, sdk = [28])
+class MigrationJobQueueTest {
+
+    private val migrated = mutableListOf<Pair<Long, Long>>()
+
+    @Test
+    fun aFailedJobDoesNotStopTheJobQueuedBehindIt() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val mangaMigrator = mockk<MangaMigrator> {
+            coEvery { migrate(any()) } answers {
+                val request = firstArg<MangaMigrationRequest>()
+                migrated += request.oldId to request.newId
+                if (request.oldId == 1L) MigrationResult.Failure("boom") else MigrationResult.Success
+            }
+        }
+        val runner = MigrationJobRunner(mangaMigrator, mockk(), mockk<MigrationNotifier>(relaxed = true))
+        val factory = object : WorkerFactory() {
+            override fun createWorker(
+                appContext: Context,
+                workerClassName: String,
+                workerParameters: WorkerParameters,
+            ): ListenableWorker? {
+                return if (workerClassName == MigrationJob::class.java.name) {
+                    MigrationJob(appContext, workerParameters, runner)
+                } else {
+                    null
+                }
+            }
+        }
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            context,
+            Configuration.Builder().setExecutor(SynchronousExecutor()).setWorkerFactory(factory).build(),
+        )
+        var sequence = 0L
+        val scheduler = WorkManagerMigrationJobScheduler(WorkManager.getInstance(context)) { sequence++ }
+
+        val first = scheduler.enqueue(request(oldId = 1L, newId = 2L)) as EnqueueResult.Enqueued
+        val second = scheduler.enqueue(request(oldId = 3L, newId = 4L)) as EnqueueResult.Enqueued
+
+        assertEquals(listOf(1L to 2L, 3L to 4L), migrated)
+        assertEquals(MigrationJobState.Failed("boom"), scheduler.observe(first.jobId, newId = 2L).first())
+        assertEquals(MigrationJobState.Succeeded(4L), scheduler.observe(second.jobId, newId = 4L).first())
+    }
+
+    @Test
+    fun theRequestOfAJobCarriesTheChainSettings() {
+        val work = WorkManagerMigrationJobScheduler.buildWorkRequest(request(oldId = 1L, newId = 2L), sequence = 5L)
+
+        assertTrue(work.tags.containsAll(setOf("migration", "migration-manga-1", "migration-manga-2")))
+        assertTrue(work.workSpec.expedited)
+    }
+
+    private fun request(oldId: Long, newId: Long) = MigrationJobRequest(
+        media = MigrationMedia.Manga,
+        oldId = oldId,
+        newId = newId,
+        title = "T",
+        replace = true,
+        flags = 0,
+        oldDateAdded = 1L,
+        oldItemFlags = 0L,
+        oldViewerFlags = 0L,
+        newDateAdded = 1L,
+        linkOtherId = null,
+    )
+}
