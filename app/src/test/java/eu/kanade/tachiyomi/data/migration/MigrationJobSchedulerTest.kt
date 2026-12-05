@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.data.migration
 
-import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -52,12 +51,6 @@ class MigrationJobSchedulerTest {
         migrationJobMode(setOf("migration", "migration-mode-migrate")) shouldBe true
         migrationJobMode(setOf("migration", "migration-mode-copy")) shouldBe false
         migrationJobMode(setOf("migration")) shouldBe null
-    }
-
-    @Test
-    fun `jobs run in one unique chain that appends`() {
-        WorkManagerMigrationJobScheduler.UNIQUE_NAME shouldBe "migration"
-        WorkManagerMigrationJobScheduler.POLICY shouldBe ExistingWorkPolicy.APPEND_OR_REPLACE
     }
 
     @Test

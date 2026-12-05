@@ -128,12 +128,12 @@ fun migrationJobState(state: WorkInfo.State, output: Data, newId: Long, position
 
 fun isEntryBusy(states: Collection<WorkInfo.State>): Boolean = states.any { !it.isFinished }
 
-private const val QUEUE_TAG = "migration"
+internal const val MIGRATION_QUEUE_TAG = "migration"
 private const val SEQUENCE_TAG_PREFIX = "migration-seq-"
 private const val MODE_MIGRATE_TAG = "migration-mode-migrate"
 private const val MODE_COPY_TAG = "migration-mode-copy"
 
-fun migrationEntryTag(media: MigrationMedia, id: Long): String = "$QUEUE_TAG-${media.name.lowercase()}-$id"
+fun migrationEntryTag(media: MigrationMedia, id: Long): String = "$MIGRATION_QUEUE_TAG-${media.name.lowercase()}-$id"
 
 fun migrationPairTag(media: MigrationMedia, oldId: Long, newId: Long): String =
     "${migrationEntryTag(media, oldId)}-$newId"
@@ -145,7 +145,7 @@ fun migrationJobTags(
     sequence: Long,
     replace: Boolean,
 ): Set<String> = setOf(
-    QUEUE_TAG,
+    MIGRATION_QUEUE_TAG,
     migrationEntryTag(media, oldId),
     migrationEntryTag(media, newId),
     migrationPairTag(media, oldId, newId),

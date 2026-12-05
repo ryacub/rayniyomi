@@ -34,7 +34,7 @@ class MigrationJob(
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val request = MigrationJobData.fromData(inputData)
         val waiting = WorkManager.getInstance(applicationContext)
-            .getWorkInfosByTagFlow(WorkManagerMigrationJobScheduler.UNIQUE_NAME)
+            .getWorkInfosByTagFlow(MIGRATION_QUEUE_TAG)
             .first()
             .count { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
         return ForegroundInfo(
