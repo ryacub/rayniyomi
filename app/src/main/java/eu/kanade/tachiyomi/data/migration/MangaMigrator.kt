@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.ui.browse.manga.migration.MangaMigrationFlags
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
@@ -63,6 +64,7 @@ class MangaMigrator(
     suspend fun migrate(request: MangaMigrationRequest): MigrationResult {
         val oldManga = getManga.await(request.oldId) ?: return MigrationResult.Failure("The old entry is missing")
         val newManga = getManga.await(request.newId) ?: return MigrationResult.Failure("The new entry is missing")
+        sourceManager.isInitialized.first { it }
         val source = sourceManager.get(newManga.source)
             ?: return MigrationResult.Failure("The source of the new entry is missing")
         val prevSource = sourceManager.get(oldManga.source)

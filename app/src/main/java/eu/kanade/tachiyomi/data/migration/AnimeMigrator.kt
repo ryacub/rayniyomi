@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.browse.anime.migration.AnimeMigrationFlags
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.source.anime.AnimeSourceGateway
@@ -69,6 +70,7 @@ class AnimeMigrator(
         if (oldAnime.fetchType != newAnime.fetchType) {
             return MigrationResult.Failure("The entries have different fetch types")
         }
+        sourceManager.isInitialized.first { it }
         val source = sourceManager.get(newAnime.source)
             ?: return MigrationResult.Failure("The source of the new entry is missing")
         val prevSource = sourceManager.get(oldAnime.source)
