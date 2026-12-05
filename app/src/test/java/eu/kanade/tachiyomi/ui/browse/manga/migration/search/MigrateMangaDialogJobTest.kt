@@ -323,4 +323,42 @@ class MigrateMangaDialogJobTest {
 
         verify(exactly = 1) { notifier.cancelResult(MigrationMedia.Manga, 2L) }
     }
+
+    @Test
+    fun `a refused enqueue that returns after another pair opened leaves that dialog untouched`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        scheduler.enqueueGate = gate
+        scheduler.enqueueResult = EnqueueResult.Refused
+        val model = model()
+        model.open(oldManga, newManga)
+        launch { model.migrateManga(oldManga, newManga, replace = true, flags = 3, savedFlags = 3) }
+        runCurrent()
+
+        model.close()
+        model.open(otherOld, otherNew)
+        gate.complete(Unit)
+        runCurrent()
+
+        model.state.value.refused shouldBe false
+        model.state.value.job shouldBe null
+    }
+
+    @Test
+    fun `a failing enqueue that returns after another pair opened leaves that dialog untouched`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        scheduler.enqueueGate = gate
+        scheduler.enqueueError = IllegalStateException("boom")
+        val model = model()
+        model.open(oldManga, newManga)
+        launch { model.migrateManga(oldManga, newManga, replace = true, flags = 3, savedFlags = 3) }
+        runCurrent()
+
+        model.close()
+        model.open(otherOld, otherNew)
+        gate.complete(Unit)
+        runCurrent()
+
+        model.state.value.failed shouldBe false
+        model.state.value.job shouldBe null
+    }
 }

@@ -9,12 +9,14 @@ class FakeMigrationJobScheduler : MigrationJobScheduler {
     val requests = mutableListOf<MigrationJobRequest>()
     var enqueueResult: EnqueueResult = EnqueueResult.Enqueued(UUID.randomUUID())
     var active: ActiveMigrationJob? = null
+    var enqueueError: Exception? = null
     var enqueueGate: CompletableDeferred<Unit>? = null
     val states = MutableSharedFlow<MigrationJobState>(replay = 1, extraBufferCapacity = 8)
 
     override suspend fun enqueue(request: MigrationJobRequest): EnqueueResult {
         requests += request
         enqueueGate?.await()
+        enqueueError?.let { throw it }
         return enqueueResult
     }
 
