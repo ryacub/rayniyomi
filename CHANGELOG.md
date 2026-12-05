@@ -50,7 +50,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Migration search keeps the source of the title you migrate and lists it first, and it keeps hidden migration flags.
 - Moving the source link of a title is one database step, so a failure cannot leave the link on both titles. A failed migration shows its reason.
 - After a migration from History, the screen opens the new title.
-- Migrating from the season list shows its errors in a snackbar and keeps the dialog open on failure.
+- The season list in migration shows a Retry snackbar when loading more titles fails.
 
 ### Changed
 

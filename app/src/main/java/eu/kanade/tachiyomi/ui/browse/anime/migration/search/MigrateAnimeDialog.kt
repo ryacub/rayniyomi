@@ -21,6 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,8 +80,9 @@ internal fun MigrateAnimeDialog(
         screenModel.open(oldAnime, newAnime)
         onDispose { screenModel.close() }
     }
+    val currentOnPopScreen by rememberUpdatedState(onPopScreen)
     LaunchedEffect(screenModel) {
-        screenModel.events.collect { onPopScreen() }
+        screenModel.events.collect { currentOnPopScreen() }
     }
     LaunchedEffect(state.failed, newUi) {
         if (state.failed && newUi == false) context.toast(AYMR.strings.migration_failed)
@@ -113,7 +115,7 @@ internal fun MigrateAnimeDialog(
             onToggleFlag = { selectedFlags[it] = !selectedFlags[it] },
             showLinkedSource = false,
             failed = state.failed,
-            progressText = progressKind?.let { migrationProgressText(it, newAnime.title, newSourceName) },
+            progressText = progressKind?.let { migrationProgressText(it, oldAnime.title, newSourceName) },
             mismatchMessage = if (canMigrate) {
                 null
             } else {
@@ -254,7 +256,7 @@ internal class MigrateAnimeDialogScreenModel(
                 media = MigrationMedia.Anime,
                 oldId = oldAnime.id,
                 newId = newAnime.id,
-                title = newAnime.title,
+                title = oldAnime.title,
                 replace = replace,
                 flags = flags,
                 oldItemFlags = oldAnime.episodeFlags,

@@ -23,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,8 +80,9 @@ internal fun MigrateMangaDialog(
         screenModel.open(oldManga, newManga)
         onDispose { screenModel.close() }
     }
+    val currentOnPopScreen by rememberUpdatedState(onPopScreen)
     LaunchedEffect(screenModel) {
-        screenModel.events.collect { onPopScreen() }
+        screenModel.events.collect { currentOnPopScreen() }
     }
     LaunchedEffect(state.failed, newUi) {
         if (state.failed && newUi == false) context.toast(AYMR.strings.migration_failed)
@@ -112,7 +114,7 @@ internal fun MigrateMangaDialog(
             onToggleFlag = { selectedFlags[it] = !selectedFlags[it] },
             showLinkedSource = state.hasLink,
             failed = state.failed,
-            progressText = progressKind?.let { migrationProgressText(it, newManga.title, newSourceName) },
+            progressText = progressKind?.let { migrationProgressText(it, oldManga.title, newSourceName) },
             mismatchMessage = null,
             showEntryLabel = stringResource(AYMR.strings.action_show_manga),
             onShowEntry = {
@@ -224,7 +226,7 @@ internal class MigrateMangaDialogScreenModel(
                 media = MigrationMedia.Manga,
                 oldId = oldManga.id,
                 newId = newManga.id,
-                title = newManga.title,
+                title = oldManga.title,
                 replace = replace,
                 flags = flags,
                 oldItemFlags = oldManga.chapterFlags,
