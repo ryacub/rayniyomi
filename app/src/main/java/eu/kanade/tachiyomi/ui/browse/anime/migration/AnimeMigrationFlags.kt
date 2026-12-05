@@ -107,7 +107,6 @@ object AnimeMigrationFlags {
             .reduceOrNull { acc, mask -> acc or mask } ?: 0
     }
 
-    /** Returns the bit map to save as the next default. */
     fun savedFlagsBitMap(savedBitMap: Int, selectedBitMap: Int, shownFlags: List<AnimeMigrationFlag>): Int {
         val shownMask = shownFlags.fold(0) { acc, flag -> acc or flag.flag }
         return (savedBitMap and shownMask.inv()) or selectedBitMap

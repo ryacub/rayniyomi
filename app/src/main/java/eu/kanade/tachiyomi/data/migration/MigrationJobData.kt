@@ -154,9 +154,8 @@ fun migrationJobTags(
 )
 
 fun migrationJobSequence(tags: Set<String>): Long? =
-    tags.firstNotNullOfOrNull {
-        it.removePrefix(SEQUENCE_TAG_PREFIX).takeIf { _ -> it.startsWith(SEQUENCE_TAG_PREFIX) }
-    }
+    tags.firstOrNull { it.startsWith(SEQUENCE_TAG_PREFIX) }
+        ?.removePrefix(SEQUENCE_TAG_PREFIX)
         ?.toLongOrNull()
 
 data class ActiveMigrationJob(val jobId: UUID, val replace: Boolean?)
