@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.migration
 import androidx.work.Data
 import androidx.work.WorkInfo
 import androidx.work.workDataOf
+import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 enum class MigrationMedia { Anime, Manga }
@@ -159,5 +160,5 @@ interface MigrationJobScheduler {
 
     suspend fun findActive(media: MigrationMedia, oldId: Long, newId: Long): UUID?
 
-    fun observe(jobId: UUID, newId: Long): kotlinx.coroutines.flow.Flow<MigrationJobState>
+    fun observe(jobId: UUID, newId: Long): Flow<MigrationJobState>
 }

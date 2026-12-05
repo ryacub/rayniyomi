@@ -4,10 +4,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,10 +24,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -87,7 +95,6 @@ internal fun MigrateMangaDialog(
     onClickTitle: () -> Unit,
     onPopScreen: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val state by screenModel.state.collectAsStateWithLifecycle()
 
@@ -109,16 +116,14 @@ internal fun MigrateMangaDialog(
     }
 
     fun migrate(replace: Boolean) {
-        scope.launch {
-            val selected = MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags)
-            screenModel.migrateManga(
-                oldManga,
-                newManga,
-                replace,
-                selected,
-                MangaMigrationFlags.savedFlagsBitMap(screenModel.migrateFlags.get(), selected, flags),
-            )
-        }
+        val selected = MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags)
+        screenModel.migrateManga(
+            oldManga,
+            newManga,
+            replace,
+            selected,
+            MangaMigrationFlags.savedFlagsBitMap(screenModel.migrateFlags.get(), selected, flags),
+        )
     }
 
     if (state.isMigrating) {
@@ -144,12 +149,20 @@ internal fun MigrateMangaDialog(
                         )
                     }
                     if (state.hasLink) {
-                        LabeledCheckbox(
-                            label = stringResource(AYMR.strings.migration_linked_source),
-                            checked = true,
-                            onCheckedChange = {},
-                            enabled = false,
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            Text(text = stringResource(AYMR.strings.migration_linked_source))
+                        }
                     }
                 }
             },
@@ -198,8 +211,10 @@ internal class MigrateMangaDialogScreenModel(
     val events: Flow<Event> = eventChannel.receiveAsFlow()
 
     private var watching: Job? = null
+    private var isOpen = false
 
     fun open(old: Manga, new: Manga) {
+        isOpen = true
         watching?.cancel()
         eventChannel.tryReceive()
         mutableState.value = State()
@@ -211,10 +226,11 @@ internal class MigrateMangaDialogScreenModel(
     }
 
     fun close() {
+        isOpen = false
         watching?.cancel()
     }
 
-    suspend fun migrateManga(
+    fun migrateManga(
         oldManga: Manga,
         newManga: Manga,
         replace: Boolean,
@@ -225,42 +241,44 @@ internal class MigrateMangaDialogScreenModel(
         migrateFlags.set(savedFlags)
         mutableState.update { it.copy(job = MigrationJobState.Waiting(0), refused = false, failed = false) }
 
-        val result = try {
-            val linkOtherId = if (replace) {
-                sourceLinkRepository.getForManga(oldManga.id)?.let {
-                    if (it.firstMangaId == oldManga.id) it.secondMangaId else it.firstMangaId
+        viewModelScope.launch {
+            val result = try {
+                val linkOtherId = if (replace) {
+                    sourceLinkRepository.getForManga(oldManga.id)?.let {
+                        if (it.firstMangaId == oldManga.id) it.secondMangaId else it.firstMangaId
+                    }
+                } else {
+                    null
                 }
-            } else {
-                null
+                scheduler.enqueue(
+                    MigrationJobRequest(
+                        media = MigrationMedia.Manga,
+                        oldId = oldManga.id,
+                        newId = newManga.id,
+                        title = newManga.title,
+                        replace = replace,
+                        flags = flags,
+                        oldDateAdded = oldManga.dateAdded,
+                        oldItemFlags = oldManga.chapterFlags,
+                        oldViewerFlags = oldManga.viewerFlags,
+                        newDateAdded = if (replace) oldManga.dateAdded else Instant.now().toEpochMilli(),
+                        linkOtherId = linkOtherId,
+                    ),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                mutableState.update { it.copy(job = null, failed = true) }
+                return@launch
             }
-            scheduler.enqueue(
-                MigrationJobRequest(
-                    media = MigrationMedia.Manga,
-                    oldId = oldManga.id,
-                    newId = newManga.id,
-                    title = newManga.title,
-                    replace = replace,
-                    flags = flags,
-                    oldDateAdded = oldManga.dateAdded,
-                    oldItemFlags = oldManga.chapterFlags,
-                    oldViewerFlags = oldManga.viewerFlags,
-                    newDateAdded = if (replace) oldManga.dateAdded else Instant.now().toEpochMilli(),
-                    linkOtherId = linkOtherId,
-                ),
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
-            mutableState.update { it.copy(job = null, failed = true) }
-            return
-        }
 
-        when (result) {
-            EnqueueResult.Refused -> mutableState.update { it.copy(job = null, refused = true) }
-            is EnqueueResult.Enqueued -> {
-                watching?.cancel()
-                watching = viewModelScope.launch { watch(result.jobId, newManga.id) }
+            when (result) {
+                EnqueueResult.Refused -> mutableState.update { it.copy(job = null, refused = true) }
+                is EnqueueResult.Enqueued -> if (isOpen) {
+                    watching?.cancel()
+                    watching = viewModelScope.launch { watch(result.jobId, newManga.id) }
+                }
             }
         }
     }

@@ -39,7 +39,6 @@ class MigrationNotifier(private val context: Application) {
                 }
                 is MigrationResult.Failure -> {
                     setContentTitle(context.stringResource(AYMR.strings.migration_notification_failure, request.title))
-                    setContentText(result.message)
                 }
             }
             setSmallIcon(android.R.drawable.stat_notify_sync)
