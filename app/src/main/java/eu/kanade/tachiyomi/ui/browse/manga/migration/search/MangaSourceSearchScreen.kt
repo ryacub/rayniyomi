@@ -23,7 +23,11 @@ import eu.kanade.presentation.browse.manga.BrowseSourceContent
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.sourceHelpUrl
+import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationCaller
+import eu.kanade.tachiyomi.ui.browse.common.migration.applyMigrationSuccess
+import eu.kanade.tachiyomi.ui.browse.common.migration.migrationSuccessStep
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.SourceFilterMangaDialog
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
@@ -131,11 +135,17 @@ data class MangaSourceSearchScreen(
                     onDismissRequest = onDismissRequest,
                     onClickTitle = { navigator.push(MangaScreen(dialog.newManga.id)) },
                     onPopScreen = {
-                        scope.launch {
-                            navigator.popUntilRoot()
-                            HomeScreen.openTab(HomeScreen.Tab.Browse())
-                            navigator.push(MangaScreen(dialog.newManga.id))
-                        }
+                        applyMigrationSuccess(
+                            migrationSuccessStep(
+                                MigrationCaller.SourceSearch,
+                                MigrationMedia.Manga,
+                                oldManga.id,
+                                dialog.newManga.id,
+                            ),
+                            navigator,
+                            scope,
+                            onDismissRequest,
+                        )
                     },
                 )
             }
