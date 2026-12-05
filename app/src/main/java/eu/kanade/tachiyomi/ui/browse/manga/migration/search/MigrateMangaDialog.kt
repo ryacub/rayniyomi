@@ -221,7 +221,10 @@ internal class MigrateMangaDialogScreenModel(
         watching = viewModelScope.launch {
             val hasLink = sourceLinkRepository.getForManga(old.id) != null
             mutableState.update { it.copy(hasLink = hasLink) }
-            scheduler.findActive(MigrationMedia.Manga, old.id, new.id)?.let { watch(it.jobId, new.id) }
+            scheduler.findActive(MigrationMedia.Manga, old.id, new.id)?.let {
+                mutableState.update { state -> state.copy(runningReplace = it.replace) }
+                watch(it.jobId, new.id)
+            }
         }
     }
 
@@ -239,7 +242,14 @@ internal class MigrateMangaDialogScreenModel(
     ) {
         if (state.value.isMigrating) return
         migrateFlags.set(savedFlags)
-        mutableState.update { it.copy(job = MigrationJobState.Waiting(0), refused = false, failed = false) }
+        mutableState.update {
+            it.copy(
+                job = MigrationJobState.Waiting(0),
+                refused = false,
+                failed = false,
+                runningReplace = replace,
+            )
+        }
 
         viewModelScope.launch {
             val result = try {
