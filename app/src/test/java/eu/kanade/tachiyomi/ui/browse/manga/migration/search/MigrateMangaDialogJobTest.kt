@@ -361,4 +361,42 @@ class MigrateMangaDialogJobTest {
         model.state.value.failed shouldBe false
         model.state.value.job shouldBe null
     }
+
+    private fun failedModel() = model().apply {
+        open(oldManga, newManga)
+        migrateManga(oldManga, newManga, replace = true, flags = 3, savedFlags = 3)
+        scheduler.states.tryEmit(MigrationJobState.Failed("boom"))
+    }
+
+    @Test
+    fun `a failure stays when the dialog is recreated for the same pair`() = runTest {
+        val model = failedModel()
+
+        model.close(keepFailure = true)
+        model.open(oldManga, newManga)
+
+        model.state.value.failed shouldBe true
+    }
+
+    @Test
+    fun `a failure clears when the dialog is closed and opened again for the same pair`() = runTest {
+        val model = failedModel()
+
+        model.close()
+        model.open(oldManga, newManga)
+
+        model.state.value.failed shouldBe false
+    }
+
+    @Test
+    fun `a kept failure clears when another pair opens before the same pair opens again`() = runTest {
+        val model = failedModel()
+
+        model.close(keepFailure = true)
+        model.open(otherOld, otherNew)
+        model.close(keepFailure = true)
+        model.open(oldManga, newManga)
+
+        model.state.value.failed shouldBe false
+    }
 }
