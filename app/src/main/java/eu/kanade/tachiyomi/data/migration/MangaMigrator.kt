@@ -101,7 +101,6 @@ class MangaMigrator(
         val migrateCustomCover = MangaMigrationFlags.hasCustomCover(flags)
         val deleteDownloaded = MangaMigrationFlags.hasDeleteDownloaded(flags)
 
-        // Update chapters read, bookmark and dateFetch
         if (migrateChapters) {
             val prevMangaChapters = getChaptersByMangaId.await(oldManga.id)
             val mangaChapters = getChaptersByMangaId.await(newManga.id)
@@ -135,13 +134,11 @@ class MangaMigrator(
             updateChapter.awaitAll(chapterUpdates)
         }
 
-        // Update categories
         if (migrateCategories) {
             val categoryIds = getCategories.await(oldManga.id).map { it.id }
             setMangaCategories.await(newManga.id, categoryIds)
         }
 
-        // Update track
         getTracks.await(oldManga.id).mapNotNull { track ->
             val updatedTrack = track.copy(mangaId = newManga.id)
 
@@ -157,7 +154,6 @@ class MangaMigrator(
             .takeIf { it.isNotEmpty() }
             ?.let { insertTrack.awaitAll(it) }
 
-        // Update custom cover (recheck if custom cover exists)
         if (migrateCustomCover && oldManga.hasCustomCover(coverCache)) {
             coverCache.getCustomCoverFile(oldManga.id).inputStream().use {
                 coverCache.setCustomCoverToCache(newManga, it)

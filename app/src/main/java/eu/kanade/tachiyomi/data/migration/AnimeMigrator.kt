@@ -114,7 +114,6 @@ class AnimeMigrator(
 
         syncEpisodesWithSource.await(sourceEpisodes, newAnime, newSource)
 
-        // Update chapters read, bookmark and dateFetch
         if (migrateEpisodes) {
             val prevAnimeEpisodes = getEpisodesByAnimeId.await(oldAnime.id)
             val animeEpisodes = getEpisodesByAnimeId.await(newAnime.id)
@@ -148,13 +147,11 @@ class AnimeMigrator(
             updateEpisode.awaitAll(episodeUpdates)
         }
 
-        // Update categories
         if (migrateCategories) {
             val categoryIds = getCategories.await(oldAnime.id).map { it.id }
             setAnimeCategories.await(newAnime.id, categoryIds)
         }
 
-        // Update track
         getTracks.await(oldAnime.id).mapNotNull { track ->
             val updatedTrack = track.copy(animeId = newAnime.id)
 
@@ -170,14 +167,12 @@ class AnimeMigrator(
             .takeIf { it.isNotEmpty() }
             ?.let { insertTrack.awaitAll(it) }
 
-        // Update custom cover (recheck if custom cover exists)
         if (migrateCustomCover && oldAnime.hasCustomCover(coverCache)) {
             coverCache.getCustomCoverFile(oldAnime.id).inputStream().use {
                 coverCache.setCustomCoverToCache(newAnime, it)
             }
         }
 
-        // Update custom background (recheck if custom background exists)
         if (migrateCustomBackground && oldAnime.hasCustomBackground(backgroundCache)) {
             backgroundCache.getCustomBackgroundFile(oldAnime.id).inputStream().use {
                 backgroundCache.setCustomBackgroundToCache(newAnime, it)
