@@ -60,12 +60,16 @@ import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.sourceHelpUrl
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialog
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialogScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreenModel.Listing
+import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationCaller
+import eu.kanade.tachiyomi.ui.browse.common.migration.applyMigrationSuccess
+import eu.kanade.tachiyomi.ui.browse.common.migration.migrationSuccessStep
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
@@ -379,7 +383,16 @@ data class BrowseAnimeSourceScreen(
                     onClickTitle = { navigator.push(AnimeScreen(dialog.oldAnime.id)) },
                     onClickSeasons = { navigator.push(MigrateSeasonSelectScreen(dialog.oldAnime, dialog.newAnime)) },
                     onPopScreen = {
-                        onDismissRequest()
+                        applyMigrationSuccess(
+                            migrationSuccessStep(
+                                MigrationCaller.BrowseSourceDuplicate,
+                                MigrationMedia.Anime,
+                                dialog.newAnime.id,
+                            ),
+                            navigator,
+                            scope,
+                            onDismissRequest,
+                        )
                     },
                 )
             }

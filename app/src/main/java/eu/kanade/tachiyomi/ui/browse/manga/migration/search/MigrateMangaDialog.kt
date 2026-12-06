@@ -1,24 +1,35 @@
 package eu.kanade.tachiyomi.ui.browse.manga.migration.search
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metro.AppScope
@@ -26,35 +37,21 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import eu.kanade.domain.entries.manga.interactor.UpdateManga
-import eu.kanade.domain.entries.manga.model.hasCustomCover
-import eu.kanade.domain.source.manga.interactor.UpdateMangaFromRemote
-import eu.kanade.presentation.util.StateViewModel
-import eu.kanade.tachiyomi.data.cache.MangaCoverCache
-import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
-import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
-import eu.kanade.tachiyomi.data.track.TrackerManager
-import eu.kanade.tachiyomi.source.MangaSource
+import eu.kanade.presentation.browse.migration.MigrationDialogRedesign
+import eu.kanade.presentation.browse.migration.MigrationFlagRow
+import eu.kanade.presentation.browse.migration.migrationProgressKind
+import eu.kanade.presentation.browse.migration.migrationProgressText
+import eu.kanade.tachiyomi.data.migration.MigrationJobRequest
+import eu.kanade.tachiyomi.data.migration.MigrationJobScheduler
+import eu.kanade.tachiyomi.data.migration.MigrationMedia
+import eu.kanade.tachiyomi.data.migration.MigrationNotifier
+import eu.kanade.tachiyomi.di.appGraph
+import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationDialogScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.migration.MangaMigrationFlags
 import eu.kanade.tachiyomi.util.system.toast
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.update
-import logcat.LogPriority
-import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
-import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.withUIContext
-import tachiyomi.core.common.util.system.logcat
-import tachiyomi.domain.category.manga.interactor.GetMangaCategories
-import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.entries.manga.model.Manga
-import tachiyomi.domain.entries.manga.model.MangaUpdate
-import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
-import tachiyomi.domain.items.chapter.interactor.UpdateChapter
-import tachiyomi.domain.items.chapter.model.toChapterUpdate
-import tachiyomi.domain.source.manga.service.MangaSourceManager
-import tachiyomi.domain.track.manga.interactor.GetMangaTracks
-import tachiyomi.domain.track.manga.interactor.InsertMangaTrack
+import tachiyomi.domain.entries.manga.repository.MangaSourceLinkRepository
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.LabeledCheckbox
@@ -72,28 +69,69 @@ internal fun MigrateMangaDialog(
     onClickTitle: () -> Unit,
     onPopScreen: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val state by screenModel.state.collectAsStateWithLifecycle()
+    val newUiPreference = remember { appGraph.uiPreferences.newUi().changes() }
+    val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
 
     val flags = remember { MangaMigrationFlags.getFlags(oldManga, screenModel.migrateFlags.get()) }
     val selectedFlags = remember { flags.map { it.isDefaultSelected }.toMutableStateList() }
 
-    fun migrate(replace: Boolean) {
-        scope.launchIO {
-            val migrated = screenModel.migrateManga(
-                oldManga,
-                newManga,
-                replace,
-                MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
-            )
-            withUIContext {
-                if (migrated) onPopScreen() else context.toast(AYMR.strings.migration_failed)
-            }
+    val activity = LocalActivity.current
+    val currentNewUi by rememberUpdatedState(newUi)
+    DisposableEffect(oldManga.id, newManga.id) {
+        screenModel.open(oldManga, newManga)
+        onDispose {
+            screenModel.close(keepFailure = currentNewUi == true && activity?.isChangingConfigurations == true)
         }
     }
+    val currentOnPopScreen by rememberUpdatedState(onPopScreen)
+    LaunchedEffect(screenModel) {
+        screenModel.events.collect { currentOnPopScreen() }
+    }
+    LaunchedEffect(state.failed, newUi) {
+        if (state.failed && newUi == false) context.toast(AYMR.strings.migration_failed)
+    }
+    LaunchedEffect(state.refused) {
+        if (state.refused) context.toast(AYMR.strings.migration_already_running)
+    }
 
-    if (state.isMigrating) {
+    fun migrate(replace: Boolean) {
+        val selected = MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags)
+        screenModel.migrateManga(
+            oldManga,
+            newManga,
+            replace,
+            selected,
+            MangaMigrationFlags.savedFlagsBitMap(screenModel.migrateFlags.get(), selected, flags),
+        )
+    }
+
+    if (newUi == null) return
+
+    if (newUi == true) {
+        val newSourceName = remember(newManga.source) { appGraph.mangaSourceManager.getOrStub(newManga.source).name }
+        val progressKind = migrationProgressKind(state.job, state.runningReplace)
+        MigrationDialogRedesign(
+            flags = flags.mapIndexed { index, flag ->
+                MigrationFlagRow(stringResource(flag.titleId), selectedFlags[index])
+            },
+            onToggleFlag = { selectedFlags[it] = !selectedFlags[it] },
+            showLinkedSource = state.hasLink,
+            failed = state.failed,
+            progressText = progressKind?.let { migrationProgressText(it, oldManga.title, newSourceName) },
+            mismatchMessage = null,
+            showEntryLabel = stringResource(AYMR.strings.action_show_manga),
+            onShowEntry = {
+                onDismissRequest()
+                onClickTitle()
+            },
+            onShowSeasons = null,
+            onCopy = { migrate(replace = false) },
+            onMigrate = { migrate(replace = true) },
+            onDismissRequest = onDismissRequest,
+        )
+    } else if (state.isMigrating) {
         LoadingScreen(
             modifier = Modifier
                 .background(MaterialTheme.colorScheme.background.copy(alpha = 0.7f)),
@@ -114,6 +152,22 @@ internal fun MigrateMangaDialog(
                             checked = selectedFlags[index],
                             onCheckedChange = { selectedFlags[index] = it },
                         )
+                    }
+                    if (state.hasLink) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            Text(text = stringResource(AYMR.strings.migration_linked_source))
+                        }
                     }
                 }
             },
@@ -148,158 +202,43 @@ internal fun MigrateMangaDialog(
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 internal class MigrateMangaDialogScreenModel(
-    private val sourceManager: MangaSourceManager,
-    private val downloadManager: MangaDownloadManager,
-    private val updateManga: UpdateManga,
-    private val getChaptersByMangaId: GetChaptersByMangaId,
-    private val updateMangaFromRemote: UpdateMangaFromRemote,
-    private val updateChapter: UpdateChapter,
-    private val getCategories: GetMangaCategories,
-    private val setMangaCategories: SetMangaCategories,
-    private val getTracks: GetMangaTracks,
-    private val insertTrack: InsertMangaTrack,
-    private val coverCache: MangaCoverCache,
-    private val preferenceStore: PreferenceStore,
-    private val trackerManager: TrackerManager,
-) : StateViewModel<MigrateMangaDialogScreenModel.State>(State()) {
+    scheduler: MigrationJobScheduler,
+    notifier: MigrationNotifier,
+    private val sourceLinkRepository: MangaSourceLinkRepository,
+    preferenceStore: PreferenceStore,
+) : MigrationDialogScreenModel(MigrationMedia.Manga, scheduler, notifier, preferenceStore) {
 
-    val migrateFlags: Preference<Int> by lazy {
-        preferenceStore.getInt("migrate_flags", Int.MAX_VALUE)
-    }
+    override suspend fun hasLink(oldId: Long): Boolean = sourceLinkRepository.getForManga(oldId) != null
 
-    private val enhancedServices by lazy {
-        trackerManager.trackers.filterIsInstance<EnhancedMangaTracker>()
-    }
+    fun open(old: Manga, new: Manga) = openDialog(old.id, new.id)
 
-    suspend fun migrateManga(
+    fun migrateManga(
         oldManga: Manga,
         newManga: Manga,
         replace: Boolean,
         flags: Int,
-    ): Boolean {
-        migrateFlags.set(flags)
-        val source = sourceManager.get(newManga.source) ?: return false
-        val prevSource = sourceManager.get(oldManga.source)
-
-        mutableState.update { it.copy(isMigrating = true) }
-
-        val migrated = try {
-            updateMangaFromRemote(newManga, fetchChapters = true).getOrThrow()
-
-            migrateMangaInternal(
-                oldSource = prevSource,
-                newSource = source,
-                oldManga = oldManga,
-                newManga = newManga,
+        savedFlags: Int,
+    ) {
+        enqueue(newManga.id, replace, savedFlags) {
+            val linkOtherId = if (replace) {
+                sourceLinkRepository.getForManga(oldManga.id)?.let {
+                    if (it.firstMangaId == oldManga.id) it.secondMangaId else it.firstMangaId
+                }
+            } else {
+                null
+            }
+            MigrationJobRequest(
+                media = MigrationMedia.Manga,
+                oldId = oldManga.id,
+                newId = newManga.id,
+                title = oldManga.title,
                 replace = replace,
                 flags = flags,
+                oldItemFlags = oldManga.chapterFlags,
+                oldViewerFlags = oldManga.viewerFlags,
+                newDateAdded = if (replace) oldManga.dateAdded else Instant.now().toEpochMilli(),
+                linkOtherId = linkOtherId,
             )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
-            false
         }
-        if (!migrated) mutableState.update { it.copy(isMigrating = false) }
-        return migrated
     }
-
-    private suspend fun migrateMangaInternal(
-        oldSource: MangaSource?,
-        newSource: MangaSource,
-        oldManga: Manga,
-        newManga: Manga,
-        replace: Boolean,
-        flags: Int,
-    ): Boolean {
-        val migrateChapters = MangaMigrationFlags.hasChapters(flags)
-        val migrateCategories = MangaMigrationFlags.hasCategories(flags)
-        val migrateCustomCover = MangaMigrationFlags.hasCustomCover(flags)
-        val deleteDownloaded = MangaMigrationFlags.hasDeleteDownloaded(flags)
-
-        // Update chapters read, bookmark and dateFetch
-        if (migrateChapters) {
-            val prevMangaChapters = getChaptersByMangaId.await(oldManga.id)
-            val mangaChapters = getChaptersByMangaId.await(newManga.id)
-
-            val maxChapterRead = prevMangaChapters
-                .filter { it.read }
-                .maxOfOrNull { it.chapterNumber }
-
-            val updatedMangaChapters = mangaChapters.map { mangaChapter ->
-                var updatedChapter = mangaChapter
-                if (updatedChapter.isRecognizedNumber) {
-                    val prevChapter = prevMangaChapters
-                        .find { it.isRecognizedNumber && it.chapterNumber == updatedChapter.chapterNumber }
-
-                    if (prevChapter != null) {
-                        updatedChapter = updatedChapter.copy(
-                            dateFetch = prevChapter.dateFetch,
-                            bookmark = prevChapter.bookmark,
-                        )
-                    }
-
-                    if (maxChapterRead != null && updatedChapter.chapterNumber <= maxChapterRead) {
-                        updatedChapter = updatedChapter.copy(read = true)
-                    }
-                }
-
-                updatedChapter
-            }
-
-            val chapterUpdates = updatedMangaChapters.map { it.toChapterUpdate() }
-            updateChapter.awaitAll(chapterUpdates)
-        }
-
-        // Update categories
-        if (migrateCategories) {
-            val categoryIds = getCategories.await(oldManga.id).map { it.id }
-            setMangaCategories.await(newManga.id, categoryIds)
-        }
-
-        // Update track
-        getTracks.await(oldManga.id).mapNotNull { track ->
-            val updatedTrack = track.copy(mangaId = newManga.id)
-
-            val service = enhancedServices
-                .firstOrNull { it.isTrackFrom(updatedTrack, oldManga, oldSource) }
-
-            if (service != null) {
-                service.migrateTrack(updatedTrack, newManga, newSource)
-            } else {
-                updatedTrack
-            }
-        }
-            .takeIf { it.isNotEmpty() }
-            ?.let { insertTrack.awaitAll(it) }
-
-        // Update custom cover (recheck if custom cover exists)
-        if (migrateCustomCover && oldManga.hasCustomCover(coverCache)) {
-            coverCache.getCustomCoverFile(oldManga.id).inputStream().use {
-                coverCache.setCustomCoverToCache(newManga, it)
-            }
-        }
-
-        val addedToLibrary = updateManga.await(
-            MangaUpdate(
-                id = newManga.id,
-                favorite = true,
-                chapterFlags = oldManga.chapterFlags,
-                viewerFlags = oldManga.viewerFlags,
-                dateAdded = if (replace) oldManga.dateAdded else Instant.now().toEpochMilli(),
-            ),
-        )
-        if (!addedToLibrary) return false
-        if (replace && !updateManga.awaitUpdateFavorite(oldManga.id, favorite = false)) return false
-
-        if (deleteDownloaded && oldSource != null) {
-            downloadManager.deleteManga(oldManga, oldSource)
-        }
-        return true
-    }
-
-    @Immutable
-    data class State(
-        val isMigrating: Boolean = false,
-    )
 }

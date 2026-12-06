@@ -434,6 +434,7 @@ if (previewScreenshots) {
     }
     dependencies {
         testImplementation(libs.robolectric)
+        testImplementation(androidx.workmanager.testing)
         testImplementation(libs.roborazzi)
         testImplementation(libs.roborazzi.compose)
         testImplementation(libs.roborazzi.preview.scanner.support)

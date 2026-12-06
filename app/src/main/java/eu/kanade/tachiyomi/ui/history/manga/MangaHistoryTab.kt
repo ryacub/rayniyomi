@@ -20,6 +20,10 @@ import eu.kanade.presentation.entries.components.DuplicateEntryDialog
 import eu.kanade.presentation.history.HistoryDeleteAllDialog
 import eu.kanade.presentation.history.HistoryDeleteDialog
 import eu.kanade.presentation.history.manga.MangaHistoryScreen
+import eu.kanade.tachiyomi.data.migration.MigrationMedia
+import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationCaller
+import eu.kanade.tachiyomi.ui.browse.common.migration.applyMigrationSuccess
+import eu.kanade.tachiyomi.ui.browse.common.migration.migrationSuccessStep
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialog
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialogScreenModel
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
@@ -142,7 +146,18 @@ fun Screen.mangaHistoryTab(
                         screenModel = metroViewModel<MigrateMangaDialogScreenModel>(),
                         onDismissRequest = onDismissRequest,
                         onClickTitle = { navigator.push(MangaScreen(dialog.oldManga.id)) },
-                        onPopScreen = { navigator.replace(MangaScreen(dialog.newManga.id)) },
+                        onPopScreen = {
+                            applyMigrationSuccess(
+                                migrationSuccessStep(
+                                    MigrationCaller.HistoryDuplicate,
+                                    MigrationMedia.Manga,
+                                    dialog.newManga.id,
+                                ),
+                                navigator,
+                                scope,
+                                onDismissRequest,
+                            )
+                        },
                     )
                 }
                 null -> {}

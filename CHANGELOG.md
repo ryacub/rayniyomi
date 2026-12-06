@@ -22,6 +22,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - The redesigned Migrate tab adds an All chip for anime and manga sources, source search, and a labeled sort control (#1517).
 - Browse source screens use the new toolbar, filter chips, result cards, and error layout when "Use new interface" is on. Cover-only display works for saved display modes. Add and remove actions offer Undo, and removed artwork stays available until Undo closes (#1542).
 - Source settings use the Browse redesign when "Use new interface" is on: joined section cards, a bar while loading, and a snackbar when a source rejects a change (#1545).
+- Migrate and Copy run in the background, continue after you close the dialog, and post a result notification. A running migration shows its progress in the dialog and in a notification. With "Use new interface" on, the migrate list, the migration search, and the migrate dialog use the Browse redesign (#1544).
 
 ### Changed
 - The default user agent now reports Chrome 159 instead of Chrome 149, so sources that reject old browsers keep loading (#1595).
@@ -47,6 +48,10 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Cover refresh Cancel stops the displayed refresh. Each library update keeps its own progress notification and Cancel action (#1556).
 - Recovery Results has a "Review failed" button when titles fail to apply, so you can change their match. Retry and Review stay disabled while a retry runs (#1569).
 - Clear database keeps an unsaved manga that is linked to a manga in your library. It keeps the chapters, reading progress, bookmarks and history. The source list no longer counts these manga (#1567).
+- Migration search keeps the source of the title you migrate and lists it first, and it keeps hidden migration flags.
+- Moving the source link of a title is one database step, so a failure cannot leave the link on both titles. A failed migration shows its reason.
+- After a migration from History, the screen opens the new title.
+- The season list in migration shows a Retry snackbar when loading more titles fails.
 
 ### Changed
 

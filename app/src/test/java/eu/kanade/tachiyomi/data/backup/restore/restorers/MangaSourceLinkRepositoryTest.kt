@@ -124,4 +124,112 @@ class MangaSourceLinkRepositoryTest {
             assertEquals(listOf(MangaSourceLink(1, 2)), repository.getAll())
         }
     }
+
+    @Test
+    fun `moveLink gives the new entry the slot of the old entry`() = runTest {
+        InMemoryMangaDb().use { db ->
+            db.insertManga(id = 1, url = "old", title = "Old", source = 1)
+            db.insertManga(id = 2, url = "other", title = "Other", source = 2)
+            db.insertManga(id = 3, url = "new", title = "New", source = 3)
+            val repository = MangaSourceLinkRepositoryImpl(db.handler)
+            assertEquals(LinkMangaSourcesResult.Linked, repository.link(1, 2))
+
+            assertEquals(LinkMangaSourcesResult.Linked, repository.moveLink(1, 3, 2))
+
+            assertEquals(listOf(MangaSourceLink(3, 2)), repository.getAll())
+            assertEquals(null, repository.getForManga(1))
+        }
+    }
+
+    @Test
+    fun `moveLink keeps the second slot for an old entry that was second`() = runTest {
+        InMemoryMangaDb().use { db ->
+            db.insertManga(id = 1, url = "old", title = "Old", source = 1)
+            db.insertManga(id = 2, url = "other", title = "Other", source = 2)
+            db.insertManga(id = 3, url = "new", title = "New", source = 3)
+            val repository = MangaSourceLinkRepositoryImpl(db.handler)
+            assertEquals(LinkMangaSourcesResult.Linked, repository.link(2, 1))
+
+            assertEquals(LinkMangaSourcesResult.Linked, repository.moveLink(1, 3, 2))
+
+            assertEquals(listOf(MangaSourceLink(2, 3)), repository.getAll())
+        }
+    }
+
+    @Test
+    fun `moveLink onto the linked entry itself drops the link`() = runTest {
+        InMemoryMangaDb().use { db ->
+            db.insertManga(id = 1, url = "old", title = "Old", source = 1)
+            db.insertManga(id = 2, url = "other", title = "Other", source = 2)
+            val repository = MangaSourceLinkRepositoryImpl(db.handler)
+            assertEquals(LinkMangaSourcesResult.Linked, repository.link(1, 2))
+
+            assertEquals(LinkMangaSourcesResult.Invalid, repository.moveLink(1, 2, 2))
+
+            assertEquals(emptyList<MangaSourceLink>(), repository.getAll())
+        }
+    }
+
+    @Test
+    fun `moveLink leaves both links alone when the new entry is linked elsewhere`() = runTest {
+        InMemoryMangaDb().use { db ->
+            db.insertManga(id = 1, url = "old", title = "Old", source = 1)
+            db.insertManga(id = 2, url = "other", title = "Other", source = 2)
+            db.insertManga(id = 3, url = "new", title = "New", source = 3)
+            db.insertManga(id = 4, url = "third", title = "Third", source = 4)
+            val repository = MangaSourceLinkRepositoryImpl(db.handler)
+            assertEquals(LinkMangaSourcesResult.Linked, repository.link(1, 2))
+            assertEquals(LinkMangaSourcesResult.Linked, repository.link(3, 4))
+
+            assertEquals(LinkMangaSourcesResult.Conflict, repository.moveLink(1, 3, 2))
+
+            assertEquals(listOf(MangaSourceLink(1, 2), MangaSourceLink(3, 4)), repository.getAll())
+        }
+    }
+
+    @Test
+    fun `moveLink restores the old link when the new entry shares the source of the other entry`() = runTest {
+        InMemoryMangaDb().use { db ->
+            db.insertManga(id = 1, url = "old", title = "Old", source = 1)
+            db.insertManga(id = 2, url = "other", title = "Other", source = 2)
+            db.insertManga(id = 3, url = "new", title = "New", source = 2)
+            val repository = MangaSourceLinkRepositoryImpl(db.handler)
+            assertEquals(LinkMangaSourcesResult.Linked, repository.link(1, 2))
+
+            assertEquals(LinkMangaSourcesResult.Invalid, repository.moveLink(1, 3, 2))
+
+            assertEquals(listOf(MangaSourceLink(1, 2)), repository.getAll())
+            assertEquals(MangaSourceLink(1, 2), repository.getForManga(2))
+        }
+    }
+
+    @Test
+    fun `a second moveLink after a successful one changes nothing`() = runTest {
+        InMemoryMangaDb().use { db ->
+            db.insertManga(id = 1, url = "old", title = "Old", source = 1)
+            db.insertManga(id = 2, url = "other", title = "Other", source = 2)
+            db.insertManga(id = 3, url = "new", title = "New", source = 3)
+            val repository = MangaSourceLinkRepositoryImpl(db.handler)
+            assertEquals(LinkMangaSourcesResult.Linked, repository.link(1, 2))
+            assertEquals(LinkMangaSourcesResult.Linked, repository.moveLink(1, 3, 2))
+
+            assertEquals(LinkMangaSourcesResult.AlreadyLinked, repository.moveLink(1, 3, 2))
+
+            assertEquals(listOf(MangaSourceLink(3, 2)), repository.getAll())
+        }
+    }
+
+    @Test
+    fun `moveLink changes nothing when the old entry has no link`() = runTest {
+        InMemoryMangaDb().use { db ->
+            db.insertManga(id = 1, url = "old", title = "Old", source = 1)
+            db.insertManga(id = 2, url = "other", title = "Other", source = 2)
+            db.insertManga(id = 3, url = "new", title = "New", source = 3)
+            val repository = MangaSourceLinkRepositoryImpl(db.handler)
+
+            assertEquals(LinkMangaSourcesResult.Invalid, repository.moveLink(1, 3, 2))
+
+            assertEquals(emptyList<MangaSourceLink>(), repository.getAll())
+        }
+    }
 }

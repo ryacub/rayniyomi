@@ -22,6 +22,8 @@ interface MangaSourceLinkRepository {
 
     suspend fun linkCandidate(firstMangaId: Long, candidate: Manga): LinkMangaSourcesResult
 
+    suspend fun moveLink(oldMangaId: Long, newMangaId: Long, otherMangaId: Long): LinkMangaSourcesResult
+
     suspend fun unlink(firstMangaId: Long, secondMangaId: Long): Boolean
 
     suspend fun restore(

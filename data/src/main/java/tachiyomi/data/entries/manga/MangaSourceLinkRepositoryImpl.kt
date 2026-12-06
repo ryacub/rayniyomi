@@ -113,6 +113,42 @@ class MangaSourceLinkRepositoryImpl(
         }
     }
 
+    override suspend fun moveLink(oldMangaId: Long, newMangaId: Long, otherMangaId: Long): LinkMangaSourcesResult {
+        return try {
+            handler.await(inTransaction = true) {
+                val existing = mangaSourceLinksQueries.getForManga(oldMangaId, ::mapMangaSourceLink)
+                    .executeAsOneOrNull()
+                if (newMangaId == otherMangaId) {
+                    if (existing?.matches(oldMangaId, otherMangaId) == true) {
+                        mangaSourceLinksQueries.deleteEndpointsForPair(oldMangaId, otherMangaId)
+                        mangaSourceLinksQueries.deletePair(oldMangaId, otherMangaId)
+                    }
+                    return@await LinkMangaSourcesResult.Invalid
+                }
+
+                val newLink = mangaSourceLinksQueries.getForManga(newMangaId, ::mapMangaSourceLink)
+                    .executeAsOneOrNull()
+                if (newLink?.matches(newMangaId, otherMangaId) == true) {
+                    return@await LinkMangaSourcesResult.AlreadyLinked
+                }
+                if (existing == null) return@await LinkMangaSourcesResult.Invalid
+                if (!existing.matches(oldMangaId, otherMangaId)) return@await LinkMangaSourcesResult.Conflict
+
+                mangaSourceLinksQueries.deleteEndpointsForPair(oldMangaId, otherMangaId)
+                mangaSourceLinksQueries.deletePair(oldMangaId, otherMangaId)
+                val result = if (existing.firstMangaId == oldMangaId) {
+                    linkOriginals(newMangaId, otherMangaId)
+                } else {
+                    linkOriginals(otherMangaId, newMangaId)
+                }
+                if (result != LinkMangaSourcesResult.Linked) throw MoveLinkRolledBack(result)
+                result
+            }
+        } catch (e: MoveLinkRolledBack) {
+            e.result
+        }
+    }
+
     override suspend fun unlink(firstMangaId: Long, secondMangaId: Long): Boolean {
         if (firstMangaId == secondMangaId) return false
 
@@ -198,6 +234,8 @@ class MangaSourceLinkRepositoryImpl(
         mangaSourceLinksQueries.insertEndpoint(secondMangaId, linkId, endpointOrder = 1)
         return LinkMangaSourcesResult.Linked
     }
+
+    private class MoveLinkRolledBack(val result: LinkMangaSourcesResult) : RuntimeException()
 
     private fun MangaSourceLink.matches(firstMangaId: Long, secondMangaId: Long): Boolean =
         (firstMangaId == this.firstMangaId && secondMangaId == this.secondMangaId) ||

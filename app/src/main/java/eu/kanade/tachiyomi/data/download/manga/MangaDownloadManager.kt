@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -441,18 +442,27 @@ class MangaDownloadManager(
      */
     fun deleteManga(manga: Manga, source: MangaSource, removeQueued: Boolean = true) {
         scope.launch {
-            if (removeQueued) {
-                removeQueuedMangaFromQueue(manga)
-            }
-            provider.findMangaDir(manga.title, source)?.delete()
-            cache.removeManga(manga)
+            deleteMangaFiles(manga, source, removeQueued)
+        }
+    }
 
-            // Delete source directory if empty
-            val sourceDir = provider.findSourceDir(source)
-            if (sourceDir?.listFiles()?.isEmpty() == true) {
-                sourceDir.delete()
-                cache.removeSource(source)
-            }
+    suspend fun deleteMangaAndAwait(manga: Manga, source: MangaSource, removeQueued: Boolean = true) {
+        scope.async {
+            deleteMangaFiles(manga, source, removeQueued)
+        }.await()
+    }
+
+    private suspend fun deleteMangaFiles(manga: Manga, source: MangaSource, removeQueued: Boolean) {
+        if (removeQueued) {
+            removeQueuedMangaFromQueue(manga)
+        }
+        provider.findMangaDir(manga.title, source)?.delete()
+        cache.removeManga(manga)
+
+        val sourceDir = provider.findSourceDir(source)
+        if (sourceDir?.listFiles()?.isEmpty() == true) {
+            sourceDir.delete()
+            cache.removeSource(source)
         }
     }
 
