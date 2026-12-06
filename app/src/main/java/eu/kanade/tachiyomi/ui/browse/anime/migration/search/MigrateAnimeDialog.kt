@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime.migration.search
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,9 +77,13 @@ internal fun MigrateAnimeDialog(
     val flags = remember { AnimeMigrationFlags.getFlags(oldAnime, screenModel.migrateFlags.get()) }
     val selectedFlags = remember { flags.map { it.isDefaultSelected }.toMutableStateList() }
 
+    val activity = LocalActivity.current
+    val currentNewUi by rememberUpdatedState(newUi)
     DisposableEffect(oldAnime.id, newAnime.id) {
         screenModel.open(oldAnime, newAnime)
-        onDispose { screenModel.close() }
+        onDispose {
+            screenModel.close(keepFailure = currentNewUi == true && activity?.isChangingConfigurations == true)
+        }
     }
     val currentOnPopScreen by rememberUpdatedState(onPopScreen)
     LaunchedEffect(screenModel) {

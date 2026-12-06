@@ -40,15 +40,21 @@ internal abstract class MigrationDialogScreenModel(
     private var watching: Job? = null
     private var isOpen = false
     private var session = 0
+    private var openPair: Pair<Long, Long>? = null
+    private var keepFailure = false
 
     protected open suspend fun hasLink(oldId: Long): Boolean = false
 
     protected fun openDialog(oldId: Long, newId: Long) {
+        val pair = oldId to newId
+        val failed = keepFailure && openPair == pair && state.value.failed
+        keepFailure = false
+        openPair = pair
         isOpen = true
         session++
         watching?.cancel()
         eventChannel.tryReceive()
-        mutableState.value = MigrationDialogState()
+        mutableState.value = MigrationDialogState(failed = failed)
         watching = viewModelScope.launch {
             val hasLink = hasLink(oldId)
             mutableState.update { it.copy(hasLink = hasLink) }
@@ -59,8 +65,9 @@ internal abstract class MigrationDialogScreenModel(
         }
     }
 
-    fun close() {
+    fun close(keepFailure: Boolean = false) {
         isOpen = false
+        this.keepFailure = keepFailure
         watching?.cancel()
     }
 
