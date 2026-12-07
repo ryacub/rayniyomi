@@ -7,11 +7,11 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -58,8 +58,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PluginTheme {
-                val books by viewModel.books.collectAsState()
-                val status by viewModel.importStatus.collectAsState()
+                val books by viewModel.books.collectAsStateWithLifecycle()
+                val status by viewModel.importStatus.collectAsStateWithLifecycle()
                 LibraryScreen(
                     books = books,
                     status = status,
