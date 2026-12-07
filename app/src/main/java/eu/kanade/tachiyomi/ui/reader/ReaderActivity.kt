@@ -44,6 +44,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -479,7 +481,10 @@ class ReaderActivity : BaseActivity() {
         Box(Modifier.fillMaxSize()) {
             AndroidView(factory = { readerContainer }, modifier = Modifier.fillMaxSize())
             ReaderPageNumber(modifier = Modifier.align(Alignment.BottomCenter))
-            AndroidView(factory = { navigationOverlay }, modifier = Modifier.fillMaxSize())
+            AndroidView(
+                factory = { navigationOverlay },
+                modifier = Modifier.fillMaxSize().semantics { hideFromAccessibility() },
+            )
             ReaderDialogContent()
         }
     }
