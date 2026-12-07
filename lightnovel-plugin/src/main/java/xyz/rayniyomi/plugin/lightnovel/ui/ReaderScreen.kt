@@ -39,7 +39,8 @@ internal fun restoreScrollTarget(savedOffset: Int, textLength: Int, maxScroll: I
     return (ratio * maxScroll).toInt().coerceIn(0, maxScroll)
 }
 
-internal fun savedCharOffset(scrollValue: Int, maxScroll: Int, textLength: Int): Int {
+internal fun savedCharOffset(scrollValue: Int, maxScroll: Int, textLength: Int): Int? {
+    if (maxScroll == Int.MAX_VALUE) return null
     val max = maxScroll.coerceAtLeast(1)
     val ratio = scrollValue.coerceIn(0, max).toFloat() / max.toFloat()
     return (ratio * textLength).toInt().coerceIn(0, textLength)

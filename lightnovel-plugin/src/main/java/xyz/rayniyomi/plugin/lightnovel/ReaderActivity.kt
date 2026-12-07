@@ -110,6 +110,7 @@ class ReaderActivity : ComponentActivity() {
     }
 
     private fun showChapter(index: Int) {
+        if (index !in 0..(content?.chapters?.lastIndex ?: return)) return
         persistProgress()
         chapterIndex = index
         restoreOffset = 0
@@ -121,10 +122,8 @@ class ReaderActivity : ComponentActivity() {
         val chapterText = content?.chapters?.getOrNull(chapterIndex)?.text.orEmpty()
         if (chapterText.isEmpty()) return
 
-        val updatedBook = book.copy(
-            lastReadChapter = chapterIndex,
-            lastReadOffset = savedCharOffset(scrollState.value, scrollState.maxValue, chapterText.length),
-        )
+        val charOffset = savedCharOffset(scrollState.value, scrollState.maxValue, chapterText.length) ?: return
+        val updatedBook = book.copy(lastReadChapter = chapterIndex, lastReadOffset = charOffset)
         book = updatedBook
 
         lifecycleScope.launch {
