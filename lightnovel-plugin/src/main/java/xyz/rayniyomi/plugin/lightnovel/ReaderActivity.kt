@@ -110,7 +110,8 @@ class ReaderActivity : ComponentActivity() {
     }
 
     private fun showChapter(index: Int) {
-        if (index !in 0..(content?.chapters?.lastIndex ?: return)) return
+        val lastChapterIndex = content?.chapters?.lastIndex ?: return
+        if (index !in 0..lastChapterIndex) return
         persistProgress()
         chapterIndex = index
         restoreOffset = 0
