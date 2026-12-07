@@ -7,8 +7,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -35,6 +38,7 @@ class ReaderScreenTest {
         chapterText: String = longText,
         restoreOffset: Int = 0,
         scrollState: ScrollState = ScrollState(0),
+        onScrollIdle: () -> Unit = {},
     ) {
         rule.setContent {
             Layout(
@@ -49,7 +53,7 @@ class ReaderScreenTest {
                         accent = null,
                         onPrevious = {},
                         onNext = {},
-                        onScrollIdle = {},
+                        onScrollIdle = onScrollIdle,
                     )
                 },
             ) { measurables, constraints ->
@@ -65,7 +69,7 @@ class ReaderScreenTest {
     fun restoresSavedOffsetAsRatioOfMeasuredScrollRange() {
         val scrollState = ScrollState(0)
         layoutEnabled = false
-        showReader(restoreOffset = longText.length / 2, scrollState = scrollState)
+        showReader(restoreOffset = longText.length * 3 / 4, scrollState = scrollState)
         rule.waitForIdle()
         assertEquals(Int.MAX_VALUE, scrollState.maxValue)
 
@@ -75,9 +79,33 @@ class ReaderScreenTest {
         val max = scrollState.maxValue
         assertTrue("scroll range was not measured: $max", max in 1 until Int.MAX_VALUE)
         assertTrue(
-            "expected about ${max / 2} but was ${scrollState.value} of $max",
-            abs(scrollState.value - max / 2) <= max / 100 + 1,
+            "expected about ${max * 3 / 4} but was ${scrollState.value} of $max",
+            abs(scrollState.value - max * 3 / 4) <= max / 100 + 1,
         )
+    }
+
+    @Test
+    fun scrollIdleIsNotReportedOnFirstComposition() {
+        var idleCalls = 0
+        showReader(onScrollIdle = { idleCalls++ })
+
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(0, idleCalls)
+    }
+
+    @Test
+    fun scrollIdleIsReportedOnceAfterTheDebounce() {
+        var idleCalls = 0
+        showReader(onScrollIdle = { idleCalls++ })
+        rule.waitForIdle()
+
+        rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+
+        assertEquals(1, idleCalls)
     }
 
     @Test
