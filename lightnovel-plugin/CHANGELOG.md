@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+- **Compose screens** — the library and reader screens now use Jetpack Compose instead of Views and viewBinding; behavior, reading progress, and cover accent colors stay the same
 - **Library integrity and reader loading** — preserve unreadable indexes and unindexed EPUBs that backups may reference, clean abandoned import staging files after a process restart, limit streamed imports to 100 MiB, and load EPUB content on the IO dispatcher
 - **Backup and storage coordination** — share the host/plugin backup contract and preserve valid local EPUB entries during coordinated restores
 

@@ -40,10 +40,6 @@ android {
             }
         }
     }
-
-    buildFeatures {
-        viewBinding = true
-    }
 }
 
 dependencies {
@@ -63,7 +59,6 @@ dependencies {
     debugImplementation(compose.ui.test.manifest)
 
     implementation(libs.jsoup)
-    implementation(libs.material)
     implementation(kotlinx.serialization.json)
     implementation(kotlinx.coroutines.android)
 

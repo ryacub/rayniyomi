@@ -1,38 +1,63 @@
 package xyz.rayniyomi.plugin.lightnovel
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.rayniyomi.plugin.lightnovel.data.NovelBook
 import xyz.rayniyomi.plugin.lightnovel.data.NovelStorage
-import xyz.rayniyomi.plugin.lightnovel.databinding.ActivityReaderBinding
 import xyz.rayniyomi.plugin.lightnovel.epub.EpubContent
 import xyz.rayniyomi.plugin.lightnovel.epub.EpubTextExtractor
 import xyz.rayniyomi.plugin.lightnovel.theme.CoverAccentTheme
+import xyz.rayniyomi.plugin.lightnovel.theme.CoverAccentTokens
+import xyz.rayniyomi.plugin.lightnovel.ui.PluginTheme
+import xyz.rayniyomi.plugin.lightnovel.ui.ReaderScreen
+import xyz.rayniyomi.plugin.lightnovel.ui.savedCharOffset
 
-class ReaderActivity : AppCompatActivity() {
-    private lateinit var binding: ActivityReaderBinding
+class ReaderActivity : ComponentActivity() {
     private lateinit var storage: NovelStorage
     private lateinit var book: NovelBook
-    private lateinit var content: EpubContent
 
-    private var currentChapterIndex = 0
-
-    private var saveJob: Job? = null
+    private var content by mutableStateOf<EpubContent?>(null)
+    private var accent by mutableStateOf<CoverAccentTokens?>(null)
+    private var chapterIndex by mutableIntStateOf(0)
+    private var restoreOffset by mutableIntStateOf(0)
+    private var scrollState by mutableStateOf(ScrollState(0))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityReaderBinding.inflate(layoutInflater)
-        setContentView(binding.root)
+
+        setContent {
+            PluginTheme {
+                content?.let { loaded ->
+                    ReaderScreen(
+                        title = loaded.title,
+                        chapterIndex = chapterIndex,
+                        chapterCount = loaded.chapters.size,
+                        chapterText = loaded.chapters[chapterIndex].text,
+                        restoreOffset = restoreOffset,
+                        scrollState = scrollState,
+                        accent = accent,
+                        onPrevious = { showChapter(chapterIndex - 1) },
+                        onNext = { showChapter(chapterIndex + 1) },
+                        onScrollIdle = ::persistProgress,
+                    )
+                }
+            }
+        }
 
         val bookId = intent.getStringExtra(EXTRA_BOOK_ID)
             ?: run {
@@ -57,51 +82,25 @@ class ReaderActivity : AppCompatActivity() {
             }
             storage = loadedBook.storage
             book = loadedBook.book
-            content = loadedBook.content
 
             val seedColor = withContext(Dispatchers.IO) {
                 EpubTextExtractor.extractCoverSeedColor(storage.getBookFile(book))
             }
             if (seedColor != null) {
-                val isDarkMode =
-                    (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-                        android.content.res.Configuration.UI_MODE_NIGHT_YES
-                val tokens = CoverAccentTheme.tokensFor(seedColor, isDarkMode)
-                CoverAccentTheme.applyButton(binding.previousButton, tokens)
-                CoverAccentTheme.applyButton(binding.nextButton, tokens)
-                CoverAccentTheme.applySurface(binding.bookTitle, tokens)
-                binding.chapterIndicator.setTextColor(tokens.accent)
+                val isDarkMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+                accent = CoverAccentTheme.tokensFor(seedColor, isDarkMode)
             }
 
-            if (content.chapters.isEmpty()) {
+            if (loadedBook.content.chapters.isEmpty()) {
                 Toast.makeText(this@ReaderActivity, getString(R.string.reader_no_chapters), Toast.LENGTH_SHORT).show()
                 finish()
                 return@launch
             }
 
-            currentChapterIndex = book.lastReadChapter.coerceIn(0, content.chapters.lastIndex)
-
-            binding.previousButton.setOnClickListener {
-                if (currentChapterIndex > 0) {
-                    persistProgress()
-                    currentChapterIndex -= 1
-                    renderChapter(restoreSavedOffset = false)
-                }
-            }
-
-            binding.nextButton.setOnClickListener {
-                if (currentChapterIndex < content.chapters.lastIndex) {
-                    persistProgress()
-                    currentChapterIndex += 1
-                    renderChapter(restoreSavedOffset = false)
-                }
-            }
-
-            binding.chapterScroll.setOnScrollChangeListener { _, _, _, _, _ ->
-                schedulePersist()
-            }
-
-            renderChapter(restoreSavedOffset = true)
+            chapterIndex = book.lastReadChapter.coerceIn(0, loadedBook.content.chapters.lastIndex)
+            restoreOffset = if (chapterIndex == book.lastReadChapter) book.lastReadOffset else 0
+            content = loadedBook.content
         }
     }
 
@@ -110,72 +109,21 @@ class ReaderActivity : AppCompatActivity() {
         persistProgress()
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        saveJob?.cancel()
-    }
-
-    private fun renderChapter(restoreSavedOffset: Boolean) {
-        val chapter = content.chapters[currentChapterIndex]
-
-        binding.bookTitle.text = content.title
-        binding.chapterIndicator.text = getString(
-            R.string.chapter_format,
-            currentChapterIndex + 1,
-            content.chapters.size,
-        )
-        binding.chapterText.text = chapter.text
-
-        binding.previousButton.isEnabled = currentChapterIndex > 0
-        binding.nextButton.isEnabled = currentChapterIndex < content.chapters.lastIndex
-
-        val restoreOffset = if (restoreSavedOffset && currentChapterIndex == book.lastReadChapter) {
-            book.lastReadOffset
-        } else {
-            0
-        }
-
-        binding.chapterScroll.post {
-            val maxScroll = maxScrollY()
-            if (maxScroll <= 0) {
-                return@post
-            }
-            val chapterLength = chapter.text.length.coerceAtLeast(1)
-            val ratio = restoreOffset.toFloat() / chapterLength
-            val targetY = (ratio * maxScroll).toInt().coerceIn(0, maxScroll)
-            binding.chapterScroll.scrollTo(0, targetY)
-        }
-    }
-
-    private fun schedulePersist() {
-        saveJob?.cancel()
-        saveJob = lifecycleScope.launch {
-            delay(250)
-            persistProgress()
-        }
+    private fun showChapter(index: Int) {
+        persistProgress()
+        chapterIndex = index
+        restoreOffset = 0
+        scrollState = ScrollState(0)
     }
 
     private fun persistProgress() {
-        saveJob?.cancel()
-        saveJob = null
-
-        if (!::book.isInitialized) {
-            return
-        }
-
-        val chapterText = binding.chapterText.text?.toString().orEmpty()
-        if (chapterText.isEmpty()) {
-            return
-        }
-
-        val maxScroll = maxScrollY().coerceAtLeast(1)
-        val currentScroll = binding.chapterScroll.scrollY.coerceIn(0, maxScroll)
-        val ratio = currentScroll.toFloat() / maxScroll.toFloat()
-        val charOffset = (ratio * chapterText.length).toInt().coerceIn(0, chapterText.length)
+        if (!::book.isInitialized) return
+        val chapterText = content?.chapters?.getOrNull(chapterIndex)?.text.orEmpty()
+        if (chapterText.isEmpty()) return
 
         val updatedBook = book.copy(
-            lastReadChapter = currentChapterIndex,
-            lastReadOffset = charOffset,
+            lastReadChapter = chapterIndex,
+            lastReadOffset = savedCharOffset(scrollState.value, scrollState.maxValue, chapterText.length),
         )
         book = updatedBook
 
@@ -192,11 +140,6 @@ class ReaderActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun maxScrollY(): Int {
-        val child = binding.chapterScroll.getChildAt(0) ?: return 0
-        return (child.height - binding.chapterScroll.height).coerceAtLeast(0)
     }
 
     companion object {
