@@ -55,5 +55,4 @@
         <item name="elevationOverlayEnabled">@bool/elevationOverlayEnabled</item>
     </style>
 
-
 </resources>
