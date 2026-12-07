@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,7 +18,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -59,6 +57,7 @@ internal fun ReaderScreen(
     onNext: () -> Unit,
     onScrollIdle: () -> Unit,
 ) {
+    val colors = accentColors(accent)
     val currentOnScrollIdle by rememberUpdatedState(onScrollIdle)
     LaunchedEffect(scrollState, restoreOffset) {
         val maxScroll = snapshotFlow { scrollState.maxValue }.first { it != Int.MAX_VALUE }
@@ -75,9 +74,9 @@ internal fun ReaderScreen(
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
         Surface(
-            color = accent?.let { Color(it.surface) } ?: Color.Transparent,
-            contentColor = accent?.let { Color(it.onSurface) } ?: MaterialTheme.colorScheme.onSurface,
-            shadowElevation = if (accent != null) 2.dp else 0.dp,
+            color = colors.surface,
+            contentColor = colors.onSurface,
+            shadowElevation = colors.surfaceElevation,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(text = title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -89,20 +88,20 @@ internal fun ReaderScreen(
             Button(
                 onClick = onPrevious,
                 enabled = chapterIndex > 0,
-                colors = accentButtonColors(accent),
+                colors = colors.button,
                 modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(R.string.previous_chapter))
             }
             Text(
                 text = stringResource(R.string.chapter_format, chapterIndex + 1, chapterCount),
-                color = accent?.let { Color(it.accent) } ?: Color.Unspecified,
+                color = colors.label,
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
             Button(
                 onClick = onNext,
                 enabled = chapterIndex < chapterCount - 1,
-                colors = accentButtonColors(accent),
+                colors = colors.button,
                 modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(R.string.next_chapter))

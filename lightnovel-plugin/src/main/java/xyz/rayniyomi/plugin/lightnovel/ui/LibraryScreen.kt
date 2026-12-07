@@ -14,13 +14,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,11 +57,12 @@ internal fun LibraryScreen(
     onRetry: () -> Unit,
     onBookClick: (NovelBook) -> Unit,
 ) {
+    val colors = accentColors(accent)
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
         Button(
             onClick = onImport,
             enabled = status.displayStatus !in progressStatuses,
-            colors = accentButtonColors(accent),
+            colors = colors.button,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             Text(stringResource(R.string.import_epub))
@@ -71,17 +70,17 @@ internal fun LibraryScreen(
         if (status.displayStatus in retryStatuses) {
             Button(
                 onClick = onRetry,
-                colors = accentButtonColors(accent),
+                colors = colors.button,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.retry_import_epub))
             }
         }
         if (status.displayStatus in progressStatuses) {
-            ImportProgress(status, accent)
+            ImportProgress(status, colors)
         }
         if (status.displayStatus != LightNovelTransferDisplayStatus.COMPLETED) {
-            ImportStatusText(status, accent)
+            ImportStatusText(status, colors)
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp)) {
             if (books.isEmpty()) {
@@ -110,7 +109,7 @@ internal fun LibraryScreen(
 }
 
 @Composable
-private fun ImportProgress(status: LightNovelTransferSnapshot, accent: CoverAccentTokens?) {
+private fun ImportProgress(status: LightNovelTransferSnapshot, colors: AccentColors) {
     val percent = status.progressPercent?.takeIf { status.displayStatus != LightNovelTransferDisplayStatus.STALLED }
     val description = if (percent == null) {
         stringResource(R.string.import_progress_unknown)
@@ -124,28 +123,26 @@ private fun ImportProgress(status: LightNovelTransferSnapshot, accent: CoverAcce
             contentDescription = description
             stateDescription = description
         }
-    val color = accent?.let { Color(it.accent) } ?: ProgressIndicatorDefaults.linearColor
-    val trackColor = accent?.let { Color(it.track) } ?: ProgressIndicatorDefaults.linearTrackColor
     if (percent == null) {
-        LinearProgressIndicator(modifier = modifier, color = color, trackColor = trackColor)
+        LinearProgressIndicator(modifier = modifier, color = colors.progress, trackColor = colors.track)
     } else {
         LinearProgressIndicator(
             progress = { percent / 100f },
             modifier = modifier,
-            color = color,
-            trackColor = trackColor,
+            color = colors.progress,
+            trackColor = colors.track,
         )
     }
 }
 
 @Composable
-private fun ImportStatusText(status: LightNovelTransferSnapshot, accent: CoverAccentTokens?) {
+private fun ImportStatusText(status: LightNovelTransferSnapshot, colors: AccentColors) {
     val text = status.displayReasonText(LocalContext.current)
     val importing = status.displayStatus == LightNovelTransferDisplayStatus.IMPORTING
     Surface(
-        color = accent?.let { Color(it.surface) } ?: Color.Transparent,
-        contentColor = accent?.let { Color(it.onSurface) } ?: MaterialTheme.colorScheme.onSurfaceVariant,
-        shadowElevation = if (accent != null) 2.dp else 0.dp,
+        color = colors.surface,
+        contentColor = colors.onSurface,
+        shadowElevation = colors.surfaceElevation,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     ) {
         Text(
