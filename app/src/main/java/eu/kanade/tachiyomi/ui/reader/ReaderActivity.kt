@@ -454,7 +454,7 @@ class ReaderActivity : BaseActivity() {
     }
 
     /**
-     * Initializes the reader menu. It sets up click listeners and the initial visibility.
+     * Sets the Compose content root, the system bar colors, and the initial menu visibility.
      */
     private fun initializeMenu() {
         setComposeContent { ReaderRoot() }
