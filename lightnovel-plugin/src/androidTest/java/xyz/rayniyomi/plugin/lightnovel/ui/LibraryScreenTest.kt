@@ -42,7 +42,6 @@ class LibraryScreenTest {
     private val progressBar = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
 
     private var status by mutableStateOf(NovelImportStatus(displayStatus = COMPLETED, progressPercent = 100))
-    private var importRunning by mutableStateOf(false)
     private var books by mutableStateOf(emptyList<NovelBook>())
     private var clicked: NovelBook? = null
 
@@ -51,7 +50,6 @@ class LibraryScreenTest {
             LibraryScreen(
                 books = books,
                 status = status,
-                importRunning = importRunning,
                 accent = null,
                 onImport = {},
                 onRetry = {},
@@ -145,15 +143,18 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun importButtonIsDisabledWhileImportRuns() {
-        importRunning = true
+    fun importButtonIsDisabledOnlyWhileTheStatusShowsARunningImport() {
         showLibrary()
-
-        rule.onNodeWithText(context.getString(R.string.import_epub)).assertIsNotEnabled()
-
-        importRunning = false
-        rule.waitForIdle()
-        rule.onNodeWithText(context.getString(R.string.import_epub)).assertIsEnabled()
+        val importButton = context.getString(R.string.import_epub)
+        LightNovelTransferDisplayStatus.entries.forEach { displayStatus ->
+            status = statusFor(displayStatus, percent = 10)
+            rule.waitForIdle()
+            if (displayStatus in listOf(PREPARING, IMPORTING, STALLED, VERIFYING)) {
+                rule.onNodeWithText(importButton).assertIsNotEnabled()
+            } else {
+                rule.onNodeWithText(importButton).assertIsEnabled()
+            }
+        }
     }
 
     @Test
