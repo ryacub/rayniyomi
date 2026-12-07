@@ -1,6 +1,10 @@
 package xyz.rayniyomi.plugin.lightnovel.ui
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -23,6 +27,8 @@ class ReaderScreenTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val longText = List(400) { "Line $it of a chapter that is long enough to scroll." }.joinToString("\n")
 
+    private var layoutEnabled by mutableStateOf(true)
+
     private fun showReader(
         chapterIndex: Int = 0,
         chapterCount: Int = 3,
@@ -31,26 +37,39 @@ class ReaderScreenTest {
         scrollState: ScrollState = ScrollState(0),
     ) {
         rule.setContent {
-            ReaderScreen(
-                title = "Book",
-                chapterIndex = chapterIndex,
-                chapterCount = chapterCount,
-                chapterText = chapterText,
-                restoreOffset = restoreOffset,
-                scrollState = scrollState,
-                accent = null,
-                onPrevious = {},
-                onNext = {},
-                onScrollIdle = {},
-            )
+            Layout(
+                content = {
+                    ReaderScreen(
+                        title = "Book",
+                        chapterIndex = chapterIndex,
+                        chapterCount = chapterCount,
+                        chapterText = chapterText,
+                        restoreOffset = restoreOffset,
+                        scrollState = scrollState,
+                        accent = null,
+                        onPrevious = {},
+                        onNext = {},
+                        onScrollIdle = {},
+                    )
+                },
+            ) { measurables, constraints ->
+                val placeables = if (layoutEnabled) measurables.map { it.measure(constraints) } else emptyList()
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    placeables.forEach { it.place(0, 0) }
+                }
+            }
         }
     }
 
     @Test
     fun restoresSavedOffsetAsRatioOfMeasuredScrollRange() {
         val scrollState = ScrollState(0)
+        layoutEnabled = false
         showReader(restoreOffset = longText.length / 2, scrollState = scrollState)
+        rule.waitForIdle()
+        assertEquals(Int.MAX_VALUE, scrollState.maxValue)
 
+        layoutEnabled = true
         rule.waitForIdle()
 
         val max = scrollState.maxValue
