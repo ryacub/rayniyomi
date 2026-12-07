@@ -25,6 +25,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.getSystemService
 import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
@@ -53,6 +55,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -163,8 +166,6 @@ class ReaderActivity : BaseActivity() {
     private lateinit var rootView: FrameLayout
     private lateinit var readerContainer: FrameLayout
     private lateinit var viewerContainer: FrameLayout
-    private lateinit var pageNumber: ComposeView
-    private lateinit var dialogRoot: ComposeView
     private lateinit var navigationOverlay: ReaderNavigationOverlayView
 
     val viewModel by viewModels<ReaderViewModel>(factoryProducer = { appGraph.metroViewModelFactory })
@@ -204,13 +205,22 @@ class ReaderActivity : BaseActivity() {
 
         super.onCreate(savedInstanceState)
 
-        setContentView(R.layout.reader_activity)
         rootView = findViewById(android.R.id.content)
-        readerContainer = findViewById(R.id.reader_container)
-        viewerContainer = findViewById(R.id.viewer_container)
-        pageNumber = findViewById(R.id.page_number)
-        dialogRoot = findViewById(R.id.dialog_root)
-        navigationOverlay = findViewById(R.id.navigation_overlay)
+        viewerContainer = FrameLayout(this).apply {
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        }
+        readerContainer = FrameLayout(this).apply {
+            addView(
+                viewerContainer,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+        navigationOverlay = ReaderNavigationOverlayView(this).apply {
+            isClickable = false
+            isFocusable = false
+            isVisible = false
+        }
         showAutoScrollPanel = savedInstanceState?.getBoolean(KEY_SHOW_AUTO_SCROLL_PANEL, false) ?: false
         isAutoScrollRunning = savedInstanceState?.getBoolean(KEY_IS_AUTO_SCROLL_RUNNING, false) ?: false
 
@@ -447,202 +457,7 @@ class ReaderActivity : BaseActivity() {
      * Initializes the reader menu. It sets up click listeners and the initial visibility.
      */
     private fun initializeMenu() {
-        pageNumber.setComposeContent {
-            val state by viewModel.state.collectAsStateWithLifecycle()
-            val showPageNumber by viewModel.readerPreferences.showPageNumber().collectAsStateWithLifecycle()
-
-            AnimatedVisibility(
-                visible = !state.menuVisible && showPageNumber,
-                enter = fadeIn(tween(durationMillis = 150, delayMillis = 120)),
-                exit = fadeOut(tween(durationMillis = 150)),
-            ) {
-                val hingeInsets = hingeInsetsDp(state.foldState)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = hingeInsets?.left ?: 0.dp,
-                            end = hingeInsets?.right ?: 0.dp,
-                        ),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    PageIndicatorText(
-                        currentPage = state.currentPage,
-                        totalPages = state.totalPages,
-                    )
-                }
-            }
-        }
-
-        dialogRoot.setComposeContent {
-            val state by viewModel.state.collectAsStateWithLifecycle()
-            val settingsScreenModel =
-                assistedMetroViewModel<ReaderSettingsScreenModel, ReaderSettingsScreenModel.Factory>(
-                    key = "ReaderSettings:$hasCutout",
-                ) {
-                    create(
-                        readerState = viewModel.state,
-                        hasDisplayCutout = hasCutout,
-                        onChangeReadingMode = viewModel::setMangaReadingMode,
-                        onChangeOrientation = viewModel::setMangaOrientationType,
-                    )
-                }
-
-            if (!ifMangaSourcesLoaded()) {
-                return@setComposeContent
-            }
-
-            val isHttpSource = viewModel.getSource() is HttpSource
-            val isFullscreen by readerPreferences.fullscreen().collectAsStateWithLifecycle()
-            val flashOnPageChange by readerPreferences.flashOnPageChange().collectAsStateWithLifecycle()
-
-            val colorOverlayEnabled by readerPreferences.colorFilter().collectAsStateWithLifecycle()
-            val colorOverlay by readerPreferences.colorFilterValue().collectAsStateWithLifecycle()
-            val colorOverlayMode by readerPreferences.colorFilterMode().collectAsStateWithLifecycle()
-            val colorOverlayBlendMode = remember(colorOverlayMode) {
-                ReaderPreferences.ColorFilterMode.getOrNull(colorOverlayMode)?.second
-            }
-
-            val cropBorderPaged by readerPreferences.cropBorders().collectAsStateWithLifecycle()
-            val cropBorderWebtoon by readerPreferences.cropBordersWebtoon().collectAsStateWithLifecycle()
-            val isPagerType = ReadingMode.isPagerType(viewModel.getMangaReadingMode())
-            val cropEnabled = if (isPagerType) cropBorderPaged else cropBorderWebtoon
-
-            ReaderContentOverlay(
-                brightness = state.brightnessOverlayValue,
-                color = colorOverlay.takeIf { colorOverlayEnabled },
-                colorBlendMode = colorOverlayBlendMode,
-            )
-
-            val orientationControlEnabled = honorsOrientationRequests(resources.configuration)
-
-            ReaderAppBars(
-                visible = state.menuVisible,
-                fullscreen = isFullscreen,
-                hingeInsets = hingeInsetsDp(state.foldState),
-                tabletopConstraints = tabletopControlsConstraintsDp(state.foldState),
-                mangaTitle = state.manga?.title,
-                chapterTitle = state.currentChapter?.chapter?.name,
-                navigateUp = onBackPressedDispatcher::onBackPressed,
-                onClickTopAppBar = ::openMangaScreen,
-                bookmarked = state.bookmarked,
-                onToggleBookmarked = viewModel::toggleChapterBookmark,
-                onOpenInWebView = ::openChapterInWebView.takeIf { isHttpSource },
-                onOpenInBrowser = ::openChapterInBrowser.takeIf { isHttpSource },
-                onShare = ::shareChapter.takeIf { isHttpSource },
-
-                viewer = state.viewer,
-
-                onNextChapter = ::loadNextChapter,
-                enabledNext = state.viewerChapters?.nextChapter != null,
-                onPreviousChapter = ::loadPreviousChapter,
-                enabledPrevious = state.viewerChapters?.prevChapter != null,
-                currentPage = state.currentPage,
-                totalPages = state.totalPages,
-                onPageIndexChange = {
-                    isScrollingThroughPages = true
-                    moveToPageIndex(it)
-                },
-
-                readingMode = ReadingMode.fromPreference(
-                    viewModel.getMangaReadingMode(resolveDefault = false),
-                ),
-                onClickReadingMode = viewModel::openReadingModeSelectDialog,
-                orientation = ReaderOrientation.fromPreference(
-                    viewModel.getMangaOrientation(resolveDefault = false),
-                ),
-                onClickOrientation = viewModel::openOrientationModeSelectDialog,
-                orientationControlEnabled = orientationControlEnabled,
-                cropEnabled = cropEnabled,
-                onClickCropBorder = {
-                    val enabled = viewModel.toggleCropBorders()
-                    menuToggleToast?.cancel()
-                    menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
-                },
-                hasTranslation = state.translation.hasTranslation,
-                translationState = state.translation.translationState,
-                translationEnabled = state.translation.showTranslatedPages,
-                onClickTranslation = viewModel::toggleTranslatedPages,
-                showWebtoonAutoScrollControls = state.viewer is WebtoonViewer,
-                isAutoScrollRunning = isAutoScrollRunning,
-                autoScrollSpeedTenths = autoScrollSpeedTenths,
-                showAutoScrollPanel = showAutoScrollPanel,
-                onToggleAutoScroll = {
-                    (state.viewer as? WebtoonViewer)?.toggleAutoScroll()
-                },
-                onToggleAutoScrollPanel = {
-                    showAutoScrollPanel = !showAutoScrollPanel
-                },
-                onSelectAutoScrollPreset = ::setWebtoonAutoScrollSpeed,
-                onAutoScrollSpeedChange = ::setWebtoonAutoScrollSpeed,
-                onClickSettings = viewModel::openSettingsDialog,
-                onMenuTouched = ::cancelSavedPageReveal,
-            )
-
-            if (flashOnPageChange) {
-                DisplayRefreshHost(
-                    hostState = displayRefreshHost,
-                )
-            }
-
-            val onDismissRequest = viewModel::closeDialog
-            when (state.dialog) {
-                is ReaderViewModel.Dialog.Loading -> {
-                    AlertDialog(
-                        onDismissRequest = {},
-                        confirmButton = {},
-                        text = {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CircularProgressIndicator()
-                                Text(stringResource(MR.strings.loading))
-                            }
-                        },
-                    )
-                }
-                is ReaderViewModel.Dialog.Settings -> {
-                    ReaderSettingsDialog(
-                        onDismissRequest = onDismissRequest,
-                        onShowMenus = { setMenuVisibility(true) },
-                        onHideMenus = { setMenuVisibility(false) },
-                        screenModel = settingsScreenModel,
-                    )
-                }
-                is ReaderViewModel.Dialog.ReadingModeSelect -> {
-                    ReadingModeSelectDialog(
-                        onDismissRequest = onDismissRequest,
-                        screenModel = settingsScreenModel,
-                        onChange = { stringRes ->
-                            menuToggleToast?.cancel()
-                            if (!readerPreferences.showReadingMode().get()) {
-                                menuToggleToast = toast(stringRes)
-                            }
-                        },
-                    )
-                }
-                is ReaderViewModel.Dialog.OrientationModeSelect -> {
-                    OrientationSelectDialog(
-                        onDismissRequest = onDismissRequest,
-                        screenModel = settingsScreenModel,
-                        onChange = { stringRes ->
-                            menuToggleToast?.cancel()
-                            menuToggleToast = toast(stringRes)
-                        },
-                    )
-                }
-                is ReaderViewModel.Dialog.PageActions -> {
-                    ReaderPageActionsDialog(
-                        onDismissRequest = onDismissRequest,
-                        onSetAsCover = viewModel::setAsCover,
-                        onShare = viewModel::shareImage,
-                        onSave = viewModel::saveImage,
-                    )
-                }
-                null -> {}
-            }
-        }
+        setComposeContent { ReaderRoot() }
 
         val toolbarColor = ColorUtils.setAlphaComponent(
             SurfaceColors.SURFACE_2.getColor(this),
@@ -657,6 +472,216 @@ class ReaderActivity : BaseActivity() {
 
         // Set initial visibility
         setMenuVisibility(viewModel.state.value.menuVisible)
+    }
+
+    @Composable
+    private fun ReaderRoot() {
+        Box(Modifier.fillMaxSize()) {
+            AndroidView(factory = { readerContainer }, modifier = Modifier.fillMaxSize())
+            ReaderPageNumber(modifier = Modifier.align(Alignment.BottomCenter))
+            AndroidView(factory = { navigationOverlay }, modifier = Modifier.fillMaxSize())
+            ReaderDialogContent()
+        }
+    }
+
+    @Composable
+    private fun ReaderPageNumber(modifier: Modifier = Modifier) {
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        val showPageNumber by viewModel.readerPreferences.showPageNumber().collectAsStateWithLifecycle()
+
+        AnimatedVisibility(
+            visible = !state.menuVisible && showPageNumber,
+            modifier = modifier,
+            enter = fadeIn(tween(durationMillis = 150, delayMillis = 120)),
+            exit = fadeOut(tween(durationMillis = 150)),
+        ) {
+            val hingeInsets = hingeInsetsDp(state.foldState)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = hingeInsets?.left ?: 0.dp,
+                        end = hingeInsets?.right ?: 0.dp,
+                    ),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                PageIndicatorText(
+                    currentPage = state.currentPage,
+                    totalPages = state.totalPages,
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun ReaderDialogContent() {
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        val settingsScreenModel =
+            assistedMetroViewModel<ReaderSettingsScreenModel, ReaderSettingsScreenModel.Factory>(
+                key = "ReaderSettings:$hasCutout",
+            ) {
+                create(
+                    readerState = viewModel.state,
+                    hasDisplayCutout = hasCutout,
+                    onChangeReadingMode = viewModel::setMangaReadingMode,
+                    onChangeOrientation = viewModel::setMangaOrientationType,
+                )
+            }
+
+        if (!ifMangaSourcesLoaded()) {
+            return
+        }
+
+        val isHttpSource = viewModel.getSource() is HttpSource
+        val isFullscreen by readerPreferences.fullscreen().collectAsStateWithLifecycle()
+        val flashOnPageChange by readerPreferences.flashOnPageChange().collectAsStateWithLifecycle()
+
+        val colorOverlayEnabled by readerPreferences.colorFilter().collectAsStateWithLifecycle()
+        val colorOverlay by readerPreferences.colorFilterValue().collectAsStateWithLifecycle()
+        val colorOverlayMode by readerPreferences.colorFilterMode().collectAsStateWithLifecycle()
+        val colorOverlayBlendMode = remember(colorOverlayMode) {
+            ReaderPreferences.ColorFilterMode.getOrNull(colorOverlayMode)?.second
+        }
+
+        val cropBorderPaged by readerPreferences.cropBorders().collectAsStateWithLifecycle()
+        val cropBorderWebtoon by readerPreferences.cropBordersWebtoon().collectAsStateWithLifecycle()
+        val isPagerType = ReadingMode.isPagerType(viewModel.getMangaReadingMode())
+        val cropEnabled = if (isPagerType) cropBorderPaged else cropBorderWebtoon
+
+        ReaderContentOverlay(
+            brightness = state.brightnessOverlayValue,
+            color = colorOverlay.takeIf { colorOverlayEnabled },
+            colorBlendMode = colorOverlayBlendMode,
+        )
+
+        val orientationControlEnabled = honorsOrientationRequests(resources.configuration)
+
+        ReaderAppBars(
+            visible = state.menuVisible,
+            fullscreen = isFullscreen,
+            hingeInsets = hingeInsetsDp(state.foldState),
+            tabletopConstraints = tabletopControlsConstraintsDp(state.foldState),
+            mangaTitle = state.manga?.title,
+            chapterTitle = state.currentChapter?.chapter?.name,
+            navigateUp = onBackPressedDispatcher::onBackPressed,
+            onClickTopAppBar = ::openMangaScreen,
+            bookmarked = state.bookmarked,
+            onToggleBookmarked = viewModel::toggleChapterBookmark,
+            onOpenInWebView = ::openChapterInWebView.takeIf { isHttpSource },
+            onOpenInBrowser = ::openChapterInBrowser.takeIf { isHttpSource },
+            onShare = ::shareChapter.takeIf { isHttpSource },
+
+            viewer = state.viewer,
+
+            onNextChapter = ::loadNextChapter,
+            enabledNext = state.viewerChapters?.nextChapter != null,
+            onPreviousChapter = ::loadPreviousChapter,
+            enabledPrevious = state.viewerChapters?.prevChapter != null,
+            currentPage = state.currentPage,
+            totalPages = state.totalPages,
+            onPageIndexChange = {
+                isScrollingThroughPages = true
+                moveToPageIndex(it)
+            },
+
+            readingMode = ReadingMode.fromPreference(
+                viewModel.getMangaReadingMode(resolveDefault = false),
+            ),
+            onClickReadingMode = viewModel::openReadingModeSelectDialog,
+            orientation = ReaderOrientation.fromPreference(
+                viewModel.getMangaOrientation(resolveDefault = false),
+            ),
+            onClickOrientation = viewModel::openOrientationModeSelectDialog,
+            orientationControlEnabled = orientationControlEnabled,
+            cropEnabled = cropEnabled,
+            onClickCropBorder = {
+                val enabled = viewModel.toggleCropBorders()
+                menuToggleToast?.cancel()
+                menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
+            },
+            hasTranslation = state.translation.hasTranslation,
+            translationState = state.translation.translationState,
+            translationEnabled = state.translation.showTranslatedPages,
+            onClickTranslation = viewModel::toggleTranslatedPages,
+            showWebtoonAutoScrollControls = state.viewer is WebtoonViewer,
+            isAutoScrollRunning = isAutoScrollRunning,
+            autoScrollSpeedTenths = autoScrollSpeedTenths,
+            showAutoScrollPanel = showAutoScrollPanel,
+            onToggleAutoScroll = {
+                (state.viewer as? WebtoonViewer)?.toggleAutoScroll()
+            },
+            onToggleAutoScrollPanel = {
+                showAutoScrollPanel = !showAutoScrollPanel
+            },
+            onSelectAutoScrollPreset = ::setWebtoonAutoScrollSpeed,
+            onAutoScrollSpeedChange = ::setWebtoonAutoScrollSpeed,
+            onClickSettings = viewModel::openSettingsDialog,
+            onMenuTouched = ::cancelSavedPageReveal,
+        )
+
+        if (flashOnPageChange) {
+            DisplayRefreshHost(
+                hostState = displayRefreshHost,
+            )
+        }
+
+        val onDismissRequest = viewModel::closeDialog
+        when (state.dialog) {
+            is ReaderViewModel.Dialog.Loading -> {
+                AlertDialog(
+                    onDismissRequest = {},
+                    confirmButton = {},
+                    text = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator()
+                            Text(stringResource(MR.strings.loading))
+                        }
+                    },
+                )
+            }
+            is ReaderViewModel.Dialog.Settings -> {
+                ReaderSettingsDialog(
+                    onDismissRequest = onDismissRequest,
+                    onShowMenus = { setMenuVisibility(true) },
+                    onHideMenus = { setMenuVisibility(false) },
+                    screenModel = settingsScreenModel,
+                )
+            }
+            is ReaderViewModel.Dialog.ReadingModeSelect -> {
+                ReadingModeSelectDialog(
+                    onDismissRequest = onDismissRequest,
+                    screenModel = settingsScreenModel,
+                    onChange = { stringRes ->
+                        menuToggleToast?.cancel()
+                        if (!readerPreferences.showReadingMode().get()) {
+                            menuToggleToast = toast(stringRes)
+                        }
+                    },
+                )
+            }
+            is ReaderViewModel.Dialog.OrientationModeSelect -> {
+                OrientationSelectDialog(
+                    onDismissRequest = onDismissRequest,
+                    screenModel = settingsScreenModel,
+                    onChange = { stringRes ->
+                        menuToggleToast?.cancel()
+                        menuToggleToast = toast(stringRes)
+                    },
+                )
+            }
+            is ReaderViewModel.Dialog.PageActions -> {
+                ReaderPageActionsDialog(
+                    onDismissRequest = onDismissRequest,
+                    onSetAsCover = viewModel::setAsCover,
+                    onShare = viewModel::shareImage,
+                    onSave = viewModel::saveImage,
+                )
+            }
+            null -> {}
+        }
     }
 
     private fun coverHandoffFromIntent(): CoverHandoff? {
