@@ -44,11 +44,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.getSystemService
 import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
@@ -169,6 +166,7 @@ class ReaderActivity : BaseActivity() {
     private lateinit var readerContainer: FrameLayout
     private lateinit var viewerContainer: FrameLayout
     private lateinit var navigationOverlay: ReaderNavigationOverlayView
+    private lateinit var composeOverlay: ComposeView
 
     val viewModel by viewModels<ReaderViewModel>(factoryProducer = { appGraph.metroViewModelFactory })
 
@@ -207,7 +205,6 @@ class ReaderActivity : BaseActivity() {
 
         super.onCreate(savedInstanceState)
 
-        rootView = findViewById(android.R.id.content)
         viewerContainer = FrameLayout(this).apply {
             descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         }
@@ -223,6 +220,15 @@ class ReaderActivity : BaseActivity() {
             isFocusable = false
             isVisible = false
         }
+        composeOverlay = ComposeView(this)
+        val root = FrameLayout(this).apply {
+            val matchParent = FrameLayout.LayoutParams.MATCH_PARENT
+            addView(readerContainer, matchParent, matchParent)
+            addView(navigationOverlay, matchParent, matchParent)
+            addView(composeOverlay, matchParent, matchParent)
+        }
+        setContentView(root)
+        rootView = findViewById(android.R.id.content)
         showAutoScrollPanel = savedInstanceState?.getBoolean(KEY_SHOW_AUTO_SCROLL_PANEL, false) ?: false
         isAutoScrollRunning = savedInstanceState?.getBoolean(KEY_IS_AUTO_SCROLL_RUNNING, false) ?: false
 
@@ -456,10 +462,10 @@ class ReaderActivity : BaseActivity() {
     }
 
     /**
-     * Sets the Compose content root, the system bar colors, and the initial menu visibility.
+     * Sets the Compose overlay content, the system bar colors, and the initial menu visibility.
      */
     private fun initializeMenu() {
-        setComposeContent { ReaderRoot() }
+        composeOverlay.setComposeContent { ReaderComposeLayer() }
 
         val toolbarColor = ColorUtils.setAlphaComponent(
             SurfaceColors.SURFACE_2.getColor(this),
@@ -477,14 +483,9 @@ class ReaderActivity : BaseActivity() {
     }
 
     @Composable
-    private fun ReaderRoot() {
+    private fun ReaderComposeLayer() {
         Box(Modifier.fillMaxSize()) {
-            AndroidView(factory = { readerContainer }, modifier = Modifier.fillMaxSize())
             ReaderPageNumber(modifier = Modifier.align(Alignment.BottomCenter))
-            AndroidView(
-                factory = { navigationOverlay },
-                modifier = Modifier.fillMaxSize().semantics { hideFromAccessibility() },
-            )
             ReaderDialogContent()
         }
     }
