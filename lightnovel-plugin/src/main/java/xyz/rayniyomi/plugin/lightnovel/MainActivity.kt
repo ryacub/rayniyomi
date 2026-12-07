@@ -10,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -61,11 +60,9 @@ class MainActivity : ComponentActivity() {
             PluginTheme {
                 val books by viewModel.books.collectAsState()
                 val status by viewModel.importStatus.collectAsState()
-                val importRunning = remember(status) { viewModel.isImportRunning() }
                 LibraryScreen(
                     books = books,
                     status = status,
-                    importRunning = importRunning,
                     accent = accent,
                     onImport = ::launchImport,
                     onRetry = ::retryImport,

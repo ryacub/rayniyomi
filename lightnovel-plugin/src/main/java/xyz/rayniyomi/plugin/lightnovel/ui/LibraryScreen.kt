@@ -54,7 +54,6 @@ private val retryStatuses = setOf(
 internal fun LibraryScreen(
     books: List<NovelBook>,
     status: LightNovelTransferSnapshot,
-    importRunning: Boolean,
     accent: CoverAccentTokens?,
     onImport: () -> Unit,
     onRetry: () -> Unit,
@@ -63,7 +62,7 @@ internal fun LibraryScreen(
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
         Button(
             onClick = onImport,
-            enabled = !importRunning,
+            enabled = status.displayStatus !in progressStatuses,
             colors = accentButtonColors(accent),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
@@ -170,7 +169,6 @@ private fun LibraryScreenPreview() {
                 displayStatus = LightNovelTransferDisplayStatus.IMPORTING,
                 progressPercent = 40,
             ),
-            importRunning = true,
             accent = null,
             onImport = {},
             onRetry = {},
