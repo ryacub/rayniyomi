@@ -122,7 +122,7 @@ class ReaderActivity : ComponentActivity() {
         val chapterText = content?.chapters?.getOrNull(chapterIndex)?.text.orEmpty()
         if (chapterText.isEmpty()) return
 
-        val charOffset = savedCharOffset(scrollState.value, scrollState.maxValue, chapterText.length) ?: return
+        val charOffset = savedCharOffset(scrollState.value, scrollState.maxValue, chapterText.length) ?: restoreOffset
         val updatedBook = book.copy(lastReadChapter = chapterIndex, lastReadOffset = charOffset)
         book = updatedBook
 
