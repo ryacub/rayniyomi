@@ -35,12 +35,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.data.library.LibraryUpdateMedia
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSkippedEntry
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSummary
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSummaryEntry
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSummaryOutcome
 import eu.kanade.tachiyomi.data.library.labelRes
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.text.DateFormat
 import java.util.Date
@@ -173,14 +175,25 @@ internal fun LibraryUpdateSummarySheet(
                     )
                 }
                 if (failedExpanded) {
-                    item {
-                        Button(
-                            onClick = {
-                                onRecoverFailed(summary.failed.map { it.entry }.distinctBy { it.media to it.id })
-                            },
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                        ) {
-                            Text(stringResource(MR.strings.recovery_title))
+                    val failedByMedia = summary.failed.map { it.entry }
+                        .distinctBy { it.media to it.id }
+                        .groupBy { it.media }
+                    failedByMedia.forEach { (media, entries) ->
+                        item(key = "recover-$media") {
+                            Button(
+                                onClick = { onRecoverFailed(entries) },
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                            ) {
+                                val label = stringResource(MR.strings.recovery_title)
+                                Text(
+                                    when {
+                                        failedByMedia.size < 2 -> label
+                                        media == LibraryUpdateMedia.MANGA ->
+                                            "$label (${stringResource(AYMR.strings.label_manga)})"
+                                        else -> "$label (${stringResource(AYMR.strings.label_anime)})"
+                                    },
+                                )
+                            }
                         }
                     }
                     summary.failed.groupBy { it.error }.forEach { (error, entries) ->
