@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.library.components.BoardWidthPreview
 import eu.kanade.presentation.library.components.PillMedia
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.domain.entries.anime.model.AnimeCover
@@ -31,12 +31,12 @@ private val MangaContinue = ContinueCardModel(
     fraction = 0.4f,
 )
 
-@PreviewLightDark
+@BoardWidthPreview
 @Composable
 private fun ContinueRowPreview() {
     TachiyomiPreviewTheme {
         Surface {
-            Column(modifier = Modifier.width(412.dp)) {
+            Column(modifier = Modifier.width(390.dp)) {
                 ContinueRow(
                     items = listOf(AnimeContinue, MangaContinue),
                     onOpen = {},
@@ -48,12 +48,12 @@ private fun ContinueRowPreview() {
     }
 }
 
-@PreviewLightDark
+@BoardWidthPreview
 @Composable
 private fun CatalogHeaderPreview() {
     TachiyomiPreviewTheme {
         Surface {
-            Column(modifier = Modifier.width(412.dp).padding(vertical = 8.dp)) {
+            Column(modifier = Modifier.width(390.dp).padding(vertical = 8.dp)) {
                 CatalogHeader(
                     title = null,
                     count = 42,

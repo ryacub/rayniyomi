@@ -92,12 +92,12 @@ private fun LibraryCardLocalWithLanguagePreview() = PreviewCard(
     ),
 )
 
-@PreviewLightDark
+@BoardWidthPreview
 @Composable
 private fun LibraryCardGridPreview() {
     TachiyomiPreviewTheme {
         Column {
-            Box(modifier = Modifier.width(360.dp).height(560.dp)) {
+            Box(modifier = Modifier.width(390.dp).height(560.dp)) {
                 LibraryCardGrid(
                     items = listOf(AnimeUnwatched, MangaCompleted),
                     columnsPref = 2,
