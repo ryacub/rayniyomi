@@ -27,7 +27,9 @@ import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryActions
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -40,12 +42,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
-import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.launchNonCancellable
-import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.category.anime.interactor.GetVisibleAnimeCategories
 import tachiyomi.domain.category.manga.interactor.GetVisibleMangaCategories
 import tachiyomi.domain.category.model.Category
@@ -386,6 +386,9 @@ class AllLibraryScreenModel(
         )
     }
 
+    private fun launchProtected(block: suspend CoroutineScope.() -> Unit) =
+        viewModelScope.launch(ioDispatcher) { withContext(NonCancellable, block) }
+
     fun setDisplayMode(mode: LibraryDisplayMode) {
         libraryPreferences.displayMode().set(mode)
     }
@@ -434,7 +437,7 @@ class AllLibraryScreenModel(
 
     fun markViewedSelection(viewed: Boolean) {
         val split = splitByMedia(state.value.selection)
-        viewModelScope.launchNonCancellable {
+        launchProtected {
             animeActions.markSeen(split.anime, viewed)
             mangaActions.markRead(split.manga, viewed)
         }
@@ -444,7 +447,7 @@ class AllLibraryScreenModel(
     fun runDownloadActionSelection(action: DownloadAction) {
         val split = splitByMedia(state.value.selection)
         val amount = downloadAmount(action)
-        viewModelScope.launchNonCancellable {
+        launchProtected {
             animeActions.downloadUnseenEpisodes(split.anime, amount)
             mangaActions.downloadUnreadChapters(split.manga, amount)
         }
@@ -458,7 +461,7 @@ class AllLibraryScreenModel(
 
     fun removeSelection(deleteFromLibrary: Boolean, deleteItems: Boolean) {
         val split = splitByMedia(state.value.selection)
-        viewModelScope.launchNonCancellable {
+        launchProtected {
             animeActions.removeAnimes(split.anime, deleteFromLibrary, deleteItems)
             mangaActions.removeMangas(split.manga, deleteFromLibrary, deleteItems)
         }
@@ -469,7 +472,7 @@ class AllLibraryScreenModel(
     fun openChangeCategoryDialog() {
         val split = splitByMedia(state.value.selection)
         when (selectionKind(state.value.selection)) {
-            SelectionKind.ANIME_ONLY -> viewModelScope.launchIO {
+            SelectionKind.ANIME_ONLY -> viewModelScope.launch(ioDispatcher) {
                 val categories = preselectedCategories(
                     state.value.animeCategories,
                     animeActions.getCommonCategories(split.anime),
@@ -479,7 +482,7 @@ class AllLibraryScreenModel(
                     it.copy(dialog = Dialog.ChangeCategory(CategoryTarget.Anime(split.anime), categories))
                 }
             }
-            SelectionKind.MANGA_ONLY -> viewModelScope.launchIO {
+            SelectionKind.MANGA_ONLY -> viewModelScope.launch(ioDispatcher) {
                 val categories = preselectedCategories(
                     state.value.mangaCategories,
                     mangaActions.getCommonCategories(split.manga),
@@ -495,7 +498,7 @@ class AllLibraryScreenModel(
 
     fun setCategories(target: CategoryTarget, include: List<Long>, exclude: List<Long>) {
         clearSelection()
-        viewModelScope.launchNonCancellable {
+        launchProtected {
             when (target) {
                 is CategoryTarget.Anime -> animeActions.setCategories(target.anime, include, exclude)
                 is CategoryTarget.Manga -> mangaActions.setCategories(target.manga, include, exclude)
@@ -504,7 +507,7 @@ class AllLibraryScreenModel(
     }
 
     suspend fun getRandomEntryForCurrentCategory(): AllLibraryItem? {
-        return withIOContext {
+        return withContext(ioDispatcher) {
             randomEntry(state.value.itemsForPage(activeCategoryIndex), Random)
         }
     }
