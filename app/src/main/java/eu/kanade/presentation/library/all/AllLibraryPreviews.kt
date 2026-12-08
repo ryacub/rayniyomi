@@ -57,7 +57,7 @@ private fun CatalogHeaderPreview() {
                 CatalogHeader(
                     title = null,
                     count = 42,
-                    sortLabel = "Sort: Alphabetically",
+                    sortLabel = "Sort: Title",
                     showsListIcon = true,
                     onClickSort = {},
                     onClickLayout = {},
