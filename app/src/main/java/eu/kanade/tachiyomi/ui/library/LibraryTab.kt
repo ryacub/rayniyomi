@@ -21,11 +21,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.library.components.LibraryChipRow
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginUiState
+import eu.kanade.tachiyomi.ui.library.all.AllLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -74,12 +76,15 @@ data object LibraryTab : Tab {
         val novelState by appGraph.lightNovelPluginStateManager.uiState.collectAsStateWithLifecycle()
         val novelsReady = novelState is LightNovelPluginUiState.Ready
         val chip = shownLibraryMedia(savedChip, novelsReady)
+        val allScreenModel = metroViewModel<AllLibraryScreenModel>()
+        val allState by allScreenModel.state.collectAsStateWithLifecycle()
 
         val chipRow: @Composable () -> Unit = {
             LibraryChipRow(
                 selected = chip,
                 onSelect = chipPreference::set,
                 showNovels = novelsReady,
+                counts = allState.counts,
             )
         }
 

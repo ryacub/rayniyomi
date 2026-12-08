@@ -162,6 +162,8 @@ class UiPreferences(
         AllLibrarySort::deserialize,
     )
 
+    fun allRandomSortSeed() = preferenceStore.getInt("alllib_random_sort_seed", 0)
+
     fun allPortraitColumns() = preferenceStore.getInt("pref_alllib_columns_portrait_key", 0)
 
     fun allLandscapeColumns() = preferenceStore.getInt("pref_alllib_columns_landscape_key", 0)

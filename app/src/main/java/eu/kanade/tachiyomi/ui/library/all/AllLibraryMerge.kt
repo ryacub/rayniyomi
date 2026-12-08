@@ -29,7 +29,7 @@ sealed interface AllLibraryItem {
     val dateAdded: Long
     val isSeasonParent: Boolean
 
-    val key: String get() = "${media.name}:$id"
+    val key: String get() = allLibraryKey(media, id)
 
     data class Anime(val item: AnimeLibraryItem) : AllLibraryItem {
         private val library get() = item.libraryAnime
@@ -63,6 +63,8 @@ sealed interface AllLibraryItem {
         override val isSeasonParent get() = false
     }
 }
+
+fun allLibraryKey(media: LibraryMedia, id: Long): String = "${media.name}:$id"
 
 const val ALL_DEFAULT_CATEGORY_KEY = "\u0000default"
 
