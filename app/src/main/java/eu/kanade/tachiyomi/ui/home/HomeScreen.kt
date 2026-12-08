@@ -71,6 +71,7 @@ import tachiyomi.presentation.core.components.material.NavigationRail
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
+import cafe.adriel.voyager.navigator.tab.Tab as VoyagerTab
 
 object HomeScreen : Screen() {
 
@@ -278,7 +279,7 @@ object HomeScreen : Screen() {
     @Composable
     private fun RowScope.NavigationBarItem(
         tab: eu.kanade.presentation.util.Tab,
-        shownTab: cafe.adriel.voyager.navigator.tab.Tab,
+        shownTab: VoyagerTab,
     ) {
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow
@@ -309,7 +310,7 @@ object HomeScreen : Screen() {
     @Composable
     fun NavigationRailItem(
         tab: eu.kanade.presentation.util.Tab,
-        shownTab: cafe.adriel.voyager.navigator.tab.Tab,
+        shownTab: VoyagerTab,
     ) {
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow
@@ -340,7 +341,7 @@ object HomeScreen : Screen() {
     @Composable
     private fun NavigationDrawerItem(
         tab: eu.kanade.presentation.util.Tab,
-        shownTab: cafe.adriel.voyager.navigator.tab.Tab,
+        shownTab: VoyagerTab,
     ) {
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow

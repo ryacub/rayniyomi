@@ -21,7 +21,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.library.components.LibraryChipRow
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
@@ -30,7 +29,6 @@ import eu.kanade.tachiyomi.feature.novel.LightNovelPluginUiState
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
-import eu.kanade.tachiyomi.ui.more.MoreScreenModel
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -73,8 +71,7 @@ data object LibraryTab : Tab {
     override fun Content() {
         val chipPreference = remember { appGraph.uiPreferences.libraryMediaChip() }
         val savedChip by chipPreference.collectAsStateWithLifecycle()
-        val moreScreenModel = metroViewModel<MoreScreenModel>()
-        val novelState by moreScreenModel.lightNovelUiState.collectAsStateWithLifecycle()
+        val novelState by appGraph.lightNovelPluginStateManager.uiState.collectAsStateWithLifecycle()
         val novelsReady = novelState is LightNovelPluginUiState.Ready
         val chip = shownLibraryMedia(savedChip, novelsReady)
 
@@ -90,7 +87,7 @@ data object LibraryTab : Tab {
             LibraryMedia.ANIME -> AnimeLibraryTab.LibraryContent(chipRow)
             LibraryMedia.MANGA -> MangaLibraryTab.LibraryContent(chipRow)
             LibraryMedia.NOVELS -> LibraryPanel(chipRow) {
-                Button(onClick = moreScreenModel::launchLightNovels) {
+                Button(onClick = appGraph.lightNovelPluginLauncher::launchLibrary) {
                     Text(stringResource(AYMR.strings.library_open_light_novels))
                 }
             }
