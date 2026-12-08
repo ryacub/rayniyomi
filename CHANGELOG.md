@@ -23,6 +23,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Browse source screens use the new toolbar, filter chips, result cards, and error layout when "Use new interface" is on. Cover-only display works for saved display modes. Add and remove actions offer Undo, and removed artwork stays available until Undo closes (#1542).
 - Source settings use the Browse redesign when "Use new interface" is on: joined section cards, a bar while loading, and a snackbar when a source rejects a change (#1545).
 - Migrate and Copy run in the background, continue after you close the dialog, and post a result notification. A running migration shows its progress in the dialog and in a notification. With "Use new interface" on, the migrate list, the migration search, and the migrate dialog use the Browse redesign (#1544).
+- With "Use new interface" on, one Library tab replaces the Anime and Manga library tabs. A chip row picks All, Anime, Manga, or Novels. The Novels chip shows only when the Novels plugin is ready. The All view merges both libraries with a Continue row, a Library Catalog header, category tabs, shared filters and sorts, and selection actions for mixed lists. The new Card grid is the default layout. Navigation, the start screen, and the tag and shortcut paths follow the new tab (#1551).
 
 ### Changed
 - The default user agent now reports Chrome 159 instead of Chrome 149, so sources that reject old browsers keep loading (#1595).
