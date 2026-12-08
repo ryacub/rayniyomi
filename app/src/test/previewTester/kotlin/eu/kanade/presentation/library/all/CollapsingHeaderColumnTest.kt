@@ -7,10 +7,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
@@ -30,6 +35,25 @@ class CollapsingHeaderColumnTest {
 
     @Test
     fun `a drag on a header taller than the screen reveals the content`() {
+        setTallHeader()
+        assertTrue(composeRule.onNodeWithTag("row 0").isNotDisplayed())
+
+        composeRule.onNodeWithTag("viewport").performTouchInput { swipeUp() }
+
+        composeRule.onNodeWithTag("row 0").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an accessibility scroll on the header reveals the content`() {
+        setTallHeader()
+
+        composeRule.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("header")))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 2000f) }
+
+        composeRule.onNodeWithTag("row 0").assertIsDisplayed()
+    }
+
+    private fun setTallHeader() {
         composeRule.setContent {
             Box(Modifier.height(400.dp).testTag("viewport")) {
                 CollapsingHeaderColumn(
@@ -43,10 +67,5 @@ class CollapsingHeaderColumnTest {
                 }
             }
         }
-        assertTrue(composeRule.onNodeWithTag("row 0").isNotDisplayed())
-
-        composeRule.onNodeWithTag("viewport").performTouchInput { swipeUp() }
-
-        composeRule.onNodeWithTag("row 0").assertIsDisplayed()
     }
 }
