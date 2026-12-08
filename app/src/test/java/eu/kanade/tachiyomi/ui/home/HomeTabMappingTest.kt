@@ -49,63 +49,66 @@ class HomeTabMappingTest {
 
     @Test
     fun `layout flip on sends each library tab to Library with its chip`() {
-        assertEquals(
-            LibraryTab to LibraryMedia.ANIME,
-            tabForLayout(AnimeLibraryTab, true, NavStyle.MOVE_BROWSE_TO_MORE, StartScreen.ANIME),
-        )
-        assertEquals(
-            LibraryTab to LibraryMedia.MANGA,
-            tabForLayout(MangaLibraryTab, true, NavStyle.MOVE_MANGA_TO_MORE, StartScreen.ANIME),
-        )
+        assertEquals(LibraryTab to LibraryMedia.ANIME, tabForLayout(AnimeLibraryTab, newUi = true))
+        assertEquals(LibraryTab to LibraryMedia.MANGA, tabForLayout(MangaLibraryTab, newUi = true))
     }
 
     @Test
     fun `layout flip on keeps the other tabs`() {
         listOf(LibraryTab, UpdatesTab, HistoriesTab, BrowseTab, MoreTab).forEach {
-            assertEquals(
-                it to null,
-                tabForLayout(it, true, NavStyle.MOVE_UPDATES_TO_MORE, StartScreen.ANIME),
-            )
+            assertEquals(it to null, tabForLayout(it, newUi = true))
         }
     }
 
     @Test
     fun `layout flip off sends Library to the anime library`() {
+        assertEquals(AnimeLibraryTab to null, tabForLayout(LibraryTab, newUi = false))
+    }
+
+    @Test
+    fun `layout flip off keeps every other tab, including the moved one`() {
+        listOf(AnimeLibraryTab, MangaLibraryTab, UpdatesTab, HistoriesTab, BrowseTab, MoreTab).forEach {
+            assertEquals(it to null, tabForLayout(it, newUi = false))
+        }
+    }
+
+    @Test
+    fun `switch off sends the moved tab to the start tab`() {
         assertEquals(
-            AnimeLibraryTab to null,
-            tabForLayout(LibraryTab, false, NavStyle.MOVE_BROWSE_TO_MORE, StartScreen.UPDATES),
+            HistoriesTab,
+            tabAfterSwitchOff(UpdatesTab, NavStyle.MOVE_UPDATES_TO_MORE, StartScreen.HISTORY),
+        )
+        assertEquals(
+            MangaLibraryTab,
+            tabAfterSwitchOff(BrowseTab, NavStyle.MOVE_BROWSE_TO_MORE, StartScreen.MANGA),
         )
     }
 
     @Test
-    fun `layout flip off sends the moved tab to the start tab`() {
+    fun `switch off sends the moved tab to the anime library when it is the start tab`() {
         assertEquals(
-            HistoriesTab to null,
-            tabForLayout(UpdatesTab, false, NavStyle.MOVE_UPDATES_TO_MORE, StartScreen.HISTORY),
-        )
-        assertEquals(
-            MangaLibraryTab to null,
-            tabForLayout(BrowseTab, false, NavStyle.MOVE_BROWSE_TO_MORE, StartScreen.MANGA),
+            AnimeLibraryTab,
+            tabAfterSwitchOff(UpdatesTab, NavStyle.MOVE_UPDATES_TO_MORE, StartScreen.UPDATES),
         )
     }
 
     @Test
-    fun `layout flip off sends the moved tab to the anime library when it is the start tab`() {
+    fun `switch off keeps the tabs that stay in the bar`() {
         assertEquals(
-            AnimeLibraryTab to null,
-            tabForLayout(UpdatesTab, false, NavStyle.MOVE_UPDATES_TO_MORE, StartScreen.UPDATES),
+            UpdatesTab,
+            tabAfterSwitchOff(UpdatesTab, NavStyle.MOVE_BROWSE_TO_MORE, StartScreen.ANIME),
+        )
+        assertEquals(
+            MoreTab,
+            tabAfterSwitchOff(MoreTab, NavStyle.MOVE_MANGA_TO_MORE, StartScreen.ANIME),
         )
     }
 
     @Test
-    fun `layout flip off keeps the tabs that stay in the bar`() {
+    fun `switch off keeps the anime library when it is not the moved tab`() {
         assertEquals(
-            UpdatesTab to null,
-            tabForLayout(UpdatesTab, false, NavStyle.MOVE_BROWSE_TO_MORE, StartScreen.ANIME),
-        )
-        assertEquals(
-            MoreTab to null,
-            tabForLayout(MoreTab, false, NavStyle.MOVE_MANGA_TO_MORE, StartScreen.ANIME),
+            AnimeLibraryTab,
+            tabAfterSwitchOff(AnimeLibraryTab, NavStyle.MOVE_MANGA_TO_MORE, StartScreen.UPDATES),
         )
     }
 
