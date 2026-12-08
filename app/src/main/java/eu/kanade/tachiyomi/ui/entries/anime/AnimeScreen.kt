@@ -509,6 +509,7 @@ class AnimeScreen(
         when (val previousController = navigator.items[navigator.size - 2]) {
             is HomeScreen -> {
                 navigator.pop()
+                if (appGraph.uiPreferences.newUi().get()) HomeScreen.openTab(HomeScreen.Tab.AnimeLib())
                 AnimeLibraryTab.search(query)
             }
             is BrowseAnimeSourceScreen -> {

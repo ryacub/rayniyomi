@@ -422,6 +422,7 @@
     <string name="label_anime">Anime</string>
     <string name="label_manga">Manga</string>
     <string name="label_novels">Novels</string>
+    <string name="library_open_light_novels">Open light novels</string>
     <string name="label_recent_anime_updates">Anime Updates</string>
     <string name="label_manga_sources">Manga Sources</string>
     <string name="label_anime_sources">Anime Sources</string>

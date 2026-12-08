@@ -5,6 +5,11 @@ import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -23,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.util.fastAll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -91,7 +97,7 @@ data object MangaLibraryTab : Tab {
     override val options: TabOptions
         @Composable
         get() {
-            val fromMore = currentNavigationStyle() == NavStyle.MOVE_MANGA_TO_MORE
+            val fromMore = currentMovedNavStyle() == NavStyle.MOVE_MANGA_TO_MORE
             val title = AYMR.strings.label_manga_library
             val isSelected = LocalTabNavigator.current.current.key == key
             val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_library_enter)
@@ -107,9 +113,14 @@ data object MangaLibraryTab : Tab {
         requestOpenSettingsSheet()
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
+        LibraryContent(chipRow = null)
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    internal fun LibraryContent(chipRow: (@Composable () -> Unit)?) {
         val navigator = LocalNavigator.currentOrThrow
         val coverTransition = LocalLibraryCoverTransition.current
         val context = LocalContext.current
@@ -150,7 +161,7 @@ data object MangaLibraryTab : Tab {
             started
         }
 
-        val fromMore = currentNavigationStyle() == NavStyle.MOVE_MANGA_TO_MORE
+        val fromMore = currentMovedNavStyle() == NavStyle.MOVE_MANGA_TO_MORE
 
         val navigateUp: (() -> Unit)? = if (fromMore) {
             {
@@ -260,84 +271,102 @@ data object MangaLibraryTab : Tab {
                 )
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        ) { contentPadding ->
-            when {
-                state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
-                state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
-                    val handler = LocalUriHandler.current
-                    EmptyScreen(
-                        stringRes = MR.strings.information_empty_library,
-                        modifier = Modifier.padding(contentPadding),
-                        actions = persistentListOf(
-                            EmptyScreenAction(
-                                stringRes = MR.strings.getting_started_guide,
-                                icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                                onClick = { handler.openUri(GETTING_STARTED_URL) },
+        ) { scaffoldPadding ->
+            val body: @Composable (PaddingValues) -> Unit = { contentPadding ->
+                when {
+                    state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+                    state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
+                        val handler = LocalUriHandler.current
+                        EmptyScreen(
+                            stringRes = MR.strings.information_empty_library,
+                            modifier = Modifier.padding(contentPadding),
+                            actions = persistentListOf(
+                                EmptyScreenAction(
+                                    stringRes = MR.strings.getting_started_guide,
+                                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                                    onClick = { handler.openUri(GETTING_STARTED_URL) },
+                                ),
                             ),
+                        )
+                    }
+                    else -> {
+                        MangaLibraryContent(
+                            categories = state.categories,
+                            searchQuery = state.searchQuery,
+                            selection = state.selection,
+                            contentPadding = contentPadding,
+                            currentPage = { screenModel.activeCategoryIndex },
+                            hasActiveFilters = state.hasActiveFilters,
+                            showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
+                            onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
+                            onMangaClicked = {
+                                val detail = MangaScreen(it)
+                                if (coverTransition == null) {
+                                    navigator.push(detail)
+                                } else {
+                                    coverTransition.open(navigator, detail, LibraryCoverKey(true, it))
+                                }
+                            },
+                            onContinueReadingClicked = { it: LibraryManga ->
+                                scope.launchIO {
+                                    val chapter = screenModel.getNextUnreadChapter(it.manga)
+                                    if (chapter != null) {
+                                        context.startActivity(
+                                            ReaderActivity.newIntent(
+                                                context,
+                                                chapter.mangaId,
+                                                chapter.id,
+                                            ),
+                                        )
+                                    } else {
+                                        snackbarHostState.showSnackbar(
+                                            context.stringResource(MR.strings.no_next_chapter),
+                                        )
+                                    }
+                                }
+                                Unit
+                            }.takeIf { state.showMangaContinueButton },
+                            onToggleSelection = screenModel::toggleSelection,
+                            onToggleRangeSelection = {
+                                screenModel.toggleRangeSelection(it)
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            },
+                            onRefresh = onClickRefresh,
+                            onGlobalSearchClicked = {
+                                navigator.push(
+                                    globalSearchScreen(
+                                        GlobalSearchMedia.MANGA,
+                                        screenModel.state.value.searchQuery ?: "",
+                                        newUi = appGraph.uiPreferences.newUi().get(),
+                                    ),
+                                )
+                            },
+                            getNumberOfMangaForCategory = { state.getMangaCountForCategory(it) },
+                            getDisplayMode = { screenModel.getDisplayMode() },
+                            getColumnsForOrientation = {
+                                screenModel.getColumnsPreferenceForCurrentOrientation(
+                                    it,
+                                )
+                            },
+                            libraryListSize = libraryListSize,
+                        ) { state.getLibraryItemsByPage(it) }
+                    }
+                }
+            }
+            val visibleChipRow = chipRow?.takeIf { !state.selectionMode }
+            if (visibleChipRow == null) {
+                body(scaffoldPadding)
+            } else {
+                val layoutDirection = LocalLayoutDirection.current
+                Column {
+                    Box(Modifier.padding(top = scaffoldPadding.calculateTopPadding())) { visibleChipRow() }
+                    body(
+                        PaddingValues(
+                            start = scaffoldPadding.calculateStartPadding(layoutDirection),
+                            end = scaffoldPadding.calculateEndPadding(layoutDirection),
+                            bottom = scaffoldPadding.calculateBottomPadding(),
                         ),
                     )
-                }
-                else -> {
-                    MangaLibraryContent(
-                        categories = state.categories,
-                        searchQuery = state.searchQuery,
-                        selection = state.selection,
-                        contentPadding = contentPadding,
-                        currentPage = { screenModel.activeCategoryIndex },
-                        hasActiveFilters = state.hasActiveFilters,
-                        showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
-                        onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
-                        onMangaClicked = {
-                            val detail = MangaScreen(it)
-                            if (coverTransition == null) {
-                                navigator.push(detail)
-                            } else {
-                                coverTransition.open(navigator, detail, LibraryCoverKey(true, it))
-                            }
-                        },
-                        onContinueReadingClicked = { it: LibraryManga ->
-                            scope.launchIO {
-                                val chapter = screenModel.getNextUnreadChapter(it.manga)
-                                if (chapter != null) {
-                                    context.startActivity(
-                                        ReaderActivity.newIntent(
-                                            context,
-                                            chapter.mangaId,
-                                            chapter.id,
-                                        ),
-                                    )
-                                } else {
-                                    snackbarHostState.showSnackbar(
-                                        context.stringResource(MR.strings.no_next_chapter),
-                                    )
-                                }
-                            }
-                            Unit
-                        }.takeIf { state.showMangaContinueButton },
-                        onToggleSelection = screenModel::toggleSelection,
-                        onToggleRangeSelection = {
-                            screenModel.toggleRangeSelection(it)
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        },
-                        onRefresh = onClickRefresh,
-                        onGlobalSearchClicked = {
-                            navigator.push(
-                                globalSearchScreen(
-                                    GlobalSearchMedia.MANGA,
-                                    screenModel.state.value.searchQuery ?: "",
-                                    newUi = appGraph.uiPreferences.newUi().get(),
-                                ),
-                            )
-                        },
-                        getNumberOfMangaForCategory = { state.getMangaCountForCategory(it) },
-                        getDisplayMode = { screenModel.getDisplayMode() },
-                        getColumnsForOrientation = {
-                            screenModel.getColumnsPreferenceForCurrentOrientation(
-                                it,
-                            )
-                        },
-                        libraryListSize = libraryListSize,
-                    ) { state.getLibraryItemsByPage(it) }
                 }
             }
         }
@@ -420,5 +449,5 @@ data object MangaLibraryTab : Tab {
 
     // For opening settings sheet in LibraryController
     private val requestSettingsSheetEvent = Channel<Unit>()
-    private suspend fun requestOpenSettingsSheet() = requestSettingsSheetEvent.send(Unit)
+    internal suspend fun requestOpenSettingsSheet() = requestSettingsSheetEvent.send(Unit)
 }

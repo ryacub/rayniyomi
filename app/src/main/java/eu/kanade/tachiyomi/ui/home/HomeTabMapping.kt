@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.ui.home
 
+import cafe.adriel.voyager.navigator.tab.Tab
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.startTab
-import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
@@ -24,12 +24,7 @@ fun openTabTarget(tab: HomeScreen.Tab, newUi: Boolean): Pair<Tab, LibraryMedia?>
     }
 }
 
-fun tabForLayout(
-    current: Tab,
-    newUi: Boolean,
-    navStyle: NavStyle,
-    startScreen: StartScreen,
-): Pair<Tab, LibraryMedia?> {
+fun tabForLayout(current: Tab, newUi: Boolean): Pair<Tab, LibraryMedia?> {
     return when {
         newUi -> when (current) {
             AnimeLibraryTab -> LibraryTab to LibraryMedia.ANIME
@@ -37,10 +32,12 @@ fun tabForLayout(
             else -> current to null
         }
         current == LibraryTab -> AnimeLibraryTab to null
-        current == navStyle.moreTab -> {
-            val start = startTab(startScreen, newUi = false)
-            (if (start == navStyle.moreTab) AnimeLibraryTab else start) to null
-        }
         else -> current to null
     }
+}
+
+fun tabAfterSwitchOff(current: Tab, navStyle: NavStyle, startScreen: StartScreen): Tab {
+    if (current != navStyle.moreTab) return current
+    val start = startTab(startScreen, newUi = false)
+    return if (start == navStyle.moreTab) AnimeLibraryTab else start
 }

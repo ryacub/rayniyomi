@@ -5,6 +5,7 @@ import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
+import eu.kanade.tachiyomi.ui.library.LibraryMedia
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.isDynamicColorAvailable
 import kotlinx.coroutines.CoroutineScope
@@ -130,6 +131,8 @@ class UiPreferences(
     fun navStyle() = preferenceStore.getEnum("bottom_rail_nav_style", NavStyle.MOVE_HISTORY_TO_MORE)
 
     fun newUi() = preferenceStore.getBoolean("pref_new_ui", false)
+
+    fun libraryMediaChip() = preferenceStore.getEnum(Preference.appStateKey("library_media_chip"), LibraryMedia.ALL)
 
     private enum class AccentSchemaState {
         VALID,
