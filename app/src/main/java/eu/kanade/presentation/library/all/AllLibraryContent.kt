@@ -132,7 +132,7 @@ fun AllLibraryContent(
                         count = header.count,
                         sortLabel = stringResource(
                             AYMR.strings.all_sort_prefix,
-                            stringResource(state.sort.type.labelRes),
+                            stringResource(state.sort.type.shortLabelRes),
                         ),
                         showsListIcon = layoutButtonShowsList(state.displayMode),
                         onClickSort = onClickSort,

@@ -306,7 +306,7 @@ private fun subLineText(model: LibraryCardModel): String {
             PillMedia.MANGA -> stringResource(AYMR.strings.library_card_chapter, it)
         }
     }
-    return listOfNotNull(started, model.author).joinToString(" • ")
+    return cardSubLine(started, model.author, model.source)
 }
 
 @Composable

@@ -179,20 +179,18 @@ fun catalogHeader(
     }
 }
 
-enum class AllLibrarySortType(val labelRes: StringResource) {
-    ALPHABETICAL(AYMR.strings.all_sort_alphabetically),
-    TOTAL(AYMR.strings.all_sort_total),
-    LAST_VIEWED(AYMR.strings.all_sort_last_viewed),
-    LAST_UPDATE(AYMR.strings.all_sort_last_update),
-    UNVIEWED(AYMR.strings.all_sort_unviewed),
-    LATEST(AYMR.strings.all_sort_latest),
-    FETCH_DATE(AYMR.strings.all_sort_fetch_date),
-    DATE_ADDED(AYMR.strings.all_sort_date_added),
-    TRACKER(AYMR.strings.all_sort_tracker),
-    RANDOM(AYMR.strings.all_sort_random),
+enum class AllLibrarySortType(val labelRes: StringResource, val shortLabelRes: StringResource) {
+    ALPHABETICAL(AYMR.strings.all_sort_alphabetically, AYMR.strings.all_sort_short_alphabetical),
+    TOTAL(AYMR.strings.all_sort_total, AYMR.strings.all_sort_short_total),
+    LAST_VIEWED(AYMR.strings.all_sort_last_viewed, AYMR.strings.all_sort_last_viewed),
+    LAST_UPDATE(AYMR.strings.all_sort_last_update, AYMR.strings.all_sort_short_last_update),
+    UNVIEWED(AYMR.strings.all_sort_unviewed, AYMR.strings.all_filter_unviewed),
+    LATEST(AYMR.strings.all_sort_latest, AYMR.strings.all_sort_short_latest),
+    FETCH_DATE(AYMR.strings.all_sort_fetch_date, AYMR.strings.all_sort_fetch_date),
+    DATE_ADDED(AYMR.strings.all_sort_date_added, AYMR.strings.all_sort_date_added),
+    TRACKER(AYMR.strings.all_sort_tracker, AYMR.strings.all_sort_short_tracker),
+    RANDOM(AYMR.strings.all_sort_random, AYMR.strings.all_sort_random),
     ;
-
-    val shortLabelRes: StringResource get() = labelRes
 
     fun toAnimeType(): AnimeLibrarySort.Type = when (this) {
         ALPHABETICAL -> AnimeLibrarySort.Type.Alphabetical

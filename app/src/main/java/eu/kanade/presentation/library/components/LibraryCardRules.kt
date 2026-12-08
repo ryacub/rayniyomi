@@ -42,5 +42,6 @@ fun cardGridColumns(columnsPref: Int, widthDp: Int, isLandscape: Boolean): Int {
 }
 
 fun cardSubLine(started: String?, author: String?, source: String): String {
-    return listOfNotNull(started, author).joinToString(" • ")
+    val tail = author?.takeIf { it.isNotBlank() } ?: source
+    return if (started != null) "$started • $tail" else tail
 }
