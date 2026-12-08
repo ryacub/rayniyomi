@@ -137,11 +137,18 @@ fun invertSelection(selection: List<AllLibraryItem>, tabItems: List<AllLibraryIt
 data class MediaSplit(val anime: List<Anime>, val manga: List<Manga>)
 
 fun splitByMedia(selection: List<AllLibraryItem>): MediaSplit {
-    return MediaSplit(emptyList(), emptyList())
+    return MediaSplit(
+        anime = selection.filterIsInstance<AllLibraryItem.Anime>().map { it.item.libraryAnime.anime },
+        manga = selection.filterIsInstance<AllLibraryItem.Manga>().map { it.item.libraryManga.manga },
+    )
 }
 
-fun downloadAmount(action: DownloadAction): Int? {
-    return 0
+fun downloadAmount(action: DownloadAction): Int? = when (action) {
+    DownloadAction.NEXT_1_ITEM -> 1
+    DownloadAction.NEXT_5_ITEMS -> 5
+    DownloadAction.NEXT_10_ITEMS -> 10
+    DownloadAction.NEXT_25_ITEMS -> 25
+    DownloadAction.UNVIEWED_ITEMS -> null
 }
 
 fun preselectedCategories(
@@ -149,5 +156,14 @@ fun preselectedCategories(
     common: Collection<Category>,
     mix: Collection<Category>,
 ): ImmutableList<CheckboxState<Category>> {
-    return kotlinx.collections.immutable.persistentListOf()
+    return categories
+        .filterNot { it.isSystemCategory }
+        .map {
+            when (it) {
+                in common -> CheckboxState.State.Checked(it)
+                in mix -> CheckboxState.TriState.Exclude(it)
+                else -> CheckboxState.State.None(it)
+            }
+        }
+        .toImmutableList()
 }

@@ -12,6 +12,7 @@ import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
+import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
@@ -20,10 +21,11 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.ViewModelIoDispatcher
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
+import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryActions
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
+import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryActions
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
-import eu.kanade.tachiyomi.util.chapter.getNextUnread
-import eu.kanade.tachiyomi.util.episode.getNextUnseen
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -38,23 +40,30 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
+import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.launchNonCancellable
+import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.category.anime.interactor.GetVisibleAnimeCategories
 import tachiyomi.domain.category.manga.interactor.GetVisibleMangaCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
-import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
-import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.library.model.LibraryFilter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime
+import tachiyomi.domain.track.anime.model.AnimeTrack
 import tachiyomi.domain.track.manga.interactor.GetTracksPerManga
+import tachiyomi.domain.track.manga.model.MangaTrack
 import tachiyomi.source.local.entries.anime.isLocal
 import tachiyomi.source.local.entries.manga.isLocal
+import kotlin.random.Random
+import tachiyomi.domain.entries.anime.model.Anime as AnimeEntry
+import tachiyomi.domain.entries.manga.model.Manga as MangaEntry
 
 private const val CONTINUE_LOOKUP_LIMIT = 15
 
@@ -68,8 +77,8 @@ class AllLibraryScreenModel(
     private val getMangaCategories: GetVisibleMangaCategories,
     private val getTracksPerAnime: GetTracksPerAnime,
     private val getTracksPerManga: GetTracksPerManga,
-    private val getEpisodesByAnimeId: GetEpisodesByAnimeId,
-    private val getChaptersByMangaId: GetChaptersByMangaId,
+    private val animeActions: AnimeLibraryActions,
+    private val mangaActions: MangaLibraryActions,
     private val preferences: BasePreferences,
     private val libraryPreferences: LibraryPreferences,
     private val uiPreferences: UiPreferences,
@@ -116,9 +125,16 @@ class AllLibraryScreenModel(
                 sources,
                 tracks,
             ) { searchQuery, (prefs, items), source, trackData ->
-                buildLibrary(searchQuery, prefs, items, source, trackData)
-            }.collectLatest { library ->
-                mutableState.update { it.copy(isLoading = false, library = library) }
+                buildLibrary(searchQuery, prefs, items, source, trackData) to source
+            }.collectLatest { (library, source) ->
+                mutableState.update {
+                    it.copy(
+                        isLoading = false,
+                        library = library,
+                        animeCategories = source.animeCategories,
+                        mangaCategories = source.mangaCategories,
+                    )
+                }
                 val continueItems = verifyContinueRow(library.itemsByCategory.values.flatten())
                 mutableState.update { it.copy(continueItems = continueItems) }
             }
@@ -293,15 +309,8 @@ class AllLibraryScreenModel(
     }
 
     private suspend fun hasNextItem(item: AllLibraryItem): Boolean = when (item) {
-        is AllLibraryItem.Anime -> {
-            val anime = item.item.libraryAnime.anime
-            getEpisodesByAnimeId.await(anime.id).getNextUnseen(anime, animeDownloadManager) != null
-        }
-        is AllLibraryItem.Manga -> {
-            val manga = item.item.libraryManga.manga
-            getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
-                .getNextUnread(manga, mangaDownloadManager) != null
-        }
+        is AllLibraryItem.Anime -> animeActions.getNextUnseenEpisode(item.item.libraryAnime.anime) != null
+        is AllLibraryItem.Manga -> mangaActions.getNextUnreadChapter(item.item.libraryManga.manga) != null
     }
 
     private fun trackingFilterFlow(filterFor: (Int) -> Preference<TriState>): Flow<Map<Long, TriState>> {
@@ -384,9 +393,101 @@ class AllLibraryScreenModel(
         mutableState.update { it.copy(selection = invertSelection(it.selection, it.itemsForPage(index))) }
     }
 
+    fun markViewedSelection(viewed: Boolean) {
+        val split = splitByMedia(state.value.selection)
+        viewModelScope.launchNonCancellable {
+            animeActions.markSeen(split.anime, viewed)
+            mangaActions.markRead(split.manga, viewed)
+        }
+        clearSelection()
+    }
+
+    fun runDownloadActionSelection(action: DownloadAction) {
+        val split = splitByMedia(state.value.selection)
+        val amount = downloadAmount(action)
+        viewModelScope.launchNonCancellable {
+            animeActions.downloadUnseenEpisodes(split.anime, amount)
+            mangaActions.downloadUnreadChapters(split.manga, amount)
+        }
+        clearSelection()
+    }
+
+    fun openDeleteDialog() {
+        val split = splitByMedia(state.value.selection)
+        mutableState.update { it.copy(dialog = Dialog.Delete(split.anime, split.manga)) }
+    }
+
+    fun removeSelection(deleteFromLibrary: Boolean, deleteItems: Boolean) {
+        val split = splitByMedia(state.value.selection)
+        viewModelScope.launchNonCancellable {
+            animeActions.removeAnimes(split.anime, deleteFromLibrary, deleteItems)
+            mangaActions.removeMangas(split.manga, deleteFromLibrary, deleteItems)
+        }
+        clearSelection()
+        closeDialog()
+    }
+
+    fun openChangeCategoryDialog() {
+        val split = splitByMedia(state.value.selection)
+        when (selectionKind(state.value.selection)) {
+            SelectionKind.ANIME_ONLY -> viewModelScope.launchIO {
+                val categories = preselectedCategories(
+                    state.value.animeCategories,
+                    animeActions.getCommonCategories(split.anime),
+                    animeActions.getMixCategories(split.anime),
+                )
+                mutableState.update {
+                    it.copy(dialog = Dialog.ChangeCategory(CategoryTarget.Anime(split.anime), categories))
+                }
+            }
+            SelectionKind.MANGA_ONLY -> viewModelScope.launchIO {
+                val categories = preselectedCategories(
+                    state.value.mangaCategories,
+                    mangaActions.getCommonCategories(split.manga),
+                    mangaActions.getMixCategories(split.manga),
+                )
+                mutableState.update {
+                    it.copy(dialog = Dialog.ChangeCategory(CategoryTarget.Manga(split.manga), categories))
+                }
+            }
+            SelectionKind.MIXED -> Unit
+        }
+    }
+
+    fun setCategories(target: CategoryTarget, include: List<Long>, exclude: List<Long>) {
+        clearSelection()
+        viewModelScope.launchNonCancellable {
+            when (target) {
+                is CategoryTarget.Anime -> animeActions.setCategories(target.anime, include, exclude)
+                is CategoryTarget.Manga -> mangaActions.setCategories(target.manga, include, exclude)
+            }
+        }
+    }
+
+    suspend fun getRandomEntryForCurrentCategory(): AllLibraryItem? {
+        return withIOContext {
+            randomEntry(state.value.itemsForPage(activeCategoryIndex), Random)
+        }
+    }
+
+    sealed interface CategoryTarget {
+        data class Anime(val anime: List<AnimeEntry>) : CategoryTarget
+        data class Manga(val manga: List<MangaEntry>) : CategoryTarget
+    }
+
     sealed interface Dialog {
         data object SettingsSheet : Dialog
         data object SearchHelp : Dialog
+        data class Delete(
+            val anime: List<AnimeEntry>,
+            val manga: List<MangaEntry>,
+        ) : Dialog {
+            val containsLocalEntry get() = anime.any { it.isLocal() } || manga.any { it.isLocal() }
+        }
+        data class ChangeCategory(
+            val target: CategoryTarget,
+            val initialSelection: ImmutableList<CheckboxState<Category>>,
+        ) : Dialog
     }
 
     @Immutable
@@ -399,8 +500,8 @@ class AllLibraryScreenModel(
 
     @Immutable
     private data class TrackData(
-        val anime: Map<Long, List<tachiyomi.domain.track.anime.model.AnimeTrack>>,
-        val manga: Map<Long, List<tachiyomi.domain.track.manga.model.MangaTrack>>,
+        val anime: Map<Long, List<AnimeTrack>>,
+        val manga: Map<Long, List<MangaTrack>>,
         val animeFilter: Map<Long, TriState>,
         val mangaFilter: Map<Long, TriState>,
     )
@@ -433,6 +534,8 @@ class AllLibraryScreenModel(
         val showItemCount: Boolean = false,
         val continueItems: List<AllLibraryItem> = emptyList(),
         val counts: Map<LibraryMedia, Int> = emptyMap(),
+        val animeCategories: List<Category> = emptyList(),
+        val mangaCategories: List<Category> = emptyList(),
         val dialog: Dialog? = null,
     ) {
         val categories: List<AllCategory> get() = library.categories
