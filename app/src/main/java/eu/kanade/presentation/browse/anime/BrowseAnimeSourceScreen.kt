@@ -130,7 +130,7 @@ fun BrowseAnimeSourceContent(
     }
 
     when (displayMode) {
-        LibraryDisplayMode.ComfortableGrid -> {
+        LibraryDisplayMode.ComfortableGrid, LibraryDisplayMode.CardGrid -> {
             if (newUi) {
                 BrowseAnimeSourceCompactGrid(
                     animeList = animeList,

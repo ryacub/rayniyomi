@@ -39,6 +39,7 @@ import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.domain.ui.model.startTab
 import eu.kanade.presentation.util.HomeNavigationLayout
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.currentWindowWidthClass
@@ -77,7 +78,7 @@ object HomeScreen : Screen() {
     private const val TAB_NAVIGATOR_KEY = "HomeTabs"
 
     private val uiPreferences: UiPreferences by lazy { appGraph.uiPreferences }
-    private val defaultTab = uiPreferences.startScreen().get().tab
+    private val defaultTab = startTab(uiPreferences.startScreen().get(), newUi = false)
     private val moreTab = uiPreferences.navStyle().get().moreTab
 
     @Composable

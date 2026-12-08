@@ -108,7 +108,7 @@ fun MangaLibraryPager(
                         )
                     }
 
-                    LibraryDisplayMode.ComfortableGrid -> {
+                    LibraryDisplayMode.ComfortableGrid, LibraryDisplayMode.CardGrid -> {
                         MangaLibraryComfortableGrid(
                             items = library,
                             columns = columns,

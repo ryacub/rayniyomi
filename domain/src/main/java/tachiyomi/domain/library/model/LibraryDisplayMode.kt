@@ -1,5 +1,7 @@
 package tachiyomi.domain.library.model
 
+import tachiyomi.core.common.preference.Preference
+
 sealed interface LibraryDisplayMode {
 
     val preferenceKey: String
@@ -20,6 +22,10 @@ sealed interface LibraryDisplayMode {
         override val preferenceKey: String = "COVER_ONLY_GRID"
     }
 
+    data object CardGrid : LibraryDisplayMode {
+        override val preferenceKey: String = "CARD_GRID"
+    }
+
     object Serializer {
         fun deserialize(serialized: String): LibraryDisplayMode {
             return Companion.deserialize(serialized)
@@ -31,7 +37,7 @@ sealed interface LibraryDisplayMode {
     }
 
     companion object {
-        val values by lazy { setOf(CompactGrid, ComfortableGrid, List, CoverOnlyGrid) }
+        val values by lazy { setOf(CompactGrid, ComfortableGrid, List, CoverOnlyGrid, CardGrid) }
         val default: LibraryDisplayMode get() = CompactGrid
 
         fun fromPreferenceKey(preferenceKey: String): LibraryDisplayMode {
@@ -46,4 +52,12 @@ sealed interface LibraryDisplayMode {
     fun serialize(): String {
         return preferenceKey
     }
+}
+
+fun legacyDisplayMode(mode: LibraryDisplayMode): LibraryDisplayMode {
+    return if (mode == LibraryDisplayMode.CardGrid) LibraryDisplayMode.ComfortableGrid else mode
+}
+
+fun newUiDisplayMode(preference: Preference<LibraryDisplayMode>): LibraryDisplayMode {
+    return if (preference.isSet()) preference.get() else LibraryDisplayMode.CardGrid
 }
