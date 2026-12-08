@@ -52,8 +52,13 @@ data object LibraryTab : Tab {
             )
         }
 
+    private fun shownChip(): LibraryMedia = shownLibraryMedia(
+        appGraph.uiPreferences.libraryMediaChip().get(),
+        appGraph.lightNovelPluginStateManager.uiState.value is LightNovelPluginUiState.Ready,
+    )
+
     override suspend fun onReselect(navigator: Navigator) {
-        when (appGraph.uiPreferences.libraryMediaChip().get()) {
+        when (shownChip()) {
             LibraryMedia.ANIME -> AnimeLibraryTab.requestOpenSettingsSheet()
             LibraryMedia.MANGA -> MangaLibraryTab.requestOpenSettingsSheet()
             LibraryMedia.ALL -> AllLibrarySettingsRequests.request()
@@ -62,7 +67,7 @@ data object LibraryTab : Tab {
     }
 
     suspend fun search(query: String) {
-        when (appGraph.uiPreferences.libraryMediaChip().get()) {
+        when (shownChip()) {
             LibraryMedia.ANIME -> AnimeLibraryTab.search(query)
             LibraryMedia.MANGA -> MangaLibraryTab.search(query)
             LibraryMedia.ALL, LibraryMedia.NOVELS -> Unit
