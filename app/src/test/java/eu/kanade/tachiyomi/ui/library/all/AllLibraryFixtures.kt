@@ -23,6 +23,11 @@ internal fun animeItem(
     latestUpload: Long = 0,
     fetchedAt: Long = 0,
     categoryId: Long = 0,
+    status: Long = 0,
+    author: String? = null,
+    isLocal: Boolean = false,
+    downloadCount: Long = -1,
+    sourceLanguage: String = "",
 ): AllLibraryItem.Anime {
     val anime = Anime.create().copy(
         id = id,
@@ -30,6 +35,8 @@ internal fun animeItem(
         fetchType = fetchType,
         lastUpdate = lastUpdate,
         dateAdded = dateAdded,
+        status = status,
+        author = author,
     )
     val library = LibraryAnime(
         anime = anime,
@@ -42,7 +49,16 @@ internal fun animeItem(
         episodeFetchedAt = fetchedAt,
         lastSeen = lastSeen,
     )
-    return AllLibraryItem.Anime(AnimeLibraryItem(library, unseenCount = badgeUnseen, sourceManager = mockk()))
+    return AllLibraryItem.Anime(
+        AnimeLibraryItem(
+            library,
+            downloadCount = downloadCount,
+            unseenCount = badgeUnseen,
+            isLocal = isLocal,
+            sourceLanguage = sourceLanguage,
+            sourceManager = mockk(),
+        ),
+    )
 }
 
 internal fun mangaItem(
@@ -57,8 +73,20 @@ internal fun mangaItem(
     latestUpload: Long = 0,
     fetchedAt: Long = 0,
     categoryId: Long = 0,
+    status: Long = 0,
+    author: String? = null,
+    isLocal: Boolean = false,
+    downloadCount: Long = -1,
+    sourceLanguage: String = "",
 ): AllLibraryItem.Manga {
-    val manga = Manga.create().copy(id = id, title = title, lastUpdate = lastUpdate, dateAdded = dateAdded)
+    val manga = Manga.create().copy(
+        id = id,
+        title = title,
+        lastUpdate = lastUpdate,
+        dateAdded = dateAdded,
+        status = status,
+        author = author,
+    )
     val library = LibraryManga(
         manga = manga,
         category = categoryId,
@@ -69,7 +97,16 @@ internal fun mangaItem(
         chapterFetchedAt = fetchedAt,
         lastRead = lastRead,
     )
-    return AllLibraryItem.Manga(MangaLibraryItem(library, unreadCount = badgeUnread, sourceManager = mockk()))
+    return AllLibraryItem.Manga(
+        MangaLibraryItem(
+            library,
+            downloadCount = downloadCount,
+            unreadCount = badgeUnread,
+            isLocal = isLocal,
+            sourceLanguage = sourceLanguage,
+            sourceManager = mockk(),
+        ),
+    )
 }
 
 internal fun category(
