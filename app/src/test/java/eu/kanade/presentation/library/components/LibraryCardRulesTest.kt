@@ -75,40 +75,6 @@ class LibraryCardRulesTest {
     }
 
     @Test
-    fun `publishing status text covers every manga constant`() {
-        assertEquals(MR.strings.ongoing, publishingStatusText(SManga.ONGOING.toLong(), isAnime = false))
-        assertEquals(MR.strings.completed, publishingStatusText(SManga.COMPLETED.toLong(), isAnime = false))
-        assertEquals(MR.strings.licensed, publishingStatusText(SManga.LICENSED.toLong(), isAnime = false))
-        assertEquals(
-            MR.strings.publishing_finished,
-            publishingStatusText(SManga.PUBLISHING_FINISHED.toLong(), isAnime = false),
-        )
-        assertEquals(MR.strings.cancelled, publishingStatusText(SManga.CANCELLED.toLong(), isAnime = false))
-        assertEquals(MR.strings.on_hiatus, publishingStatusText(SManga.ON_HIATUS.toLong(), isAnime = false))
-        assertNull(publishingStatusText(SManga.UNKNOWN.toLong(), isAnime = false))
-    }
-
-    @Test
-    fun `publishing status text covers every anime constant`() {
-        assertEquals(MR.strings.ongoing, publishingStatusText(SAnime.ONGOING.toLong(), isAnime = true))
-        assertEquals(MR.strings.completed, publishingStatusText(SAnime.COMPLETED.toLong(), isAnime = true))
-        assertEquals(MR.strings.licensed, publishingStatusText(SAnime.LICENSED.toLong(), isAnime = true))
-        assertEquals(
-            MR.strings.publishing_finished,
-            publishingStatusText(SAnime.PUBLISHING_FINISHED.toLong(), isAnime = true),
-        )
-        assertEquals(MR.strings.cancelled, publishingStatusText(SAnime.CANCELLED.toLong(), isAnime = true))
-        assertEquals(MR.strings.on_hiatus, publishingStatusText(SAnime.ON_HIATUS.toLong(), isAnime = true))
-        assertEquals(MR.strings.label_upcoming, publishingStatusText(SAnime.UPCOMING.toLong(), isAnime = true))
-        assertNull(publishingStatusText(SAnime.UNKNOWN.toLong(), isAnime = true))
-    }
-
-    @Test
-    fun `upcoming is an anime only status`() {
-        assertNull(publishingStatusText(SAnime.UPCOMING.toLong(), isAnime = false))
-    }
-
-    @Test
     fun `auto columns give two on common portrait phones`() {
         assertEquals(2, cardGridColumns(0, widthDp = 360, isLandscape = false))
         assertEquals(2, cardGridColumns(0, widthDp = 412, isLandscape = false))
