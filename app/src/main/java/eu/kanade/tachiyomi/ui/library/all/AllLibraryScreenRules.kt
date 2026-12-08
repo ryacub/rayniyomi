@@ -23,3 +23,17 @@ fun categoryTabsVisible(showCategoryTabs: Boolean, categoryCount: Int, searchQue
 fun showCountPills(showItemCount: Boolean, searchQuery: String?): Boolean {
     return showItemCount || !searchQuery.isNullOrEmpty()
 }
+
+enum class SelectionWords { ANIME, MANGA, MIXED }
+
+fun selectionWords(kind: SelectionKind): SelectionWords = SelectionWords.MIXED
+
+data class AllBottomBar(val showSetCategories: Boolean, val showDownload: Boolean)
+
+fun allBottomBar(kind: SelectionKind, containsLocal: Boolean): AllBottomBar = AllBottomBar(false, false)
+
+enum class AllSettingsPage(val index: Int) {
+    FILTER(5),
+    SORT(5),
+    DISPLAY(5),
+}

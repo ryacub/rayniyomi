@@ -27,6 +27,7 @@ internal enum class LibraryUpdateSummaryOutcome {
 internal data class LibraryUpdateSummaryEntry(
     val id: Long,
     val title: String,
+    val media: LibraryUpdateMedia? = null,
 )
 
 @Serializable
