@@ -158,6 +158,7 @@ private fun MediaPill(model: LibraryCardModel, modifier: Modifier = Modifier) {
                 text = media,
                 color = Color.White,
                 fontSize = 11.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -169,6 +170,7 @@ private fun MediaPill(model: LibraryCardModel, modifier: Modifier = Modifier) {
                 text = if (media != null) "• $status" else status,
                 color = Color.White,
                 fontSize = 11.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -185,13 +187,13 @@ private fun DownloadedMark(modifier: Modifier = Modifier) {
         modifier = modifier
             .size(24.dp)
             .clip(CircleShape)
-            .background(OverlayScrim),
+            .background(MaterialTheme.colorScheme.tertiaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = Icons.Filled.Check,
             contentDescription = stringResource(MR.strings.label_downloaded),
-            tint = MaterialTheme.colorScheme.tertiary,
+            tint = MaterialTheme.colorScheme.onTertiaryContainer,
             modifier = Modifier.size(14.dp),
         )
     }
@@ -222,9 +224,10 @@ private fun CardInfo(model: LibraryCardModel) {
             text = model.title,
             color = colors.onSurface,
             fontSize = 14.sp,
+            letterSpacing = 0.sp,
             lineHeight = 20.sp,
             fontWeight = FontWeight.Medium,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         val subLine = subLineText(model)
@@ -233,6 +236,7 @@ private fun CardInfo(model: LibraryCardModel) {
                 text = subLine,
                 color = colors.onSurfaceVariant,
                 fontSize = 12.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 16.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -252,6 +256,7 @@ private fun CardInfo(model: LibraryCardModel) {
                 text = model.source,
                 color = colors.onSurfaceVariant,
                 fontSize = 12.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 16.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -261,6 +266,7 @@ private fun CardInfo(model: LibraryCardModel) {
                 text = progressText(model.progress),
                 color = if (model.isCompleted) colors.tertiary else model.media.accent(),
                 fontSize = 12.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,

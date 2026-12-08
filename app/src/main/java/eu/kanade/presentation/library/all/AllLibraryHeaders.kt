@@ -45,8 +45,6 @@ import eu.kanade.presentation.library.components.PillMedia
 import tachiyomi.domain.entries.EntryCover
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.components.Pill
-import tachiyomi.presentation.core.components.material.TabText
 import tachiyomi.presentation.core.i18n.stringResource
 
 data class ContinueCardModel(
@@ -126,14 +124,15 @@ fun ContinueCard(
         modifier = modifier
             .width(264.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(colors.surfaceContainer),
+            .background(colors.surfaceContainer)
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onOpen)
-                .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+                .clickable(onClick = onOpen),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -156,11 +155,16 @@ fun ContinueCard(
                         text = stringResource(
                             if (isAnime) AYMR.strings.label_anime else AYMR.strings.label_manga,
                         ).uppercase(),
-                        color = accent,
+                        color = if (isAnime) colors.onPrimaryContainer else colors.onTertiaryContainer,
                         fontSize = 9.sp,
                         lineHeight = 12.sp,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp,
                         maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (isAnime) colors.primaryContainer else colors.tertiaryContainer)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                     Text(
                         text = stringResource(
@@ -202,7 +206,6 @@ fun ContinueCard(
         IconButton(
             onClick = onResume,
             modifier = Modifier
-                .padding(horizontal = 12.dp)
                 .size(44.dp)
                 .background(if (isAnime) colors.primaryContainer else colors.tertiaryContainer, CircleShape),
         ) {
@@ -246,11 +249,7 @@ fun CatalogHeader(
                 modifier = Modifier.widthIn(max = 200.dp),
             )
             if (count != null) {
-                Pill(
-                    text = "$count",
-                    color = colors.onBackground.copy(alpha = 0.12f),
-                    fontSize = 12.sp,
-                )
+                AllCountPill(count = count)
             }
         }
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
@@ -264,6 +263,7 @@ fun CatalogHeader(
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 Icon(
                     imageVector = Icons.Outlined.SwapVert,
@@ -279,7 +279,7 @@ fun CatalogHeader(
             Icon(
                 imageVector = if (showsListIcon) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView,
                 contentDescription = stringResource(
-                    if (showsListIcon) AYMR.strings.all_layout_to_list else AYMR.strings.all_layout_to_cards,
+                    if (showsListIcon) AYMR.strings.all_switch_to_list else AYMR.strings.all_switch_to_grid,
                 ),
             )
         }
@@ -294,22 +294,47 @@ fun AllLibraryTabs(
     selectedIndex: Int,
     onClickTab: (Int) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val selected = selectedIndex.coerceIn(0, tabs.lastIndex)
     Column {
         PrimaryScrollableTabRow(
-            selectedTabIndex = selectedIndex.coerceIn(0, tabs.lastIndex),
+            selectedTabIndex = selected,
             edgePadding = 0.dp,
             divider = {},
+            indicator = {
+                Box(
+                    modifier = Modifier
+                        .tabIndicatorOffset(selected, matchContentSize = false)
+                        .height(3.dp)
+                        .background(colors.primary),
+                )
+            },
             modifier = Modifier.height(48.dp),
         ) {
             tabs.forEachIndexed { index, tab ->
                 Tab(
                     selected = selectedIndex == index,
                     onClick = { onClickTab(index) },
-                    text = { TabText(text = tab.name, badgeCount = tab.count) },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                    text = { AllTabLabel(tab) },
+                    unselectedContentColor = colors.onSurfaceVariant,
                 )
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = colors.outlineVariant)
+    }
+}
+
+@Composable
+private fun AllTabLabel(tab: AllTab) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = tab.name,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (tab.count != null) AllCountPill(count = tab.count)
     }
 }
