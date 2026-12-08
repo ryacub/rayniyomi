@@ -122,6 +122,8 @@ class LibraryCardRulesTest {
 
     @Test
     fun `auto columns grow on landscape phones and tablets`() {
+        assertEquals(3, cardGridColumns(0, widthDp = 480, isLandscape = true))
+        assertEquals(2, cardGridColumns(0, widthDp = 480, isLandscape = false))
         assertEquals(3, cardGridColumns(0, widthDp = 640, isLandscape = true))
         assertEquals(4, cardGridColumns(0, widthDp = 800, isLandscape = true))
         assertEquals(3, cardGridColumns(0, widthDp = 600, isLandscape = false))

@@ -124,6 +124,18 @@ class AllLibraryCategoriesTest {
     }
 
     @Test
+    fun `two categories with one name in a media give one tab`() {
+        val result = mergeAllCategories(
+            animeCategories = listOf(category(1, "Dup"), category(2, "Dup")),
+            mangaCategories = emptyList(),
+            animeItemsByCategoryId = mapOf(1L to listOf(animeItem(1))),
+            mangaItemsByCategoryId = emptyMap(),
+        )
+
+        assertEquals(listOf("Dup"), result.map { it.key })
+    }
+
+    @Test
     fun `a category visible in one media only has no id for the other`() {
         val result = mergeAllCategories(
             animeCategories = listOf(defaultCategory),
