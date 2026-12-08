@@ -1,5 +1,6 @@
 package eu.kanade.presentation.library.components
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import android.content.res.Configuration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -82,7 +82,7 @@ private fun CardCover(
     isSelected: Boolean,
     onClickContinue: (() -> Unit)?,
 ) {
-    Box(modifier = Modifier.fillMaxWidth().aspectRatio(ItemCoverRatio)) {
+    Box(modifier = Modifier.fillMaxWidth().aspectRatio(ITEM_COVER_RATIO)) {
         LibraryTransitionCover(
             source = true,
             modifier = Modifier
@@ -133,7 +133,7 @@ private fun CardCover(
 }
 
 private val DownloadedMarkClearance = 40.dp
-private const val ItemCoverRatio = 2f / 3f
+private const val ITEM_COVER_RATIO = 2f / 3f
 
 @Composable
 private fun MediaPill(model: LibraryCardModel, modifier: Modifier = Modifier) {
@@ -297,7 +297,11 @@ private fun subLineText(model: LibraryCardModel): String {
 
 @Composable
 private fun progressText(progress: CardProgress): String = when (progress) {
-    is CardProgress.Episodes -> stringResource(AYMR.strings.library_card_episode_progress, progress.seen, progress.total)
+    is CardProgress.Episodes -> stringResource(
+        AYMR.strings.library_card_episode_progress,
+        progress.seen,
+        progress.total,
+    )
     is CardProgress.Chapters -> stringResource(AYMR.strings.library_card_chapter, progress.read)
     CardProgress.Complete -> stringResource(AYMR.strings.library_card_complete)
 }
