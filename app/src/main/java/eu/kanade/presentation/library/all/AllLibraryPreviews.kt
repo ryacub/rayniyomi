@@ -3,6 +3,7 @@ package eu.kanade.presentation.library.all
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -34,13 +35,15 @@ private val MangaContinue = ContinueCardModel(
 @Composable
 private fun ContinueRowPreview() {
     TachiyomiPreviewTheme {
-        Column(modifier = Modifier.width(412.dp)) {
-            ContinueRow(
-                items = listOf(AnimeContinue, MangaContinue),
-                onOpen = {},
-                onResume = {},
-                onOpenHistory = {},
-            )
+        Surface {
+            Column(modifier = Modifier.width(412.dp)) {
+                ContinueRow(
+                    items = listOf(AnimeContinue, MangaContinue),
+                    onOpen = {},
+                    onResume = {},
+                    onOpenHistory = {},
+                )
+            }
         }
     }
 }
@@ -49,28 +52,30 @@ private fun ContinueRowPreview() {
 @Composable
 private fun CatalogHeaderPreview() {
     TachiyomiPreviewTheme {
-        Column(modifier = Modifier.width(412.dp).padding(vertical = 8.dp)) {
-            CatalogHeader(
-                title = null,
-                count = 42,
-                sortLabel = "Sort: Alphabetically",
-                showsListIcon = true,
-                onClickSort = {},
-                onClickLayout = {},
-            )
-            CatalogHeader(
-                title = "Favorites",
-                count = null,
-                sortLabel = "Sort: Last viewed",
-                showsListIcon = false,
-                onClickSort = {},
-                onClickLayout = {},
-            )
-            AllLibraryTabs(
-                tabs = listOf(AllTab("Default", 30), AllTab("Favorites", 12), AllTab("Weekly", null)),
-                selectedIndex = 1,
-                onClickTab = {},
-            )
+        Surface {
+            Column(modifier = Modifier.width(412.dp).padding(vertical = 8.dp)) {
+                CatalogHeader(
+                    title = null,
+                    count = 42,
+                    sortLabel = "Sort: Alphabetically",
+                    showsListIcon = true,
+                    onClickSort = {},
+                    onClickLayout = {},
+                )
+                CatalogHeader(
+                    title = "Favorites",
+                    count = null,
+                    sortLabel = "Sort: Last viewed",
+                    showsListIcon = false,
+                    onClickSort = {},
+                    onClickLayout = {},
+                )
+                AllLibraryTabs(
+                    tabs = listOf(AllTab("Default", 30), AllTab("Favorites", 12), AllTab("Weekly", null)),
+                    selectedIndex = 1,
+                    onClickTab = {},
+                )
+            }
         }
     }
 }
