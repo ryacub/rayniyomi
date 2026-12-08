@@ -47,6 +47,33 @@ class AllLibraryContinueRowTest {
     }
 
     @Test
+    fun `a manga with progress but no last read time is left out`() = runTest {
+        val started = mangaItem(1, total = 10, read = 3, lastRead = 0)
+
+        assertTrue(continueItemsWithNext(listOf(started), always).isEmpty())
+    }
+
+    @Test
+    fun `the row follows the filters of the All view`() {
+        val kept = animeItem(1, seen = 1, lastSeen = 10)
+        val dropped = mangaItem(1, read = 1, lastRead = 20)
+        val library = buildAllLibrary(
+            items = listOf(kept, dropped),
+            animeCategories = listOf(category(0, "Default")),
+            mangaCategories = listOf(category(0, "Default")),
+            filter = { it.key != dropped.key },
+            sort = AllLibrarySort.default,
+            trackerScores = emptyMap(),
+            randomSeed = 0,
+            matches = null,
+        )
+
+        val candidates = continueCandidates(library.itemsByCategory.values.flatten())
+
+        assertEquals(listOf(kept.key), candidates.map { it.key })
+    }
+
+    @Test
     fun `a finished title is left out`() = runTest {
         val finished = mangaItem(1, total = 4, read = 4, lastRead = 10)
 
