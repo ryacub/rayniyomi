@@ -21,15 +21,28 @@ fun libraryPillText(
     isCompleted: Boolean,
     showUnread: Boolean,
 ): LibraryPillText {
-    return LibraryPillText(null, null)
+    val status = when {
+        isCompleted -> PillStatus.Completed
+        !showUnread -> null
+        unseenCount > 0 -> PillStatus.Unviewed(unseenCount)
+        else -> PillStatus.UpToDate
+    }
+    return LibraryPillText(media, status)
 }
 
 fun isCompletedTitle(status: Long, unseenCount: Long): Boolean {
-    return false
+    return unseenCount == 0L && status == SManga.COMPLETED.toLong()
 }
 
-fun publishingStatusText(status: Long, isAnime: Boolean): StringResource? {
-    return null
+fun publishingStatusText(status: Long, isAnime: Boolean): StringResource? = when (status) {
+    SManga.ONGOING.toLong() -> MR.strings.ongoing
+    SManga.COMPLETED.toLong() -> MR.strings.completed
+    SManga.LICENSED.toLong() -> MR.strings.licensed
+    SManga.PUBLISHING_FINISHED.toLong() -> MR.strings.publishing_finished
+    SManga.CANCELLED.toLong() -> MR.strings.cancelled
+    SManga.ON_HIATUS.toLong() -> MR.strings.on_hiatus
+    SAnime.UPCOMING.toLong() -> MR.strings.label_upcoming.takeIf { isAnime }
+    else -> null
 }
 
 private const val MIN_COLUMN_WIDTH_DP = 200
@@ -37,5 +50,7 @@ private const val MIN_PORTRAIT_COLUMNS = 2
 private const val MIN_LANDSCAPE_COLUMNS = 3
 
 fun cardGridColumns(columnsPref: Int, widthDp: Int, isLandscape: Boolean): Int {
-    return 1
+    if (columnsPref > 0) return columnsPref
+    val minimum = if (isLandscape) MIN_LANDSCAPE_COLUMNS else MIN_PORTRAIT_COLUMNS
+    return maxOf(minimum, widthDp / MIN_COLUMN_WIDTH_DP)
 }

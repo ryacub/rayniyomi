@@ -76,7 +76,46 @@ fun mergeAllCategories(
     animeItemsByCategoryId: Map<Long, List<AllLibraryItem>>,
     mangaItemsByCategoryId: Map<Long, List<AllLibraryItem>>,
 ): List<AllCategory> {
-    return emptyList()
+    val result = mutableListOf<AllCategory>()
+
+    val animeDefault = animeCategories.firstOrNull { it.isSystemCategory }
+    val mangaDefault = mangaCategories.firstOrNull { it.isSystemCategory }
+    val hasUncategorized = animeItemsByCategoryId[Category.UNCATEGORIZED_ID].orEmpty().isNotEmpty() ||
+        mangaItemsByCategoryId[Category.UNCATEGORIZED_ID].orEmpty().isNotEmpty()
+    val libraryEmpty = animeItemsByCategoryId.isEmpty() && mangaItemsByCategoryId.isEmpty()
+    val defaultSource = animeDefault ?: mangaDefault
+    if (defaultSource != null && (hasUncategorized || libraryEmpty)) {
+        result += AllCategory(
+            key = ALL_DEFAULT_CATEGORY_KEY,
+            name = defaultSource.name,
+            animeCategoryId = animeDefault?.id,
+            mangaCategoryId = mangaDefault?.id,
+        )
+    }
+
+    val animeNamed = namedCategories(animeCategories)
+    val mangaNamed = namedCategories(mangaCategories).toMap()
+    val usedByAnime = animeNamed.map { it.first }.toSet()
+
+    animeNamed.forEach { (name, category) ->
+        result += AllCategory(
+            key = name,
+            name = name,
+            animeCategoryId = category.id,
+            mangaCategoryId = mangaNamed[name]?.id,
+        )
+    }
+    mangaNamed.forEach { (name, category) ->
+        if (name !in usedByAnime) {
+            result += AllCategory(
+                key = name,
+                name = name,
+                animeCategoryId = null,
+                mangaCategoryId = category.id,
+            )
+        }
+    }
+    return result
 }
 
 private fun namedCategories(categories: List<Category>): List<Pair<String, Category>> {
@@ -89,7 +128,7 @@ private fun namedCategories(categories: List<Category>): List<Pair<String, Categ
 }
 
 fun allCategoryIndexFor(savedKey: String?, categories: List<AllCategory>): Int {
-    return -1
+    return categories.indexOfFirst { it.key == savedKey }.coerceAtLeast(0)
 }
 
 const val CONTINUE_ROW_LIMIT = 5
@@ -100,7 +139,12 @@ fun continueRow(
     selectionMode: Boolean,
     nextItemAvailable: (AllLibraryItem) -> Boolean,
 ): List<AllLibraryItem> {
-    return emptyList()
+    if (selectionMode || !query.isNullOrEmpty()) return emptyList()
+    return items
+        .distinctBy { it.key }
+        .filter { it.lastViewed > 0 && it.unviewedCount > 0 && !it.isSeasonParent && nextItemAvailable(it) }
+        .sortedByDescending { it.lastViewed }
+        .take(CONTINUE_ROW_LIMIT)
 }
 
 data class CatalogHeader(val categoryName: String?, val count: Int?)
@@ -112,7 +156,11 @@ fun catalogHeader(
     categoryName: String,
     categoryCount: Int,
 ): CatalogHeader {
-    return CatalogHeader(null, null)
+    return if (tabsVisible) {
+        CatalogHeader(categoryName = null, count = libraryCount.takeIf { showCount })
+    } else {
+        CatalogHeader(categoryName = categoryName, count = categoryCount.takeIf { showCount })
+    }
 }
 
 enum class AllLibrarySortType(val labelRes: StringResource) {
@@ -128,21 +176,39 @@ enum class AllLibrarySortType(val labelRes: StringResource) {
     RANDOM(AYMR.strings.all_sort_random),
     ;
 
-    fun toAnimeType(): AnimeLibrarySort.Type {
-        return AnimeLibrarySort.Type.Alphabetical
+    fun toAnimeType(): AnimeLibrarySort.Type = when (this) {
+        ALPHABETICAL -> AnimeLibrarySort.Type.Alphabetical
+        TOTAL -> AnimeLibrarySort.Type.TotalEpisodes
+        LAST_VIEWED -> AnimeLibrarySort.Type.LastSeen
+        LAST_UPDATE -> AnimeLibrarySort.Type.LastUpdate
+        UNVIEWED -> AnimeLibrarySort.Type.UnseenCount
+        LATEST -> AnimeLibrarySort.Type.LatestEpisode
+        FETCH_DATE -> AnimeLibrarySort.Type.EpisodeFetchDate
+        DATE_ADDED -> AnimeLibrarySort.Type.DateAdded
+        TRACKER -> AnimeLibrarySort.Type.TrackerMean
+        RANDOM -> AnimeLibrarySort.Type.Random
     }
 
-    fun toMangaType(): MangaLibrarySort.Type {
-        return MangaLibrarySort.Type.Alphabetical
+    fun toMangaType(): MangaLibrarySort.Type = when (this) {
+        ALPHABETICAL -> MangaLibrarySort.Type.Alphabetical
+        TOTAL -> MangaLibrarySort.Type.TotalChapters
+        LAST_VIEWED -> MangaLibrarySort.Type.LastRead
+        LAST_UPDATE -> MangaLibrarySort.Type.LastUpdate
+        UNVIEWED -> MangaLibrarySort.Type.UnreadCount
+        LATEST -> MangaLibrarySort.Type.LatestChapter
+        FETCH_DATE -> MangaLibrarySort.Type.ChapterFetchDate
+        DATE_ADDED -> MangaLibrarySort.Type.DateAdded
+        TRACKER -> MangaLibrarySort.Type.TrackerMean
+        RANDOM -> MangaLibrarySort.Type.Random
     }
 
     companion object {
-        fun fromAnimeType(type: AnimeLibrarySort.Type): AllLibrarySortType? {
-            return null
+        fun fromAnimeType(type: AnimeLibrarySort.Type): AllLibrarySortType? = entries.firstOrNull {
+            it.toAnimeType() == type
         }
 
-        fun fromMangaType(type: MangaLibrarySort.Type): AllLibrarySortType? {
-            return null
+        fun fromMangaType(type: MangaLibrarySort.Type): AllLibrarySortType? = entries.firstOrNull {
+            it.toMangaType() == type
         }
     }
 }
@@ -157,17 +223,50 @@ fun sortAllItems(
     trackerScores: Map<String, Double>,
     randomSeed: Int,
 ): List<AllLibraryItem> {
-    return items
+    if (sort.type == AllLibrarySortType.RANDOM) return items.shuffled(Random(randomSeed))
+
+    val alphabetical = Comparator<AllLibraryItem> { a, b -> a.sortTitle.compareToWithCollator(b.sortTitle) }
+    val primary: Comparator<AllLibraryItem> = when (sort.type) {
+        AllLibrarySortType.ALPHABETICAL -> alphabetical
+        AllLibrarySortType.TOTAL -> compareBy { it.totalCount }
+        AllLibrarySortType.LAST_VIEWED -> compareBy { it.lastViewed }
+        AllLibrarySortType.LAST_UPDATE -> compareBy { it.lastUpdate }
+        AllLibrarySortType.UNVIEWED -> Comparator { a, b ->
+            when {
+                a.unviewedCount == b.unviewedCount -> 0
+                a.unviewedCount == 0L -> if (sort.isAscending) 1 else -1
+                b.unviewedCount == 0L -> if (sort.isAscending) -1 else 1
+                else -> a.unviewedCount.compareTo(b.unviewedCount)
+            }
+        }
+        AllLibrarySortType.LATEST -> compareBy { it.latestUpload }
+        AllLibrarySortType.FETCH_DATE -> compareBy { it.fetchedAt }
+        AllLibrarySortType.DATE_ADDED -> compareBy { it.dateAdded }
+        AllLibrarySortType.TRACKER -> compareBy { trackerScores[it.key] ?: DEFAULT_TRACKER_SCORE }
+        AllLibrarySortType.RANDOM -> alphabetical
+    }
+    val directed = if (sort.isAscending) primary else primary.reversed()
+    return items.sortedWith(directed.then(alphabetical))
 }
 
 internal fun sumProgress(anime: LibraryUpdateProgress?, manga: LibraryUpdateProgress?): LibraryUpdateProgress? {
-    return null
+    if (anime == null) return manga
+    if (manga == null) return anime
+    return LibraryUpdateProgress(
+        activeTitles = anime.activeTitles + manga.activeTitles,
+        completed = anime.completed + manga.completed,
+        total = anime.total + manga.total,
+    )
 }
 
 enum class UpdateSnackbar { UPDATING_LIBRARY, UPDATING_CATEGORY, ALREADY_RUNNING }
 
 fun updateSnackbar(animeStarted: Boolean?, mangaStarted: Boolean?, isCategory: Boolean): UpdateSnackbar {
-    return UpdateSnackbar.ALREADY_RUNNING
+    return when {
+        animeStarted != true && mangaStarted != true -> UpdateSnackbar.ALREADY_RUNNING
+        isCategory -> UpdateSnackbar.UPDATING_CATEGORY
+        else -> UpdateSnackbar.UPDATING_LIBRARY
+    }
 }
 
 data class UpdateTarget(val categoryId: Long?)
@@ -175,17 +274,24 @@ data class UpdateTarget(val categoryId: Long?)
 data class UpdateTargets(val anime: UpdateTarget?, val manga: UpdateTarget?)
 
 fun updateTargets(category: AllCategory?): UpdateTargets {
-    return UpdateTargets(null, null)
+    if (category == null) return UpdateTargets(UpdateTarget(null), UpdateTarget(null))
+    return UpdateTargets(
+        anime = category.animeCategoryId?.let(::UpdateTarget),
+        manga = category.mangaCategoryId?.let(::UpdateTarget),
+    )
 }
 
 enum class SelectionKind { MIXED, ANIME_ONLY, MANGA_ONLY }
 
 fun selectionKind(selection: List<AllLibraryItem>): SelectionKind {
-    return SelectionKind.MIXED
+    val medias = selection.map { it.media }.toSet()
+    return when (medias) {
+        setOf(LibraryMedia.ANIME) -> SelectionKind.ANIME_ONLY
+        setOf(LibraryMedia.MANGA) -> SelectionKind.MANGA_ONLY
+        else -> SelectionKind.MIXED
+    }
 }
 
-val SelectionKind.canSetCategories: Boolean get() = false
+val SelectionKind.canSetCategories: Boolean get() = this != SelectionKind.MIXED
 
-fun randomEntry(items: List<AllLibraryItem>, random: Random): AllLibraryItem? {
-    return null
-}
+fun randomEntry(items: List<AllLibraryItem>, random: Random): AllLibraryItem? = items.randomOrNull(random)
