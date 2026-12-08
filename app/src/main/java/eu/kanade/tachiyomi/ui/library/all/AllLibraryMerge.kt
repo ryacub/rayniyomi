@@ -18,6 +18,7 @@ import kotlin.random.Random
 sealed interface AllLibraryItem {
     val media: LibraryMedia
     val id: Long
+    val categoryId: Long
     val sortTitle: String
     val lastViewed: Long
     val unviewedCount: Long
@@ -34,6 +35,7 @@ sealed interface AllLibraryItem {
         private val library get() = item.libraryAnime
         override val media get() = LibraryMedia.ANIME
         override val id get() = library.id
+        override val categoryId get() = library.category
         override val sortTitle get() = item.sortTitle
         override val lastViewed get() = library.lastSeen
         override val unviewedCount get() = library.unseenCount
@@ -49,6 +51,7 @@ sealed interface AllLibraryItem {
         private val library get() = item.libraryManga
         override val media get() = LibraryMedia.MANGA
         override val id get() = library.id
+        override val categoryId get() = library.category
         override val sortTitle get() = item.sortTitle
         override val lastViewed get() = library.lastRead
         override val unviewedCount get() = library.unreadCount
@@ -140,11 +143,14 @@ fun continueRow(
     nextItemAvailable: (AllLibraryItem) -> Boolean,
 ): List<AllLibraryItem> {
     if (selectionMode || !query.isNullOrEmpty()) return emptyList()
+    return continueCandidates(items).filter(nextItemAvailable).take(CONTINUE_ROW_LIMIT)
+}
+
+fun continueCandidates(items: List<AllLibraryItem>): List<AllLibraryItem> {
     return items
         .distinctBy { it.key }
-        .filter { it.lastViewed > 0 && it.unviewedCount > 0 && !it.isSeasonParent && nextItemAvailable(it) }
+        .filter { it.lastViewed > 0 && it.unviewedCount > 0 && !it.isSeasonParent }
         .sortedByDescending { it.lastViewed }
-        .take(CONTINUE_ROW_LIMIT)
 }
 
 data class CatalogHeader(val categoryName: String?, val count: Int?)
@@ -213,7 +219,15 @@ enum class AllLibrarySortType(val labelRes: StringResource) {
     }
 }
 
-data class AllLibrarySort(val type: AllLibrarySortType, val isAscending: Boolean)
+data class AllLibrarySort(val type: AllLibrarySortType, val isAscending: Boolean) {
+    companion object {
+        val default = AllLibrarySort(AllLibrarySortType.ALPHABETICAL, isAscending = true)
+
+        fun serialize(sort: AllLibrarySort): String = ""
+
+        fun deserialize(serialized: String): AllLibrarySort = default
+    }
+}
 
 const val DEFAULT_TRACKER_SCORE = -1.0
 

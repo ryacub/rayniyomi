@@ -6,6 +6,7 @@ import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
+import eu.kanade.tachiyomi.ui.library.all.AllLibrarySort
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.isDynamicColorAvailable
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.getEnum
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -133,6 +135,38 @@ class UiPreferences(
     fun newUi() = preferenceStore.getBoolean("pref_new_ui", false)
 
     fun libraryMediaChip() = preferenceStore.getEnum(Preference.appStateKey("library_media_chip"), LibraryMedia.ALL)
+
+    fun allFilterDownloaded() = preferenceStore.getEnum("pref_filter_alllib_downloaded_v2", TriState.DISABLED)
+
+    fun allFilterUnviewed() = preferenceStore.getEnum("pref_filter_alllib_unviewed_v2", TriState.DISABLED)
+
+    fun allFilterStarted() = preferenceStore.getEnum("pref_filter_alllib_started_v2", TriState.DISABLED)
+
+    fun allFilterBookmarked() = preferenceStore.getEnum("pref_filter_alllib_bookmarked_v2", TriState.DISABLED)
+
+    fun allFilterCompleted() = preferenceStore.getEnum("pref_filter_alllib_completed_v2", TriState.DISABLED)
+
+    fun allFilterIntervalCustom() =
+        preferenceStore.getEnum("pref_filter_alllib_interval_custom_v2", TriState.DISABLED)
+
+    fun allFilterTrackedAnime(id: Int) =
+        preferenceStore.getEnum("pref_filter_alllib_tracked_anime_${id}_v2", TriState.DISABLED)
+
+    fun allFilterTrackedManga(id: Int) =
+        preferenceStore.getEnum("pref_filter_alllib_tracked_manga_${id}_v2", TriState.DISABLED)
+
+    fun allSorting() = preferenceStore.getObject(
+        "alllib_sorting_mode",
+        AllLibrarySort.default,
+        AllLibrarySort::serialize,
+        AllLibrarySort::deserialize,
+    )
+
+    fun allPortraitColumns() = preferenceStore.getInt("pref_alllib_columns_portrait_key", 0)
+
+    fun allLandscapeColumns() = preferenceStore.getInt("pref_alllib_columns_landscape_key", 0)
+
+    fun lastUsedAllCategory() = preferenceStore.getString(Preference.appStateKey("last_used_all_category"), "")
 
     private enum class AccentSchemaState {
         VALID,
