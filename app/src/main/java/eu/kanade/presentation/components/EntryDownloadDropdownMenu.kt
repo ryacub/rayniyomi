@@ -18,16 +18,27 @@ fun EntryDownloadDropdownMenu(
     onDownloadClicked: (DownloadAction) -> Unit,
     isManga: Boolean,
     modifier: Modifier = Modifier,
+    mixed: Boolean = false,
 ) {
     val downloadAmount = if (isManga) MR.plurals.download_amount else AYMR.plurals.download_amount_anime
     val downloadUnviewed = if (isManga) MR.strings.download_unread else AYMR.strings.download_unseen
-    val options = persistentListOf(
-        DownloadAction.NEXT_1_ITEM to pluralStringResource(downloadAmount, 1, 1),
-        DownloadAction.NEXT_5_ITEMS to pluralStringResource(downloadAmount, 5, 5),
-        DownloadAction.NEXT_10_ITEMS to pluralStringResource(downloadAmount, 10, 10),
-        DownloadAction.NEXT_25_ITEMS to pluralStringResource(downloadAmount, 25, 25),
-        DownloadAction.UNVIEWED_ITEMS to stringResource(downloadUnviewed),
-    )
+    val options = if (mixed) {
+        persistentListOf(
+            DownloadAction.NEXT_1_ITEM to stringResource(AYMR.strings.all_download_next_one),
+            DownloadAction.NEXT_5_ITEMS to stringResource(AYMR.strings.all_download_next_many, 5),
+            DownloadAction.NEXT_10_ITEMS to stringResource(AYMR.strings.all_download_next_many, 10),
+            DownloadAction.NEXT_25_ITEMS to stringResource(AYMR.strings.all_download_next_many, 25),
+            DownloadAction.UNVIEWED_ITEMS to stringResource(AYMR.strings.all_download_unviewed),
+        )
+    } else {
+        persistentListOf(
+            DownloadAction.NEXT_1_ITEM to pluralStringResource(downloadAmount, 1, 1),
+            DownloadAction.NEXT_5_ITEMS to pluralStringResource(downloadAmount, 5, 5),
+            DownloadAction.NEXT_10_ITEMS to pluralStringResource(downloadAmount, 10, 10),
+            DownloadAction.NEXT_25_ITEMS to pluralStringResource(downloadAmount, 25, 25),
+            DownloadAction.UNVIEWED_ITEMS to stringResource(downloadUnviewed),
+        )
+    }
 
     DropdownMenu(
         expanded = expanded,

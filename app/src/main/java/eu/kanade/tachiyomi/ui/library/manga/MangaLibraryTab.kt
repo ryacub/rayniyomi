@@ -185,17 +185,17 @@ data object MangaLibraryTab : Tab {
             LibraryUpdateSummarySheet(
                 summary = visibleSummary,
                 onDismissRequest = { showUpdateSummary = false },
-                onOpenEntry = { id ->
+                onOpenEntry = { entry ->
                     showUpdateSummary = false
-                    navigator.push(MangaScreen(id))
+                    navigator.push(MangaScreen(entry.id))
                 },
                 onOpenSettings = {
                     showUpdateSummary = false
                     navigator.push(SettingsLibraryScreen)
                 },
-                onRecoverFailed = { ids ->
+                onRecoverFailed = { entries ->
                     showUpdateSummary = false
-                    navigator.push(RecoveryScreen(RecoveryMedia.MANGA, originalIds = ids))
+                    navigator.push(RecoveryScreen(RecoveryMedia.MANGA, originalIds = entries.map { it.id }))
                 },
             )
         }

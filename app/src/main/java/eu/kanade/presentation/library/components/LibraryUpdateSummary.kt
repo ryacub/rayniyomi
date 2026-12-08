@@ -86,9 +86,9 @@ internal fun LibraryUpdateSummaryRow(
 internal fun LibraryUpdateSummarySheet(
     summary: LibraryUpdateSummary,
     onDismissRequest: () -> Unit,
-    onOpenEntry: (Long) -> Unit,
+    onOpenEntry: (LibraryUpdateSummaryEntry) -> Unit,
     onOpenSettings: () -> Unit,
-    onRecoverFailed: (List<Long>) -> Unit,
+    onRecoverFailed: (List<LibraryUpdateSummaryEntry>) -> Unit,
 ) {
     var updatedExpanded by remember(summary.executionId) { mutableStateOf(true) }
     var skippedExpanded by remember(summary.executionId) { mutableStateOf(true) }
@@ -131,7 +131,7 @@ internal fun LibraryUpdateSummarySheet(
                     )
                 }
                 if (updatedExpanded) {
-                    items(summary.updated, key = { "updated-${it.id}" }) { entry ->
+                    items(summary.updated, key = { "updated-${it.media}-${it.id}" }) { entry ->
                         SummaryEntry(entry, onOpenEntry)
                     }
                 }
@@ -148,7 +148,7 @@ internal fun LibraryUpdateSummarySheet(
                     )
                 }
                 if (skippedExpanded) {
-                    items(summary.skipped, key = { "skipped-${it.entry.id}" }) { entry ->
+                    items(summary.skipped, key = { "skipped-${it.entry.media}-${it.entry.id}" }) { entry ->
                         SkippedEntry(entry, onOpenEntry)
                     }
                     item {
@@ -175,7 +175,9 @@ internal fun LibraryUpdateSummarySheet(
                 if (failedExpanded) {
                     item {
                         Button(
-                            onClick = { onRecoverFailed(summary.failed.map { it.entry.id }.distinct()) },
+                            onClick = {
+                                onRecoverFailed(summary.failed.map { it.entry }.distinctBy { it.media to it.id })
+                            },
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                         ) {
                             Text(stringResource(MR.strings.recovery_title))
@@ -183,7 +185,7 @@ internal fun LibraryUpdateSummarySheet(
                     }
                     summary.failed.groupBy { it.error }.forEach { (error, entries) ->
                         item { FailedErrorHeader(error) }
-                        items(entries, key = { "failed-${it.entry.id}" }) { failedEntry ->
+                        items(entries, key = { "failed-${it.entry.media}-${it.entry.id}" }) { failedEntry ->
                             SummaryEntry(failedEntry.entry, onOpenEntry)
                         }
                     }
@@ -224,23 +226,23 @@ private fun SummarySectionHeader(
 @Composable
 private fun SummaryEntry(
     entry: LibraryUpdateSummaryEntry,
-    onOpenEntry: (Long) -> Unit,
+    onOpenEntry: (LibraryUpdateSummaryEntry) -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(entry.title) },
-        modifier = Modifier.clickable { onOpenEntry(entry.id) },
+        modifier = Modifier.clickable { onOpenEntry(entry) },
     )
 }
 
 @Composable
 private fun SkippedEntry(
     skipped: LibraryUpdateSkippedEntry,
-    onOpenEntry: (Long) -> Unit,
+    onOpenEntry: (LibraryUpdateSummaryEntry) -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(skipped.entry.title) },
         supportingContent = { Text(stringResource(skipped.reason.labelRes)) },
-        modifier = Modifier.clickable { onOpenEntry(skipped.entry.id) },
+        modifier = Modifier.clickable { onOpenEntry(skipped.entry) },
     )
 }
 

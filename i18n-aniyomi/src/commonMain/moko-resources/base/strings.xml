@@ -447,6 +447,16 @@
     <string name="all_layout_to_list">Show as list</string>
     <string name="all_layout_to_cards">Show as cards</string>
     <string name="all_open_title">Open %1$s</string>
+    <string name="all_mark_viewed">Mark as viewed</string>
+    <string name="all_mark_unviewed">Mark as unviewed</string>
+    <string name="all_download_next_one">Next episode or chapter</string>
+    <string name="all_download_next_many">Next %1$d episodes and chapters</string>
+    <string name="all_download_unviewed">Unviewed</string>
+    <string name="all_delete_from_library">From library</string>
+    <string name="all_delete_downloaded">Downloaded episodes and chapters</string>
+    <string name="all_trackers">Trackers</string>
+    <string name="all_filter_unviewed">Unviewed</string>
+    <string name="all_display_card_grid">Card grid</string>
     <string name="label_recent_anime_updates">Anime Updates</string>
     <string name="label_manga_sources">Manga Sources</string>
     <string name="label_anime_sources">Anime Sources</string>
