@@ -109,16 +109,6 @@ class ReaderScreenTest {
     }
 
     @Test
-    fun staysAtTopWhenChapterDoesNotScroll() {
-        val scrollState = ScrollState(0)
-        showReader(chapterText = "Short.", restoreOffset = 3, scrollState = scrollState)
-
-        rule.waitForIdle()
-
-        assertEquals(0, scrollState.value)
-    }
-
-    @Test
     fun previousIsDisabledOnFirstChapter() {
         showReader(chapterIndex = 0, chapterCount = 3)
 

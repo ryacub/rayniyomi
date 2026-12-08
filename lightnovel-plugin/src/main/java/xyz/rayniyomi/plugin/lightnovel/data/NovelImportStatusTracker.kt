@@ -87,9 +87,7 @@ class NovelImportStatusTracker(
         val current = mutableStatus.value
         val stalledSince = latestProgressAtMs.takeIf { it > 0L } ?: current.lastProgressAt
         if (shouldMarkStalled(current, stalledSince, nowMs())) {
-            mutableStatus.value = current.copy(
-                displayStatus = LightNovelTransferDisplayStatus.STALLED,
-            )
+            mutableStatus.compareAndSet(current, current.copy(displayStatus = LightNovelTransferDisplayStatus.STALLED))
         }
     }
 
