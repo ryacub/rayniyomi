@@ -433,6 +433,11 @@
     <string name="all_sort_date_added">Date added</string>
     <string name="all_sort_tracker">Tracker score</string>
     <string name="all_sort_random">Random</string>
+    <string name="all_sort_short_alphabetical">Title</string>
+    <string name="all_sort_short_total">Total</string>
+    <string name="all_sort_short_last_update">Last update</string>
+    <string name="all_sort_short_latest">Latest</string>
+    <string name="all_sort_short_tracker">Tracker</string>
     <string name="library_card_unwatched">%1$d unwatched</string>
     <string name="library_card_unread">%1$d unread</string>
     <string name="library_card_up_to_date">Up to date</string>

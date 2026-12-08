@@ -40,3 +40,7 @@ fun cardGridColumns(columnsPref: Int, widthDp: Int, isLandscape: Boolean): Int {
     val minimum = if (isLandscape) MIN_LANDSCAPE_COLUMNS else MIN_PORTRAIT_COLUMNS
     return maxOf(minimum, widthDp / MIN_COLUMN_WIDTH_DP)
 }
+
+fun cardSubLine(started: String?, author: String?, source: String): String {
+    return listOfNotNull(started, author).joinToString(" • ")
+}

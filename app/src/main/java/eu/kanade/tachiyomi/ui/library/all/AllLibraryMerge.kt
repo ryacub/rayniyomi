@@ -192,6 +192,8 @@ enum class AllLibrarySortType(val labelRes: StringResource) {
     RANDOM(AYMR.strings.all_sort_random),
     ;
 
+    val shortLabelRes: StringResource get() = labelRes
+
     fun toAnimeType(): AnimeLibrarySort.Type = when (this) {
         ALPHABETICAL -> AnimeLibrarySort.Type.Alphabetical
         TOTAL -> AnimeLibrarySort.Type.TotalEpisodes

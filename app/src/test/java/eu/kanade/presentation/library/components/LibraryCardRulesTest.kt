@@ -75,6 +75,27 @@ class LibraryCardRulesTest {
     }
 
     @Test
+    fun `sub line shows the started label and the author`() {
+        assertEquals("Ch. 3 • Oda", cardSubLine("Ch. 3", "Oda", "MangaDex"))
+    }
+
+    @Test
+    fun `sub line falls back to the source when there is no author`() {
+        assertEquals("Ch. 3 • MangaDex", cardSubLine("Ch. 3", null, "MangaDex"))
+        assertEquals("MangaDex", cardSubLine(null, null, "MangaDex"))
+    }
+
+    @Test
+    fun `sub line shows only the author when nothing was started`() {
+        assertEquals("Oda", cardSubLine(null, "Oda", "MangaDex"))
+    }
+
+    @Test
+    fun `a blank author counts as no author`() {
+        assertEquals("MangaDex", cardSubLine(null, "  ", "MangaDex"))
+    }
+
+    @Test
     fun `auto columns give two on common portrait phones`() {
         assertEquals(2, cardGridColumns(0, widthDp = 360, isLandscape = false))
         assertEquals(2, cardGridColumns(0, widthDp = 412, isLandscape = false))

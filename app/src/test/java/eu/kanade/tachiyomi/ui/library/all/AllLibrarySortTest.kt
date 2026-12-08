@@ -33,6 +33,25 @@ class AllLibrarySortTest {
     }
 
     @Test
+    fun `sort types carry the short board labels for the catalog header`() {
+        assertEquals(
+            listOf(
+                AYMR.strings.all_sort_short_alphabetical,
+                AYMR.strings.all_sort_short_total,
+                AYMR.strings.all_sort_last_viewed,
+                AYMR.strings.all_sort_short_last_update,
+                AYMR.strings.all_filter_unviewed,
+                AYMR.strings.all_sort_short_latest,
+                AYMR.strings.all_sort_fetch_date,
+                AYMR.strings.all_sort_date_added,
+                AYMR.strings.all_sort_short_tracker,
+                AYMR.strings.all_sort_random,
+            ),
+            AllLibrarySortType.entries.map { it.shortLabelRes },
+        )
+    }
+
+    @Test
     fun `every shared type maps to both media and back`() {
         AllLibrarySortType.entries.forEach {
             assertEquals(it, AllLibrarySortType.fromAnimeType(it.toAnimeType()))
