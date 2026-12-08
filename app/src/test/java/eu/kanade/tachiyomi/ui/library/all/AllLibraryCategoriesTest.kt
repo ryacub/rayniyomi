@@ -61,6 +61,27 @@ class AllLibraryCategoriesTest {
     }
 
     @Test
+    fun `Default holds only the id of the media that has uncategorized titles`() {
+        val mangaOnly = mergeAllCategories(
+            animeCategories = listOf(defaultCategory),
+            mangaCategories = listOf(defaultCategory),
+            animeItemsByCategoryId = mapOf(1L to listOf(animeItem(1))),
+            mangaItemsByCategoryId = mapOf(0L to listOf(mangaItem(1))),
+        ).single()
+        val animeOnly = mergeAllCategories(
+            animeCategories = listOf(defaultCategory),
+            mangaCategories = listOf(defaultCategory),
+            animeItemsByCategoryId = mapOf(0L to listOf(animeItem(1))),
+            mangaItemsByCategoryId = mapOf(1L to listOf(mangaItem(1))),
+        ).single()
+
+        assertEquals(null, mangaOnly.animeCategoryId)
+        assertEquals(0L, mangaOnly.mangaCategoryId)
+        assertEquals(0L, animeOnly.animeCategoryId)
+        assertEquals(null, animeOnly.mangaCategoryId)
+    }
+
+    @Test
     fun `Default stays when the whole library is empty`() {
         val result = mergeAllCategories(
             animeCategories = listOf(defaultCategory),
