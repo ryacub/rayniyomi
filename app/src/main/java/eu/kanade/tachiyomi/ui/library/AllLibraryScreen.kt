@@ -6,8 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -25,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkManager
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -33,8 +33,12 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
+import eu.kanade.presentation.library.all.AllEmptyState
 import eu.kanade.presentation.library.all.AllLibraryContent
 import eu.kanade.presentation.library.all.AllLibrarySettingsDialog
+import eu.kanade.presentation.library.all.AllUpdateStatus
+import eu.kanade.presentation.library.all.EMPTY_LIBRARY_FACE
+import eu.kanade.presentation.library.all.EmptyLibraryTopPadding
 import eu.kanade.presentation.library.components.LibrarySearchHelpDialog
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.components.LibraryToolbarProgress
@@ -75,7 +79,6 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
 import eu.kanade.tachiyomi.ui.recovery.RecoveryScreen
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
@@ -87,8 +90,6 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.screens.EmptyScreen
-import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -194,6 +195,24 @@ internal fun AllLibraryTabContent(
         }
     }
 
+    val updateStatus: @Composable () -> Unit = {
+        AllUpdateStatus(
+            progress = updateProgress?.let { LibraryToolbarProgress(it.activeTitles, it.completed, it.total) },
+            summary = updateSummary,
+            onClickCancelUpdate = {
+                scope.launchLibraryUpdateCancellation {
+                    AnimeLibraryUpdateJob.stop(context)
+                    MangaLibraryUpdateJob.stop(context)
+                }
+            },
+            onClickSummaryInfo = { showUpdateSummary = true },
+            onClickCloseSummary = {
+                animeSummary?.let { summaryStore.close(LibraryUpdateMedia.ANIME, it.executionId) }
+                mangaSummary?.let { summaryStore.close(LibraryUpdateMedia.MANGA, it.executionId) }
+            },
+        )
+    }
+
     Scaffold(
         topBar = { scrollBehavior ->
             LibraryToolbar(
@@ -224,21 +243,6 @@ internal fun AllLibraryTabContent(
                 searchQuery = state.searchQuery,
                 onSearchQueryChange = screenModel::search,
                 scrollBehavior = scrollBehavior,
-                updateProgress = updateProgress?.let {
-                    LibraryToolbarProgress(it.activeTitles, it.completed, it.total)
-                },
-                updateSummary = updateSummary,
-                onClickCancelUpdate = {
-                    scope.launchLibraryUpdateCancellation {
-                        AnimeLibraryUpdateJob.stop(context)
-                        MangaLibraryUpdateJob.stop(context)
-                    }
-                },
-                onClickUpdateSummaryInfo = { showUpdateSummary = true },
-                onClickCloseUpdateSummary = {
-                    animeSummary?.let { summaryStore.close(LibraryUpdateMedia.ANIME, it.executionId) }
-                    mangaSummary?.let { summaryStore.close(LibraryUpdateMedia.MANGA, it.executionId) }
-                },
             )
         },
         bottomBar = {
@@ -254,6 +258,7 @@ internal fun AllLibraryTabContent(
                 onDeleteClicked = screenModel::openDeleteDialog,
                 isManga = words == SelectionWords.MANGA,
                 mixed = words == SelectionWords.MIXED,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -265,8 +270,11 @@ internal fun AllLibraryTabContent(
                 val layoutDirection = LocalLayoutDirection.current
                 Column(modifier = Modifier.padding(top = scaffoldPadding.calculateTopPadding())) {
                     if (!state.selectionMode) chipRow()
-                    EmptyScreen(
-                        stringRes = MR.strings.information_empty_library,
+                    updateStatus()
+                    AllEmptyState(
+                        face = EMPTY_LIBRARY_FACE,
+                        message = stringResource(MR.strings.information_empty_library),
+                        topPadding = EmptyLibraryTopPadding,
                         modifier = Modifier.padding(
                             PaddingValues(
                                 start = scaffoldPadding.calculateStartPadding(layoutDirection),
@@ -274,13 +282,7 @@ internal fun AllLibraryTabContent(
                                 bottom = scaffoldPadding.calculateBottomPadding(),
                             ),
                         ),
-                        actions = persistentListOf(
-                            EmptyScreenAction(
-                                stringRes = MR.strings.getting_started_guide,
-                                icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                                onClick = { handler.openUri(GETTING_STARTED_URL) },
-                            ),
-                        ),
+                        onClickGuide = { handler.openUri(GETTING_STARTED_URL) },
                     )
                 }
             }
@@ -288,6 +290,7 @@ internal fun AllLibraryTabContent(
                 state = state,
                 contentPadding = scaffoldPadding,
                 chipRow = chipRow.takeIf { !state.selectionMode },
+                updateStatus = updateStatus,
                 currentPage = { screenModel.activeCategoryIndex },
                 onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
                 columnsFor = { isLandscape ->

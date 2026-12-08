@@ -12,20 +12,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.library.components.DownloadsBadge
 import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import eu.kanade.presentation.library.components.EntryCompactGridItem
 import eu.kanade.presentation.library.components.EntryListItem
-import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.presentation.library.components.LanguageBadge
 import eu.kanade.presentation.library.components.LazyLibraryGrid
 import eu.kanade.presentation.library.components.LibraryCard
 import eu.kanade.presentation.library.components.LibraryCardGrid
 import eu.kanade.presentation.library.components.UnviewedBadge
-import eu.kanade.presentation.library.components.globalSearchItem
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
 import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import eu.kanade.tachiyomi.ui.library.all.badgeUnviewed
@@ -39,7 +36,7 @@ import eu.kanade.tachiyomi.ui.library.all.toCardModel
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
-import tachiyomi.presentation.core.screens.EmptyScreen
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.plus
 
 @Composable
@@ -77,8 +74,8 @@ fun AllLibraryPage(
             items = items,
             columnsPref = columnsPref,
             itemKey = { it.key },
-            contentPadding = contentPadding,
-            leading = { globalSearchItem(searchQuery, onGlobalSearchClicked) },
+            contentPadding = contentPadding + PaddingValues(top = 8.dp),
+            leading = { allGlobalSearchItem(searchQuery, onGlobalSearchClicked, horizontalMargin = 0.dp) },
         ) { item ->
             val model = remember(item, options) { item.toCardModel(options, item.sourceName) }
             val selected = item.key in selectedKeys
@@ -99,7 +96,7 @@ fun AllLibraryPage(
             columns = columnsPref,
             contentPadding = contentPadding,
         ) {
-            globalSearchItem(searchQuery, onGlobalSearchClicked)
+            allGlobalSearchItem(searchQuery, onGlobalSearchClicked, horizontalMargin = 8.dp)
             items(
                 items = items,
                 key = { it.key },
@@ -147,8 +144,7 @@ fun AllLibraryPage(
         ) {
             item {
                 if (!searchQuery.isNullOrEmpty()) {
-                    GlobalSearchItem(
-                        modifier = Modifier.fillMaxWidth(),
+                    AllGlobalSearchCard(
                         searchQuery = searchQuery,
                         onClick = onGlobalSearchClicked,
                     )
@@ -194,19 +190,20 @@ private fun AllLibraryEmptyPage(
     }
     Column(
         modifier = Modifier
-            .padding(contentPadding + PaddingValues(8.dp))
+            .padding(contentPadding)
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
         if (!searchQuery.isNullOrEmpty()) {
-            GlobalSearchItem(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.CenterHorizontally),
+            AllGlobalSearchCard(
                 searchQuery = searchQuery,
                 onClick = onGlobalSearchClicked,
             )
         }
-        EmptyScreen(stringRes = message, modifier = Modifier.weight(1f))
+        AllEmptyState(
+            face = NO_ITEMS_FACE,
+            message = stringResource(message),
+            topPadding = NoItemsTopPadding,
+        )
     }
 }

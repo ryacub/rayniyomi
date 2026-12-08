@@ -50,6 +50,7 @@ fun AllLibraryContent(
     state: AllLibraryScreenModel.State,
     contentPadding: PaddingValues,
     chipRow: (@Composable () -> Unit)?,
+    updateStatus: @Composable () -> Unit,
     currentPage: () -> Int,
     onChangeCurrentPage: (Int) -> Unit,
     columnsFor: (isLandscape: Boolean) -> Int,
@@ -73,6 +74,7 @@ fun AllLibraryContent(
         ),
     ) {
         chipRow?.invoke()
+        updateStatus()
 
         val pagerState = rememberPagerState(currentPage().coerceAtMost(categories.lastIndex).coerceAtLeast(0)) {
             categories.size

@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -298,6 +299,7 @@ fun LibraryBottomActionMenu(
     isManga: Boolean,
     modifier: Modifier = Modifier,
     mixed: Boolean = false,
+    shape: Shape? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -307,7 +309,7 @@ fun LibraryBottomActionMenu(
         val scope = rememberCoroutineScope()
         Surface(
             modifier = modifier,
-            shape = MaterialTheme.shapes.large.copy(
+            shape = shape ?: MaterialTheme.shapes.large.copy(
                 bottomEnd = ZeroCornerSize,
                 bottomStart = ZeroCornerSize,
             ),
