@@ -61,4 +61,32 @@ class AllLibraryScreenRulesTest {
         val item = mangaItem(3, total = 0, read = 0, lastRead = 5).continueProgress()
         assertEquals(ContinueProgress(seen = 0, fraction = 0f), item)
     }
+
+    @Test
+    fun `selection words follow the media of the selection`() {
+        assertEquals(SelectionWords.ANIME, selectionWords(SelectionKind.ANIME_ONLY))
+        assertEquals(SelectionWords.MANGA, selectionWords(SelectionKind.MANGA_ONLY))
+        assertEquals(SelectionWords.MIXED, selectionWords(SelectionKind.MIXED))
+    }
+
+    @Test
+    fun `set categories hides for a mixed selection`() {
+        assertTrue(allBottomBar(SelectionKind.ANIME_ONLY, containsLocal = false).showSetCategories)
+        assertTrue(allBottomBar(SelectionKind.MANGA_ONLY, containsLocal = false).showSetCategories)
+        assertFalse(allBottomBar(SelectionKind.MIXED, containsLocal = false).showSetCategories)
+    }
+
+    @Test
+    fun `download hides when the selection has a local title`() {
+        assertTrue(allBottomBar(SelectionKind.MIXED, containsLocal = false).showDownload)
+        assertFalse(allBottomBar(SelectionKind.MIXED, containsLocal = true).showDownload)
+        assertFalse(allBottomBar(SelectionKind.ANIME_ONLY, containsLocal = true).showDownload)
+    }
+
+    @Test
+    fun `the sort button opens the second sheet page`() {
+        assertEquals(0, AllSettingsPage.FILTER.index)
+        assertEquals(1, AllSettingsPage.SORT.index)
+        assertEquals(2, AllSettingsPage.DISPLAY.index)
+    }
 }
