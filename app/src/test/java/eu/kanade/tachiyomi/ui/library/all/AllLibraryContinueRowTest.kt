@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.library.all
 
 import eu.kanade.tachiyomi.animesource.model.FetchType
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -74,6 +75,16 @@ class AllLibraryContinueRowTest {
         val result = continueRow(listOf(withNext, withoutNext), null, false) { it.media == withNext.media }
 
         assertEquals(listOf(withNext.key), result.map { it.key })
+    }
+
+    @Test
+    fun `a title past the fifth newest fills the row when newer ones have no next item`() = runTest {
+        val items = (1L..6L).map { mangaItem(it, read = 1, lastRead = it * 10) }
+        val sixthNewest = items.first()
+
+        val result = continueItemsWithNext(items) { it.key == sixthNewest.key }
+
+        assertEquals(listOf(sixthNewest.key), result.map { it.key })
     }
 
     @Test
