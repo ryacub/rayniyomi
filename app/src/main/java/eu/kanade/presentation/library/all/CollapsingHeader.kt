@@ -1,8 +1,8 @@
 package eu.kanade.presentation.library.all
 
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.rememberScrollableState
-import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +16,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.scrollBy
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
 
@@ -50,11 +54,15 @@ fun CollapsingHeaderColumn(
     content: @Composable () -> Unit,
 ) {
     val scroll = remember { HeaderScrollState() }
-    val headerDrag = rememberScrollableState(scroll::moveBy)
+    val headerDrag = rememberDraggableState { scroll.moveBy(it) }
     Column(modifier = modifier.nestedScroll(scroll.connection)) {
         Column(
             modifier = Modifier
-                .scrollable(headerDrag, Orientation.Vertical)
+                .draggable(headerDrag, Orientation.Vertical)
+                .semantics {
+                    verticalScrollAxisRange = ScrollAxisRange(value = { -scroll.offset }, maxValue = { scroll.height })
+                    scrollBy { _, y -> scroll.moveBy(-y) != 0f }
+                }
                 .clipToBounds()
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
