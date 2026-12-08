@@ -1,9 +1,15 @@
 package eu.kanade.tachiyomi.ui.library.all
 
+import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
+import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.applyFilter
+import tachiyomi.domain.entries.manga.model.Manga
 import eu.kanade.tachiyomi.ui.library.anime.librarySearchMatcher as animeSearchMatcher
 import eu.kanade.tachiyomi.ui.library.manga.librarySearchMatcher as mangaSearchMatcher
 
@@ -126,4 +132,22 @@ fun invertSelection(selection: List<AllLibraryItem>, tabItems: List<AllLibraryIt
     val tabKeys = tabItems.mapTo(HashSet()) { it.key }
     val selectedKeys = selection.mapTo(HashSet()) { it.key }
     return selection.filterNot { it.key in tabKeys } + tabItems.filterNot { it.key in selectedKeys }
+}
+
+data class MediaSplit(val anime: List<Anime>, val manga: List<Manga>)
+
+fun splitByMedia(selection: List<AllLibraryItem>): MediaSplit {
+    return MediaSplit(emptyList(), emptyList())
+}
+
+fun downloadAmount(action: DownloadAction): Int? {
+    return 0
+}
+
+fun preselectedCategories(
+    categories: List<Category>,
+    common: Collection<Category>,
+    mix: Collection<Category>,
+): ImmutableList<CheckboxState<Category>> {
+    return kotlinx.collections.immutable.persistentListOf()
 }
