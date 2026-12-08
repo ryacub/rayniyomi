@@ -451,7 +451,6 @@
     <string name="all_sort_prefix">Sort: %1$s</string>
     <string name="all_switch_to_list">Switch to list view</string>
     <string name="all_switch_to_grid">Switch to grid view</string>
-    <string name="all_open_title">Open %1$s</string>
     <string name="all_mark_viewed">Mark as viewed</string>
     <string name="all_mark_unviewed">Mark as unviewed</string>
     <string name="all_download_next_one">Next episode or chapter</string>

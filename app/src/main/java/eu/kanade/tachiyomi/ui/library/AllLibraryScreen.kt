@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -281,7 +283,7 @@ internal fun AllLibraryTabContent(
                                 end = scaffoldPadding.calculateEndPadding(layoutDirection),
                                 bottom = scaffoldPadding.calculateBottomPadding(),
                             ),
-                        ),
+                        ).verticalScroll(rememberScrollState()),
                         onClickGuide = { handler.openUri(GETTING_STARTED_URL) },
                     )
                 }

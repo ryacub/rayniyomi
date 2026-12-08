@@ -3,7 +3,6 @@ package eu.kanade.presentation.library.all
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -20,8 +19,7 @@ import androidx.compose.ui.unit.sp
 internal fun AllCountPill(count: Int, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .height(20.dp)
-            .defaultMinSize(minWidth = 20.dp)
+            .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .padding(horizontal = 7.dp),
@@ -31,6 +29,7 @@ internal fun AllCountPill(count: Int, modifier: Modifier = Modifier) {
             text = "$count",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
+            lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
         )
