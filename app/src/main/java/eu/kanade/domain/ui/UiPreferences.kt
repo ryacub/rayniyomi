@@ -155,6 +155,11 @@ class UiPreferences(
     fun allFilterTrackedManga(id: Int) =
         preferenceStore.getEnum("pref_filter_alllib_tracked_manga_${id}_v2", TriState.DISABLED)
 
+    fun allTrackedFilter(media: LibraryMedia, id: Int) = when (media) {
+        LibraryMedia.ANIME -> allFilterTrackedAnime(id)
+        else -> allFilterTrackedManga(id)
+    }
+
     fun allSorting() = preferenceStore.getObject(
         "alllib_sorting_mode",
         AllLibrarySort.default,

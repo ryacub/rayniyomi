@@ -8,10 +8,10 @@ import org.junit.jupiter.api.Test
 
 class AllLibraryContinueRowTest {
 
-    private val always: (AllLibraryItem) -> Boolean = { true }
+    private val always: suspend (AllLibraryItem) -> Boolean = { true }
 
     @Test
-    fun `holds at most five titles newest first across both media`() {
+    fun `holds at most five titles newest first across both media`() = runTest {
         val items = listOf(
             animeItem(1, seen = 1, lastSeen = 10),
             mangaItem(1, read = 1, lastRead = 70),
@@ -22,7 +22,7 @@ class AllLibraryContinueRowTest {
             animeItem(4, seen = 1, lastSeen = 40),
         )
 
-        val result = continueRow(items, query = null, selectionMode = false, nextItemAvailable = always)
+        val result = continueItemsWithNext(items, always)
 
         assertEquals(
             listOf(mangaItem(1).key, animeItem(3).key, animeItem(2).key, animeItem(4).key, mangaItem(3).key),
@@ -31,48 +31,48 @@ class AllLibraryContinueRowTest {
     }
 
     @Test
-    fun `a title in several categories appears once`() {
+    fun `a title in several categories appears once`() = runTest {
         val item = animeItem(1, seen = 1, lastSeen = 10)
 
-        val result = continueRow(listOf(item, item, mangaItem(1, read = 1, lastRead = 5)), null, false, always)
+        val result = continueItemsWithNext(listOf(item, item, mangaItem(1, read = 1, lastRead = 5)), always)
 
         assertEquals(listOf(item.key, mangaItem(1).key), result.map { it.key })
     }
 
     @Test
-    fun `a title needs a last viewed time, not only progress`() {
+    fun `a title needs a last viewed time, not only progress`() = runTest {
         val started = animeItem(1, seen = 3, lastSeen = 0)
 
-        assertTrue(continueRow(listOf(started), null, false, always).isEmpty())
+        assertTrue(continueItemsWithNext(listOf(started), always).isEmpty())
     }
 
     @Test
-    fun `a finished title is left out`() {
+    fun `a finished title is left out`() = runTest {
         val finished = mangaItem(1, total = 4, read = 4, lastRead = 10)
 
-        assertTrue(continueRow(listOf(finished), null, false, always).isEmpty())
+        assertTrue(continueItemsWithNext(listOf(finished), always).isEmpty())
     }
 
     @Test
-    fun `uses the raw count when the unread badge is off`() {
+    fun `uses the raw count when the unread badge is off`() = runTest {
         val item = animeItem(1, total = 10, seen = 2, lastSeen = 10, badgeUnseen = 0)
 
-        assertEquals(1, continueRow(listOf(item), null, false, always).size)
+        assertEquals(1, continueItemsWithNext(listOf(item), always).size)
     }
 
     @Test
-    fun `a season parent is left out`() {
+    fun `a season parent is left out`() = runTest {
         val parent = animeItem(1, seen = 1, lastSeen = 10, fetchType = FetchType.Seasons)
 
-        assertTrue(continueRow(listOf(parent), null, false, always).isEmpty())
+        assertTrue(continueItemsWithNext(listOf(parent), always).isEmpty())
     }
 
     @Test
-    fun `a title with no next item is left out`() {
+    fun `a title with no next item is left out`() = runTest {
         val withNext = animeItem(1, seen = 1, lastSeen = 10)
         val withoutNext = mangaItem(1, read = 1, lastRead = 20)
 
-        val result = continueRow(listOf(withNext, withoutNext), null, false) { it.media == withNext.media }
+        val result = continueItemsWithNext(listOf(withNext, withoutNext)) { it.media == withNext.media }
 
         assertEquals(listOf(withNext.key), result.map { it.key })
     }
@@ -91,20 +91,20 @@ class AllLibraryContinueRowTest {
     fun `is empty while a search runs`() {
         val items = listOf(animeItem(1, seen = 1, lastSeen = 10))
 
-        assertTrue(continueRow(items, query = "one", selectionMode = false, nextItemAvailable = always).isEmpty())
+        assertTrue(continueRow(items, query = "one", selectionMode = false).isEmpty())
     }
 
     @Test
     fun `an empty query does not hide the row`() {
         val items = listOf(animeItem(1, seen = 1, lastSeen = 10))
 
-        assertEquals(1, continueRow(items, query = "", selectionMode = false, nextItemAvailable = always).size)
+        assertEquals(1, continueRow(items, query = "", selectionMode = false).size)
     }
 
     @Test
     fun `is empty in selection mode`() {
         val items = listOf(animeItem(1, seen = 1, lastSeen = 10))
 
-        assertTrue(continueRow(items, query = null, selectionMode = true, nextItemAvailable = always).isEmpty())
+        assertTrue(continueRow(items, query = null, selectionMode = true).isEmpty())
     }
 }

@@ -67,8 +67,6 @@ import kotlin.random.Random
 import tachiyomi.domain.entries.anime.model.Anime as AnimeEntry
 import tachiyomi.domain.entries.manga.model.Manga as MangaEntry
 
-private const val CONTINUE_LOOKUP_LIMIT = 15
-
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
@@ -117,8 +115,8 @@ class AllLibraryScreenModel(
             val tracks = combine(
                 getTracksPerAnime.subscribe(),
                 getTracksPerManga.subscribe(),
-                trackingFilterFlow(uiPreferences::allFilterTrackedAnime),
-                trackingFilterFlow(uiPreferences::allFilterTrackedManga),
+                trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.ANIME, it) },
+                trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.MANGA, it) },
             ) { anime, manga, animeFilter, mangaFilter -> TrackData(anime, manga, animeFilter, mangaFilter) }
 
             combine(
@@ -137,7 +135,7 @@ class AllLibraryScreenModel(
                         mangaCategories = source.mangaCategories,
                     )
                 }
-                val continueItems = verifyContinueRow(library.itemsByCategory.values.flatten())
+                val continueItems = continueItemsWithNext(library.itemsByCategory.values.flatten(), ::hasNextItem)
                 mutableState.update { it.copy(continueItems = continueItems) }
             }
         }
@@ -184,8 +182,8 @@ class AllLibraryScreenModel(
 
         combine(
             itemPreferencesFlow(),
-            trackingFilterFlow(uiPreferences::allFilterTrackedAnime),
-            trackingFilterFlow(uiPreferences::allFilterTrackedManga),
+            trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.ANIME, it) },
+            trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.MANGA, it) },
         ) { prefs, animeFilter, mangaFilter ->
             (prefs.activeFilters + animeFilter.values + mangaFilter.values).any { it != TriState.DISABLED }
         }
@@ -326,17 +324,6 @@ class AllLibraryScreenModel(
                 if (scores.isNotEmpty()) put(allLibraryKey(LibraryMedia.MANGA, id), scores.average())
             }
         }
-    }
-
-    private suspend fun verifyContinueRow(items: List<AllLibraryItem>): List<AllLibraryItem> {
-        val result = mutableListOf<AllLibraryItem>()
-        var lookups = 0
-        for (candidate in continueCandidates(items)) {
-            if (result.size >= CONTINUE_ROW_LIMIT || lookups >= CONTINUE_LOOKUP_LIMIT) break
-            lookups++
-            if (hasNextItem(candidate)) result += candidate
-        }
-        return result
     }
 
     private suspend fun hasNextItem(item: AllLibraryItem): Boolean = when (item) {
@@ -611,7 +598,7 @@ class AllLibraryScreenModel(
             }
 
         val continueRow: List<AllLibraryItem>
-            get() = continueRow(continueItems, searchQuery, selectionMode) { true }
+            get() = continueRow(continueItems, searchQuery, selectionMode)
 
         val libraryCount by lazy {
             library.itemsByCategory.values.flatten().distinctBy { it.key }.size

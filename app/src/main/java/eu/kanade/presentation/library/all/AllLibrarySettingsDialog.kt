@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.tachiyomi.ui.library.LibraryMedia
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySettingsScreenModel
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySortType
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
@@ -136,7 +137,7 @@ private fun ColumnScope.FilterPage(screenModel: AllLibrarySettingsScreenModel) {
         trackers.forEach { service ->
             val id = service.id.toInt()
             val pref = remember(id, trackerTab) {
-                if (trackerTab == 0) ui.allFilterTrackedAnime(id) else ui.allFilterTrackedManga(id)
+                ui.allTrackedFilter(if (trackerTab == 0) LibraryMedia.ANIME else LibraryMedia.MANGA, id)
             }
             val state by pref.collectAsStateWithLifecycle()
             TriStateItem(

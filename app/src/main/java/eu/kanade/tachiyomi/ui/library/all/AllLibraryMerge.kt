@@ -139,14 +139,21 @@ fun allCategoryIndexFor(savedKey: String?, categories: List<AllCategory>): Int {
 
 const val CONTINUE_ROW_LIMIT = 5
 
-fun continueRow(
-    items: List<AllLibraryItem>,
-    query: String?,
-    selectionMode: Boolean,
-    nextItemAvailable: (AllLibraryItem) -> Boolean,
-): List<AllLibraryItem> {
+fun continueRow(items: List<AllLibraryItem>, query: String?, selectionMode: Boolean): List<AllLibraryItem> {
     if (selectionMode || !query.isNullOrEmpty()) return emptyList()
-    return continueCandidates(items).filter(nextItemAvailable).take(CONTINUE_ROW_LIMIT)
+    return items.take(CONTINUE_ROW_LIMIT)
+}
+
+suspend fun continueItemsWithNext(
+    items: List<AllLibraryItem>,
+    nextItemAvailable: suspend (AllLibraryItem) -> Boolean,
+): List<AllLibraryItem> {
+    val result = mutableListOf<AllLibraryItem>()
+    for (candidate in continueCandidates(items)) {
+        if (result.size >= CONTINUE_ROW_LIMIT) break
+        if (nextItemAvailable(candidate)) result += candidate
+    }
+    return result
 }
 
 fun continueCandidates(items: List<AllLibraryItem>): List<AllLibraryItem> {
