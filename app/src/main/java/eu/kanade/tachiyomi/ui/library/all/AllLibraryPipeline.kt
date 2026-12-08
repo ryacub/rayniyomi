@@ -109,7 +109,8 @@ fun rangeSelection(
     val last = selection.lastOrNull()
     val lastIndex = tabItems.indexOfFirst { it.key == last?.key }
     val index = tabItems.indexOfFirst { it.key == item.key }
-    if (last == null || lastIndex < 0 || index < 0 || lastIndex == index) return selection + item
+    if (last == null || lastIndex < 0 || index < 0) return selection + item
+    if (lastIndex == index) return selection
 
     val selectedKeys = selection.mapTo(HashSet()) { it.key }
     val range = tabItems.subList(minOf(lastIndex, index), maxOf(lastIndex, index) + 1)
