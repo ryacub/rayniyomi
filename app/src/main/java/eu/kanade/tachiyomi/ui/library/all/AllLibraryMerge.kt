@@ -85,16 +85,17 @@ fun mergeAllCategories(
 
     val animeDefault = animeCategories.firstOrNull { it.isSystemCategory }
     val mangaDefault = mangaCategories.firstOrNull { it.isSystemCategory }
-    val hasUncategorized = animeItemsByCategoryId[Category.UNCATEGORIZED_ID].orEmpty().isNotEmpty() ||
-        mangaItemsByCategoryId[Category.UNCATEGORIZED_ID].orEmpty().isNotEmpty()
+    val animeUncategorized = animeItemsByCategoryId[Category.UNCATEGORIZED_ID].orEmpty().isNotEmpty()
+    val mangaUncategorized = mangaItemsByCategoryId[Category.UNCATEGORIZED_ID].orEmpty().isNotEmpty()
+    val hasUncategorized = animeUncategorized || mangaUncategorized
     val libraryEmpty = animeItemsByCategoryId.isEmpty() && mangaItemsByCategoryId.isEmpty()
     val defaultSource = animeDefault ?: mangaDefault
     if (defaultSource != null && (hasUncategorized || libraryEmpty)) {
         result += AllCategory(
             key = ALL_DEFAULT_CATEGORY_KEY,
             name = defaultSource.name,
-            animeCategoryId = animeDefault?.id,
-            mangaCategoryId = mangaDefault?.id,
+            animeCategoryId = animeDefault?.id.takeIf { libraryEmpty || animeUncategorized },
+            mangaCategoryId = mangaDefault?.id.takeIf { libraryEmpty || mangaUncategorized },
         )
     }
 
