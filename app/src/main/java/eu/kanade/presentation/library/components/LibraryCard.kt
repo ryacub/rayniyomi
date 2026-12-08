@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -98,9 +97,8 @@ private fun CardCover(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            MediaPill(model = model, modifier = Modifier.weight(1f, fill = false))
+            Box(modifier = Modifier.weight(1f)) { MediaPill(model = model) }
             if (model.isLocal || model.language.isNotEmpty()) {
-                Spacer(modifier = Modifier.weight(1f))
                 BadgeGroup {
                     if (model.isLocal) LanguageBadge(isLocal = true, sourceLanguage = "")
                     if (model.language.isNotEmpty()) LanguageBadge(isLocal = false, sourceLanguage = model.language)
@@ -152,15 +150,31 @@ private fun MediaPill(model: LibraryCardModel, modifier: Modifier = Modifier) {
             tint = Color.White,
             modifier = Modifier.size(14.dp),
         )
-        Text(
-            text = pillLabel(model.pill),
-            color = Color.White,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        val media = pillMediaLabel(model.pill)
+        val status = pillStatusLabel(model.pill)
+        if (media != null) {
+            Text(
+                text = media,
+                color = Color.White,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        if (status != null) {
+            Text(
+                text = if (media != null) "• $status" else status,
+                color = Color.White,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
     }
 }
 
@@ -266,22 +280,21 @@ private fun PillMedia.icon(): ImageVector = when (this) {
 }
 
 @Composable
-private fun pillLabel(pill: LibraryPillText): String {
-    val media = when (pill.media) {
-        PillMedia.ANIME -> stringResource(AYMR.strings.label_anime)
-        PillMedia.MANGA -> stringResource(AYMR.strings.label_manga)
-        null -> null
+private fun pillMediaLabel(pill: LibraryPillText): String? = when (pill.media) {
+    PillMedia.ANIME -> stringResource(AYMR.strings.label_anime)
+    PillMedia.MANGA -> stringResource(AYMR.strings.label_manga)
+    null -> null
+}
+
+@Composable
+private fun pillStatusLabel(pill: LibraryPillText): String? = when (val status = pill.status) {
+    is PillStatus.Unviewed -> when (pill.media) {
+        PillMedia.MANGA -> stringResource(AYMR.strings.library_card_unread, status.count)
+        else -> stringResource(AYMR.strings.library_card_unwatched, status.count)
     }
-    val status = when (val status = pill.status) {
-        is PillStatus.Unviewed -> when (pill.media) {
-            PillMedia.MANGA -> stringResource(AYMR.strings.library_card_unread, status.count)
-            else -> stringResource(AYMR.strings.library_card_unwatched, status.count)
-        }
-        PillStatus.Completed -> stringResource(MR.strings.completed)
-        PillStatus.UpToDate -> stringResource(AYMR.strings.library_card_up_to_date)
-        null -> null
-    }
-    return listOfNotNull(media, status).joinToString(" • ")
+    PillStatus.Completed -> stringResource(MR.strings.completed)
+    PillStatus.UpToDate -> stringResource(AYMR.strings.library_card_up_to_date)
+    null -> null
 }
 
 @Composable
