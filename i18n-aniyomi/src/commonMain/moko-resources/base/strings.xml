@@ -423,6 +423,16 @@
     <string name="label_manga">Manga</string>
     <string name="label_novels">Novels</string>
     <string name="library_open_light_novels">Open light novels</string>
+    <string name="all_sort_alphabetically">Alphabetically</string>
+    <string name="all_sort_total">Total episodes and chapters</string>
+    <string name="all_sort_last_viewed">Last viewed</string>
+    <string name="all_sort_last_update">Last update check</string>
+    <string name="all_sort_unviewed">Unviewed count</string>
+    <string name="all_sort_latest">Latest episode or chapter</string>
+    <string name="all_sort_fetch_date">Fetch date</string>
+    <string name="all_sort_date_added">Date added</string>
+    <string name="all_sort_tracker">Tracker score</string>
+    <string name="all_sort_random">Random</string>
     <string name="label_recent_anime_updates">Anime Updates</string>
     <string name="label_manga_sources">Manga Sources</string>
     <string name="label_anime_sources">Anime Sources</string>
