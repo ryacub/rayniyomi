@@ -267,6 +267,25 @@ class AllLibraryPipelineTest {
     }
 
     @Test
+    fun `range selection on the last selected title changes nothing`() {
+        val tab = listOf(animeItem(1), mangaItem(1))
+
+        val result = rangeSelection(selection = listOf(tab[1]), item = tab[1], tabItems = tab)
+
+        assertEquals(keys(listOf(tab[1])), keys(result))
+    }
+
+    @Test
+    fun `range selection from a title outside the tab adds only the item`() {
+        val tab = listOf(animeItem(1), mangaItem(1), animeItem(2))
+        val outside = mangaItem(9)
+
+        val result = rangeSelection(selection = listOf(outside), item = tab[2], tabItems = tab)
+
+        assertEquals(keys(listOf(outside, tab[2])), keys(result))
+    }
+
+    @Test
     fun `select all adds the missing titles of the tab`() {
         val tab = listOf(animeItem(1), mangaItem(1), animeItem(2))
 
