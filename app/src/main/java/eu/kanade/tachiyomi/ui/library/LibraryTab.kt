@@ -35,7 +35,6 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 
 data object LibraryTab : Tab {
@@ -96,9 +95,7 @@ data object LibraryTab : Tab {
                     Text(stringResource(AYMR.strings.library_open_light_novels))
                 }
             }
-            LibraryMedia.ALL -> LibraryPanel(chipRow) {
-                EmptyScreen(stringRes = MR.strings.information_empty_library)
-            }
+            LibraryMedia.ALL -> AllLibraryTabContent(allScreenModel, chipRow)
         }
     }
 
