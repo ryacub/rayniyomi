@@ -66,7 +66,7 @@ sealed interface AllLibraryItem {
 
 fun allLibraryKey(media: LibraryMedia, id: Long): String = "${media.name}:$id"
 
-const val ALL_DEFAULT_CATEGORY_KEY = "\u0000default"
+const val ALL_DEFAULT_CATEGORY_KEY = ""
 
 data class AllCategory(
     val key: String,
