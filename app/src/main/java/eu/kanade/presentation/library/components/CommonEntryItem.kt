@@ -59,15 +59,15 @@ object CommonEntryItemDefaults {
 }
 
 private val ContinueViewingButtonSizeSmall = 28.dp
-private val ContinueViewingButtonSizeLarge = 32.dp
+internal val ContinueViewingButtonSizeLarge = 32.dp
 
 private val ContinueViewingButtonIconSizeSmall = 16.dp
-private val ContinueViewingButtonIconSizeLarge = 20.dp
+internal val ContinueViewingButtonIconSizeLarge = 20.dp
 
-private val ContinueViewingButtonGridPadding = 6.dp
+internal val ContinueViewingButtonGridPadding = 6.dp
 private val ContinueViewingButtonListSpacing = 8.dp
 
-private const val GRID_SELECTED_COVER_ALPHA = 0.76f
+internal const val GRID_SELECTED_COVER_ALPHA = 0.76f
 
 /**
  * Layout of grid list item with title overlaying the cover.
@@ -342,7 +342,7 @@ private fun Modifier.selectedOutline(
     color: Color,
 ) = drawBehind { if (isSelected) drawRect(color = color) }
 
-private fun Modifier.selectionState(inSelectionMode: Boolean, isSelected: Boolean) =
+internal fun Modifier.selectionState(inSelectionMode: Boolean, isSelected: Boolean) =
     if (inSelectionMode) semantics { selected = isSelected } else this
 
 /**
@@ -412,7 +412,7 @@ fun EntryListItem(
 }
 
 @Composable
-private fun ContinueViewingButton(
+internal fun ContinueViewingButton(
     size: Dp,
     iconSize: Dp,
     onClick: () -> Unit,
