@@ -52,9 +52,9 @@ class LibraryCardRulesTest {
     }
 
     @Test
-    fun `pill keeps Completed with the unread option off`() {
+    fun `pill shows only the media for a completed title when the unread option is off`() {
         assertEquals(
-            LibraryPillText(PillMedia.MANGA, PillStatus.Completed),
+            LibraryPillText(PillMedia.MANGA, null),
             libraryPillText(PillMedia.MANGA, 0, isCompleted = true, showUnread = false),
         )
     }
