@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.library.all
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AllLibraryCategoriesTest {
@@ -34,6 +35,21 @@ class AllLibraryCategoriesTest {
             ),
             result,
         )
+    }
+
+    @Test
+    fun `every category key is safe to store in a preferences file`() {
+        val result = mergeAllCategories(
+            animeCategories = listOf(defaultCategory, category(1, "Action")),
+            mangaCategories = listOf(defaultCategory, category(5, "Action")),
+            animeItemsByCategoryId = mapOf(0L to listOf(animeItem(1))),
+            mangaItemsByCategoryId = mapOf(0L to listOf(mangaItem(1))),
+        )
+
+        assertEquals(listOf(ALL_DEFAULT_CATEGORY_KEY, "Action"), result.map { it.key })
+        result.forEach { category ->
+            assertTrue(category.key.none { it < ' ' }, "key has a control character")
+        }
     }
 
     @Test
