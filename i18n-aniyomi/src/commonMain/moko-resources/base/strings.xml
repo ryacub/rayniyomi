@@ -433,6 +433,13 @@
     <string name="all_sort_date_added">Date added</string>
     <string name="all_sort_tracker">Tracker score</string>
     <string name="all_sort_random">Random</string>
+    <string name="library_card_unwatched">%1$d unwatched</string>
+    <string name="library_card_unread">%1$d unread</string>
+    <string name="library_card_up_to_date">Up to date</string>
+    <string name="library_card_complete">Complete</string>
+    <string name="library_card_episode">Ep. %1$d</string>
+    <string name="library_card_chapter">Ch. %1$d</string>
+    <string name="library_card_episode_progress">Ep. %1$d/%2$d</string>
     <string name="label_recent_anime_updates">Anime Updates</string>
     <string name="label_manga_sources">Manga Sources</string>
     <string name="label_anime_sources">Anime Sources</string>
