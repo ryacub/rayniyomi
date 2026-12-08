@@ -14,8 +14,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -23,33 +26,60 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.work.WorkManager
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
+import eu.kanade.presentation.library.DeleteLibraryEntryDialog
 import eu.kanade.presentation.library.all.AllLibraryContent
+import eu.kanade.presentation.library.all.AllLibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibrarySearchHelpDialog
 import eu.kanade.presentation.library.components.LibraryToolbar
+import eu.kanade.presentation.library.components.LibraryToolbarProgress
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
+import eu.kanade.presentation.library.components.LibraryUpdateSummarySheet
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
+import eu.kanade.presentation.more.settings.screen.SettingsLibraryScreen
 import eu.kanade.presentation.util.LibraryCoverKey
 import eu.kanade.presentation.util.LocalLibraryCoverTransition
+import eu.kanade.tachiyomi.data.library.LibraryUpdateMedia
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
+import eu.kanade.tachiyomi.data.library.launchLibraryUpdateCancellation
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
+import eu.kanade.tachiyomi.data.library.mergeUpdateSummaries
+import eu.kanade.tachiyomi.data.library.toLibraryUpdateProgressOrNull
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
 import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
+import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.all.AllCategory
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryScreenModel
+import eu.kanade.tachiyomi.ui.library.all.AllLibrarySettingsScreenModel
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
+import eu.kanade.tachiyomi.ui.library.all.SelectionWords
 import eu.kanade.tachiyomi.ui.library.all.UpdateSnackbar
+import eu.kanade.tachiyomi.ui.library.all.allBottomBar
 import eu.kanade.tachiyomi.ui.library.all.layoutToggleTarget
+import eu.kanade.tachiyomi.ui.library.all.selectionKind
+import eu.kanade.tachiyomi.ui.library.all.selectionWords
+import eu.kanade.tachiyomi.ui.library.all.sumProgress
 import eu.kanade.tachiyomi.ui.library.all.updateSnackbar
 import eu.kanade.tachiyomi.ui.library.all.updateTargets
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
+import eu.kanade.tachiyomi.ui.recovery.RecoveryScreen
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
@@ -75,6 +105,34 @@ internal fun AllLibraryTabContent(
     val state by screenModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val libraryTitle = stringResource(MR.strings.label_library)
+    val settingsScreenModel = metroViewModel<AllLibrarySettingsScreenModel>()
+
+    val animeProgressFlow = remember(context) {
+        WorkManager.getInstance(context).getWorkInfosByTagFlow(AnimeLibraryUpdateJob.TAG)
+            .map { it.toLibraryUpdateProgressOrNull() }
+    }
+    val mangaProgressFlow = remember(context) {
+        WorkManager.getInstance(context).getWorkInfosByTagFlow(MangaLibraryUpdateJob.TAG)
+            .map { it.toLibraryUpdateProgressOrNull() }
+    }
+    val animeProgress by animeProgressFlow.collectAsStateWithLifecycle(initialValue = null)
+    val mangaProgress by mangaProgressFlow.collectAsStateWithLifecycle(initialValue = null)
+    val updateProgress = sumProgress(animeProgress, mangaProgress)
+
+    val summaryStore = remember { appGraph.libraryUpdateSummaryStore }
+    val animeSummaryFlow = remember(summaryStore) { summaryStore.changes(LibraryUpdateMedia.ANIME) }
+    val mangaSummaryFlow = remember(summaryStore) { summaryStore.changes(LibraryUpdateMedia.MANGA) }
+    val animeSummary by animeSummaryFlow.collectAsStateWithLifecycle(
+        initialValue = summaryStore.get(LibraryUpdateMedia.ANIME),
+    )
+    val mangaSummary by mangaSummaryFlow.collectAsStateWithLifecycle(
+        initialValue = summaryStore.get(LibraryUpdateMedia.MANGA),
+    )
+    val updateSummary = remember(animeSummary, mangaSummary) { mergeUpdateSummaries(animeSummary, mangaSummary) }
+    var showUpdateSummary by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(updateSummary?.executionId) {
+        if (updateSummary == null) showUpdateSummary = false
+    }
 
     val onRefresh: (AllCategory?) -> Boolean = { category ->
         val targets = updateTargets(category)
@@ -166,6 +224,36 @@ internal fun AllLibraryTabContent(
                 searchQuery = state.searchQuery,
                 onSearchQueryChange = screenModel::search,
                 scrollBehavior = scrollBehavior,
+                updateProgress = updateProgress?.let {
+                    LibraryToolbarProgress(it.activeTitles, it.completed, it.total)
+                },
+                updateSummary = updateSummary,
+                onClickCancelUpdate = {
+                    scope.launchLibraryUpdateCancellation {
+                        AnimeLibraryUpdateJob.stop(context)
+                        MangaLibraryUpdateJob.stop(context)
+                    }
+                },
+                onClickUpdateSummaryInfo = { showUpdateSummary = true },
+                onClickCloseUpdateSummary = {
+                    animeSummary?.let { summaryStore.close(LibraryUpdateMedia.ANIME, it.executionId) }
+                    mangaSummary?.let { summaryStore.close(LibraryUpdateMedia.MANGA, it.executionId) }
+                },
+            )
+        },
+        bottomBar = {
+            val kind = selectionKind(state.selection)
+            val words = selectionWords(kind)
+            val bar = allBottomBar(kind, state.selectionContainsLocal)
+            LibraryBottomActionMenu(
+                visible = state.selectionMode,
+                onChangeCategoryClicked = screenModel::openChangeCategoryDialog.takeIf { bar.showSetCategories },
+                onMarkAsViewedClicked = { screenModel.markViewedSelection(true) },
+                onMarkAsUnviewedClicked = { screenModel.markViewedSelection(false) },
+                onDownloadClicked = screenModel::runDownloadActionSelection.takeIf { bar.showDownload },
+                onDeleteClicked = screenModel::openDeleteDialog,
+                isManga = words == SelectionWords.MANGA,
+                mixed = words == SelectionWords.MIXED,
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -220,18 +308,72 @@ internal fun AllLibraryTabContent(
                         globalSearchScreen(GlobalSearchMedia.ALL, state.searchQuery.orEmpty(), newUi = true),
                     )
                 },
-                onClickSort = {},
+                onClickSort = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
                 onClickLayout = { screenModel.setDisplayMode(layoutToggleTarget(state.displayMode)) },
             )
         }
     }
 
-    when (state.dialog) {
-        AllLibraryScreenModel.Dialog.SearchHelp -> LibrarySearchHelpDialog(
-            onDismissRequest = screenModel::closeDialog,
-            onConfirm = screenModel::closeDialog,
+    val visibleSummary = updateSummary.takeIf { showUpdateSummary }
+    if (visibleSummary != null) {
+        LibraryUpdateSummarySheet(
+            summary = visibleSummary,
+            onDismissRequest = { showUpdateSummary = false },
+            onOpenEntry = { entry ->
+                showUpdateSummary = false
+                navigator.push(
+                    if (entry.media == LibraryUpdateMedia.MANGA) MangaScreen(entry.id) else AnimeScreen(entry.id),
+                )
+            },
+            onOpenSettings = {
+                showUpdateSummary = false
+                navigator.push(SettingsLibraryScreen)
+            },
+            onRecoverFailed = { entries ->
+                showUpdateSummary = false
+                val media = if (entries.firstOrNull()?.media == LibraryUpdateMedia.MANGA) {
+                    RecoveryMedia.MANGA
+                } else {
+                    RecoveryMedia.ANIME
+                }
+                navigator.push(RecoveryScreen(media, originalIds = entries.map { it.id }))
+            },
         )
-        else -> Unit
+    }
+
+    val onDismissRequest = screenModel::closeDialog
+    when (val dialog = state.dialog) {
+        is AllLibraryScreenModel.Dialog.SettingsSheet -> AllLibrarySettingsDialog(
+            page = dialog.page,
+            onDismissRequest = onDismissRequest,
+            screenModel = settingsScreenModel,
+        )
+        AllLibraryScreenModel.Dialog.SearchHelp -> LibrarySearchHelpDialog(
+            onDismissRequest = onDismissRequest,
+            onConfirm = onDismissRequest,
+        )
+        is AllLibraryScreenModel.Dialog.ChangeCategory -> ChangeCategoryDialog(
+            initialSelection = dialog.initialSelection,
+            onDismissRequest = onDismissRequest,
+            onEditCategories = {
+                screenModel.clearSelection()
+                navigator.push(CategoriesTab)
+            },
+            onConfirm = { include, exclude ->
+                screenModel.setCategories(dialog.target, include, exclude)
+            },
+        )
+        is AllLibraryScreenModel.Dialog.Delete -> {
+            val words = selectionWords(selectionKind(state.selection))
+            DeleteLibraryEntryDialog(
+                containsLocalEntry = dialog.containsLocalEntry,
+                onDismissRequest = onDismissRequest,
+                onConfirm = screenModel::removeSelection,
+                isManga = words == SelectionWords.MANGA,
+                mixed = words == SelectionWords.MIXED,
+            )
+        }
+        null -> Unit
     }
 
     BackHandler(enabled = state.selectionMode || state.searchQuery != null) {
@@ -245,9 +387,19 @@ internal fun AllLibraryTabContent(
         HomeScreen.showBottomNav(!state.selectionMode)
     }
 
+    LaunchedEffect(Unit) {
+        AllLibrarySettingsRequests.events.receiveAsFlow().collectLatest { screenModel.showSettingsDialog() }
+    }
+
     LaunchedEffect(state.isLoading) {
         if (!state.isLoading) {
             (context as? MainActivity)?.ready = true
         }
     }
+}
+
+internal object AllLibrarySettingsRequests {
+    val events = Channel<Unit>()
+
+    suspend fun request() = events.send(Unit)
 }

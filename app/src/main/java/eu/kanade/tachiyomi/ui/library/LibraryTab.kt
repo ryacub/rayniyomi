@@ -56,7 +56,8 @@ data object LibraryTab : Tab {
         when (appGraph.uiPreferences.libraryMediaChip().get()) {
             LibraryMedia.ANIME -> AnimeLibraryTab.requestOpenSettingsSheet()
             LibraryMedia.MANGA -> MangaLibraryTab.requestOpenSettingsSheet()
-            LibraryMedia.ALL, LibraryMedia.NOVELS -> Unit
+            LibraryMedia.ALL -> AllLibrarySettingsRequests.request()
+            LibraryMedia.NOVELS -> Unit
         }
     }
 
