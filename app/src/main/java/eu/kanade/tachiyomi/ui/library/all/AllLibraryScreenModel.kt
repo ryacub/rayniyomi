@@ -51,7 +51,9 @@ import tachiyomi.domain.category.manga.interactor.GetVisibleMangaCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
+import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryFilter
+import tachiyomi.domain.library.model.newUiDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.source.manga.service.MangaSourceManager
@@ -143,12 +145,41 @@ class AllLibraryScreenModel(
         combine(
             libraryPreferences.categoryTabs().changes(),
             libraryPreferences.categoryNumberOfItems().changes(),
-        ) { tabs, count -> tabs to count }
-            .onEach { (showCategoryTabs, showItemCount) ->
+            libraryPreferences.showContinueViewingButton().changes(),
+            libraryPreferences.libraryListSize().changes(),
+        ) { tabs, count, continueButton, listRows -> HeaderPreferences(tabs, count, continueButton, listRows) }
+            .onEach { header ->
                 mutableState.update {
-                    it.copy(showCategoryTabs = showCategoryTabs, showItemCount = showItemCount)
+                    it.copy(
+                        showCategoryTabs = header.showCategoryTabs,
+                        showItemCount = header.showItemCount,
+                        showContinueButton = header.showContinueButton,
+                        listRows = header.listRows,
+                    )
                 }
             }
+            .launchIn(viewModelScope)
+
+        combine(
+            libraryPreferences.unreadBadge().changes(),
+            libraryPreferences.downloadBadge().changes(),
+            libraryPreferences.localBadge().changes(),
+            libraryPreferences.languageBadge().changes(),
+            libraryPreferences.showContinueViewingButton().changes(),
+        ) { unread, downloads, local, language, continueButton ->
+            CardOptions(unread, downloads, local, language, continueButton)
+        }
+            .onEach { options -> mutableState.update { it.copy(cardOptions = options) } }
+            .launchIn(viewModelScope)
+
+        libraryPreferences.displayMode().changes()
+            .map { newUiDisplayMode(libraryPreferences.displayMode()) }
+            .distinctUntilChanged()
+            .onEach { mode -> mutableState.update { it.copy(displayMode = mode) } }
+            .launchIn(viewModelScope)
+
+        uiPreferences.allSorting().changes()
+            .onEach { sort -> mutableState.update { it.copy(sort = sort) } }
             .launchIn(viewModelScope)
 
         combine(
@@ -355,6 +386,14 @@ class AllLibraryScreenModel(
         )
     }
 
+    fun setDisplayMode(mode: LibraryDisplayMode) {
+        libraryPreferences.displayMode().set(mode)
+    }
+
+    suspend fun getNextUnseenEpisode(anime: AnimeEntry) = animeActions.getNextUnseenEpisode(anime)
+
+    suspend fun getNextUnreadChapter(manga: MangaEntry) = mangaActions.getNextUnreadChapter(manga)
+
     fun showSettingsDialog() {
         mutableState.update { it.copy(dialog = Dialog.SettingsSheet) }
     }
@@ -490,6 +529,13 @@ class AllLibraryScreenModel(
         ) : Dialog
     }
 
+    private data class HeaderPreferences(
+        val showCategoryTabs: Boolean,
+        val showItemCount: Boolean,
+        val showContinueButton: Boolean,
+        val listRows: Int,
+    )
+
     @Immutable
     private data class LibrarySources(
         val animeCategories: List<Category>,
@@ -532,6 +578,17 @@ class AllLibraryScreenModel(
         val hasActiveFilters: Boolean = false,
         val showCategoryTabs: Boolean = false,
         val showItemCount: Boolean = false,
+        val showContinueButton: Boolean = false,
+        val listRows: Int = 0,
+        val cardOptions: CardOptions = CardOptions(
+            showUnread = false,
+            showDownloads = false,
+            showLocal = false,
+            showLanguage = false,
+            showContinue = false,
+        ),
+        val displayMode: LibraryDisplayMode = LibraryDisplayMode.CardGrid,
+        val sort: AllLibrarySort = AllLibrarySort.default,
         val continueItems: List<AllLibraryItem> = emptyList(),
         val counts: Map<LibraryMedia, Int> = emptyMap(),
         val animeCategories: List<Category> = emptyList(),
