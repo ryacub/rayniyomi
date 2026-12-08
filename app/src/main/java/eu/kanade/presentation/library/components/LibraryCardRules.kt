@@ -22,8 +22,8 @@ fun libraryPillText(
     showUnread: Boolean,
 ): LibraryPillText {
     val status = when {
-        isCompleted -> PillStatus.Completed
         !showUnread -> null
+        isCompleted -> PillStatus.Completed
         unseenCount > 0 -> PillStatus.Unviewed(unseenCount)
         else -> PillStatus.UpToDate
     }
