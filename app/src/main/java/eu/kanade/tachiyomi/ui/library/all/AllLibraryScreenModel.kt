@@ -394,8 +394,8 @@ class AllLibraryScreenModel(
 
     suspend fun getNextUnreadChapter(manga: MangaEntry) = mangaActions.getNextUnreadChapter(manga)
 
-    fun showSettingsDialog() {
-        mutableState.update { it.copy(dialog = Dialog.SettingsSheet) }
+    fun showSettingsDialog(page: AllSettingsPage = AllSettingsPage.FILTER) {
+        mutableState.update { it.copy(dialog = Dialog.SettingsSheet(page)) }
     }
 
     fun showSearchHelp() {
@@ -515,7 +515,7 @@ class AllLibraryScreenModel(
     }
 
     sealed interface Dialog {
-        data object SettingsSheet : Dialog
+        data class SettingsSheet(val page: AllSettingsPage) : Dialog
         data object SearchHelp : Dialog
         data class Delete(
             val anime: List<AnimeEntry>,
@@ -598,6 +598,14 @@ class AllLibraryScreenModel(
         val categories: List<AllCategory> get() = library.categories
 
         val selectionMode = selection.isNotEmpty()
+
+        val selectionContainsLocal: Boolean
+            get() = selection.any {
+                when (it) {
+                    is AllLibraryItem.Anime -> it.item.libraryAnime.anime.isLocal()
+                    is AllLibraryItem.Manga -> it.item.libraryManga.manga.isLocal()
+                }
+            }
 
         val continueRow: List<AllLibraryItem>
             get() = continueRow(continueItems, searchQuery, selectionMode) { true }
