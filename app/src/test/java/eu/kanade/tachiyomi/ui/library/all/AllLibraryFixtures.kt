@@ -22,6 +22,7 @@ internal fun animeItem(
     dateAdded: Long = 0,
     latestUpload: Long = 0,
     fetchedAt: Long = 0,
+    categoryId: Long = 0,
 ): AllLibraryItem.Anime {
     val anime = Anime.create().copy(
         id = id,
@@ -32,7 +33,7 @@ internal fun animeItem(
     )
     val library = LibraryAnime(
         anime = anime,
-        category = 0,
+        category = categoryId,
         totalCount = total,
         seenCount = seen,
         bookmarkCount = 0,
@@ -55,11 +56,12 @@ internal fun mangaItem(
     dateAdded: Long = 0,
     latestUpload: Long = 0,
     fetchedAt: Long = 0,
+    categoryId: Long = 0,
 ): AllLibraryItem.Manga {
     val manga = Manga.create().copy(id = id, title = title, lastUpdate = lastUpdate, dateAdded = dateAdded)
     val library = LibraryManga(
         manga = manga,
-        category = 0,
+        category = categoryId,
         totalChapters = total,
         readCount = read,
         bookmarkCount = 0,
@@ -75,4 +77,5 @@ internal fun category(
     name: String,
     order: Long = id,
     parentId: Long? = null,
-) = Category(id = id, name = name, order = order, flags = 0, hidden = false, parentId = parentId)
+    flags: Long = 0,
+) = Category(id = id, name = name, order = order, flags = flags, hidden = false, parentId = parentId)
