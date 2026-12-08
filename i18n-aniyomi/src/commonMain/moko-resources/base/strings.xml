@@ -457,6 +457,9 @@
     <string name="all_trackers">Trackers</string>
     <string name="all_filter_unviewed">Unviewed</string>
     <string name="all_display_card_grid">Card grid</string>
+    <string name="all_display_download_badge">Downloaded episodes and chapters</string>
+    <string name="all_display_unviewed_badge">Unviewed episodes and chapters</string>
+    <string name="all_display_continue_button">Continue watching or reading button</string>
     <string name="label_recent_anime_updates">Anime Updates</string>
     <string name="label_manga_sources">Manga Sources</string>
     <string name="label_anime_sources">Anime Sources</string>

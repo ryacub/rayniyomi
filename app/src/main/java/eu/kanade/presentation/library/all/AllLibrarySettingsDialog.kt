@@ -233,11 +233,11 @@ private fun ColumnScope.DisplayPage(screenModel: AllLibrarySettingsScreenModel) 
 
     HeadingItem(MR.strings.overlay_header)
     CheckboxItem(
-        label = stringResource(AYMR.strings.action_display_download_badge_anime),
+        label = stringResource(AYMR.strings.all_display_download_badge),
         pref = libraryPreferences.downloadBadge(),
     )
     CheckboxItem(
-        label = stringResource(AYMR.strings.action_display_unseen_badge),
+        label = stringResource(AYMR.strings.all_display_unviewed_badge),
         pref = libraryPreferences.unreadBadge(),
     )
     CheckboxItem(
@@ -249,7 +249,7 @@ private fun ColumnScope.DisplayPage(screenModel: AllLibrarySettingsScreenModel) 
         pref = libraryPreferences.languageBadge(),
     )
     CheckboxItem(
-        label = stringResource(AYMR.strings.action_display_show_continue_reading_button),
+        label = stringResource(AYMR.strings.all_display_continue_button),
         pref = libraryPreferences.showContinueViewingButton(),
     )
 
