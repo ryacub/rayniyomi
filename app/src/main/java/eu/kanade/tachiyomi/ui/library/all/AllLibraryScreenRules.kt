@@ -26,14 +26,20 @@ fun showCountPills(showItemCount: Boolean, searchQuery: String?): Boolean {
 
 enum class SelectionWords { ANIME, MANGA, MIXED }
 
-fun selectionWords(kind: SelectionKind): SelectionWords = SelectionWords.MIXED
+fun selectionWords(kind: SelectionKind): SelectionWords = when (kind) {
+    SelectionKind.ANIME_ONLY -> SelectionWords.ANIME
+    SelectionKind.MANGA_ONLY -> SelectionWords.MANGA
+    SelectionKind.MIXED -> SelectionWords.MIXED
+}
 
 data class AllBottomBar(val showSetCategories: Boolean, val showDownload: Boolean)
 
-fun allBottomBar(kind: SelectionKind, containsLocal: Boolean): AllBottomBar = AllBottomBar(false, false)
+fun allBottomBar(kind: SelectionKind, containsLocal: Boolean): AllBottomBar {
+    return AllBottomBar(showSetCategories = kind.canSetCategories, showDownload = !containsLocal)
+}
 
 enum class AllSettingsPage(val index: Int) {
-    FILTER(5),
-    SORT(5),
-    DISPLAY(5),
+    FILTER(0),
+    SORT(1),
+    DISPLAY(2),
 }
