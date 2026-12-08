@@ -16,7 +16,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.navigation.DisabledNavigation
 import tachiyomi.core.common.i18n.stringResource
 import kotlin.math.abs
 
-class ReaderNavigationOverlayView(context: Context, attributeSet: AttributeSet) : View(
+class ReaderNavigationOverlayView(context: Context, attributeSet: AttributeSet? = null) : View(
     context,
     attributeSet,
 ) {
