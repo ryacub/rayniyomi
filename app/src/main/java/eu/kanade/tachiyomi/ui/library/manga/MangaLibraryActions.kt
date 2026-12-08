@@ -50,11 +50,6 @@ class MangaLibraryActions(
         return mangaCategories.flatten().distinct().subtract(common)
     }
 
-    /**
-     * Queues the amount specified of unread chapters from the list of mangas given.
-     *
-     * @param amount the amount to queue or null to queue all
-     */
     suspend fun downloadUnreadChapters(mangas: List<Manga>, amount: Int?) {
         mangas.forEach { manga ->
             val chapters = getNextChapters.await(manga.id)

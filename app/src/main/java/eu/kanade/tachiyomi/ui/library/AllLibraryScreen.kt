@@ -136,9 +136,9 @@ internal fun AllLibraryTabContent(
 
     val onRefresh: (AllCategory?) -> Boolean = { category ->
         val targets = updateTargets(category)
-        fun category(id: Long?, categories: List<Category>): Category? = categories.firstOrNull { it.id == id }
+        fun categoryWithId(id: Long?, categories: List<Category>): Category? = categories.firstOrNull { it.id == id }
         val animeStarted = targets.anime?.let { target ->
-            val animeCategory = category(target.categoryId, state.animeCategories)
+            val animeCategory = categoryWithId(target.categoryId, state.animeCategories)
             if (target.categoryId != null && animeCategory == null) {
                 false
             } else {
@@ -146,7 +146,7 @@ internal fun AllLibraryTabContent(
             }
         }
         val mangaStarted = targets.manga?.let { target ->
-            val mangaCategory = category(target.categoryId, state.mangaCategories)
+            val mangaCategory = categoryWithId(target.categoryId, state.mangaCategories)
             if (target.categoryId != null && mangaCategory == null) {
                 false
             } else {

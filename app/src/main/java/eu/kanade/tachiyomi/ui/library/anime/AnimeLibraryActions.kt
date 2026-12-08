@@ -53,11 +53,6 @@ class AnimeLibraryActions(
         return nimeCategories.flatten().distinct().subtract(common)
     }
 
-    /**
-     * Queues the amount specified of unseen episodes from the list of animes given.
-     *
-     * @param amount the amount to queue or null to queue all
-     */
     suspend fun downloadUnseenEpisodes(animes: List<Anime>, amount: Int?) {
         animes.forEach { anime ->
             val episodes = getNextEpisodes.await(anime.id)
