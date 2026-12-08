@@ -440,6 +440,13 @@
     <string name="library_card_episode">Ep. %1$d</string>
     <string name="library_card_chapter">Ch. %1$d</string>
     <string name="library_card_episode_progress">Ep. %1$d/%2$d</string>
+    <string name="all_continue">Continue</string>
+    <string name="all_history">History</string>
+    <string name="all_library_catalog">Library Catalog</string>
+    <string name="all_sort_prefix">Sort: %1$s</string>
+    <string name="all_layout_to_list">Show as list</string>
+    <string name="all_layout_to_cards">Show as cards</string>
+    <string name="all_open_title">Open %1$s</string>
     <string name="label_recent_anime_updates">Anime Updates</string>
     <string name="label_manga_sources">Manga Sources</string>
     <string name="label_anime_sources">Anime Sources</string>

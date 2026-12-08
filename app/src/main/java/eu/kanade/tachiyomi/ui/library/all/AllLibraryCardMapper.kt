@@ -47,7 +47,7 @@ fun AllLibraryItem.toCardModel(options: CardOptions, sourceName: String): Librar
     )
 }
 
-private val AllLibraryItem.cover: EntryCover
+internal val AllLibraryItem.cover: EntryCover
     get() = when (this) {
         is AllLibraryItem.Anime -> item.libraryAnime.anime.let {
             AnimeCover(
@@ -69,7 +69,7 @@ private val AllLibraryItem.cover: EntryCover
         }
     }
 
-private val AllLibraryItem.title: String
+internal val AllLibraryItem.title: String
     get() = when (this) {
         is AllLibraryItem.Anime -> item.libraryAnime.anime.title
         is AllLibraryItem.Manga -> item.libraryManga.manga.title
@@ -87,20 +87,32 @@ private val AllLibraryItem.publishingStatus: Long
         is AllLibraryItem.Manga -> item.libraryManga.manga.status
     }
 
-private val AllLibraryItem.downloadCount: Long
+internal val AllLibraryItem.downloadCount: Long
     get() = when (this) {
         is AllLibraryItem.Anime -> item.downloadCount
         is AllLibraryItem.Manga -> item.downloadCount
     }
 
-private val AllLibraryItem.isLocal: Boolean
+internal val AllLibraryItem.isLocal: Boolean
     get() = when (this) {
         is AllLibraryItem.Anime -> item.isLocal
         is AllLibraryItem.Manga -> item.isLocal
     }
 
-private val AllLibraryItem.sourceLanguage: String
+internal val AllLibraryItem.sourceLanguage: String
     get() = when (this) {
         is AllLibraryItem.Anime -> item.sourceLanguage
         is AllLibraryItem.Manga -> item.sourceLanguage
+    }
+
+internal val AllLibraryItem.sourceName: String
+    get() = when (this) {
+        is AllLibraryItem.Anime -> item.sourceName
+        is AllLibraryItem.Manga -> item.sourceName
+    }
+
+internal val AllLibraryItem.badgeUnviewed: Long
+    get() = when (this) {
+        is AllLibraryItem.Anime -> item.unseenCount
+        is AllLibraryItem.Manga -> item.unreadCount
     }
