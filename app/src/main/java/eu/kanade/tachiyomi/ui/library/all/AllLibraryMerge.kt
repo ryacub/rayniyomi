@@ -223,9 +223,13 @@ data class AllLibrarySort(val type: AllLibrarySortType, val isAscending: Boolean
     companion object {
         val default = AllLibrarySort(AllLibrarySortType.ALPHABETICAL, isAscending = true)
 
-        fun serialize(sort: AllLibrarySort): String = ""
+        fun serialize(sort: AllLibrarySort): String = "${sort.type.name},${sort.isAscending}"
 
-        fun deserialize(serialized: String): AllLibrarySort = default
+        fun deserialize(serialized: String): AllLibrarySort {
+            val type = AllLibrarySortType.entries.firstOrNull { it.name == serialized.substringBefore(',') }
+            val ascending = serialized.substringAfter(',', "").toBooleanStrictOrNull()
+            return if (type == null || ascending == null) default else AllLibrarySort(type, ascending)
+        }
     }
 }
 
