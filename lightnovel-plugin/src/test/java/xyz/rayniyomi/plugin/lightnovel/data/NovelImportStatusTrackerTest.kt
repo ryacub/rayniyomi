@@ -62,4 +62,24 @@ class NovelImportStatusTrackerTest {
         tracker.onImportProgress(bytesRead = 100, contentLength = null)
         tracker.status.value.lastProgressAt shouldBe 1_400L
     }
+
+    @Test
+    fun `late stall check preserves completed import`() {
+        var completeDuringClockRead = false
+        lateinit var tracker: NovelImportStatusTracker
+        tracker = NovelImportStatusTracker(nowMs = {
+            if (completeDuringClockRead) {
+                tracker.onCompleted()
+                11_001L
+            } else {
+                1_000L
+            }
+        })
+        tracker.onImportProgress(bytesRead = 10, contentLength = 100)
+        completeDuringClockRead = true
+
+        tracker.updateStalledIfNeeded()
+
+        tracker.status.value.displayStatus shouldBe LightNovelTransferDisplayStatus.COMPLETED
+    }
 }

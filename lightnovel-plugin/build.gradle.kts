@@ -1,5 +1,6 @@
 plugins {
     id("mihon.android.application")
+    id("mihon.android.application.compose")
     kotlin("plugin.serialization")
 }
 
@@ -39,10 +40,6 @@ android {
             }
         }
     }
-
-    buildFeatures {
-        viewBinding = true
-    }
 }
 
 dependencies {
@@ -51,9 +48,17 @@ dependencies {
     implementation(androidx.appcompat)
     implementation(androidx.corektx)
     implementation(androidx.bundles.lifecycle)
+    implementation(androidx.lifecycle.runtimecompose)
+
+    implementation(platform(compose.bom))
+    implementation(compose.activity)
+    implementation(compose.foundation)
+    implementation(compose.material3.core)
+    implementation(compose.ui.tooling.preview)
+    debugImplementation(compose.ui.tooling)
+    debugImplementation(compose.ui.test.manifest)
 
     implementation(libs.jsoup)
-    implementation(libs.material)
     implementation(kotlinx.serialization.json)
     implementation(kotlinx.coroutines.android)
 
@@ -63,4 +68,6 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation(platform(compose.bom))
+    androidTestImplementation(compose.ui.test.junit4)
 }
