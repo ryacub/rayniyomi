@@ -27,11 +27,13 @@ private class HeaderScrollState {
     var height by mutableFloatStateOf(0f)
     var offset by mutableFloatStateOf(0f)
 
+    val shownOffset: Float get() = offset.coerceIn(-height, 0f)
+
     fun moveBy(delta: Float): Float {
-        val next = (offset + delta).coerceIn(-height, 0f)
-        val used = next - offset
+        val start = shownOffset
+        val next = (start + delta).coerceIn(-height, 0f)
         offset = next
-        return used
+        return next - start
     }
 
     val connection = object : NestedScrollConnection {
@@ -60,15 +62,16 @@ fun CollapsingHeaderColumn(
             modifier = Modifier
                 .draggable(headerDrag, Orientation.Vertical)
                 .semantics {
-                    verticalScrollAxisRange = ScrollAxisRange(value = { -scroll.offset }, maxValue = { scroll.height })
+                    verticalScrollAxisRange =
+                        ScrollAxisRange(value = { -scroll.shownOffset }, maxValue = { scroll.height })
                     scrollBy { _, y -> scroll.moveBy(-y) != 0f }
                 }
                 .clipToBounds()
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
                     scroll.height = placeable.height.toFloat()
-                    val offset = scroll.offset.coerceIn(-scroll.height, 0f).roundToInt()
-                    layout(placeable.width, (placeable.height + offset).coerceAtLeast(0)) {
+                    val offset = scroll.shownOffset.roundToInt()
+                    layout(placeable.width, (placeable.height + offset).coerceIn(0, constraints.maxHeight)) {
                         placeable.placeRelative(0, offset)
                     }
                 },
