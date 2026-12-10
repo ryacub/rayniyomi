@@ -7,6 +7,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import androidx.core.content.pm.PackageInfoCompat
 import eu.kanade.domain.novel.NovelFeaturePreferences
 import eu.kanade.tachiyomi.BuildConfig
@@ -383,8 +384,8 @@ class LightNovelPluginManager(
         val metaData = packageInfo.applicationInfo?.metaData
             ?: return LightNovelPluginCompatibilityResult.API_MISMATCH
         val pluginApiVersion = metaData.getInt(META_PLUGIN_API_VERSION, -1)
-        val minHostVersion = metaData.getLong(META_MIN_HOST_VERSION, Long.MAX_VALUE)
-        val targetHostVersion = metaData.getLong(META_TARGET_HOST_VERSION, 0L)
+        val minHostVersion = metaData.getVersion(META_MIN_HOST_VERSION, Long.MAX_VALUE)
+        val targetHostVersion = metaData.getVersion(META_TARGET_HOST_VERSION, 0L)
             .let(::normalizeTargetHostVersion)
         return evaluateLightNovelPluginCompatibility(
             pluginApiVersion = pluginApiVersion,
@@ -393,6 +394,15 @@ class LightNovelPluginManager(
             hostVersionCode = BuildConfig.VERSION_CODE.toLong(),
             expectedPluginApiVersion = BuildConfig.LIGHT_NOVEL_PLUGIN_API_VERSION,
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun Bundle.getVersion(key: String, default: Long): Long {
+        return when (val value = get(key)) {
+            is Int -> value.toLong()
+            is Long -> value
+            else -> default
+        }
     }
 
     private fun LightNovelPluginCompatibilityResult.toInstallErrorCode(): InstallErrorCode {
