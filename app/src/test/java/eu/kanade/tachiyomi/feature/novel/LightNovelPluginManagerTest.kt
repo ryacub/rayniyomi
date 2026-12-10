@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.FileProvider
 import eu.kanade.domain.novel.NovelFeaturePreferences
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.util.lang.Hash
 import io.kotest.matchers.shouldBe
@@ -95,12 +96,76 @@ class LightNovelPluginManagerTest {
         manager.close()
     }
 
+    private fun bundleOf(vararg entries: Pair<String, Any?>): Bundle {
+        val values = entries.filter { it.second != null }.toMap()
+        val bundle = mockk<Bundle>(relaxed = true)
+        every { bundle.get(any()) } answers { values[firstArg()] }
+        every { bundle.getInt(any(), any()) } answers {
+            (values[firstArg()] as? Int) ?: secondArg()
+        }
+        every { bundle.getLong(any(), any()) } answers {
+            (values[firstArg()] as? Long) ?: secondArg()
+        }
+        return bundle
+    }
+
+    private fun statusFor(minHostVersion: Any?, targetHostVersion: Any? = null): LightNovelPluginManager.PluginStatus {
+        val packageInfo = createPackageInfoMock(
+            hasValidSignature = true,
+            apiVersion = BuildConfig.LIGHT_NOVEL_PLUGIN_API_VERSION,
+            minHostVersion = minHostVersion,
+            targetHostVersion = targetHostVersion,
+        )!!
+        every { packageManager.getPackageInfo(PLUGIN_PACKAGE_NAME, any<Int>()) } returns packageInfo
+        return manager.getPluginStatus()
+    }
+
+    @Test
+    fun `getPluginStatus is compatible when min host version is stored as Integer`() {
+        val status = statusFor(minHostVersion = 131)
+
+        status.compatible shouldBe true
+        status.compatibility shouldBe LightNovelPluginCompatibilityCategory.COMPATIBLE
+    }
+
+    @Test
+    fun `getPluginStatus is compatible when min host version is stored as Long`() {
+        val status = statusFor(minHostVersion = 131L)
+
+        status.compatible shouldBe true
+        status.compatibility shouldBe LightNovelPluginCompatibilityCategory.COMPATIBLE
+    }
+
+    @Test
+    fun `getPluginStatus is host too old when Integer min host version exceeds the host`() {
+        statusFor(minHostVersion = BuildConfig.VERSION_CODE + 1).compatibility shouldBe
+            LightNovelPluginCompatibilityCategory.HOST_TOO_OLD
+    }
+
+    @Test
+    fun `getPluginStatus is host too new when Integer target host version is below the host`() {
+        statusFor(minHostVersion = 131, targetHostVersion = BuildConfig.VERSION_CODE - 1).compatibility shouldBe
+            LightNovelPluginCompatibilityCategory.HOST_TOO_NEW
+    }
+
+    @Test
+    fun `getPluginStatus is host too old when min host version is missing`() {
+        statusFor(minHostVersion = null).compatibility shouldBe
+            LightNovelPluginCompatibilityCategory.HOST_TOO_OLD
+    }
+
+    @Test
+    fun `getPluginStatus is host too old when min host version is a String`() {
+        statusFor(minHostVersion = "131").compatibility shouldBe
+            LightNovelPluginCompatibilityCategory.HOST_TOO_OLD
+    }
+
     private fun createPackageInfoMock(
         installed: Boolean = true,
         versionCode: Int = 1,
-        apiVersion: Int = 1,
-        minHostVersion: Long = 100L,
-        targetHostVersion: Long = 1000L,
+        apiVersion: Any? = 1,
+        minHostVersion: Any? = 100L,
+        targetHostVersion: Any? = 1000L,
         hasValidSignature: Boolean = false,
     ): PackageInfo? {
         if (!installed) {
@@ -112,11 +177,11 @@ class LightNovelPluginManagerTest {
         packageInfo.versionCode = versionCode
 
         val appInfo = mockk<ApplicationInfo>(relaxed = true)
-        val metaData = mockk<Bundle>(relaxed = true)
-
-        every { metaData.getInt("rayniyomi.plugin.api_version", -1) } returns apiVersion
-        every { metaData.getLong("rayniyomi.plugin.min_host_version", Long.MAX_VALUE) } returns minHostVersion
-        every { metaData.getLong("rayniyomi.plugin.target_host_version", 0L) } returns targetHostVersion
+        val metaData = bundleOf(
+            META_API_VERSION to apiVersion,
+            META_MIN_HOST_VERSION to minHostVersion,
+            META_TARGET_HOST_VERSION to targetHostVersion,
+        )
 
         appInfo.metaData = metaData
         packageInfo.applicationInfo = appInfo
@@ -782,6 +847,9 @@ class LightNovelPluginManagerTest {
 
     companion object {
         private const val PLUGIN_PACKAGE_NAME = "xyz.rayniyomi.plugin.lightnovel"
+        private const val META_API_VERSION = "rayniyomi.plugin.api_version"
+        private const val META_MIN_HOST_VERSION = "rayniyomi.plugin.min_host_version"
+        private const val META_TARGET_HOST_VERSION = "rayniyomi.plugin.target_host_version"
         private const val STABLE_MANIFEST_URL =
             "https://github.com/ryacub/rayniyomi/releases/latest/download/lightnovel-plugin-manifest.json"
 
