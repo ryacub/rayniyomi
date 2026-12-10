@@ -108,7 +108,7 @@ fun AnimeLibraryPager(
                         )
                     }
 
-                    LibraryDisplayMode.ComfortableGrid -> {
+                    LibraryDisplayMode.ComfortableGrid, LibraryDisplayMode.CardGrid -> {
                         AnimeLibraryComfortableGrid(
                             items = library,
                             columns = columns,

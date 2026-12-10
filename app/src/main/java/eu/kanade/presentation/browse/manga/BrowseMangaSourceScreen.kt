@@ -130,7 +130,7 @@ fun BrowseSourceContent(
     }
 
     when (displayMode) {
-        LibraryDisplayMode.ComfortableGrid -> {
+        LibraryDisplayMode.ComfortableGrid, LibraryDisplayMode.CardGrid -> {
             if (newUi) {
                 BrowseMangaSourceCompactGrid(
                     mangaList = mangaList,

@@ -44,7 +44,7 @@ fun MoreScreen(
     onDownloadedOnlyChange: (Boolean) -> Unit,
     incognitoMode: Boolean,
     onIncognitoModeChange: (Boolean) -> Unit,
-    navStyle: NavStyle,
+    navStyle: NavStyle?,
     altTitle: String,
     onClickAlt: () -> Unit,
     onClickDownloadQueue: () -> Unit,
@@ -89,12 +89,14 @@ fun MoreScreen(
 
             item { HorizontalDivider() }
 
-            item {
-                TextPreferenceWidget(
-                    title = altTitle,
-                    icon = navStyle.moreIcon,
-                    onPreferenceClick = onClickAlt,
-                )
+            if (navStyle != null) {
+                item {
+                    TextPreferenceWidget(
+                        title = altTitle,
+                        icon = navStyle.moreIcon,
+                        onPreferenceClick = onClickAlt,
+                    )
+                }
             }
 
             when (lightNovelUiState) {

@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -290,13 +291,15 @@ private fun RowScope.Button(
 @Composable
 fun LibraryBottomActionMenu(
     visible: Boolean,
-    onChangeCategoryClicked: () -> Unit,
+    onChangeCategoryClicked: (() -> Unit)?,
     onMarkAsViewedClicked: () -> Unit,
     onMarkAsUnviewedClicked: () -> Unit,
     onDownloadClicked: ((DownloadAction) -> Unit)?,
     onDeleteClicked: () -> Unit,
     isManga: Boolean,
     modifier: Modifier = Modifier,
+    mixed: Boolean = false,
+    shape: Shape? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -306,7 +309,7 @@ fun LibraryBottomActionMenu(
         val scope = rememberCoroutineScope()
         Surface(
             modifier = modifier,
-            shape = MaterialTheme.shapes.large.copy(
+            shape = shape ?: MaterialTheme.shapes.large.copy(
                 bottomEnd = ZeroCornerSize,
                 bottomStart = ZeroCornerSize,
             ),
@@ -332,14 +335,20 @@ fun LibraryBottomActionMenu(
                     )
                     .padding(horizontal = 8.dp, vertical = 12.dp),
             ) {
-                Button(
-                    title = stringResource(MR.strings.action_move_category),
-                    icon = Icons.AutoMirrored.Outlined.Label,
-                    toConfirm = confirm[0],
-                    onLongClick = { onLongClickItem(0) },
-                    onClick = onChangeCategoryClicked,
-                )
-                val viewed = if (isManga) MR.strings.action_mark_as_read else AYMR.strings.action_mark_as_seen
+                if (onChangeCategoryClicked != null) {
+                    Button(
+                        title = stringResource(MR.strings.action_move_category),
+                        icon = Icons.AutoMirrored.Outlined.Label,
+                        toConfirm = confirm[0],
+                        onLongClick = { onLongClickItem(0) },
+                        onClick = onChangeCategoryClicked,
+                    )
+                }
+                val viewed = when {
+                    mixed -> AYMR.strings.all_mark_viewed
+                    isManga -> MR.strings.action_mark_as_read
+                    else -> AYMR.strings.action_mark_as_seen
+                }
                 Button(
                     title = stringResource(viewed),
                     icon = Icons.Outlined.DoneAll,
@@ -347,7 +356,11 @@ fun LibraryBottomActionMenu(
                     onLongClick = { onLongClickItem(1) },
                     onClick = onMarkAsViewedClicked,
                 )
-                val unviewed = if (isManga) MR.strings.action_mark_as_unread else AYMR.strings.action_mark_as_unseen
+                val unviewed = when {
+                    mixed -> AYMR.strings.all_mark_unviewed
+                    isManga -> MR.strings.action_mark_as_unread
+                    else -> AYMR.strings.action_mark_as_unseen
+                }
                 Button(
                     title = stringResource(unviewed),
                     icon = Icons.Outlined.RemoveDone,
@@ -370,6 +383,7 @@ fun LibraryBottomActionMenu(
                             onDismissRequest = onDismissRequest,
                             onDownloadClicked = onDownloadClicked,
                             isManga = isManga,
+                            mixed = mixed,
                         )
                     }
                 }

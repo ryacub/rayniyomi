@@ -32,15 +32,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.data.library.LibraryUpdateMedia
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSkippedEntry
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSummary
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSummaryEntry
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSummaryOutcome
 import eu.kanade.tachiyomi.data.library.labelRes
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.text.DateFormat
 import java.util.Date
@@ -50,8 +53,9 @@ internal fun LibraryUpdateSummaryRow(
     summary: LibraryUpdateSummary,
     onClickInfo: () -> Unit,
     onClickClose: () -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
 ) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+    Surface(color = containerColor) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -86,9 +90,9 @@ internal fun LibraryUpdateSummaryRow(
 internal fun LibraryUpdateSummarySheet(
     summary: LibraryUpdateSummary,
     onDismissRequest: () -> Unit,
-    onOpenEntry: (Long) -> Unit,
+    onOpenEntry: (LibraryUpdateSummaryEntry) -> Unit,
     onOpenSettings: () -> Unit,
-    onRecoverFailed: (List<Long>) -> Unit,
+    onRecoverFailed: (List<LibraryUpdateSummaryEntry>) -> Unit,
 ) {
     var updatedExpanded by remember(summary.executionId) { mutableStateOf(true) }
     var skippedExpanded by remember(summary.executionId) { mutableStateOf(true) }
@@ -131,7 +135,7 @@ internal fun LibraryUpdateSummarySheet(
                     )
                 }
                 if (updatedExpanded) {
-                    items(summary.updated, key = { "updated-${it.id}" }) { entry ->
+                    items(summary.updated, key = { "updated-${it.media}-${it.id}" }) { entry ->
                         SummaryEntry(entry, onOpenEntry)
                     }
                 }
@@ -148,7 +152,7 @@ internal fun LibraryUpdateSummarySheet(
                     )
                 }
                 if (skippedExpanded) {
-                    items(summary.skipped, key = { "skipped-${it.entry.id}" }) { entry ->
+                    items(summary.skipped, key = { "skipped-${it.entry.media}-${it.entry.id}" }) { entry ->
                         SkippedEntry(entry, onOpenEntry)
                     }
                     item {
@@ -173,17 +177,30 @@ internal fun LibraryUpdateSummarySheet(
                     )
                 }
                 if (failedExpanded) {
-                    item {
-                        Button(
-                            onClick = { onRecoverFailed(summary.failed.map { it.entry.id }.distinct()) },
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                        ) {
-                            Text(stringResource(MR.strings.recovery_title))
+                    val failedByMedia = summary.failed.map { it.entry }
+                        .distinctBy { it.media to it.id }
+                        .groupBy { it.media }
+                    failedByMedia.forEach { (media, entries) ->
+                        item(key = "recover-$media") {
+                            Button(
+                                onClick = { onRecoverFailed(entries) },
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                            ) {
+                                val label = stringResource(MR.strings.recovery_title)
+                                Text(
+                                    when {
+                                        failedByMedia.size < 2 -> label
+                                        media == LibraryUpdateMedia.MANGA ->
+                                            "$label (${stringResource(AYMR.strings.label_manga)})"
+                                        else -> "$label (${stringResource(AYMR.strings.label_anime)})"
+                                    },
+                                )
+                            }
                         }
                     }
                     summary.failed.groupBy { it.error }.forEach { (error, entries) ->
                         item { FailedErrorHeader(error) }
-                        items(entries, key = { "failed-${it.entry.id}" }) { failedEntry ->
+                        items(entries, key = { "failed-${it.entry.media}-${it.entry.id}" }) { failedEntry ->
                             SummaryEntry(failedEntry.entry, onOpenEntry)
                         }
                     }
@@ -224,23 +241,23 @@ private fun SummarySectionHeader(
 @Composable
 private fun SummaryEntry(
     entry: LibraryUpdateSummaryEntry,
-    onOpenEntry: (Long) -> Unit,
+    onOpenEntry: (LibraryUpdateSummaryEntry) -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(entry.title) },
-        modifier = Modifier.clickable { onOpenEntry(entry.id) },
+        modifier = Modifier.clickable { onOpenEntry(entry) },
     )
 }
 
 @Composable
 private fun SkippedEntry(
     skipped: LibraryUpdateSkippedEntry,
-    onOpenEntry: (Long) -> Unit,
+    onOpenEntry: (LibraryUpdateSummaryEntry) -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(skipped.entry.title) },
         supportingContent = { Text(stringResource(skipped.reason.labelRes)) },
-        modifier = Modifier.clickable { onOpenEntry(skipped.entry.id) },
+        modifier = Modifier.clickable { onOpenEntry(skipped.entry) },
     )
 }
 

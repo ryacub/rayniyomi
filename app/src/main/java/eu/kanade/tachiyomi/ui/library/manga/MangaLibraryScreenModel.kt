@@ -95,15 +95,10 @@ typealias MangaLibraryMap = Map<Category, List<MangaLibraryItem>>
 class MangaLibraryScreenModel(
     private val getLibraryManga: GetLibraryManga,
     private val getCategories: GetVisibleMangaCategories,
+    private val actions: MangaLibraryActions,
     private val getTracksPerManga: GetTracksPerManga,
-    private val getNextChapters: GetNextChapters,
-    private val getChaptersByMangaId: GetChaptersByMangaId,
-    private val setReadStatus: SetReadStatus,
-    private val updateManga: UpdateManga,
-    private val setMangaCategories: SetMangaCategories,
     private val preferences: BasePreferences,
     private val libraryPreferences: LibraryPreferences,
-    private val coverCache: MangaCoverCache,
     private val sourceManager: MangaSourceManager,
     private val downloadManager: MangaDownloadManager,
     private val downloadCache: MangaDownloadCache,
@@ -418,33 +413,7 @@ class MangaLibraryScreenModel(
         }
     }
 
-    /**
-     * Returns the common categories for the given list of manga.
-     *
-     * @param mangas the list of manga.
-     */
-    private suspend fun getCommonCategories(mangas: List<Manga>): Collection<Category> {
-        if (mangas.isEmpty()) return emptyList()
-        return mangas
-            .map { getCategories.await(it.id).toSet() }
-            .reduce { set1, set2 -> set1.intersect(set2) }
-    }
-
-    suspend fun getNextUnreadChapter(manga: Manga): Chapter? {
-        return getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true).getNextUnread(manga, downloadManager)
-    }
-
-    /**
-     * Returns the mix (non-common) categories for the given list of manga.
-     *
-     * @param mangas the list of manga.
-     */
-    private suspend fun getMixCategories(mangas: List<Manga>): Collection<Category> {
-        if (mangas.isEmpty()) return emptyList()
-        val mangaCategories = mangas.map { getCategories.await(it.id).toSet() }
-        val common = mangaCategories.reduce { set1, set2 -> set1.intersect(set2) }
-        return mangaCategories.flatten().distinct().subtract(common)
-    }
+    suspend fun getNextUnreadChapter(manga: Manga): Chapter? = actions.getNextUnreadChapter(manga)
 
     fun runDownloadActionSelection(action: DownloadAction) {
         val selection = state.value.selection
@@ -467,21 +436,7 @@ class MangaLibraryScreenModel(
      */
     private fun downloadUnreadChapters(mangas: List<Manga>, amount: Int?) {
         viewModelScope.launchNonCancellable {
-            mangas.forEach { manga ->
-                val chapters = getNextChapters.await(manga.id)
-                    .fastFilterNot { chapter ->
-                        downloadManager.getQueuedDownloadOrNull(chapter.id) != null ||
-                            downloadManager.isChapterDownloaded(
-                                chapter.name,
-                                chapter.scanlator,
-                                manga.title,
-                                manga.source,
-                            )
-                    }
-                    .let { if (amount != null) it.take(amount) else it }
-
-                downloadManager.downloadChapters(manga, chapters)
-            }
+            actions.downloadUnreadChapters(mangas, amount)
         }
     }
 
@@ -489,14 +444,9 @@ class MangaLibraryScreenModel(
      * Marks mangas' chapters read status.
      */
     fun markReadSelection(read: Boolean) {
-        val mangas = state.value.selection.toList()
+        val mangas = state.value.selection.map { it.manga }
         viewModelScope.launchNonCancellable {
-            mangas.forEach { manga ->
-                setReadStatus.await(
-                    manga = manga.manga,
-                    read = read,
-                )
-            }
+            actions.markRead(mangas, read)
         }
         clearSelection()
     }
@@ -510,27 +460,7 @@ class MangaLibraryScreenModel(
      */
     fun removeMangas(mangaList: List<Manga>, deleteFromLibrary: Boolean, deleteChapters: Boolean) {
         viewModelScope.launchNonCancellable {
-            val mangaToDelete = mangaList.distinctBy { it.id }
-
-            if (deleteFromLibrary) {
-                val toDelete = mangaToDelete.map {
-                    it.removeCovers(coverCache)
-                    MangaUpdate(
-                        favorite = false,
-                        id = it.id,
-                    )
-                }
-                updateManga.awaitAll(toDelete)
-            }
-
-            if (deleteChapters) {
-                mangaToDelete.forEach { manga ->
-                    val source = sourceManager.get(manga.source) as? HttpSource
-                    if (source != null) {
-                        downloadManager.deleteManga(manga, source)
-                    }
-                }
-            }
+            actions.removeMangas(mangaList, deleteFromLibrary, deleteChapters)
         }
     }
 
@@ -547,15 +477,7 @@ class MangaLibraryScreenModel(
         removeCategories: List<Long>,
     ) {
         viewModelScope.launchNonCancellable {
-            mangaList.forEach { manga ->
-                val categoryIds = getCategories.await(manga.id)
-                    .map { it.id }
-                    .subtract(removeCategories.toSet())
-                    .plus(addCategories)
-                    .toList()
-
-                setMangaCategories.await(manga.id, categoryIds)
-            }
+            actions.setCategories(mangaList, addCategories, removeCategories)
         }
     }
 
@@ -676,9 +598,9 @@ class MangaLibraryScreenModel(
             val categories = state.value.categories.filter { it.id != 0L }
 
             // Get indexes of the common categories to preselect.
-            val common = getCommonCategories(mangaList)
+            val common = actions.getCommonCategories(mangaList)
             // Get indexes of the mix categories to preselect.
-            val mix = getMixCategories(mangaList)
+            val mix = actions.getMixCategories(mangaList)
             val preselected = categories
                 .map {
                     when (it) {

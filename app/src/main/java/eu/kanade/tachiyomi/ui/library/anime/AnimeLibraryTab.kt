@@ -5,6 +5,11 @@ import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -23,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.util.fastAll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -107,9 +113,14 @@ data object AnimeLibraryTab : Tab {
         requestOpenSettingsSheet()
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
+        LibraryContent(chipRow = null)
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    internal fun LibraryContent(chipRow: (@Composable () -> Unit)?) {
         val navigator = LocalNavigator.currentOrThrow
         val coverTransition = LocalLibraryCoverTransition.current
         val context = LocalContext.current
@@ -166,17 +177,17 @@ data object AnimeLibraryTab : Tab {
             LibraryUpdateSummarySheet(
                 summary = visibleSummary,
                 onDismissRequest = { showUpdateSummary = false },
-                onOpenEntry = { id ->
+                onOpenEntry = { entry ->
                     showUpdateSummary = false
-                    navigator.push(AnimeScreen(id))
+                    navigator.push(AnimeScreen(entry.id))
                 },
                 onOpenSettings = {
                     showUpdateSummary = false
                     navigator.push(SettingsLibraryScreen)
                 },
-                onRecoverFailed = { ids ->
+                onRecoverFailed = { entries ->
                     showUpdateSummary = false
-                    navigator.push(RecoveryScreen(RecoveryMedia.ANIME, originalIds = ids))
+                    navigator.push(RecoveryScreen(RecoveryMedia.ANIME, originalIds = entries.map { it.id }))
                 },
             )
         }
@@ -251,72 +262,90 @@ data object AnimeLibraryTab : Tab {
                 )
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        ) { contentPadding ->
-            when {
-                state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
-                state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
-                    val handler = LocalUriHandler.current
-                    EmptyScreen(
-                        stringRes = MR.strings.information_empty_library,
-                        modifier = Modifier.padding(contentPadding),
-                        actions = persistentListOf(
-                            EmptyScreenAction(
-                                stringRes = MR.strings.getting_started_guide,
-                                icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                                onClick = { handler.openUri(GETTING_STARTED_URL) },
+        ) { scaffoldPadding ->
+            val body: @Composable (PaddingValues) -> Unit = { contentPadding ->
+                when {
+                    state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+                    state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
+                        val handler = LocalUriHandler.current
+                        EmptyScreen(
+                            stringRes = MR.strings.information_empty_library,
+                            modifier = Modifier.padding(contentPadding),
+                            actions = persistentListOf(
+                                EmptyScreenAction(
+                                    stringRes = MR.strings.getting_started_guide,
+                                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                                    onClick = { handler.openUri(GETTING_STARTED_URL) },
+                                ),
                             ),
+                        )
+                    }
+                    else -> {
+                        AnimeLibraryContent(
+                            categories = state.categories,
+                            searchQuery = state.searchQuery,
+                            selection = state.selection,
+                            contentPadding = contentPadding,
+                            currentPage = { screenModel.activeCategoryIndex },
+                            hasActiveFilters = state.hasActiveFilters,
+                            showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
+                            onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
+                            onAnimeClicked = {
+                                val detail = AnimeScreen(it)
+                                if (coverTransition == null) {
+                                    navigator.push(detail)
+                                } else {
+                                    coverTransition.open(navigator, detail, LibraryCoverKey(false, it))
+                                }
+                            },
+                            onContinueWatchingClicked = { it: LibraryAnime ->
+                                scope.launchIO {
+                                    val episode = screenModel.getNextUnseenEpisode(it.anime)
+                                    if (episode != null) openEpisode(episode)
+                                }
+                                Unit
+                            }.takeIf { state.showAnimeContinueButton },
+                            onToggleSelection = screenModel::toggleSelection,
+                            onToggleRangeSelection = {
+                                screenModel.toggleRangeSelection(it)
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            },
+                            onRefresh = onClickRefresh,
+                            onGlobalSearchClicked = {
+                                navigator.push(
+                                    globalSearchScreen(
+                                        GlobalSearchMedia.ANIME,
+                                        screenModel.state.value.searchQuery ?: "",
+                                        newUi = appGraph.uiPreferences.newUi().get(),
+                                    ),
+                                )
+                            },
+                            getNumberOfAnimeForCategory = { state.getAnimeCountForCategory(it) },
+                            getDisplayMode = { screenModel.getDisplayMode() },
+                            getColumnsForOrientation = {
+                                screenModel.getColumnsPreferenceForCurrentOrientation(
+                                    it,
+                                )
+                            },
+                            libraryListSize = libraryListSize,
+                        ) { state.getAnimelibItemsByPage(it) }
+                    }
+                }
+            }
+            val visibleChipRow = chipRow?.takeIf { !state.selectionMode }
+            if (visibleChipRow == null) {
+                body(scaffoldPadding)
+            } else {
+                val layoutDirection = LocalLayoutDirection.current
+                Column {
+                    Box(Modifier.padding(top = scaffoldPadding.calculateTopPadding())) { visibleChipRow() }
+                    body(
+                        PaddingValues(
+                            start = scaffoldPadding.calculateStartPadding(layoutDirection),
+                            end = scaffoldPadding.calculateEndPadding(layoutDirection),
+                            bottom = scaffoldPadding.calculateBottomPadding(),
                         ),
                     )
-                }
-                else -> {
-                    AnimeLibraryContent(
-                        categories = state.categories,
-                        searchQuery = state.searchQuery,
-                        selection = state.selection,
-                        contentPadding = contentPadding,
-                        currentPage = { screenModel.activeCategoryIndex },
-                        hasActiveFilters = state.hasActiveFilters,
-                        showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
-                        onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
-                        onAnimeClicked = {
-                            val detail = AnimeScreen(it)
-                            if (coverTransition == null) {
-                                navigator.push(detail)
-                            } else {
-                                coverTransition.open(navigator, detail, LibraryCoverKey(false, it))
-                            }
-                        },
-                        onContinueWatchingClicked = { it: LibraryAnime ->
-                            scope.launchIO {
-                                val episode = screenModel.getNextUnseenEpisode(it.anime)
-                                if (episode != null) openEpisode(episode)
-                            }
-                            Unit
-                        }.takeIf { state.showAnimeContinueButton },
-                        onToggleSelection = screenModel::toggleSelection,
-                        onToggleRangeSelection = {
-                            screenModel.toggleRangeSelection(it)
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        },
-                        onRefresh = onClickRefresh,
-                        onGlobalSearchClicked = {
-                            navigator.push(
-                                globalSearchScreen(
-                                    GlobalSearchMedia.ANIME,
-                                    screenModel.state.value.searchQuery ?: "",
-                                    newUi = appGraph.uiPreferences.newUi().get(),
-                                ),
-                            )
-                        },
-                        getNumberOfAnimeForCategory = { state.getAnimeCountForCategory(it) },
-                        getDisplayMode = { screenModel.getDisplayMode() },
-                        getColumnsForOrientation = {
-                            screenModel.getColumnsPreferenceForCurrentOrientation(
-                                it,
-                            )
-                        },
-                        libraryListSize = libraryListSize,
-                    ) { state.getAnimelibItemsByPage(it) }
                 }
             }
         }
@@ -398,5 +427,5 @@ data object AnimeLibraryTab : Tab {
 
     // For opening settings sheet in LibraryController
     private val requestSettingsSheetEvent = Channel<Unit>()
-    private suspend fun requestOpenSettingsSheet() = requestSettingsSheetEvent.send(Unit)
+    internal suspend fun requestOpenSettingsSheet() = requestSettingsSheetEvent.send(Unit)
 }

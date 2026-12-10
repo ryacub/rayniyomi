@@ -69,8 +69,9 @@ data object MoreTab : Tab {
         val navigator = LocalNavigator.currentOrThrow
         val screenModel = metroViewModel<MoreScreenModel>()
         val downloadQueueState by screenModel.downloadQueueState.collectAsStateWithLifecycle()
-        val navStyle = currentNavigationStyle()
-        val altTitle = navStyle.moreTab.options.title
+        val navStyle = currentMovedNavStyle()
+        val altTab = navStyle?.moreTab
+        val altTitle = altTab?.options?.title.orEmpty()
         MoreScreen(
             downloadQueueStateProvider = { downloadQueueState },
             downloadedOnly = screenModel.downloadedOnly,
@@ -79,7 +80,7 @@ data object MoreTab : Tab {
             onIncognitoModeChange = { screenModel.incognitoMode = it },
             navStyle = navStyle,
             altTitle = altTitle,
-            onClickAlt = { navigator.push(navStyle.moreTab) },
+            onClickAlt = { altTab?.let(navigator::push) },
             onClickDownloadQueue = { navigator.push(DownloadsTab) },
             onClickCategories = { navigator.push(CategoriesTab) },
             onClickStats = { navigator.push(StatsTab) },

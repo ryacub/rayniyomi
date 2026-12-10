@@ -4,6 +4,7 @@ import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.presentation.more.settings.widget.normalizeAccentSeed
 import eu.kanade.presentation.more.settings.widget.resolvePickerResultSeed
+import eu.kanade.tachiyomi.ui.library.LibraryMedia
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,14 @@ class UiPreferencesTest {
 
         assertEquals("pref_new_ui", preference.key())
         assertEquals(false, preference.defaultValue())
+    }
+
+    @Test
+    fun `library media chip is an app state preference that defaults to All`() {
+        val preference = UiPreferences(MutablePreferenceStore()).libraryMediaChip()
+
+        assertEquals(Preference.appStateKey("library_media_chip"), preference.key())
+        assertEquals(LibraryMedia.ALL, preference.defaultValue())
     }
 
     @Test

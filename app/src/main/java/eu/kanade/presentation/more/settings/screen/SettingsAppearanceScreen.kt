@@ -22,6 +22,8 @@ import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
+import eu.kanade.domain.ui.model.shownStartScreen
+import eu.kanade.domain.ui.model.startScreenEntries
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.appearance.AdvancedCustomAccentScreen
 import eu.kanade.presentation.more.settings.screen.appearance.AppLanguageScreen
@@ -33,6 +35,7 @@ import eu.kanade.presentation.more.settings.widget.normalizeAccentSeed
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
@@ -191,9 +194,33 @@ object SettingsAppearanceScreen : SearchableSettings {
             UiPreferences.dateFormat(dateFormat).format(now)
         }
 
+        val newUi by uiPreferences.newUi().collectAsStateWithLifecycle()
+        val startScreenPreference = uiPreferences.startScreen()
+        val startScreen by startScreenPreference.collectAsStateWithLifecycle()
+        val startScreenItem = Preference.PreferenceItem.BasicListPreference(
+            value = shownStartScreen(startScreen, newUi).name,
+            entries = startScreenEntries(newUi)
+                .associate { it.name to stringResource(it.titleRes) }
+                .toImmutableMap(),
+            title = stringResource(AYMR.strings.pref_start_screen),
+            onValueChanged = {
+                startScreenPreference.set(StartScreen.valueOf(it))
+                context.toast(MR.strings.requires_app_restart)
+                true
+            },
+        )
+        val navStyleItem = Preference.PreferenceItem.ListPreference(
+            preference = uiPreferences.navStyle(),
+            entries = NavStyle.entries
+                .associateWith { stringResource(it.titleRes) }
+                .toImmutableMap(),
+            title = "Navigation Style",
+            onValueChanged = { true },
+        ).takeUnless { newUi }
+
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_display),
-            preferenceItems = persistentListOf(
+            preferenceItems = listOfNotNull<Preference.PreferenceItem<out Any>>(
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_app_language),
                     onClick = { navigator.push(AppLanguageScreen()) },
@@ -209,25 +236,8 @@ object SettingsAppearanceScreen : SearchableSettings {
                         true
                     },
                 ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = uiPreferences.startScreen(),
-                    entries = StartScreen.entries
-                        .associateWith { stringResource(it.titleRes) }
-                        .toImmutableMap(),
-                    title = stringResource(AYMR.strings.pref_start_screen),
-                    onValueChanged = {
-                        context.toast(MR.strings.requires_app_restart)
-                        true
-                    },
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = uiPreferences.navStyle(),
-                    entries = NavStyle.entries
-                        .associateWith { stringResource(it.titleRes) }
-                        .toImmutableMap(),
-                    title = "Navigation Style",
-                    onValueChanged = { true },
-                ),
+                startScreenItem,
+                navStyleItem,
                 Preference.PreferenceItem.ListPreference(
                     preference = uiPreferences.dateFormat(),
                     entries = DateFormats
@@ -247,7 +257,7 @@ object SettingsAppearanceScreen : SearchableSettings {
                         formattedNow,
                     ),
                 ),
-            ),
+            ).toImmutableList(),
         )
     }
 }

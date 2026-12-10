@@ -33,7 +33,7 @@ data object HistoriesTab : Tab {
         get() {
             val isSelected = LocalTabNavigator.current.current.key == key
             val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_history_enter)
-            val index: UShort = when (currentNavigationStyle()) {
+            val index: UShort = when (currentMovedNavStyle()) {
                 NavStyle.MOVE_HISTORY_TO_MORE -> 5u
                 NavStyle.MOVE_BROWSE_TO_MORE -> 3u
                 else -> 2u
@@ -52,7 +52,7 @@ data object HistoriesTab : Tab {
     @Composable
     override fun Content() {
         val context = LocalContext.current
-        val fromMore = currentNavigationStyle() == NavStyle.MOVE_HISTORY_TO_MORE
+        val fromMore = currentMovedNavStyle() == NavStyle.MOVE_HISTORY_TO_MORE
         // Hoisted for history tab's search bar
         val mangaHistoryScreenModel = metroViewModel<MangaHistoryScreenModel>()
         val mangaSearchQuery by mangaHistoryScreenModel.query.collectAsStateWithLifecycle()

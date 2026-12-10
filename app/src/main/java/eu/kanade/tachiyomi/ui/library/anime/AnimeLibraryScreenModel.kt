@@ -97,16 +97,10 @@ typealias AnimeLibraryMap = Map<Category, List<AnimeLibraryItem>>
 class AnimeLibraryScreenModel(
     private val getLibraryAnime: GetLibraryAnime,
     private val getCategories: GetVisibleAnimeCategories,
+    private val actions: AnimeLibraryActions,
     private val getTracksPerAnime: GetTracksPerAnime,
-    private val getNextEpisodes: GetNextEpisodes,
-    private val getEpisodesByAnimeId: GetEpisodesByAnimeId,
-    private val setSeenStatus: SetSeenStatus,
-    private val updateAnime: UpdateAnime,
-    private val setAnimeCategories: SetAnimeCategories,
     private val preferences: BasePreferences,
     private val libraryPreferences: LibraryPreferences,
-    private val coverCache: AnimeCoverCache,
-    private val backgroundCache: AnimeBackgroundCache,
     private val sourceManager: AnimeSourceManager,
     private val downloadManager: AnimeDownloadManager,
     private val downloadCache: AnimeDownloadCache,
@@ -432,33 +426,7 @@ class AnimeLibraryScreenModel(
         }
     }
 
-    /**
-     * Returns the common categories for the given list of anime.
-     *
-     * @param animes the list of anime.
-     */
-    private suspend fun getCommonCategories(animes: List<Anime>): Collection<Category> {
-        if (animes.isEmpty()) return emptyList()
-        return animes
-            .map { getCategories.await(it.id).toSet() }
-            .reduce { set1, set2 -> set1.intersect(set2) }
-    }
-
-    suspend fun getNextUnseenEpisode(anime: Anime): Episode? {
-        return getEpisodesByAnimeId.await(anime.id).getNextUnseen(anime, downloadManager)
-    }
-
-    /**
-     * Returns the mix (non-common) categories for the given list of anime.
-     *
-     * @param animes the list of anime.
-     */
-    private suspend fun getMixCategories(animes: List<Anime>): Collection<Category> {
-        if (animes.isEmpty()) return emptyList()
-        val nimeCategories = animes.map { getCategories.await(it.id).toSet() }
-        val common = nimeCategories.reduce { set1, set2 -> set1.intersect(set2) }
-        return nimeCategories.flatten().distinct().subtract(common)
-    }
+    suspend fun getNextUnseenEpisode(anime: Anime): Episode? = actions.getNextUnseenEpisode(anime)
 
     fun runDownloadActionSelection(action: DownloadAction) {
         val selection = state.value.selection
@@ -481,21 +449,7 @@ class AnimeLibraryScreenModel(
      */
     private fun downloadUnseenEpisodes(animes: List<Anime>, amount: Int?) {
         viewModelScope.launchNonCancellable {
-            animes.forEach { anime ->
-                val episodes = getNextEpisodes.await(anime.id)
-                    .fastFilterNot { episode ->
-                        downloadManager.getQueuedDownloadOrNull(episode.id) != null ||
-                            downloadManager.isEpisodeDownloaded(
-                                episode.name,
-                                episode.scanlator,
-                                anime.title,
-                                anime.source,
-                            )
-                    }
-                    .let { if (amount != null) it.take(amount) else it }
-
-                downloadManager.downloadEpisodes(anime, episodes)
-            }
+            actions.downloadUnseenEpisodes(animes, amount)
         }
     }
 
@@ -503,14 +457,9 @@ class AnimeLibraryScreenModel(
      * Marks animes' episodes seen status.
      */
     fun markSeenSelection(seen: Boolean) {
-        val animes = state.value.selection.toList()
+        val animes = state.value.selection.map { it.anime }
         viewModelScope.launchNonCancellable {
-            animes.forEach { anime ->
-                setSeenStatus.await(
-                    anime = anime.anime,
-                    seen = seen,
-                )
-            }
+            actions.markSeen(animes, seen)
         }
         clearSelection()
     }
@@ -524,28 +473,7 @@ class AnimeLibraryScreenModel(
      */
     fun removeAnimes(animeList: List<Anime>, deleteFromLibrary: Boolean, deleteEpisodes: Boolean) {
         viewModelScope.launchNonCancellable {
-            val animeToDelete = animeList.distinctBy { it.id }
-
-            if (deleteFromLibrary) {
-                val toDelete = animeToDelete.map {
-                    it.removeCovers(coverCache)
-                    it.removeBackgrounds(backgroundCache)
-                    AnimeUpdate(
-                        favorite = false,
-                        id = it.id,
-                    )
-                }
-                updateAnime.awaitAll(toDelete)
-            }
-
-            if (deleteEpisodes) {
-                animeToDelete.forEach { anime ->
-                    val source = sourceManager.get(anime.source) as? AnimeHttpSource
-                    if (source != null) {
-                        downloadManager.deleteAnime(anime, source)
-                    }
-                }
-            }
+            actions.removeAnimes(animeList, deleteFromLibrary, deleteEpisodes)
         }
     }
 
@@ -562,15 +490,7 @@ class AnimeLibraryScreenModel(
         removeCategories: List<Long>,
     ) {
         viewModelScope.launchNonCancellable {
-            animeList.forEach { anime ->
-                val categoryIds = getCategories.await(anime.id)
-                    .map { it.id }
-                    .subtract(removeCategories.toSet())
-                    .plus(addCategories)
-                    .toList()
-
-                setAnimeCategories.await(anime.id, categoryIds)
-            }
+            actions.setCategories(animeList, addCategories, removeCategories)
         }
     }
 
@@ -691,9 +611,9 @@ class AnimeLibraryScreenModel(
             val categories = state.value.categories.filter { it.id != 0L }
 
             // Get indexes of the common categories to preselect.
-            val common = getCommonCategories(animeList)
+            val common = actions.getCommonCategories(animeList)
             // Get indexes of the mix categories to preselect.
-            val mix = getMixCategories(animeList)
+            val mix = actions.getMixCategories(animeList)
             val preselected = categories
                 .map {
                     when (it) {

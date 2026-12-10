@@ -12,6 +12,7 @@ import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.history.HistoriesTab
+import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
@@ -48,4 +49,14 @@ enum class NavStyle(
                 MoreTab,
             ).apply { remove(this@NavStyle.moreTab) }
         }
+}
+
+data class HomeNavigationTabs(val tabs: List<Tab>, val movedStyle: NavStyle?)
+
+fun homeNavigation(navStyle: NavStyle, newUi: Boolean): HomeNavigationTabs {
+    return if (newUi) {
+        HomeNavigationTabs(listOf(LibraryTab, UpdatesTab, HistoriesTab, BrowseTab, MoreTab), movedStyle = null)
+    } else {
+        HomeNavigationTabs(navStyle.tabs, movedStyle = navStyle)
+    }
 }

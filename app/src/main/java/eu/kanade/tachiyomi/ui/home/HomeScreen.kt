@@ -25,8 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,7 +42,9 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.domain.ui.model.HomeNavigationTabs
+import eu.kanade.domain.ui.model.homeNavigation
+import eu.kanade.domain.ui.model.startTab
 import eu.kanade.presentation.util.HomeNavigationLayout
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.currentWindowWidthClass
@@ -48,10 +54,9 @@ import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
-import eu.kanade.tachiyomi.ui.history.HistoriesTab
+import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
-import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
@@ -66,6 +71,7 @@ import tachiyomi.presentation.core.components.material.NavigationRail
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
+import cafe.adriel.voyager.navigator.tab.Tab as VoyagerTab
 
 object HomeScreen : Screen() {
 
@@ -77,69 +83,97 @@ object HomeScreen : Screen() {
     private const val TAB_NAVIGATOR_KEY = "HomeTabs"
 
     private val uiPreferences: UiPreferences by lazy { appGraph.uiPreferences }
-    private val defaultTab = uiPreferences.startScreen().get().tab
-    private val moreTab = uiPreferences.navStyle().get().moreTab
+
+    private fun currentStartTab(): eu.kanade.presentation.util.Tab {
+        return startTab(uiPreferences.startScreen().get(), uiPreferences.newUi().get())
+    }
+
+    private fun currentMovedTab(): eu.kanade.presentation.util.Tab? {
+        return homeNavigation(uiPreferences.navStyle().get(), uiPreferences.newUi().get()).movedStyle?.moreTab
+    }
 
     @Composable
     override fun Content() {
         val navStyle by uiPreferences.navStyle().collectAsStateWithLifecycle()
+        val newUi by uiPreferences.newUi().collectAsStateWithLifecycle()
+        val startScreenPreference = remember { uiPreferences.startScreen() }
+        val chipPreference = remember { uiPreferences.libraryMediaChip() }
+        val navigation = homeNavigation(navStyle, newUi)
         val navigationLayout = homeNavigationLayoutFor(currentWindowWidthClass())
         val navigator = LocalNavigator.currentOrThrow
+        var previousNewUi by rememberSaveable { mutableStateOf(newUi) }
         TabNavigator(
-            tab = defaultTab,
+            tab = startTab(startScreenPreference.get(), newUi),
             key = TAB_NAVIGATOR_KEY,
         ) { tabNavigator ->
             // Provide usable navigator to content screen
             CompositionLocalProvider(LocalNavigator provides navigator) {
                 HomeNavigation(
-                    navStyle = navStyle,
+                    navigation = navigation,
+                    newUi = newUi,
                     navigationLayout = navigationLayout,
                 )
             }
 
             val goToStartScreen = {
-                if (defaultTab != moreTab) {
+                val defaultTab = currentStartTab()
+                if (defaultTab != currentMovedTab()) {
                     tabNavigator.current = defaultTab
                 } else {
                     tabNavigator.current = AnimeLibraryTab
                 }
             }
+            val defaultTab = currentStartTab()
+            val moreTab = currentMovedTab()
             BackHandler(
                 enabled = (tabNavigator.current == moreTab || tabNavigator.current != defaultTab) &&
                     (tabNavigator.current != AnimeLibraryTab || defaultTab != moreTab),
                 onBack = goToStartScreen,
             )
 
+            LaunchedEffect(newUi) {
+                if (previousNewUi && !newUi) {
+                    tabNavigator.current = tabAfterSwitchOff(
+                        tabNavigator.current,
+                        navStyle,
+                        startScreenPreference.get(),
+                    )
+                }
+                previousNewUi = newUi
+            }
+
+            LaunchedEffect(tabNavigator.current, newUi) {
+                val (mapped, chip) = tabForLayout(tabNavigator.current, newUi)
+                if (mapped != tabNavigator.current) {
+                    chip?.let(chipPreference::set)
+                    tabNavigator.current = mapped
+                }
+            }
+
             LaunchedEffect(Unit) {
                 launch {
                     librarySearchEvent.receiveAsFlow().collectLatest {
                         goToStartScreen()
-                        when (defaultTab) {
+                        when (currentStartTab()) {
                             AnimeLibraryTab -> AnimeLibraryTab.search(it)
                             MangaLibraryTab -> MangaLibraryTab.search(it)
+                            LibraryTab -> LibraryTab.search(it)
                             else -> {}
                         }
                     }
                 }
                 launch {
                     openTabEvent.receiveAsFlow().collectLatest {
-                        tabNavigator.current = when (it) {
-                            is Tab.AnimeLib -> AnimeLibraryTab
-                            is Tab.Library -> MangaLibraryTab
-                            is Tab.Updates -> UpdatesTab
-                            is Tab.History -> HistoriesTab
-                            is Tab.Browse -> {
-                                if (it.toExtensions) {
-                                    if (!it.anime) {
-                                        BrowseTab.showExtension()
-                                    } else {
-                                        BrowseTab.showAnimeExtension()
-                                    }
-                                }
-                                BrowseTab
+                        val (target, chip) = openTabTarget(it, uiPreferences.newUi().get())
+                        chip?.let(chipPreference::set)
+                        if (it is Tab.Browse && it.toExtensions) {
+                            if (!it.anime) {
+                                BrowseTab.showExtension()
+                            } else {
+                                BrowseTab.showAnimeExtension()
                             }
-                            is Tab.More -> MoreTab
                         }
+                        tabNavigator.current = target
 
                         if (it is Tab.AnimeLib && it.animeIdToOpen != null) {
                             navigator.push(AnimeScreen(it.animeIdToOpen))
@@ -158,38 +192,42 @@ object HomeScreen : Screen() {
 
     @Composable
     private fun HomeNavigation(
-        navStyle: NavStyle,
+        navigation: HomeNavigationTabs,
+        newUi: Boolean,
         navigationLayout: HomeNavigationLayout,
     ) {
         if (navigationLayout == HomeNavigationLayout.Drawer) {
             PermanentNavigationDrawer(
                 drawerContent = {
                     PermanentDrawerSheet {
-                        navStyle.tabs.fastForEach {
-                            NavigationDrawerItem(it)
+                        val shownTab = tabForLayout(LocalTabNavigator.current.current, newUi).first
+                        navigation.tabs.fastForEach {
+                            NavigationDrawerItem(it, shownTab)
                         }
                     }
                 },
             ) {
-                HomeScaffold(navStyle = navStyle, navigationLayout = navigationLayout)
+                HomeScaffold(navigation = navigation, newUi = newUi, navigationLayout = navigationLayout)
             }
         } else {
-            HomeScaffold(navStyle = navStyle, navigationLayout = navigationLayout)
+            HomeScaffold(navigation = navigation, newUi = newUi, navigationLayout = navigationLayout)
         }
     }
 
     @Composable
     private fun HomeScaffold(
-        navStyle: NavStyle,
+        navigation: HomeNavigationTabs,
+        newUi: Boolean,
         navigationLayout: HomeNavigationLayout,
     ) {
         val tabNavigator = LocalTabNavigator.current
+        val shownTab = tabForLayout(tabNavigator.current, newUi).first
         Scaffold(
             startBar = {
                 if (navigationLayout == HomeNavigationLayout.Rail) {
                     NavigationRail {
-                        navStyle.tabs.fastForEach {
-                            NavigationRailItem(it)
+                        navigation.tabs.fastForEach {
+                            NavigationRailItem(it, shownTab)
                         }
                     }
                 }
@@ -200,13 +238,13 @@ object HomeScreen : Screen() {
                         showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
                     }
                     AnimatedVisibility(
-                        visible = bottomNavVisible && tabNavigator.current != navStyle.moreTab,
+                        visible = bottomNavVisible && shownTab != navigation.movedStyle?.moreTab,
                         enter = expandVertically(),
                         exit = shrinkVertically(),
                     ) {
                         NavigationBar {
-                            navStyle.tabs.fastForEach {
-                                NavigationBarItem(it)
+                            navigation.tabs.fastForEach {
+                                NavigationBarItem(it, shownTab)
                             }
                         }
                     }
@@ -220,7 +258,7 @@ object HomeScreen : Screen() {
                     .consumeWindowInsets(contentPadding),
             ) {
                 AnimatedContent(
-                    targetState = tabNavigator.current,
+                    targetState = shownTab,
                     transitionSpec = {
                         materialFadeThroughIn(
                             initialScale = 1f,
@@ -239,11 +277,14 @@ object HomeScreen : Screen() {
     }
 
     @Composable
-    private fun RowScope.NavigationBarItem(tab: eu.kanade.presentation.util.Tab) {
+    private fun RowScope.NavigationBarItem(
+        tab: eu.kanade.presentation.util.Tab,
+        shownTab: VoyagerTab,
+    ) {
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
-        val selected = tabNavigator.current::class == tab::class
+        val selected = shownTab::class == tab::class
         NavigationBarItem(
             selected = selected,
             onClick = {
@@ -267,11 +308,14 @@ object HomeScreen : Screen() {
     }
 
     @Composable
-    fun NavigationRailItem(tab: eu.kanade.presentation.util.Tab) {
+    fun NavigationRailItem(
+        tab: eu.kanade.presentation.util.Tab,
+        shownTab: VoyagerTab,
+    ) {
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
-        val selected = tabNavigator.current::class == tab::class
+        val selected = shownTab::class == tab::class
         NavigationRailItem(
             selected = selected,
             onClick = {
@@ -295,11 +339,14 @@ object HomeScreen : Screen() {
     }
 
     @Composable
-    private fun NavigationDrawerItem(tab: eu.kanade.presentation.util.Tab) {
+    private fun NavigationDrawerItem(
+        tab: eu.kanade.presentation.util.Tab,
+        shownTab: VoyagerTab,
+    ) {
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
-        val selected = tabNavigator.current::class == tab::class
+        val selected = shownTab::class == tab::class
         NavigationDrawerItem(
             selected = selected,
             onClick = {
