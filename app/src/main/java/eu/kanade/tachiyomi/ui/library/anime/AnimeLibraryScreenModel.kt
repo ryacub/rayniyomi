@@ -27,7 +27,6 @@ import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.library.components.LibraryHero
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
-import eu.kanade.presentation.library.components.toLibraryHero
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
@@ -44,6 +43,7 @@ import eu.kanade.tachiyomi.ui.library.all.CatalogHeader
 import eu.kanade.tachiyomi.ui.library.all.catalogHeader
 import eu.kanade.tachiyomi.ui.library.all.categoryTabsVisible
 import eu.kanade.tachiyomi.ui.library.all.firstContinueWithNext
+import eu.kanade.tachiyomi.ui.library.toLibraryHero
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
