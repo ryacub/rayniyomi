@@ -72,9 +72,10 @@ fun MangaLibrarySettingsDialog(
                     screenModel = screenModel,
                 )
                 2 -> DisplayPage(
-                    screenModel = screenModel,
+                    libraryPreferences = screenModel.libraryPreferences,
                     displayMode = shownDisplayMode,
                     newUi = newUi,
+                    onSelectDisplayMode = screenModel::setDisplayMode,
                 )
             }
         }
@@ -237,23 +238,24 @@ private val cardGridMode = AYMR.strings.all_display_card_grid to LibraryDisplayM
 
 @Composable
 internal fun ColumnScope.DisplayPage(
-    screenModel: MangaLibrarySettingsScreenModel,
+    libraryPreferences: LibraryPreferences,
     displayMode: LibraryDisplayMode,
     newUi: Boolean,
+    onSelectDisplayMode: (LibraryDisplayMode) -> Unit,
 ) {
     SettingsChipRow(MR.strings.action_display_mode) {
         val modes = if (newUi) displayModes + cardGridMode else displayModes
         modes.map { (titleRes, mode) ->
             FilterChip(
                 selected = displayMode == mode,
-                onClick = { screenModel.setDisplayMode(mode) },
+                onClick = { onSelectDisplayMode(mode) },
                 label = { Text(stringResource(titleRes)) },
             )
         }
     }
 
     if (displayMode == LibraryDisplayMode.List) {
-        val listSizePreference = remember(screenModel) { screenModel.libraryPreferences.libraryListSize() }
+        val listSizePreference = remember(libraryPreferences) { libraryPreferences.libraryListSize() }
         val listSize by listSizePreference.collectAsStateWithLifecycle()
         SliderItem(
             value = listSize,
@@ -269,11 +271,11 @@ internal fun ColumnScope.DisplayPage(
         )
     } else {
         val orientation = LocalConfiguration.current.orientation
-        val columnPreference = remember(screenModel, orientation) {
+        val columnPreference = remember(libraryPreferences, orientation) {
             if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                screenModel.libraryPreferences.mangaLandscapeColumns()
+                libraryPreferences.mangaLandscapeColumns()
             } else {
-                screenModel.libraryPreferences.mangaPortraitColumns()
+                libraryPreferences.mangaPortraitColumns()
             }
         }
         val columns by columnPreference.collectAsStateWithLifecycle()
@@ -294,23 +296,23 @@ internal fun ColumnScope.DisplayPage(
     HeadingItem(MR.strings.overlay_header)
     CheckboxItem(
         label = stringResource(MR.strings.action_display_download_badge),
-        pref = screenModel.libraryPreferences.downloadBadge(),
+        pref = libraryPreferences.downloadBadge(),
     )
     CheckboxItem(
         label = stringResource(MR.strings.action_display_unread_badge),
-        pref = screenModel.libraryPreferences.unreadBadge(),
+        pref = libraryPreferences.unreadBadge(),
     )
     CheckboxItem(
         label = stringResource(MR.strings.action_display_local_badge),
-        pref = screenModel.libraryPreferences.localBadge(),
+        pref = libraryPreferences.localBadge(),
     )
     CheckboxItem(
         label = stringResource(MR.strings.action_display_language_badge),
-        pref = screenModel.libraryPreferences.languageBadge(),
+        pref = libraryPreferences.languageBadge(),
     )
     CheckboxItem(
         label = stringResource(AYMR.strings.action_display_show_continue_reading_button),
-        pref = screenModel.libraryPreferences.showContinueViewingButton(),
+        pref = libraryPreferences.showContinueViewingButton(),
     )
 
     HeadingItem(MR.strings.tabs_header)
@@ -320,10 +322,10 @@ internal fun ColumnScope.DisplayPage(
         } else {
             stringResource(MR.strings.action_display_show_tabs)
         },
-        pref = screenModel.libraryPreferences.categoryTabs(),
+        pref = libraryPreferences.categoryTabs(),
     )
     CheckboxItem(
         label = stringResource(MR.strings.action_display_show_number_of_items),
-        pref = screenModel.libraryPreferences.categoryNumberOfItems(),
+        pref = libraryPreferences.categoryNumberOfItems(),
     )
 }

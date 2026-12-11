@@ -7,9 +7,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
-import eu.kanade.tachiyomi.ui.library.anime.AnimeLibrarySettingsScreenModel
-import io.mockk.every
-import io.mockk.mockk
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,12 +30,16 @@ class AnimeLibraryDisplayPageTest {
 
     private fun setPage(shown: LibraryDisplayMode, newUi: Boolean) {
         val preferences = LibraryPreferences(InMemoryPreferenceStore(emptySequence()))
-        val screenModel = mockk<AnimeLibrarySettingsScreenModel>(relaxed = true) {
-            every { libraryPreferences } returns preferences
-        }
         composeRule.setContent {
             TachiyomiPreviewTheme {
-                Column { DisplayPage(screenModel = screenModel, displayMode = shown, newUi = newUi) }
+                Column {
+                    DisplayPage(
+                        libraryPreferences = preferences,
+                        displayMode = shown,
+                        newUi = newUi,
+                        onSelectDisplayMode = {},
+                    )
+                }
             }
         }
     }
