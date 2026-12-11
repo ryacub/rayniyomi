@@ -13,7 +13,7 @@ class MangaSourceLinkSchemaMigrationTest {
             driver.exec("DROP TABLE IF EXISTS manga_source_link_endpoints")
             driver.exec("DROP TABLE IF EXISTS manga_source_links")
 
-            Database.Schema.migrate(driver, oldVersion = 42, newVersion = Database.Schema.version)
+            Database.Schema.migrate(driver, oldVersion = 42, newVersion = 43)
 
             assertTrue(
                 driver.strings(
