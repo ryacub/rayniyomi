@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.components.SelectionModeTransition
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSummary
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -225,3 +227,38 @@ data class LibraryToolbarTitle(
     val text: String,
     val numberOfEntries: Int? = null,
 )
+
+@Composable
+private fun LibraryToolbarPreview(newInterface: Boolean) {
+    TachiyomiPreviewTheme {
+        Surface {
+            LibraryToolbar(
+                hasActiveFilters = false,
+                selectedCount = 0,
+                title = LibraryToolbarTitle("Library"),
+                onClickUnselectAll = {},
+                onClickSelectAll = {},
+                onClickInvertSelection = {},
+                onClickFilter = {},
+                onClickSearchHelp = {},
+                onClickRefresh = {},
+                onClickGlobalUpdate = {},
+                onClickOpenRandomEntry = {},
+                searchQuery = null,
+                onSearchQueryChange = {},
+                scrollBehavior = null,
+                onClickLayout = if (newInterface) ({}) else null,
+                layoutShowsList = true,
+                showFilterAction = !newInterface,
+            )
+        }
+    }
+}
+
+@BoardWidthPreview
+@Composable
+private fun LibraryToolbarNewInterfacePreview() = LibraryToolbarPreview(newInterface = true)
+
+@BoardWidthPreview
+@Composable
+private fun LibraryToolbarOldInterfacePreview() = LibraryToolbarPreview(newInterface = false)
