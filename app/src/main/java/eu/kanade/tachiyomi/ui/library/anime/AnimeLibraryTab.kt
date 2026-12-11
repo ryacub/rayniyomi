@@ -54,6 +54,7 @@ import eu.kanade.presentation.util.LibraryCoverKey
 import eu.kanade.presentation.util.LocalLibraryCoverTransition
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.library.LibraryUpdateMedia
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.library.launchLibraryUpdateCancellation
@@ -76,6 +77,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
@@ -300,8 +302,14 @@ data object AnimeLibraryTab : Tab {
                             },
                             onContinueWatchingClicked = { it: LibraryAnime ->
                                 scope.launchIO {
-                                    val episode = screenModel.getNextUnseenEpisode(it.anime)
-                                    if (episode != null) openEpisode(episode)
+                                    val next = screenModel.getNextUnseenEpisode(it.anime)
+                                    when (val resume = coverResume(it.anime.fetchType == FetchType.Seasons, next)) {
+                                        is CoverResume.OpenEpisode -> openEpisode(resume.episode)
+                                        CoverResume.OpenSeasons -> withUIContext { navigator.push(AnimeScreen(it.id)) }
+                                        CoverResume.NoNext -> snackbarHostState.showSnackbar(
+                                            context.stringResource(AYMR.strings.no_next_episode),
+                                        )
+                                    }
                                 }
                                 Unit
                             }.takeIf { state.showAnimeContinueButton },
