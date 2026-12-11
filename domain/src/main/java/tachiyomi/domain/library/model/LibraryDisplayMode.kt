@@ -58,6 +58,10 @@ fun legacyDisplayMode(mode: LibraryDisplayMode): LibraryDisplayMode {
     return if (mode == LibraryDisplayMode.CardGrid) LibraryDisplayMode.ComfortableGrid else mode
 }
 
+fun shownDisplayMode(preference: Preference<LibraryDisplayMode>, newUi: Boolean): LibraryDisplayMode {
+    return if (newUi) newUiDisplayMode(preference) else legacyDisplayMode(preference.get())
+}
+
 fun newUiDisplayMode(preference: Preference<LibraryDisplayMode>): LibraryDisplayMode {
     return if (preference.isSet()) preference.get() else LibraryDisplayMode.CardGrid
 }

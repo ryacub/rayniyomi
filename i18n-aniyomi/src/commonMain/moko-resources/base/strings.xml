@@ -440,6 +440,7 @@
     <string name="all_sort_short_tracker">Tracker</string>
     <string name="library_card_unwatched">%1$d unwatched</string>
     <string name="library_card_unread">%1$d unread</string>
+    <string name="library_card_seasons_left">%1$d seasons left</string>
     <string name="library_card_up_to_date">Up to date</string>
     <string name="library_card_complete">Complete</string>
     <string name="library_card_episode">Ep. %1$d</string>

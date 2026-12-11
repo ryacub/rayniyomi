@@ -152,7 +152,7 @@ private fun MediaPill(model: LibraryCardModel, modifier: Modifier = Modifier) {
             modifier = Modifier.size(14.dp),
         )
         val media = pillMediaLabel(model.pill)
-        val status = pillStatusLabel(model.pill)
+        val status = pillStatusLabel(model)
         if (media != null) {
             Text(
                 text = media,
@@ -294,11 +294,12 @@ private fun pillMediaLabel(pill: LibraryPillText): String? = when (pill.media) {
 }
 
 @Composable
-private fun pillStatusLabel(pill: LibraryPillText): String? = when (val status = pill.status) {
-    is PillStatus.Unviewed -> when (pill.media) {
+private fun pillStatusLabel(model: LibraryCardModel): String? = when (val status = model.pill.status) {
+    is PillStatus.Unviewed -> when (model.media) {
         PillMedia.MANGA -> stringResource(AYMR.strings.library_card_unread, status.count)
-        else -> stringResource(AYMR.strings.library_card_unwatched, status.count)
+        PillMedia.ANIME -> stringResource(AYMR.strings.library_card_unwatched, status.count)
     }
+    is PillStatus.SeasonsLeft -> stringResource(AYMR.strings.library_card_seasons_left, status.count)
     PillStatus.Completed -> stringResource(MR.strings.completed)
     PillStatus.UpToDate -> stringResource(AYMR.strings.library_card_up_to_date)
     null -> null
@@ -335,14 +336,19 @@ fun <T> LibraryCardGrid(
     state: LazyGridState = rememberLazyGridState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
     leading: LazyGridScope.() -> Unit = {},
+    autoColumns: ((widthDp: Int) -> Int)? = null,
     content: @Composable (T) -> Unit,
 ) {
     val configuration = LocalConfiguration.current
-    val columns = cardGridColumns(
-        columnsPref = columnsPref,
-        widthDp = configuration.screenWidthDp,
-        isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
-    )
+    val columns = if (columnsPref == 0 && autoColumns != null) {
+        autoColumns(configuration.screenWidthDp)
+    } else {
+        cardGridColumns(
+            columnsPref = columnsPref,
+            widthDp = configuration.screenWidthDp,
+            isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
+        )
+    }
     FastScrollLazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         modifier = modifier,
