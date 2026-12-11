@@ -6,6 +6,7 @@ import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
@@ -22,6 +23,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -71,6 +73,7 @@ class MangaLibraryScreenModelPerItemWorkTest {
     private val sourceManager = mockk<MangaSourceManager>()
     private val downloadChanges = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
     private val downloadCountCalls = AtomicInteger()
+    private val newUiOn = pref("pref_new_ui", true, false)
     private var downloadCountFor: (Long) -> Int = { 1 }
     private val actions = mockk<MangaLibraryActions>(relaxed = true)
 
@@ -180,7 +183,10 @@ class MangaLibraryScreenModelPerItemWorkTest {
         coEvery { actions.getNextUnreadChapter(any()) } returns
             Chapter.create().copy(id = 5L, name = "Next one", chapterNumber = 2.0)
         val model = createModel(
-            prefs = listOf(pref("pref_filter_library_downloaded_v2", TriState.ENABLED_IS, TriState.DISABLED)),
+            prefs = listOf(
+                pref("pref_filter_library_downloaded_v2", TriState.ENABLED_IS, TriState.DISABLED),
+                newUiOn,
+            ),
             library = listOf(newest, older),
         )
 
@@ -196,7 +202,7 @@ class MangaLibraryScreenModelPerItemWorkTest {
         downloadCountFor = { id -> if (id == newest.id) 0 else 1 }
         coEvery { actions.getNextUnreadChapter(any()) } returns
             Chapter.create().copy(id = 5L, name = "Next one", chapterNumber = 2.0)
-        val model = createModel(library = listOf(newest, older))
+        val model = createModel(prefs = listOf(newUiOn), library = listOf(newest, older))
 
         awaitAssert({ model.state.value.hero }) { it != null }
 
@@ -204,9 +210,37 @@ class MangaLibraryScreenModelPerItemWorkTest {
     }
 
     @Test
+    fun `a search that hides the newest title leaves it as the hero`() = runTest(vt.scheduler) {
+        val newest = libraryMangas[0].copy(lastRead = 100L)
+        val older = libraryMangas[1].copy(lastRead = 50L)
+        coEvery { actions.getNextUnreadChapter(any()) } returns
+            Chapter.create().copy(id = 5L, name = "Next one", chapterNumber = 2.0)
+        val model = createModel(prefs = listOf(newUiOn), library = listOf(newest, older))
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        model.search("Title ${older.id}")
+        advanceTimeBy(SEARCH_DEBOUNCE_MILLIS + 1)
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
+        advanceUntilIdle()
+
+        assertEquals(newest.id, model.state.value.hero?.id)
+    }
+
+    @Test
+    fun `the hero stays empty with the new interface off`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnreadChapter(any()) } returns
+            Chapter.create().copy(id = 5L, name = "Next one", chapterNumber = 2.0)
+        val model = createModel(library = listOf(libraryMangas[0].copy(lastRead = 100L)))
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
+        advanceUntilIdle()
+
+        assertEquals(null, model.state.value.hero)
+    }
+
+    @Test
     fun `the hero is empty when no title has a next item`() = runTest(vt.scheduler) {
         coEvery { actions.getNextUnreadChapter(any()) } returns null
-        val model = createModel(library = listOf(libraryMangas[0].copy(lastRead = 100L)))
+        val model = createModel(prefs = listOf(newUiOn), library = listOf(libraryMangas[0].copy(lastRead = 100L)))
         awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
         advanceUntilIdle()
 
