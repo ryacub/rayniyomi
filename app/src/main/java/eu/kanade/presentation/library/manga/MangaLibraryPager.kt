@@ -39,7 +39,7 @@ fun MangaLibraryPager(
     selectedManga: List<LibraryManga>,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
-    getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
+    displayMode: LibraryDisplayMode,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     libraryListSize: Int,
     getLibraryForPage: (Int) -> List<MangaLibraryItem>,
@@ -73,7 +73,6 @@ fun MangaLibraryPager(
                 return@HorizontalPager
             }
 
-            val displayMode by getDisplayMode(page)
             val configuration = LocalConfiguration.current
             val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             val columns by remember(isLandscape) { getColumnsForOrientation(isLandscape) }
@@ -112,8 +111,23 @@ fun MangaLibraryPager(
                         )
                     }
 
-                    LibraryDisplayMode.ComfortableGrid, LibraryDisplayMode.CardGrid -> {
+                    LibraryDisplayMode.ComfortableGrid -> {
                         MangaLibraryComfortableGrid(
+                            items = library,
+                            columns = columns,
+                            contentPadding = contentPadding,
+                            selection = selectedManga,
+                            onClick = onClickManga,
+                            onLongClick = onLongClickManga,
+                            onClickContinueReading = onClickContinueReading,
+                            searchQuery = searchQuery,
+                            onGlobalSearchClicked = onGlobalSearchClicked,
+                            cardOptions = cardOptions,
+                        )
+                    }
+
+                    LibraryDisplayMode.CardGrid -> {
+                        MangaLibraryCardGrid(
                             items = library,
                             columns = columns,
                             contentPadding = contentPadding,

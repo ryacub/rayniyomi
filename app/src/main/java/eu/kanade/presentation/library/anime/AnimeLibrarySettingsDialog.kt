@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,7 +27,6 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.anime.model.AnimeLibrarySort
 import tachiyomi.domain.library.anime.model.sort
 import tachiyomi.domain.library.model.LibraryDisplayMode
-import tachiyomi.domain.library.model.legacyDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -45,9 +45,13 @@ fun AnimeLibrarySettingsDialog(
     onDismissRequest: () -> Unit,
     screenModel: AnimeLibrarySettingsScreenModel,
     category: Category?,
+    shownDisplayMode: LibraryDisplayMode,
+    initialPage: Int = 0,
+    newUi: Boolean = false,
 ) {
     TabbedDialog(
         onDismissRequest = onDismissRequest,
+        pagerState = rememberPagerState(initialPage) { 3 },
         tabTitles = persistentListOf(
             stringResource(MR.strings.action_filter),
             stringResource(MR.strings.action_sort),
@@ -69,6 +73,8 @@ fun AnimeLibrarySettingsDialog(
                 )
                 2 -> DisplayPage(
                     screenModel = screenModel,
+                    displayMode = shownDisplayMode,
+                    newUi = newUi,
                 )
             }
         }
@@ -227,15 +233,19 @@ private val displayModes = listOf(
     MR.strings.action_display_list to LibraryDisplayMode.List,
 )
 
+private val cardGridMode = AYMR.strings.all_display_card_grid to LibraryDisplayMode.CardGrid
+
 @Composable
-private fun ColumnScope.DisplayPage(
+internal fun ColumnScope.DisplayPage(
     screenModel: AnimeLibrarySettingsScreenModel,
+    displayMode: LibraryDisplayMode,
+    newUi: Boolean,
 ) {
-    val displayMode by screenModel.libraryPreferences.displayMode().collectAsStateWithLifecycle()
     SettingsChipRow(MR.strings.action_display_mode) {
-        displayModes.map { (titleRes, mode) ->
+        val modes = if (newUi) displayModes + cardGridMode else displayModes
+        modes.map { (titleRes, mode) ->
             FilterChip(
-                selected = legacyDisplayMode(displayMode) == mode,
+                selected = displayMode == mode,
                 onClick = { screenModel.setDisplayMode(mode) },
                 label = { Text(stringResource(titleRes)) },
             )
@@ -305,7 +315,11 @@ private fun ColumnScope.DisplayPage(
 
     HeadingItem(MR.strings.tabs_header)
     CheckboxItem(
-        label = stringResource(MR.strings.action_display_show_tabs),
+        label = if (newUi) {
+            stringResource(AYMR.strings.library_show_category_chips)
+        } else {
+            stringResource(MR.strings.action_display_show_tabs)
+        },
         pref = screenModel.libraryPreferences.categoryTabs(),
     )
     CheckboxItem(

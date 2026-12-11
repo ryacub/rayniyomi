@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -14,8 +15,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import eu.kanade.core.preference.PreferenceMutableState
+import eu.kanade.presentation.category.visualName
+import eu.kanade.presentation.library.all.CollapsingHeaderColumn
+import eu.kanade.presentation.library.components.LibraryCategoryChip
+import eu.kanade.presentation.library.components.LibraryCategoryChips
+import eu.kanade.presentation.library.components.LibraryNewLayout
 import eu.kanade.presentation.library.components.LibraryTabs
 import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
@@ -44,9 +51,10 @@ fun AnimeLibraryContent(
     onRefresh: (Category?) -> Boolean,
     onGlobalSearchClicked: () -> Unit,
     getNumberOfAnimeForCategory: (Category) -> Int?,
-    getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
+    displayMode: LibraryDisplayMode,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     libraryListSize: Int,
+    newLayout: LibraryNewLayout? = null,
     cardOptions: CardOptions,
     getAnimeLibraryForPage: (Int) -> List<AnimeLibraryItem>,
 ) {
@@ -63,17 +71,20 @@ fun AnimeLibraryContent(
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
 
-        if (showPageTabs && categories.size > 1) {
+        val showChips = showPageTabs && categories.size > 1
+        if (showChips) {
             LaunchedEffect(categories) {
                 if (categories.size <= pagerState.currentPage) {
                     pagerState.scrollToPage(categories.size - 1)
                 }
             }
-            LibraryTabs(
-                categories = categories,
-                pagerState = pagerState,
-                getNumberOfItemsForCategory = getNumberOfAnimeForCategory,
-            ) { scope.launch { pagerState.animateScrollToPage(it) } }
+            if (newLayout == null) {
+                LibraryTabs(
+                    categories = categories,
+                    pagerState = pagerState,
+                    getNumberOfItemsForCategory = getNumberOfAnimeForCategory,
+                ) { scope.launch { pagerState.animateScrollToPage(it) } }
+            }
         }
 
         val notSelectionMode = selection.isEmpty()
@@ -99,22 +110,52 @@ fun AnimeLibraryContent(
             },
             enabled = notSelectionMode,
         ) {
-            AnimeLibraryPager(
-                state = pagerState,
-                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                hasActiveFilters = hasActiveFilters,
-                selectedAnime = selection,
-                searchQuery = searchQuery,
-                onGlobalSearchClicked = onGlobalSearchClicked,
-                getDisplayMode = getDisplayMode,
-                getColumnsForOrientation = getColumnsForOrientation,
-                libraryListSize = libraryListSize,
-                getLibraryForPage = getAnimeLibraryForPage,
-                onClickAnime = onClickAnime,
-                onLongClickAnime = onToggleRangeSelection,
-                onClickContinueWatching = onContinueWatchingClicked,
-                cardOptions = cardOptions,
-            )
+            val pager: @Composable () -> Unit = {
+                AnimeLibraryPager(
+                    state = pagerState,
+                    contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                    hasActiveFilters = hasActiveFilters,
+                    selectedAnime = selection,
+                    searchQuery = searchQuery,
+                    onGlobalSearchClicked = onGlobalSearchClicked,
+                    displayMode = displayMode,
+                    getColumnsForOrientation = getColumnsForOrientation,
+                    libraryListSize = libraryListSize,
+                    getLibraryForPage = getAnimeLibraryForPage,
+                    onClickAnime = onClickAnime,
+                    onLongClickAnime = onToggleRangeSelection,
+                    onClickContinueWatching = onContinueWatchingClicked,
+                    cardOptions = cardOptions,
+                )
+            }
+            if (newLayout == null) {
+                pager()
+            } else {
+                val context = LocalContext.current
+                val categoriesById = remember(categories) { categories.associateBy { it.id } }
+                val page = pagerState.currentPage.coerceIn(0, categories.lastIndex.coerceAtLeast(0))
+                CollapsingHeaderColumn(
+                    header = {
+                        if (showChips) {
+                            LibraryCategoryChips(
+                                chips = categories.map {
+                                    LibraryCategoryChip(
+                                        it.visualName(categoriesById, context),
+                                        getNumberOfAnimeForCategory(it),
+                                    )
+                                },
+                                selectedIndex = page,
+                                onClick = { scope.launch { pagerState.animateScrollToPage(it) } },
+                            )
+                        }
+                        newLayout.hero()
+                        newLayout.collectionHeader(page)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    pager()
+                }
+            }
         }
 
         LaunchedEffect(pagerState.currentPage) {

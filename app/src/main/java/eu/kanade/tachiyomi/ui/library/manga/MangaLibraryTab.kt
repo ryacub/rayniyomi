@@ -41,12 +41,18 @@ import cafe.adriel.voyager.navigator.tab.TabOptions
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
+import eu.kanade.presentation.library.components.LibraryCollectionHeader
+import eu.kanade.presentation.library.components.LibraryHeroCard
+import eu.kanade.presentation.library.components.LibraryNewLayout
 import eu.kanade.presentation.library.components.LibrarySearchHelpDialog
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.components.LibraryToolbarProgress
+import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.library.components.LibraryUpdateSummarySheet
+import eu.kanade.presentation.library.components.heroVisible
 import eu.kanade.presentation.library.manga.MangaLibraryContent
 import eu.kanade.presentation.library.manga.MangaLibrarySettingsDialog
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
@@ -65,6 +71,13 @@ import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
+import eu.kanade.tachiyomi.ui.library.all.catalogHeader
+import eu.kanade.tachiyomi.ui.library.all.categoryTabsVisible
+import eu.kanade.tachiyomi.ui.library.all.layoutButtonShowsList
+import eu.kanade.tachiyomi.ui.library.all.layoutToggleTarget
+import eu.kanade.tachiyomi.ui.library.all.mangaSortShortLabel
+import eu.kanade.tachiyomi.ui.library.all.showCountPills
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
@@ -80,6 +93,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.library.manga.LibraryManga
+import tachiyomi.domain.library.manga.model.sort
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -127,9 +141,12 @@ data object MangaLibraryTab : Tab {
         val scope = rememberCoroutineScope()
         val haptic = LocalHapticFeedback.current
 
+        val newUi = chipRow != null
+
         val screenModel = metroViewModel<MangaLibraryScreenModel>()
         val settingsScreenModel = metroViewModel<MangaLibrarySettingsScreenModel>()
         val state by screenModel.state.collectAsStateWithLifecycle()
+        val shownDisplayMode by screenModel.shownDisplayMode.collectAsStateWithLifecycle()
         val updateProgressFlow = remember(context) {
             WorkManager.getInstance(context).getWorkInfosByTagFlow(MangaLibraryUpdateJob.TAG)
                 .map { it.toLibraryUpdateProgressOrNull() }
@@ -200,13 +217,62 @@ data object MangaLibraryTab : Tab {
             )
         }
 
+        val newLayout = LibraryNewLayout(
+            hero = {
+                val hero = state.hero
+                if (hero != null && heroVisible(hero, state.searchQuery, state.selectionMode)) {
+                    LibraryHeroCard(
+                        hero = hero,
+                        onResume = {
+                            scope.launchIO {
+                                val manga = state.library.values.firstNotNullOfOrNull { items ->
+                                    items.firstOrNull { it.libraryManga.id == hero.id }
+                                }?.libraryManga?.manga ?: return@launchIO
+                                val next = screenModel.getNextUnreadChapter(manga)
+                                if (next != null) {
+                                    context.startActivity(ReaderActivity.newIntent(context, next.mangaId, next.id))
+                                } else {
+                                    snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_chapter))
+                                }
+                            }
+                        },
+                        onOpenList = { navigator.push(MangaScreen(hero.id)) },
+                    )
+                }
+            },
+            collectionHeader = { page ->
+                val categories = state.categories
+                val categoriesById = categories.associateBy { it.id }
+                val category = categories.getOrNull(page)
+                val header = catalogHeader(
+                    tabsVisible = categoryTabsVisible(state.showCategoryTabs, categories.size, state.searchQuery),
+                    showCount = showCountPills(state.showMangaCount, state.searchQuery),
+                    libraryCount = state.libraryCount,
+                    categoryName = category?.visualName(categoriesById, context).orEmpty(),
+                    categoryCount = state.getLibraryItemsByPage(page).size,
+                )
+                LibraryCollectionHeader(
+                    title = header.categoryName ?: stringResource(AYMR.strings.library_manga_collection),
+                    count = header.count,
+                    sortLabel = stringResource(mangaSortShortLabel(category.sort.type)),
+                    hasActiveFilters = state.hasActiveFilters,
+                    onClickSort = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
+                    onClickFilter = { screenModel.showSettingsDialog(AllSettingsPage.FILTER) },
+                )
+            },
+        )
+
         Scaffold(
             topBar = { scrollBehavior ->
-                val title = state.getToolbarTitle(
-                    defaultTitle = defaultTitle,
-                    defaultCategoryTitle = stringResource(MR.strings.label_default),
-                    page = screenModel.activeCategoryIndex,
-                )
+                val title = if (newUi) {
+                    LibraryToolbarTitle(stringResource(MR.strings.label_library))
+                } else {
+                    state.getToolbarTitle(
+                        defaultTitle = defaultTitle,
+                        defaultCategoryTitle = stringResource(MR.strings.label_default),
+                        page = screenModel.activeCategoryIndex,
+                    )
+                }
                 val tabVisible = state.showCategoryTabs && state.categories.size > 1
                 LibraryToolbar(
                     hasActiveFilters = state.hasActiveFilters,
@@ -220,6 +286,11 @@ data object MangaLibraryTab : Tab {
                         )
                     },
                     onClickFilter = screenModel::showSettingsDialog,
+                    showFilterAction = !newUi,
+                    onClickLayout = {
+                        libraryPreferences.displayMode().set(layoutToggleTarget(shownDisplayMode))
+                    }.takeIf { newUi },
+                    layoutShowsList = layoutButtonShowsList(shownDisplayMode),
                     onClickSearchHelp = screenModel::showSearchHelp,
                     onClickRefresh = {
                         onClickRefresh(
@@ -342,13 +413,14 @@ data object MangaLibraryTab : Tab {
                                 )
                             },
                             getNumberOfMangaForCategory = { state.getMangaCountForCategory(it) },
-                            getDisplayMode = { screenModel.getDisplayMode() },
                             getColumnsForOrientation = {
                                 screenModel.getColumnsPreferenceForCurrentOrientation(
                                     it,
                                 )
                             },
                             libraryListSize = libraryListSize,
+                            newLayout = if (newUi) newLayout else null,
+                            displayMode = shownDisplayMode,
                             cardOptions = state.cardOptions,
                         ) { state.getLibraryItemsByPage(it) }
                     }
@@ -384,6 +456,9 @@ data object MangaLibraryTab : Tab {
                     onDismissRequest = onDismissRequest,
                     screenModel = settingsScreenModel,
                     category = category,
+                    shownDisplayMode = shownDisplayMode,
+                    initialPage = dialog.page.index,
+                    newUi = newUi,
                 )
             }
             is MangaLibraryScreenModel.Dialog.SearchHelp -> {
