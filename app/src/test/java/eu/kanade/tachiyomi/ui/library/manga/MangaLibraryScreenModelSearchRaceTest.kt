@@ -5,6 +5,7 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
@@ -185,6 +186,7 @@ class MangaLibraryScreenModelSearchRaceTest {
             getTracksPerManga = getTracksPerManga,
             preferences = BasePreferences(mockk<Context>(relaxed = true), store),
             libraryPreferences = LibraryPreferences(store),
+            uiPreferences = UiPreferences(store),
             sourceManager = mockk<MangaSourceManager>(relaxed = true),
             downloadManager = downloadManager,
             downloadCache = downloadCache,

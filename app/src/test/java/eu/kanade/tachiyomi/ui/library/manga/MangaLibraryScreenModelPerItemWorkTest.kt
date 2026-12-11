@@ -5,6 +5,7 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
@@ -14,6 +15,8 @@ import eu.kanade.tachiyomi.di.testAppGraph
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.awaitAssert
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,7 +39,9 @@ import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.history.manga.interactor.GetNextChapters
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
+import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.library.manga.LibraryManga
+import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetTracksPerManga
@@ -66,6 +71,8 @@ class MangaLibraryScreenModelPerItemWorkTest {
     private val sourceManager = mockk<MangaSourceManager>()
     private val downloadChanges = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
     private val downloadCountCalls = AtomicInteger()
+    private var downloadCountFor: (Long) -> Int = { 1 }
+    private val actions = mockk<MangaLibraryActions>(relaxed = true)
 
     @BeforeEach
     fun setUp() {
@@ -165,6 +172,75 @@ class MangaLibraryScreenModelPerItemWorkTest {
         assertEquals("en", item.sourceLanguage)
     }
 
+    @Test
+    fun `the hero skips a title that the active filter hides`() = runTest(vt.scheduler) {
+        val newest = libraryMangas[0].copy(lastRead = 100L)
+        val older = libraryMangas[1].copy(lastRead = 50L)
+        downloadCountFor = { id -> if (id == newest.id) 0 else 1 }
+        coEvery { actions.getNextUnreadChapter(any()) } returns
+            Chapter.create().copy(id = 5L, name = "Next one", chapterNumber = 2.0)
+        val model = createModel(
+            prefs = listOf(pref("pref_filter_library_downloaded_v2", TriState.ENABLED_IS, TriState.DISABLED)),
+            library = listOf(newest, older),
+        )
+
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        assertEquals(older.id, model.state.value.hero?.id)
+    }
+
+    @Test
+    fun `without a filter the hero is the title viewed last`() = runTest(vt.scheduler) {
+        val newest = libraryMangas[0].copy(lastRead = 100L)
+        val older = libraryMangas[1].copy(lastRead = 50L)
+        downloadCountFor = { id -> if (id == newest.id) 0 else 1 }
+        coEvery { actions.getNextUnreadChapter(any()) } returns
+            Chapter.create().copy(id = 5L, name = "Next one", chapterNumber = 2.0)
+        val model = createModel(library = listOf(newest, older))
+
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        assertEquals(newest.id, model.state.value.hero?.id)
+    }
+
+    @Test
+    fun `the hero is empty when no title has a next item`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnreadChapter(any()) } returns null
+        val model = createModel(library = listOf(libraryMangas[0].copy(lastRead = 100L)))
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
+        advanceUntilIdle()
+
+        assertEquals(null, model.state.value.hero)
+    }
+
+    @Test
+    fun `the shown display mode follows the new interface switch`() = runTest(vt.scheduler) {
+        val on = createModel(prefs = listOf(pref("pref_new_ui", true, false)))
+        val off = createModel(prefs = listOf(pref("pref_new_ui", false, false)))
+
+        assertEquals(LibraryDisplayMode.CardGrid, on.shownDisplayMode.value)
+        assertEquals(LibraryDisplayMode.default, off.shownDisplayMode.value)
+    }
+
+    @Test
+    fun `the settings sheet opens on the page that was asked for`() = runTest(vt.scheduler) {
+        val model = createModel()
+
+        model.showSettingsDialog()
+        assertEquals(MangaLibraryScreenModel.Dialog.SettingsSheet(AllSettingsPage.FILTER), model.state.value.dialog)
+
+        model.showSettingsDialog(AllSettingsPage.SORT)
+        assertEquals(MangaLibraryScreenModel.Dialog.SettingsSheet(AllSettingsPage.SORT), model.state.value.dialog)
+    }
+
+    @Test
+    fun `the library count is the number of distinct titles`() = runTest(vt.scheduler) {
+        val model = createModel()
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == ITEM_COUNT.toInt() }
+
+        assertEquals(ITEM_COUNT.toInt(), model.state.value.libraryCount)
+    }
+
     private class CountingMap<K, V>(private val delegate: Map<K, V>) : Map<K, V> by delegate {
         val entriesReads = AtomicInteger()
         override val entries: Set<Map.Entry<K, V>>
@@ -222,17 +298,18 @@ class MangaLibraryScreenModelPerItemWorkTest {
         val downloadManager = mockk<MangaDownloadManager>()
         every { downloadManager.getDownloadCount(any()) } answers {
             downloadCountCalls.incrementAndGet()
-            1
+            downloadCountFor(firstArg<Manga>().id)
         }
 
         val store = InMemoryPreferenceStore(prefs.asSequence())
         return MangaLibraryScreenModel(
             getLibraryManga = getLibraryManga,
             getCategories = getCategories,
-            actions = mockk<MangaLibraryActions>(relaxed = true),
+            actions = actions,
             getTracksPerManga = getTracksPerManga,
             preferences = BasePreferences(mockk<Context>(relaxed = true), store),
             libraryPreferences = LibraryPreferences(store),
+            uiPreferences = UiPreferences(store),
             sourceManager = sourceManager,
             downloadManager = downloadManager,
             downloadCache = downloadCache,

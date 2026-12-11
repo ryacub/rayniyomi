@@ -5,6 +5,7 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
@@ -15,6 +16,8 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.testAppGraph
 import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.awaitAssert
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +40,9 @@ import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
+import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
+import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime
@@ -68,6 +73,8 @@ class AnimeLibraryScreenModelPerItemWorkTest {
     private val sourceManager = mockk<AnimeSourceManager>()
     private val downloadChanges = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
     private val downloadCountCalls = AtomicInteger()
+    private var downloadCountFor: (Long) -> Int = { 1 }
+    private val actions = mockk<AnimeLibraryActions>(relaxed = true)
 
     @BeforeEach
     fun setUp() {
@@ -167,6 +174,75 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         assertEquals("en", item.sourceLanguage)
     }
 
+    @Test
+    fun `the hero skips a title that the active filter hides`() = runTest(vt.scheduler) {
+        val newest = libraryAnimes[0].copy(lastSeen = 100L)
+        val older = libraryAnimes[1].copy(lastSeen = 50L)
+        downloadCountFor = { id -> if (id == newest.id) 0 else 1 }
+        coEvery { actions.getNextUnseenEpisode(any()) } returns
+            Episode.create().copy(id = 5L, name = "Next one", episodeNumber = 2.0)
+        val model = createModel(
+            prefs = listOf(pref("pref_filter_animelib_downloaded_v2", TriState.ENABLED_IS, TriState.DISABLED)),
+            library = listOf(newest, older),
+        )
+
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        assertEquals(older.id, model.state.value.hero?.id)
+    }
+
+    @Test
+    fun `without a filter the hero is the title viewed last`() = runTest(vt.scheduler) {
+        val newest = libraryAnimes[0].copy(lastSeen = 100L)
+        val older = libraryAnimes[1].copy(lastSeen = 50L)
+        downloadCountFor = { id -> if (id == newest.id) 0 else 1 }
+        coEvery { actions.getNextUnseenEpisode(any()) } returns
+            Episode.create().copy(id = 5L, name = "Next one", episodeNumber = 2.0)
+        val model = createModel(library = listOf(newest, older))
+
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        assertEquals(newest.id, model.state.value.hero?.id)
+    }
+
+    @Test
+    fun `the hero is empty when no title has a next item`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns null
+        val model = createModel(library = listOf(libraryAnimes[0].copy(lastSeen = 100L)))
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
+        advanceUntilIdle()
+
+        assertEquals(null, model.state.value.hero)
+    }
+
+    @Test
+    fun `the shown display mode follows the new interface switch`() = runTest(vt.scheduler) {
+        val on = createModel(prefs = listOf(pref("pref_new_ui", true, false)))
+        val off = createModel(prefs = listOf(pref("pref_new_ui", false, false)))
+
+        assertEquals(LibraryDisplayMode.CardGrid, on.shownDisplayMode.value)
+        assertEquals(LibraryDisplayMode.default, off.shownDisplayMode.value)
+    }
+
+    @Test
+    fun `the settings sheet opens on the page that was asked for`() = runTest(vt.scheduler) {
+        val model = createModel()
+
+        model.showSettingsDialog()
+        assertEquals(AnimeLibraryScreenModel.Dialog.SettingsSheet(AllSettingsPage.FILTER), model.state.value.dialog)
+
+        model.showSettingsDialog(AllSettingsPage.SORT)
+        assertEquals(AnimeLibraryScreenModel.Dialog.SettingsSheet(AllSettingsPage.SORT), model.state.value.dialog)
+    }
+
+    @Test
+    fun `the library count is the number of distinct titles`() = runTest(vt.scheduler) {
+        val model = createModel()
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == ITEM_COUNT.toInt() }
+
+        assertEquals(ITEM_COUNT.toInt(), model.state.value.libraryCount)
+    }
+
     private class CountingMap<K, V>(private val delegate: Map<K, V>) : Map<K, V> by delegate {
         val entriesReads = AtomicInteger()
         override val entries: Set<Map.Entry<K, V>>
@@ -224,17 +300,18 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         val downloadManager = mockk<AnimeDownloadManager>()
         every { downloadManager.getDownloadCount(any()) } answers {
             downloadCountCalls.incrementAndGet()
-            1
+            downloadCountFor(firstArg<Anime>().id)
         }
 
         val store = InMemoryPreferenceStore(prefs.asSequence())
         return AnimeLibraryScreenModel(
             getLibraryAnime = getLibraryAnime,
             getCategories = getCategories,
-            actions = mockk<AnimeLibraryActions>(relaxed = true),
+            actions = actions,
             getTracksPerAnime = getTracksPerAnime,
             preferences = BasePreferences(mockk<Context>(relaxed = true), store),
             libraryPreferences = LibraryPreferences(store),
+            uiPreferences = UiPreferences(store),
             sourceManager = sourceManager,
             downloadManager = downloadManager,
             downloadCache = downloadCache,

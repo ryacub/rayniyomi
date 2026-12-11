@@ -5,6 +5,7 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
@@ -188,6 +189,7 @@ class AnimeLibraryScreenModelSearchRaceTest {
             getTracksPerAnime = getTracksPerAnime,
             preferences = BasePreferences(mockk<Context>(relaxed = true), store),
             libraryPreferences = LibraryPreferences(store),
+            uiPreferences = UiPreferences(store),
             sourceManager = mockk<AnimeSourceManager>(relaxed = true),
             downloadManager = downloadManager,
             downloadCache = downloadCache,
