@@ -1,5 +1,5 @@
 [versions]
-aboutlib_version = "11.6.3"
+aboutlib_version = "14.0.0"
 cast = "22.3.1"
 google_services = "4.4.4"
 firebase_crashlytics_gradle = "3.0.6"
@@ -125,7 +125,7 @@ ktlint-core = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlin
 [plugins]
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 metro = { id = "dev.zacsweers.metro", version.ref = "metro" }
-aboutLibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlib_version" }
+aboutLibraries = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutlib_version" }
 google-services = { id = "com.google.gms.google-services", version.ref = "google_services" }
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebase_crashlytics_gradle" }
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
