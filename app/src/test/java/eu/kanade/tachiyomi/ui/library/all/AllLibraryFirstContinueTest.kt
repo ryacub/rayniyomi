@@ -20,8 +20,8 @@ class AllLibraryFirstContinueTest {
 
         val picked = firstContinueWithNext(items, next)
 
-        assertEquals(animeItem(2).key, picked?.first?.key)
-        assertEquals("next of ${animeItem(2).key}", picked?.second)
+        assertEquals(animeItem(2).key, picked?.item?.key)
+        assertEquals("next of ${animeItem(2).key}", picked?.next)
     }
 
     @Test
@@ -41,7 +41,7 @@ class AllLibraryFirstContinueTest {
     fun `a never viewed title is skipped`() = runTest {
         val items = listOf(animeItem(1, seen = 3, lastSeen = 0), mangaItem(2, read = 1, lastRead = 4))
 
-        assertEquals(mangaItem(2).key, firstContinueWithNext(items, next)?.first?.key)
+        assertEquals(mangaItem(2).key, firstContinueWithNext(items, next)?.item?.key)
     }
 
     @Test
@@ -51,7 +51,7 @@ class AllLibraryFirstContinueTest {
             animeItem(2, seen = 1, lastSeen = 10),
         )
 
-        assertEquals(animeItem(2).key, firstContinueWithNext(items, next)?.first?.key)
+        assertEquals(animeItem(2).key, firstContinueWithNext(items, next)?.item?.key)
     }
 
     @Test
@@ -71,7 +71,7 @@ class AllLibraryFirstContinueTest {
             }
         }
 
-        assertEquals(mangaItem(1).key, picked?.first?.key)
+        assertEquals(mangaItem(1).key, picked?.item?.key)
     }
 
     @Test
@@ -97,7 +97,7 @@ class AllLibraryFirstContinueTest {
             if (it.key == animeItem(3).key) null else "next"
         }
 
-        assertEquals(animeItem(2).key, picked?.first?.key)
+        assertEquals(animeItem(2).key, picked?.item?.key)
         assertEquals(listOf(animeItem(3).key, animeItem(2).key), asked)
     }
 }

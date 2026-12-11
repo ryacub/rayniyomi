@@ -471,9 +471,9 @@ class AnimeLibraryScreenModel(
 
     private suspend fun heroFor(library: AnimeLibraryMap): LibraryHero? {
         val items = library.values.flatten().map(AllLibraryItem::Anime)
-        val (picked, next) = firstContinueWithNext(items) { actions.getNextUnseenEpisode(it.item.libraryAnime.anime) }
+        val pick = firstContinueWithNext(items) { actions.getNextUnseenEpisode(it.item.libraryAnime.anime) }
             ?: return null
-        return toLibraryHero(picked.item, next)
+        return toLibraryHero(pick.item.item, pick.next)
     }
 
     fun runDownloadActionSelection(action: DownloadAction) {

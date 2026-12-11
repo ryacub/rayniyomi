@@ -147,10 +147,13 @@ fun LibraryHeroCard(
                 )
             }
             HeroProgressBar(fraction = hero.progress.fraction(), color = accent)
-            val percent = (hero.progress as? HeroProgress.InItem)?.takeIf { !isAnime }
-            if (percent != null) {
+            val pageProgress = (hero.progress as? HeroProgress.InItem)?.takeIf { !isAnime }
+            if (pageProgress != null) {
                 Text(
-                    text = stringResource(AYMR.strings.library_hero_percent_read, (percent.fraction * 100).toInt()),
+                    text = stringResource(
+                        AYMR.strings.library_hero_percent_read,
+                        (pageProgress.fraction * 100).toInt(),
+                    ),
                     color = colors.onSurfaceVariant,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,

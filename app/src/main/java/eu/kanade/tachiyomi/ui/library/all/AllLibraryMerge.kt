@@ -156,13 +156,15 @@ suspend fun continueItemsWithNext(
     return result
 }
 
+data class ContinuePick<I : AllLibraryItem, T : Any>(val item: I, val next: T)
+
 suspend fun <I : AllLibraryItem, T : Any> firstContinueWithNext(
     items: List<I>,
     nextItem: suspend (I) -> T?,
-): Pair<I, T>? {
+): ContinuePick<I, T>? {
     for (candidate in continueCandidates(items)) {
         val next = nextItem(candidate)
-        if (next != null) return candidate to next
+        if (next != null) return ContinuePick(candidate, next)
     }
     return null
 }

@@ -455,9 +455,9 @@ class MangaLibraryScreenModel(
 
     private suspend fun heroFor(library: MangaLibraryMap): LibraryHero? {
         val items = library.values.flatten().map(AllLibraryItem::Manga)
-        val (picked, next) = firstContinueWithNext(items) { actions.getNextUnreadChapter(it.item.libraryManga.manga) }
+        val pick = firstContinueWithNext(items) { actions.getNextUnreadChapter(it.item.libraryManga.manga) }
             ?: return null
-        return toLibraryHero(picked.item, next)
+        return toLibraryHero(pick.item.item, pick.next)
     }
 
     fun runDownloadActionSelection(action: DownloadAction) {
