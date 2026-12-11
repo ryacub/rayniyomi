@@ -42,7 +42,7 @@ class MangaRestorerTotalPagesTest {
                 source = 1,
                 url = "/series/1",
                 title = "Series",
-                chapters = listOf(BackupChapter(url = "/ch/1", name = "1", version = 99L)),
+                chapters = listOf(BackupChapter(url = "/ch/1", name = "1", chapterNumber = -1F, version = 99L)),
             )
 
             restorer(db).restore(backup, emptyMap())
