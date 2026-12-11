@@ -81,4 +81,23 @@ class AllLibraryFirstContinueTest {
         assertNull(firstContinueWithNext(items, next))
         assertNull(firstContinueWithNext(emptyList(), next))
     }
+
+    @Test
+    fun `the newest title in a later category wins and a title in two categories counts once`() = runTest {
+        val items = listOf(
+            animeItem(1, seen = 1, lastSeen = 10, categoryId = 1),
+            animeItem(2, seen = 1, lastSeen = 50, categoryId = 1),
+            animeItem(3, seen = 1, lastSeen = 90, categoryId = 2),
+            animeItem(2, seen = 1, lastSeen = 50, categoryId = 2),
+        )
+        val asked = mutableListOf<String>()
+
+        val picked = firstContinueWithNext(items) {
+            asked += it.key
+            if (it.key == animeItem(3).key) null else "next"
+        }
+
+        assertEquals(animeItem(2).key, picked?.first?.key)
+        assertEquals(listOf(animeItem(3).key, animeItem(2).key), asked)
+    }
 }

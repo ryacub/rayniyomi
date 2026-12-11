@@ -169,4 +169,14 @@ class AllLibraryCardMapperTest {
             parent.toCardModel(allOn, "Source").pill,
         )
     }
+
+    @Test
+    fun `a title that is not a season parent never shows seasons left`() {
+        val series = animeItem(1, "A", total = 12, seen = 4, lastSeen = 5)
+
+        assertEquals(
+            LibraryPillText(PillMedia.ANIME, PillStatus.Unviewed(8)),
+            series.toCardModel(allOn, "Source", showSeasonsLeft = true).pill,
+        )
+    }
 }

@@ -8,6 +8,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
@@ -276,6 +277,46 @@ class AnimeLibraryScreenModelPerItemWorkTest {
 
         assertEquals(ITEM_COUNT.toInt(), model.state.value.libraryCount)
     }
+
+    @Test
+    fun `a season parent opens its seasons whatever comes next`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns nextEpisode
+        val model = createModel()
+
+        assertEquals(CoverResume.OpenSeasons, model.coverResume(seasonParent()))
+    }
+
+    @Test
+    fun `a title with a next episode opens the player`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns nextEpisode
+        val model = createModel()
+
+        assertEquals(CoverResume.OpenEpisode(nextEpisode), model.coverResume(libraryAnimes[0].anime))
+    }
+
+    @Test
+    fun `a title without a next episode reports it`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns null
+        val model = createModel()
+
+        assertEquals(CoverResume.NoNext, model.coverResume(libraryAnimes[0].anime))
+    }
+
+    @Test
+    fun `the hero next episode is asked for again and can be gone`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns nextEpisode
+        val model = createModel(prefs = listOf(newUiOn), library = listOf(libraryAnimes[0].copy(lastSeen = 100L)))
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        assertEquals(nextEpisode, model.heroNextEpisode())
+
+        coEvery { actions.getNextUnseenEpisode(any()) } returns null
+        assertEquals(null, model.heroNextEpisode())
+    }
+
+    private val nextEpisode = Episode.create().copy(id = 5L, animeId = 1L, name = "Next one", episodeNumber = 2.0)
+
+    private fun seasonParent() = libraryAnimes[0].anime.copy(fetchType = FetchType.Seasons)
 
     private class CountingMap<K, V>(private val delegate: Map<K, V>) : Map<K, V> by delegate {
         val entriesReads = AtomicInteger()

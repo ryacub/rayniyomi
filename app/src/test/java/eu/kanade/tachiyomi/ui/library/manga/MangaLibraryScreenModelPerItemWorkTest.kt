@@ -275,6 +275,20 @@ class MangaLibraryScreenModelPerItemWorkTest {
         assertEquals(ITEM_COUNT.toInt(), model.state.value.libraryCount)
     }
 
+    @Test
+    fun `the hero next chapter is asked for again and can be gone`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnreadChapter(any()) } returns nextChapter
+        val model = createModel(prefs = listOf(newUiOn), library = listOf(libraryMangas[0].copy(lastRead = 100L)))
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        assertEquals(nextChapter, model.heroNextChapter())
+
+        coEvery { actions.getNextUnreadChapter(any()) } returns null
+        assertEquals(null, model.heroNextChapter())
+    }
+
+    private val nextChapter = Chapter.create().copy(id = 5L, mangaId = 1L, name = "Next one", chapterNumber = 2.0)
+
     private class CountingMap<K, V>(private val delegate: Map<K, V>) : Map<K, V> by delegate {
         val entriesReads = AtomicInteger()
         override val entries: Set<Map.Entry<K, V>>
