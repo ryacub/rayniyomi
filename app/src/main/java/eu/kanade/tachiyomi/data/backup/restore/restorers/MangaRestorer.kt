@@ -241,6 +241,7 @@ class MangaRestorer(
                     version = chapter.version,
                     isSyncing = 0,
                     memo = null, // The live row keeps the source's memo (R1079).
+                    totalPages = null,
                 )
             }
         }

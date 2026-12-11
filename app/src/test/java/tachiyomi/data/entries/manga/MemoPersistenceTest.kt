@@ -74,7 +74,7 @@ class MemoPersistenceTest {
             db.dropMemoColumns()
             db.insertRawMangaAndChapter()
 
-            Database.Schema.migrate(db.driver, oldVersion = 37, newVersion = 38)
+            db.migrateMemoColumns()
 
             assertEquals(fresh, db.tableInfo("mangas") to db.tableInfo("chapters"))
             assertEquals(empty, MangaRepositoryImpl(db.handler).getMangaById(1).memo)
@@ -101,7 +101,7 @@ class MemoPersistenceTest {
         MemoDb().use { migrated ->
             migrated.dropMemoColumns()
             migrated.insertRawMangaAndChapter()
-            Database.Schema.migrate(migrated.driver, oldVersion = 37, newVersion = 38)
+            migrated.migrateMemoColumns()
             assertEquals(listOf("text"), migrated.memoTypes("mangas"))
             assertEquals(listOf("text"), migrated.memoTypes("chapters"))
         }
@@ -129,8 +129,14 @@ private class MemoDb : AutoCloseable {
     val handler = AndroidMangaDatabaseHandler(database, driver)
 
     fun dropMemoColumns() {
+        driver.execute(null, "ALTER TABLE chapters DROP COLUMN total_pages", 0)
         driver.execute(null, "ALTER TABLE mangas DROP COLUMN memo", 0)
         driver.execute(null, "ALTER TABLE chapters DROP COLUMN memo", 0)
+    }
+
+    fun migrateMemoColumns() {
+        Database.Schema.migrate(driver, oldVersion = 37, newVersion = 38)
+        Database.Schema.migrate(driver, oldVersion = 43, newVersion = 44)
     }
 
     fun insertRawMangaAndChapter() {

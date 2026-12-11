@@ -19,6 +19,7 @@ data class Chapter(
     val lastModifiedAt: Long,
     val version: Long,
     val memo: JsonObject,
+    val totalPages: Long? = null,
 ) {
     val isRecognizedNumber: Boolean
         get() = chapterNumber >= 0f
