@@ -286,16 +286,22 @@ private fun LibraryHeroCardMangaPreview() {
     TachiyomiPreviewTheme {
         Surface {
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                LibraryHeroCard(hero = MangaHero, onResume = {}, onOpenList = {})
+            }
+        }
+    }
+}
+
+@BoardWidthPreview
+@Composable
+private fun LibraryHeroCardMangaPageProgressPreview() {
+    TachiyomiPreviewTheme {
+        Surface {
+            Column(modifier = Modifier.padding(vertical = 8.dp)) {
                 LibraryHeroCard(
                     hero = MangaHero.copy(progress = HeroProgress.InItem(0.25f)),
                     onResume = {},
                     onOpenList = {},
-                )
-                LibraryHeroCard(
-                    hero = MangaHero,
-                    onResume = {},
-                    onOpenList = {},
-                    modifier = Modifier.padding(top = 12.dp),
                 )
             }
         }

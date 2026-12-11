@@ -212,7 +212,7 @@ jobs:
         run: python3 scripts/check_preview_determinism.py
 
       - name: Run hand-written preview tests
-        run: ./gradlew :app:testStableDebugUnitTest --tests '*BrowseRedesignRecentSearchesTest' --tests '*BrowseSourceKeyboardLayoutTest' --tests '*DeepLinkNoResultsTest' --tests '*MigrationJobQueueTest' --tests '*MigrateSeasonSelectSnackbarTest' --tests '*ExtensionDetailsSourceTitleTest' --tests '*CollapsingHeaderColumnTest' -Prayniyomi.previewScreenshots=true --build-cache
+        run: ./gradlew :app:testStableDebugUnitTest --tests '*BrowseRedesignRecentSearchesTest' --tests '*BrowseSourceKeyboardLayoutTest' --tests '*DeepLinkNoResultsTest' --tests '*MigrationJobQueueTest' --tests '*MigrateSeasonSelectSnackbarTest' --tests '*ExtensionDetailsSourceTitleTest' --tests '*CollapsingHeaderColumnTest' --tests '*LibraryCategoryChipsTest' --tests '*LibraryDisplayPageTest' -Prayniyomi.previewScreenshots=true --build-cache
 
       - name: Verify shared and preview screenshots
         run: ./gradlew :presentation-core:testDebugUnitTest :app:testStableDebugUnitTest --tests '*RoborazziPreviewParameterizedTests*' -Prayniyomi.previewScreenshots=true -Proborazzi.test.verify=true --continue --build-cache
