@@ -8,77 +8,53 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.library.components.CardProgress
 import eu.kanade.presentation.library.components.LibraryCard
 import eu.kanade.presentation.library.components.LibraryCardGrid
+import eu.kanade.presentation.library.components.LibraryCardModel
+import eu.kanade.presentation.library.components.PillMedia
 import eu.kanade.presentation.library.components.TallBoardWidthPreview
+import eu.kanade.presentation.library.components.libraryPillText
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
-import eu.kanade.tachiyomi.animesource.AnimeSource
-import eu.kanade.tachiyomi.animesource.model.FetchType
-import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
-import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
-import eu.kanade.tachiyomi.ui.library.all.CardOptions
-import eu.kanade.tachiyomi.ui.library.all.toCardModel
-import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
-import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.library.anime.LibraryAnime
+import tachiyomi.domain.entries.anime.model.AnimeCover
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
-import tachiyomi.domain.source.anime.model.StubAnimeSource
-import tachiyomi.domain.source.anime.service.AnimeSourceManager
-
-private object PreviewAnimeSourceManager : AnimeSourceManager {
-    override val isInitialized: StateFlow<Boolean> get() = error(NOT_USED)
-    override val catalogueSources: Flow<List<AnimeSource>> get() = error(NOT_USED)
-    override fun get(sourceKey: Long): AnimeSource? = error(NOT_USED)
-    override fun getOrStub(sourceKey: Long): AnimeSource = error(NOT_USED)
-    override fun getOnlineSources(): List<AnimeHttpSource> = error(NOT_USED)
-    override fun getCatalogueSources(): List<AnimeSource> = error(NOT_USED)
-    override fun getStubSources(): List<StubAnimeSource> = error(NOT_USED)
-}
-
-private const val NOT_USED = "Not used by previews"
 
 private fun previewAnime(
     id: Long,
     title: String,
     total: Long,
     seen: Long,
-    status: Long = 0,
-    fetchType: FetchType = FetchType.Episodes,
-    downloadCount: Long = -1,
-): AllLibraryItem.Anime {
-    val library = LibraryAnime(
-        anime = Anime.create().copy(id = id, title = title, status = status, fetchType = fetchType),
-        category = 0,
-        totalCount = total,
-        seenCount = seen,
-        bookmarkCount = 0,
-        fillermarkCount = 0,
-        latestUpload = 0,
-        episodeFetchedAt = 0,
-        lastSeen = 0,
-    )
-    return AllLibraryItem.Anime(
-        AnimeLibraryItem(library, downloadCount = downloadCount, sourceManager = PreviewAnimeSourceManager),
-    )
-}
-
-private val PreviewCardOptions = CardOptions(
-    showUnread = true,
-    showDownloads = true,
-    showLocal = false,
-    showLanguage = false,
+    isSeasonParent: Boolean = false,
+    isDownloaded: Boolean = false,
+): LibraryCardModel = LibraryCardModel(
+    coverData = AnimeCover(animeId = id, sourceId = 1, isAnimeFavorite = true, url = null, lastModified = 0),
+    title = title,
+    media = PillMedia.ANIME,
+    pill = libraryPillText(
+        media = null,
+        unseenCount = total - seen,
+        isCompleted = false,
+        showUnread = true,
+        isSeasonParent = isSeasonParent,
+    ),
+    startedCount = seen.takeIf { it > 0 },
+    author = null,
+    source = "AnimeKai",
+    progress = CardProgress.Episodes(seen, total),
+    progressFraction = seen.toFloat() / total,
+    isDownloaded = isDownloaded,
+    isLocal = false,
+    language = "",
     showContinue = false,
 )
 
 private val ChipGridItems = listOf(
     previewAnime(1, "Frieren: Beyond Journey's End", total = 28, seen = 24),
-    previewAnime(2, "Attack on Titan", total = 4, seen = 1, fetchType = FetchType.Seasons),
+    previewAnime(2, "Attack on Titan", total = 4, seen = 1, isSeasonParent = true),
     previewAnime(3, "Cowboy Bebop", total = 26, seen = 26),
-    previewAnime(4, "Mushishi", total = 26, seen = 20, downloadCount = 3),
+    previewAnime(4, "Mushishi", total = 26, seen = 20, isDownloaded = true),
 )
 
 @TallBoardWidthPreview
@@ -90,15 +66,10 @@ private fun AnimeChipCardGridPreview() {
                 LibraryCardGrid(
                     items = ChipGridItems,
                     columnsPref = 2,
-                    itemKey = { it.key },
-                ) { item ->
+                    itemKey = { it.title },
+                ) { model ->
                     LibraryCard(
-                        model = item.toCardModel(
-                            options = PreviewCardOptions,
-                            sourceName = "AnimeKai",
-                            showPillMedia = false,
-                            showSeasonsLeft = true,
-                        ),
+                        model = model,
                         isSelected = false,
                         inSelectionMode = false,
                         onClick = {},
