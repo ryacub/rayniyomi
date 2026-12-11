@@ -24,6 +24,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Source settings use the Browse redesign when "Use new interface" is on: joined section cards, a bar while loading, and a snackbar when a source rejects a change (#1545).
 - Migrate and Copy run in the background, continue after you close the dialog, and post a result notification. A running migration shows its progress in the dialog and in a notification. With "Use new interface" on, the migrate list, the migration search, and the migrate dialog use the Browse redesign (#1544).
 - With "Use new interface" on, one Library tab replaces the Anime and Manga library tabs. A chip row picks All, Anime, Manga, or Novels. The Novels chip shows only when the Novels plugin is ready. The All view merges both libraries with a Continue row, a Library Catalog header, category tabs, shared filters and sorts, and selection actions for mixed lists. The new Card grid is the default layout. Navigation, the start screen, and the tag and shortcut paths follow the new tab (#1551).
+- With "Use new interface" on, the Anime and Manga views show category chips, a hero card that resumes the title you viewed last, a collection header with sort and filter buttons, and the Card grid. The reader now records how many pages each chapter has (#1552).
 
 ### Changed
 - The default user agent now reports Chrome 159 instead of Chrome 149, so sources that reject old browsers keep loading (#1595).
@@ -33,6 +34,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Upgrade OkHttp to 5.5.1, okio to 3.18.2 and kotlinx-serialization to 1.13.0. OkHttp now blocks 8 compromised eMudhra certificates on all devices. With DNS over HTTPS on, a failed lookup is cached for 10 seconds (#1563).
 
 ### Fixed
+- A cover resume button on an anime tells you when no next episode is left, and opens the details screen of a title that has seasons. It used to do nothing (#1552).
+- The cover resume button no longer disappears when the unread or unseen badge is turned off (#1552).
 - The light novel plugin now shows as compatible when the host meets its minimum version. It always showed as incompatible before, so the Novels chip never appeared (#1613).
 - The light novel plugin keeps Import EPUB enabled after completion when a late stall check runs (#1607).
 - With "Use new interface" on, the global search field shows a search icon before the query (#1598).
