@@ -72,12 +72,9 @@ import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
-import eu.kanade.tachiyomi.ui.library.all.catalogHeader
-import eu.kanade.tachiyomi.ui.library.all.categoryTabsVisible
 import eu.kanade.tachiyomi.ui.library.all.layoutButtonShowsList
 import eu.kanade.tachiyomi.ui.library.all.layoutToggleTarget
 import eu.kanade.tachiyomi.ui.library.all.mangaSortShortLabel
-import eu.kanade.tachiyomi.ui.library.all.showCountPills
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
@@ -217,50 +214,48 @@ data object MangaLibraryTab : Tab {
             )
         }
 
-        val newLayout = LibraryNewLayout(
-            hero = {
-                val hero = state.hero
-                if (hero != null && heroVisible(hero, state.searchQuery, state.selectionMode)) {
-                    LibraryHeroCard(
-                        hero = hero,
-                        onResume = {
-                            scope.launchIO {
-                                val manga = state.library.values.firstNotNullOfOrNull { items ->
-                                    items.firstOrNull { it.libraryManga.id == hero.id }
-                                }?.libraryManga?.manga ?: return@launchIO
-                                val next = screenModel.getNextUnreadChapter(manga)
-                                if (next != null) {
-                                    context.startActivity(ReaderActivity.newIntent(context, next.mangaId, next.id))
-                                } else {
-                                    snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_chapter))
+        val newLayout = if (newUi) {
+            LibraryNewLayout(
+                hero = {
+                    val hero = state.hero
+                    if (hero != null && heroVisible(hero, state.searchQuery, state.selectionMode)) {
+                        LibraryHeroCard(
+                            hero = hero,
+                            onResume = {
+                                scope.launchIO {
+                                    val next = screenModel.heroNextChapter()
+                                    if (next != null) {
+                                        context.startActivity(ReaderActivity.newIntent(context, next.mangaId, next.id))
+                                    } else {
+                                        snackbarHostState.showSnackbar(
+                                            context.stringResource(MR.strings.no_next_chapter),
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        onOpenList = { navigator.push(MangaScreen(hero.id)) },
+                            },
+                            onOpenList = { navigator.push(MangaScreen(hero.id)) },
+                        )
+                    }
+                },
+                collectionHeader = { page ->
+                    val categories = state.categories
+                    val categoriesById = categories.associateBy { it.id }
+                    val category = categories.getOrNull(page)
+                    val categoryName = category?.visualName(categoriesById, context).orEmpty()
+                    val header = state.collectionHeader(page, categoryName)
+                    LibraryCollectionHeader(
+                        title = header.categoryName ?: stringResource(AYMR.strings.library_manga_collection),
+                        count = header.count,
+                        sortLabel = stringResource(mangaSortShortLabel(category.sort.type)),
+                        hasActiveFilters = state.hasActiveFilters,
+                        onClickSort = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
+                        onClickFilter = { screenModel.showSettingsDialog(AllSettingsPage.FILTER) },
                     )
-                }
-            },
-            collectionHeader = { page ->
-                val categories = state.categories
-                val categoriesById = categories.associateBy { it.id }
-                val category = categories.getOrNull(page)
-                val header = catalogHeader(
-                    tabsVisible = categoryTabsVisible(state.showCategoryTabs, categories.size, state.searchQuery),
-                    showCount = showCountPills(state.showMangaCount, state.searchQuery),
-                    libraryCount = state.libraryCount,
-                    categoryName = category?.visualName(categoriesById, context).orEmpty(),
-                    categoryCount = state.getLibraryItemsByPage(page).size,
-                )
-                LibraryCollectionHeader(
-                    title = header.categoryName ?: stringResource(AYMR.strings.library_manga_collection),
-                    count = header.count,
-                    sortLabel = stringResource(mangaSortShortLabel(category.sort.type)),
-                    hasActiveFilters = state.hasActiveFilters,
-                    onClickSort = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
-                    onClickFilter = { screenModel.showSettingsDialog(AllSettingsPage.FILTER) },
-                )
-            },
-        )
+                },
+            )
+        } else {
+            null
+        }
 
         Scaffold(
             topBar = { scrollBehavior ->
@@ -396,7 +391,7 @@ data object MangaLibraryTab : Tab {
                                     }
                                 }
                                 Unit
-                            }.takeIf { state.showMangaContinueButton },
+                            }.takeIf { state.cardOptions.showContinue },
                             onToggleSelection = screenModel::toggleSelection,
                             onToggleRangeSelection = {
                                 screenModel.toggleRangeSelection(it)
@@ -419,7 +414,7 @@ data object MangaLibraryTab : Tab {
                                 )
                             },
                             libraryListSize = libraryListSize,
-                            newLayout = if (newUi) newLayout else null,
+                            newLayout = newLayout,
                             displayMode = shownDisplayMode,
                             cardOptions = state.cardOptions,
                         ) { state.getLibraryItemsByPage(it) }

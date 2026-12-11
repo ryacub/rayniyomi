@@ -137,13 +137,6 @@ class AnimeLibraryScreenModelPerItemWorkTest {
     }
 
     @Test
-    fun `display mode state is created once`() = runTest(vt.scheduler) {
-        val model = createModel()
-
-        assertSame(model.getDisplayMode(), model.getDisplayMode())
-    }
-
-    @Test
     fun `column states are created once per orientation`() = runTest(vt.scheduler) {
         val model = createModel()
 

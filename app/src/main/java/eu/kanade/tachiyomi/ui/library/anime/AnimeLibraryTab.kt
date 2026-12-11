@@ -73,11 +73,8 @@ import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.all.animeSortShortLabel
-import eu.kanade.tachiyomi.ui.library.all.catalogHeader
-import eu.kanade.tachiyomi.ui.library.all.categoryTabsVisible
 import eu.kanade.tachiyomi.ui.library.all.layoutButtonShowsList
 import eu.kanade.tachiyomi.ui.library.all.layoutToggleTarget
-import eu.kanade.tachiyomi.ui.library.all.showCountPills
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
@@ -211,50 +208,48 @@ data object AnimeLibraryTab : Tab {
             )
         }
 
-        val newLayout = LibraryNewLayout(
-            hero = {
-                val hero = state.hero
-                if (hero != null && heroVisible(hero, state.searchQuery, state.selectionMode)) {
-                    LibraryHeroCard(
-                        hero = hero,
-                        onResume = {
-                            scope.launchIO {
-                                val anime = state.library.values.firstNotNullOfOrNull { items ->
-                                    items.firstOrNull { it.libraryAnime.id == hero.id }
-                                }?.libraryAnime?.anime ?: return@launchIO
-                                val next = screenModel.getNextUnseenEpisode(anime)
-                                if (next != null) {
-                                    openEpisode(next)
-                                } else {
-                                    snackbarHostState.showSnackbar(context.stringResource(AYMR.strings.no_next_episode))
+        val newLayout = if (newUi) {
+            LibraryNewLayout(
+                hero = {
+                    val hero = state.hero
+                    if (hero != null && heroVisible(hero, state.searchQuery, state.selectionMode)) {
+                        LibraryHeroCard(
+                            hero = hero,
+                            onResume = {
+                                scope.launchIO {
+                                    val next = screenModel.heroNextEpisode()
+                                    if (next != null) {
+                                        openEpisode(next)
+                                    } else {
+                                        snackbarHostState.showSnackbar(
+                                            context.stringResource(AYMR.strings.no_next_episode),
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        onOpenList = { navigator.push(AnimeScreen(hero.id)) },
+                            },
+                            onOpenList = { navigator.push(AnimeScreen(hero.id)) },
+                        )
+                    }
+                },
+                collectionHeader = { page ->
+                    val categories = state.categories
+                    val categoriesById = categories.associateBy { it.id }
+                    val category = categories.getOrNull(page)
+                    val categoryName = category?.visualName(categoriesById, context).orEmpty()
+                    val header = state.collectionHeader(page, categoryName)
+                    LibraryCollectionHeader(
+                        title = header.categoryName ?: stringResource(AYMR.strings.library_anime_collection),
+                        count = header.count,
+                        sortLabel = stringResource(animeSortShortLabel(category.sort.type)),
+                        hasActiveFilters = state.hasActiveFilters,
+                        onClickSort = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
+                        onClickFilter = { screenModel.showSettingsDialog(AllSettingsPage.FILTER) },
                     )
-                }
-            },
-            collectionHeader = { page ->
-                val categories = state.categories
-                val categoriesById = categories.associateBy { it.id }
-                val category = categories.getOrNull(page)
-                val header = catalogHeader(
-                    tabsVisible = categoryTabsVisible(state.showCategoryTabs, categories.size, state.searchQuery),
-                    showCount = showCountPills(state.showAnimeCount, state.searchQuery),
-                    libraryCount = state.libraryCount,
-                    categoryName = category?.visualName(categoriesById, context).orEmpty(),
-                    categoryCount = state.getAnimelibItemsByPage(page).size,
-                )
-                LibraryCollectionHeader(
-                    title = header.categoryName ?: stringResource(AYMR.strings.library_anime_collection),
-                    count = header.count,
-                    sortLabel = stringResource(animeSortShortLabel(category.sort.type)),
-                    hasActiveFilters = state.hasActiveFilters,
-                    onClickSort = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
-                    onClickFilter = { screenModel.showSettingsDialog(AllSettingsPage.FILTER) },
-                )
-            },
-        )
+                },
+            )
+        } else {
+            null
+        }
 
         Scaffold(
             topBar = { scrollBehavior ->
@@ -373,8 +368,7 @@ data object AnimeLibraryTab : Tab {
                             },
                             onContinueWatchingClicked = { it: LibraryAnime ->
                                 scope.launchIO {
-                                    val next = screenModel.getNextUnseenEpisode(it.anime)
-                                    when (val resume = coverResume(it.anime.fetchType == FetchType.Seasons, next)) {
+                                    when (val resume = screenModel.coverResume(it.anime)) {
                                         is CoverResume.OpenEpisode -> openEpisode(resume.episode)
                                         CoverResume.OpenSeasons -> withUIContext { navigator.push(AnimeScreen(it.id)) }
                                         CoverResume.NoNext -> snackbarHostState.showSnackbar(
@@ -383,7 +377,7 @@ data object AnimeLibraryTab : Tab {
                                     }
                                 }
                                 Unit
-                            }.takeIf { state.showAnimeContinueButton },
+                            }.takeIf { state.cardOptions.showContinue },
                             onToggleSelection = screenModel::toggleSelection,
                             onToggleRangeSelection = {
                                 screenModel.toggleRangeSelection(it)
@@ -406,7 +400,7 @@ data object AnimeLibraryTab : Tab {
                                 )
                             },
                             libraryListSize = libraryListSize,
-                            newLayout = if (newUi) newLayout else null,
+                            newLayout = newLayout,
                             displayMode = shownDisplayMode,
                             cardOptions = state.cardOptions,
                         ) { state.getAnimelibItemsByPage(it) }

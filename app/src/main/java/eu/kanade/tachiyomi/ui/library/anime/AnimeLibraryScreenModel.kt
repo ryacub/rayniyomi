@@ -29,6 +29,7 @@ import eu.kanade.presentation.library.components.LibraryHero
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.library.components.toLibraryHero
 import eu.kanade.presentation.util.StateViewModel
+import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
@@ -39,6 +40,9 @@ import eu.kanade.tachiyomi.di.ViewModelIoDispatcher
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.all.CardOptions
+import eu.kanade.tachiyomi.ui.library.all.CatalogHeader
+import eu.kanade.tachiyomi.ui.library.all.catalogHeader
+import eu.kanade.tachiyomi.ui.library.all.categoryTabsVisible
 import eu.kanade.tachiyomi.ui.library.all.firstContinueWithNext
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeBackgrounds
@@ -51,6 +55,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -126,8 +131,6 @@ class AnimeLibraryScreenModel(
         viewModelScope,
     )
 
-    private val displayMode = libraryPreferences.displayMode().asState(viewModelScope)
-
     val shownDisplayMode: StateFlow<LibraryDisplayMode> = combine(
         libraryPreferences.displayMode().changes(),
         uiPreferences.newUi().changes(),
@@ -137,6 +140,7 @@ class AnimeLibraryScreenModel(
             SharingStarted.Eagerly,
             shownDisplayMode(libraryPreferences.displayMode(), uiPreferences.newUi().get()),
         )
+    private val unsearchedLibrary = MutableStateFlow<AnimeLibraryMap>(emptyMap())
     private val portraitColumns = libraryPreferences.animePortraitColumns().asState(viewModelScope)
     private val landscapeColumns = libraryPreferences.animeLandscapeColumns().asState(viewModelScope)
 
@@ -159,9 +163,11 @@ class AnimeLibraryScreenModel(
                 getTrackingFilterFlow(),
             ) { searchQuery, library, tracks, trackingFilter ->
                 val searchMatcher = librarySearchMatcher(searchQuery)
-                library
+                val unsearched = library
                     .applyRemainingFilters(tracks, trackingFilter)
                     .applySort(tracks, trackingFilter.keys)
+                unsearchedLibrary.value = unsearched
+                unsearched
                     .mapValues { (_, value) ->
                         if (searchQuery != null) value.filter(searchMatcher) else value
                     }
@@ -176,9 +182,10 @@ class AnimeLibraryScreenModel(
                 }
         }
 
-        state.map { it.library }
-            .distinctUntilChanged()
-            .mapLatest { library -> heroFor(library) }
+        uiPreferences.newUi().changes()
+            .flatMapLatest { newUi ->
+                if (newUi) unsearchedLibrary.mapLatest { library -> heroFor(library) } else flowOf(null)
+            }
             .flowOn(ioDispatcher)
             .onEach { hero -> mutableState.update { it.copy(hero = hero) } }
             .launchIn(viewModelScope)
@@ -198,14 +205,12 @@ class AnimeLibraryScreenModel(
         combine(
             libraryPreferences.categoryTabs().changes(),
             libraryPreferences.categoryNumberOfItems().changes(),
-            libraryPreferences.showContinueViewingButton().changes(),
-        ) { a, b, c -> arrayOf(a, b, c) }
-            .onEach { (showCategoryTabs, showAnimeCount, showAnimeContinueButton) ->
+        ) { a, b -> a to b }
+            .onEach { (showCategoryTabs, showAnimeCount) ->
                 mutableState.update { state ->
                     state.copy(
                         showCategoryTabs = showCategoryTabs,
                         showAnimeCount = showAnimeCount,
-                        showAnimeContinueButton = showAnimeContinueButton,
                     )
                 }
             }
@@ -452,7 +457,17 @@ class AnimeLibraryScreenModel(
         }
     }
 
-    suspend fun getNextUnseenEpisode(anime: Anime): Episode? = actions.getNextUnseenEpisode(anime)
+    suspend fun coverResume(anime: Anime): CoverResume {
+        return coverResume(anime.fetchType == FetchType.Seasons, actions.getNextUnseenEpisode(anime))
+    }
+
+    suspend fun heroNextEpisode(): Episode? {
+        val id = state.value.hero?.id ?: return null
+        val anime = unsearchedLibrary.value.values.firstNotNullOfOrNull { items ->
+            items.firstOrNull { it.libraryAnime.id == id }
+        }?.libraryAnime?.anime ?: return null
+        return actions.getNextUnseenEpisode(anime)
+    }
 
     private suspend fun heroFor(library: AnimeLibraryMap): LibraryHero? {
         val items = library.values.flatten().map(AllLibraryItem::Anime)
@@ -526,8 +541,6 @@ class AnimeLibraryScreenModel(
             actions.setCategories(animeList, addCategories, removeCategories)
         }
     }
-
-    fun getDisplayMode(): PreferenceMutableState<LibraryDisplayMode> = displayMode
 
     fun getColumnsPreferenceForCurrentOrientation(isLandscape: Boolean): PreferenceMutableState<Int> =
         if (isLandscape) landscapeColumns else portraitColumns
@@ -706,7 +719,6 @@ class AnimeLibraryScreenModel(
             showContinue = false,
         ),
         val showAnimeCount: Boolean = false,
-        val showAnimeContinueButton: Boolean = false,
         val hero: LibraryHero? = null,
         val dialog: Dialog? = null,
     ) {
@@ -735,6 +747,14 @@ class AnimeLibraryScreenModel(
         fun getAnimeCountForCategory(category: Category): Int? {
             return if (showAnimeCount || !searchQuery.isNullOrEmpty()) library[category]?.size else null
         }
+
+        fun collectionHeader(page: Int, categoryName: String): CatalogHeader = catalogHeader(
+            tabsVisible = categoryTabsVisible(showCategoryTabs, categories.size, searchQuery),
+            showCount = showAnimeCount,
+            libraryCount = libraryCount,
+            categoryName = categoryName,
+            categoryCount = getAnimelibItemsByPage(page).size,
+        )
 
         fun getToolbarTitle(
             defaultTitle: String,
