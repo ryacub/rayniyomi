@@ -22,9 +22,12 @@ import eu.kanade.core.util.fastPartition
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.library.components.LibraryHero
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
+import eu.kanade.presentation.library.components.toLibraryHero
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
@@ -33,7 +36,10 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.ViewModelIoDispatcher
+import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.all.CardOptions
+import eu.kanade.tachiyomi.ui.library.all.firstContinueWithNext
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
@@ -45,6 +51,8 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -52,9 +60,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.preference.CheckboxState
@@ -80,6 +91,7 @@ import tachiyomi.domain.library.anime.model.AnimeLibrarySort
 import tachiyomi.domain.library.anime.model.sort
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryFilter
+import tachiyomi.domain.library.model.shownDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime
@@ -102,6 +114,7 @@ class AnimeLibraryScreenModel(
     private val getTracksPerAnime: GetTracksPerAnime,
     private val preferences: BasePreferences,
     private val libraryPreferences: LibraryPreferences,
+    private val uiPreferences: UiPreferences,
     private val sourceManager: AnimeSourceManager,
     private val downloadManager: AnimeDownloadManager,
     private val downloadCache: AnimeDownloadCache,
@@ -114,6 +127,16 @@ class AnimeLibraryScreenModel(
     )
 
     private val displayMode = libraryPreferences.displayMode().asState(viewModelScope)
+
+    val shownDisplayMode: StateFlow<LibraryDisplayMode> = combine(
+        libraryPreferences.displayMode().changes(),
+        uiPreferences.newUi().changes(),
+    ) { _, newUi -> shownDisplayMode(libraryPreferences.displayMode(), newUi) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            shownDisplayMode(libraryPreferences.displayMode(), uiPreferences.newUi().get()),
+        )
     private val portraitColumns = libraryPreferences.animePortraitColumns().asState(viewModelScope)
     private val landscapeColumns = libraryPreferences.animeLandscapeColumns().asState(viewModelScope)
 
@@ -152,6 +175,13 @@ class AnimeLibraryScreenModel(
                     }
                 }
         }
+
+        state.map { it.library }
+            .distinctUntilChanged()
+            .mapLatest { library -> heroFor(library) }
+            .flowOn(ioDispatcher)
+            .onEach { hero -> mutableState.update { it.copy(hero = hero) } }
+            .launchIn(viewModelScope)
 
         combine(
             libraryPreferences.unreadBadge().changes(),
@@ -424,6 +454,13 @@ class AnimeLibraryScreenModel(
 
     suspend fun getNextUnseenEpisode(anime: Anime): Episode? = actions.getNextUnseenEpisode(anime)
 
+    private suspend fun heroFor(library: AnimeLibraryMap): LibraryHero? {
+        val items = library.values.flatten().map(AllLibraryItem::Anime)
+        val (picked, next) = firstContinueWithNext(items) { actions.getNextUnseenEpisode(it.item.libraryAnime.anime) }
+            ?: return null
+        return toLibraryHero(picked.item, next)
+    }
+
     fun runDownloadActionSelection(action: DownloadAction) {
         val selection = state.value.selection
         val animes = selection.map { it.anime }.toList()
@@ -505,8 +542,8 @@ class AnimeLibraryScreenModel(
         }
     }
 
-    fun showSettingsDialog() {
-        mutableState.update { it.copy(dialog = Dialog.SettingsSheet) }
+    fun showSettingsDialog(page: AllSettingsPage = AllSettingsPage.FILTER) {
+        mutableState.update { it.copy(dialog = Dialog.SettingsSheet(page)) }
     }
 
     fun showSearchHelp() {
@@ -633,7 +670,7 @@ class AnimeLibraryScreenModel(
     }
 
     sealed interface Dialog {
-        data object SettingsSheet : Dialog
+        data class SettingsSheet(val page: AllSettingsPage = AllSettingsPage.FILTER) : Dialog
         data object SearchHelp : Dialog
         data class ChangeCategory(
             val anime: List<Anime>,
@@ -670,9 +707,10 @@ class AnimeLibraryScreenModel(
         ),
         val showAnimeCount: Boolean = false,
         val showAnimeContinueButton: Boolean = false,
+        val hero: LibraryHero? = null,
         val dialog: Dialog? = null,
     ) {
-        private val libraryCount by lazy {
+        val libraryCount by lazy {
             library.values
                 .flatten()
                 .fastDistinctBy { it.libraryAnime.anime.id }
