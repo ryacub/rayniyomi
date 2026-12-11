@@ -647,6 +647,7 @@ class ReaderViewModel(
                     id = latest.id,
                     read = latest.read,
                     lastPageRead = latest.lastPageRead,
+                    totalPages = readerChapter.pages?.size?.toLong(),
                 ),
             )
         }
