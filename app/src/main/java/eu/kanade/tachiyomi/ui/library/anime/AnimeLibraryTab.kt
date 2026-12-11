@@ -328,6 +328,7 @@ data object AnimeLibraryTab : Tab {
                                 )
                             },
                             libraryListSize = libraryListSize,
+                            cardOptions = state.cardOptions,
                         ) { state.getAnimelibItemsByPage(it) }
                     }
                 }

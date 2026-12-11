@@ -32,6 +32,7 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.ViewModelIoDispatcher
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
@@ -149,6 +150,18 @@ class MangaLibraryScreenModel(
                     }
                 }
         }
+
+        combine(
+            libraryPreferences.unreadBadge().changes(),
+            libraryPreferences.downloadBadge().changes(),
+            libraryPreferences.localBadge().changes(),
+            libraryPreferences.languageBadge().changes(),
+            libraryPreferences.showContinueViewingButton().changes(),
+        ) { unread, downloads, local, language, continueButton ->
+            CardOptions(unread, downloads, local, language, continueButton)
+        }
+            .onEach { options -> mutableState.update { it.copy(cardOptions = options) } }
+            .launchIn(viewModelScope)
 
         combine(
             libraryPreferences.categoryTabs().changes(),
@@ -318,10 +331,6 @@ class MangaLibraryScreenModel(
 
     private fun getLibraryItemPreferencesFlow(): Flow<ItemPreferences> {
         return combine<Any, ItemPreferences>(
-            libraryPreferences.downloadBadge().changes(),
-            libraryPreferences.unreadBadge().changes(),
-            libraryPreferences.localBadge().changes(),
-            libraryPreferences.languageBadge().changes(),
             preferences.downloadedOnly().changes(),
             libraryPreferences.filterDownloadedManga().changes(),
             libraryPreferences.filterUnread().changes(),
@@ -331,17 +340,13 @@ class MangaLibraryScreenModel(
             libraryPreferences.filterIntervalCustom().changes(),
         ) {
             ItemPreferences(
-                downloadBadge = it[0] as Boolean,
-                unreadBadge = it[1] as Boolean,
-                localBadge = it[2] as Boolean,
-                languageBadge = it[3] as Boolean,
-                globalFilterDownloaded = it[4] as Boolean,
-                filterDownloaded = it[5] as TriState,
-                filterUnread = it[6] as TriState,
-                filterStarted = it[7] as TriState,
-                filterBookmarked = it[8] as TriState,
-                filterCompleted = it[9] as TriState,
-                filterIntervalCustom = it[10] as TriState,
+                globalFilterDownloaded = it[0] as Boolean,
+                filterDownloaded = it[1] as TriState,
+                filterUnread = it[2] as TriState,
+                filterStarted = it[3] as TriState,
+                filterBookmarked = it[4] as TriState,
+                filterCompleted = it[5] as TriState,
+                filterIntervalCustom = it[6] as TriState,
             )
         }
     }
@@ -355,26 +360,17 @@ class MangaLibraryScreenModel(
     private fun getLibraryFlow(dbFilter: LibraryFilter, downloadedOnly: Boolean): Flow<MangaLibraryMap> {
         val libraryMangasFlow = combine(
             getLibraryManga.subscribe(dbFilter),
-            getLibraryItemPreferencesFlow(),
             downloadCache.changes,
-        ) { libraryMangaList, prefs, _ ->
+        ) { libraryMangaList, _ ->
             libraryMangaList
                 .map { libraryManga ->
                     // Display mode based on user preference: take it from global library setting or category
                     MangaLibraryItem(
                         libraryManga,
-                        downloadCount = if (prefs.downloadBadge) {
-                            downloadManager.getDownloadCount(libraryManga.manga).toLong()
-                        } else {
-                            0
-                        },
-                        unreadCount = if (prefs.unreadBadge) libraryManga.unreadCount else 0,
-                        isLocal = if (prefs.localBadge) libraryManga.manga.isLocal() else false,
-                        sourceLanguage = if (prefs.languageBadge) {
-                            sourceManager.getOrStub(libraryManga.manga.source).lang
-                        } else {
-                            ""
-                        },
+                        downloadCount = downloadManager.getDownloadCount(libraryManga.manga).toLong(),
+                        unreadCount = libraryManga.unreadCount,
+                        isLocal = libraryManga.manga.isLocal(),
+                        sourceLanguage = sourceManager.getOrStub(libraryManga.manga.source).lang,
                     )
                 }
                 .groupBy { it.libraryManga.category }
@@ -635,10 +631,6 @@ class MangaLibraryScreenModel(
 
     @Immutable
     private data class ItemPreferences(
-        val downloadBadge: Boolean,
-        val unreadBadge: Boolean,
-        val localBadge: Boolean,
-        val languageBadge: Boolean,
         val globalFilterDownloaded: Boolean,
         val filterDownloaded: TriState,
         val filterUnread: TriState,
@@ -656,6 +648,13 @@ class MangaLibraryScreenModel(
         val selection: PersistentList<LibraryManga> = persistentListOf(),
         val hasActiveFilters: Boolean = false,
         val showCategoryTabs: Boolean = false,
+        val cardOptions: CardOptions = CardOptions(
+            showUnread = false,
+            showDownloads = false,
+            showLocal = false,
+            showLanguage = false,
+            showContinue = false,
+        ),
         val showMangaCount: Boolean = false,
         val showMangaContinueButton: Boolean = false,
         val dialog: Dialog? = null,

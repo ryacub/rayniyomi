@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.presentation.util.LocalActiveCoverPage
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -45,6 +46,7 @@ fun MangaLibraryPager(
     onClickManga: (LibraryManga) -> Unit,
     onLongClickManga: (LibraryManga) -> Unit,
     onClickContinueReading: ((LibraryManga) -> Unit)?,
+    cardOptions: CardOptions,
 ) {
     BoxWithConstraints {
         val density = LocalDensity.current
@@ -90,6 +92,7 @@ fun MangaLibraryPager(
                             onClickContinueReading = onClickContinueReading,
                             searchQuery = searchQuery,
                             onGlobalSearchClicked = onGlobalSearchClicked,
+                            cardOptions = cardOptions,
                         )
                     }
 
@@ -105,6 +108,7 @@ fun MangaLibraryPager(
                             onClickContinueReading = onClickContinueReading,
                             searchQuery = searchQuery,
                             onGlobalSearchClicked = onGlobalSearchClicked,
+                            cardOptions = cardOptions,
                         )
                     }
 
@@ -119,6 +123,7 @@ fun MangaLibraryPager(
                             onClickContinueReading = onClickContinueReading,
                             searchQuery = searchQuery,
                             onGlobalSearchClicked = onGlobalSearchClicked,
+                            cardOptions = cardOptions,
                         )
                     }
                 }

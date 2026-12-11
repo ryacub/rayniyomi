@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.ui.library.anime
 
+import eu.kanade.presentation.library.components.LibraryItemBadges
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 
@@ -13,6 +15,13 @@ data class AnimeLibraryItem(
     var sourceLanguage: String = "",
     private val sourceManager: AnimeSourceManager = appGraph.animeSourceManager,
 ) {
+    fun badges(options: CardOptions) = LibraryItemBadges(
+        downloadCount = if (options.showDownloads) downloadCount else 0L,
+        unviewedCount = if (options.showUnread) unseenCount else 0L,
+        isLocal = options.showLocal && isLocal,
+        sourceLanguage = if (options.showLanguage) sourceLanguage else "",
+    )
+
     internal val sortTitle by lazy { libraryAnime.anime.title.lowercase() }
 
     val sourceName by lazy { sourceManager.getOrStub(libraryAnime.anime.source).getNameForAnimeInfo() }

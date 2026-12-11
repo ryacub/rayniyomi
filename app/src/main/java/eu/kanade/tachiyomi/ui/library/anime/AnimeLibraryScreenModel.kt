@@ -33,6 +33,7 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.ViewModelIoDispatcher
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
@@ -151,6 +152,18 @@ class AnimeLibraryScreenModel(
                     }
                 }
         }
+
+        combine(
+            libraryPreferences.unreadBadge().changes(),
+            libraryPreferences.downloadBadge().changes(),
+            libraryPreferences.localBadge().changes(),
+            libraryPreferences.languageBadge().changes(),
+            libraryPreferences.showContinueViewingButton().changes(),
+        ) { unread, downloads, local, language, continueButton ->
+            CardOptions(unread, downloads, local, language, continueButton)
+        }
+            .onEach { options -> mutableState.update { it.copy(cardOptions = options) } }
+            .launchIn(viewModelScope)
 
         combine(
             libraryPreferences.categoryTabs().changes(),
@@ -330,10 +343,6 @@ class AnimeLibraryScreenModel(
 
     private fun getAnimelibItemPreferencesFlow(): Flow<ItemPreferences> {
         return combine<Any, ItemPreferences>(
-            libraryPreferences.downloadBadge().changes(),
-            libraryPreferences.unreadBadge().changes(),
-            libraryPreferences.localBadge().changes(),
-            libraryPreferences.languageBadge().changes(),
             preferences.downloadedOnly().changes(),
             libraryPreferences.filterDownloadedAnime().changes(),
             libraryPreferences.filterUnseen().changes(),
@@ -343,17 +352,13 @@ class AnimeLibraryScreenModel(
             libraryPreferences.filterIntervalCustom().changes(),
             transform = {
                 ItemPreferences(
-                    downloadBadge = it[0] as Boolean,
-                    unseenBadge = it[1] as Boolean,
-                    localBadge = it[2] as Boolean,
-                    languageBadge = it[3] as Boolean,
-                    globalFilterDownloaded = it[4] as Boolean,
-                    filterDownloaded = it[5] as TriState,
-                    filterUnseen = it[6] as TriState,
-                    filterStarted = it[7] as TriState,
-                    filterBookmarked = it[8] as TriState,
-                    filterCompleted = it[9] as TriState,
-                    filterIntervalCustom = it[10] as TriState,
+                    globalFilterDownloaded = it[0] as Boolean,
+                    filterDownloaded = it[1] as TriState,
+                    filterUnseen = it[2] as TriState,
+                    filterStarted = it[3] as TriState,
+                    filterBookmarked = it[4] as TriState,
+                    filterCompleted = it[5] as TriState,
+                    filterIntervalCustom = it[6] as TriState,
                 )
             },
         )
@@ -368,26 +373,17 @@ class AnimeLibraryScreenModel(
     private fun getLibraryFlow(dbFilter: LibraryFilter, downloadedOnly: Boolean): Flow<AnimeLibraryMap> {
         val animelibAnimesFlow = combine(
             getLibraryAnime.subscribe(dbFilter),
-            getAnimelibItemPreferencesFlow(),
             downloadCache.changes,
-        ) { animelibAnimeList, prefs, _ ->
+        ) { animelibAnimeList, _ ->
             animelibAnimeList
                 .map { animelibAnime ->
                     // Display mode based on user preference: take it from global library setting or category
                     AnimeLibraryItem(
                         animelibAnime,
-                        downloadCount = if (prefs.downloadBadge) {
-                            downloadManager.getDownloadCount(animelibAnime.anime).toLong()
-                        } else {
-                            0
-                        },
-                        unseenCount = if (prefs.unseenBadge) animelibAnime.unseenCount else 0,
-                        isLocal = if (prefs.localBadge) animelibAnime.anime.isLocal() else false,
-                        sourceLanguage = if (prefs.languageBadge) {
-                            sourceManager.getOrStub(animelibAnime.anime.source).lang
-                        } else {
-                            ""
-                        },
+                        downloadCount = downloadManager.getDownloadCount(animelibAnime.anime).toLong(),
+                        unseenCount = animelibAnime.unseenCount,
+                        isLocal = animelibAnime.anime.isLocal(),
+                        sourceLanguage = sourceManager.getOrStub(animelibAnime.anime.source).lang,
                     )
                 }
                 .groupBy { it.libraryAnime.category }
@@ -648,10 +644,6 @@ class AnimeLibraryScreenModel(
 
     @Immutable
     private data class ItemPreferences(
-        val downloadBadge: Boolean,
-        val unseenBadge: Boolean,
-        val localBadge: Boolean,
-        val languageBadge: Boolean,
         val globalFilterDownloaded: Boolean,
         val filterDownloaded: TriState,
         val filterUnseen: TriState,
@@ -669,6 +661,13 @@ class AnimeLibraryScreenModel(
         val selection: PersistentList<LibraryAnime> = persistentListOf(),
         val hasActiveFilters: Boolean = false,
         val showCategoryTabs: Boolean = false,
+        val cardOptions: CardOptions = CardOptions(
+            showUnread = false,
+            showDownloads = false,
+            showLocal = false,
+            showLanguage = false,
+            showContinue = false,
+        ),
         val showAnimeCount: Boolean = false,
         val showAnimeContinueButton: Boolean = false,
         val dialog: Dialog? = null,

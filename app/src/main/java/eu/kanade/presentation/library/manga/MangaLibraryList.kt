@@ -13,6 +13,7 @@ import eu.kanade.presentation.library.components.EntryListItem
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.presentation.library.components.LanguageBadge
 import eu.kanade.presentation.library.components.UnviewedBadge
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import tachiyomi.domain.entries.manga.model.MangaCover
 import tachiyomi.domain.library.manga.LibraryManga
@@ -31,6 +32,7 @@ internal fun MangaLibraryList(
     onClickContinueReading: ((LibraryManga) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
+    cardOptions: CardOptions,
 ) {
     val selectedIds = remember(selection) { selection.mapTo(HashSet()) { it.id } }
 
@@ -53,6 +55,7 @@ internal fun MangaLibraryList(
             key = { it.libraryManga.id },
             contentType = { "manga_library_list_item" },
         ) { libraryItem ->
+            val badges = libraryItem.badges(cardOptions)
             val manga = libraryItem.libraryManga.manga
             EntryListItem(
                 isSelected = libraryItem.libraryManga.id in selectedIds,
@@ -66,11 +69,11 @@ internal fun MangaLibraryList(
                     lastModified = manga.coverLastModified,
                 ),
                 badge = {
-                    DownloadsBadge(count = libraryItem.downloadCount)
-                    UnviewedBadge(count = libraryItem.unreadCount)
+                    DownloadsBadge(count = badges.downloadCount)
+                    UnviewedBadge(count = badges.unviewedCount)
                     LanguageBadge(
-                        isLocal = libraryItem.isLocal,
-                        sourceLanguage = libraryItem.sourceLanguage,
+                        isLocal = badges.isLocal,
+                        sourceLanguage = badges.sourceLanguage,
                     )
                 },
                 onLongClick = { onLongClick(libraryItem.libraryManga) },

@@ -12,6 +12,7 @@ import eu.kanade.presentation.library.components.LanguageBadge
 import eu.kanade.presentation.library.components.LazyLibraryGrid
 import eu.kanade.presentation.library.components.UnviewedBadge
 import eu.kanade.presentation.library.components.globalSearchItem
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import tachiyomi.domain.entries.manga.model.MangaCover
 import tachiyomi.domain.library.manga.LibraryManga
@@ -28,6 +29,7 @@ internal fun MangaLibraryCompactGrid(
     onClickContinueReading: ((LibraryManga) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
+    cardOptions: CardOptions,
 ) {
     val selectedIds = remember(selection) { selection.mapTo(HashSet()) { it.id } }
 
@@ -43,6 +45,7 @@ internal fun MangaLibraryCompactGrid(
             key = { it.libraryManga.id },
             contentType = { "manga_library_compact_grid_item" },
         ) { libraryItem ->
+            val badges = libraryItem.badges(cardOptions)
             val manga = libraryItem.libraryManga.manga
             EntryCompactGridItem(
                 isSelected = libraryItem.libraryManga.id in selectedIds,
@@ -56,13 +59,13 @@ internal fun MangaLibraryCompactGrid(
                     lastModified = manga.coverLastModified,
                 ),
                 coverBadgeStart = {
-                    DownloadsBadge(count = libraryItem.downloadCount)
-                    UnviewedBadge(count = libraryItem.unreadCount)
+                    DownloadsBadge(count = badges.downloadCount)
+                    UnviewedBadge(count = badges.unviewedCount)
                 },
                 coverBadgeEnd = {
                     LanguageBadge(
-                        isLocal = libraryItem.isLocal,
-                        sourceLanguage = libraryItem.sourceLanguage,
+                        isLocal = badges.isLocal,
+                        sourceLanguage = badges.sourceLanguage,
                     )
                 },
                 onLongClick = { onLongClick(libraryItem.libraryManga) },

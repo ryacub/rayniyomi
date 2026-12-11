@@ -349,6 +349,7 @@ data object MangaLibraryTab : Tab {
                                 )
                             },
                             libraryListSize = libraryListSize,
+                            cardOptions = state.cardOptions,
                         ) { state.getLibraryItemsByPage(it) }
                     }
                 }

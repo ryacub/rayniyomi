@@ -13,6 +13,7 @@ import eu.kanade.presentation.library.components.EntryListItem
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.presentation.library.components.LanguageBadge
 import eu.kanade.presentation.library.components.UnviewedBadge
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
 import tachiyomi.domain.entries.anime.model.AnimeCover
 import tachiyomi.domain.library.anime.LibraryAnime
@@ -31,6 +32,7 @@ internal fun AnimeLibraryList(
     onClickContinueWatching: ((LibraryAnime) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
+    cardOptions: CardOptions,
 ) {
     val selectedIds = remember(selection) { selection.mapTo(HashSet()) { it.id } }
 
@@ -53,6 +55,7 @@ internal fun AnimeLibraryList(
             key = { it.libraryAnime.id },
             contentType = { "anime_library_list_item" },
         ) { libraryItem ->
+            val badges = libraryItem.badges(cardOptions)
             val anime = libraryItem.libraryAnime.anime
             EntryListItem(
                 isSelected = libraryItem.libraryAnime.id in selectedIds,
@@ -66,11 +69,11 @@ internal fun AnimeLibraryList(
                     lastModified = anime.coverLastModified,
                 ),
                 badge = {
-                    DownloadsBadge(count = libraryItem.downloadCount)
-                    UnviewedBadge(count = libraryItem.unseenCount)
+                    DownloadsBadge(count = badges.downloadCount)
+                    UnviewedBadge(count = badges.unviewedCount)
                     LanguageBadge(
-                        isLocal = libraryItem.isLocal,
-                        sourceLanguage = libraryItem.sourceLanguage,
+                        isLocal = badges.isLocal,
+                        sourceLanguage = badges.sourceLanguage,
                     )
                 },
                 onLongClick = { onLongClick(libraryItem.libraryAnime) },
