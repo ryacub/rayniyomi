@@ -198,6 +198,7 @@ class MangaRestorer(
             lastModifiedAt = 0L,
             version = 0L,
             memo = EmptyJsonObject,
+            totalPages = null,
         )
 
     private suspend fun insertNewChapters(chapters: List<Chapter>) {
