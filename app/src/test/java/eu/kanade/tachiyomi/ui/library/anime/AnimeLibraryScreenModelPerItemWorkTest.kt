@@ -42,6 +42,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime
 import tachiyomi.domain.track.anime.model.AnimeTrack
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -64,6 +65,7 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         )
     }
 
+    private val sourceManager = mockk<AnimeSourceManager>()
     private val downloadChanges = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
     private val downloadCountCalls = AtomicInteger()
 
@@ -74,7 +76,6 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         val source = mockk<AnimeSource>()
         every { source.name } returns "TestSource"
         every { source.lang } returns "en"
-        val sourceManager = mockk<AnimeSourceManager>()
         every { sourceManager.getOrStub(any()) } returns source
         every { testAppGraph.animeSourceManager } returns sourceManager
     }
@@ -145,6 +146,27 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         )
     }
 
+    @Test
+    fun `items keep the real badge data when every badge preference is off`() = runTest(vt.scheduler) {
+        val localLibrary = libraryAnimes.map { it.copy(anime = it.anime.copy(source = LocalAnimeSource.ID)) }
+        val model = createModel(
+            prefs = listOf(
+                pref("display_download_badge", false, false),
+                pref("display_unread_badge", false, true),
+                pref("display_local_badge", false, true),
+                pref("display_language_badge", false, false),
+            ),
+            library = localLibrary,
+        )
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == ITEM_COUNT.toInt() }
+
+        val item = model.state.value.library[category].orEmpty().first()
+        assertEquals(1L, item.downloadCount)
+        assertEquals(10L, item.unseenCount)
+        assertTrue(item.isLocal)
+        assertEquals("en", item.sourceLanguage)
+    }
+
     private class CountingMap<K, V>(private val delegate: Map<K, V>) : Map<K, V> by delegate {
         val entriesReads = AtomicInteger()
         override val entries: Set<Map.Entry<K, V>>
@@ -155,6 +177,9 @@ class AnimeLibraryScreenModelPerItemWorkTest {
     }
 
     private fun pref(key: String, value: TriState, default: TriState) =
+        InMemoryPreferenceStore.InMemoryPreference(key = key, data = value, defaultValue = default)
+
+    private fun pref(key: String, value: Boolean, default: Boolean) =
         InMemoryPreferenceStore.InMemoryPreference(key = key, data = value, defaultValue = default)
 
     private fun track(animeId: Long) = AnimeTrack(
@@ -178,9 +203,10 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         prefs: List<InMemoryPreferenceStore.InMemoryPreference<*>> = emptyList(),
         tracks: Map<Long, List<AnimeTrack>> = emptyMap(),
         trackers: List<BaseTracker> = emptyList(),
+        library: List<LibraryAnime> = libraryAnimes,
     ): AnimeLibraryScreenModel {
         val getLibraryAnime = mockk<GetLibraryAnime>()
-        every { getLibraryAnime.subscribe(any()) } returns flowOf(libraryAnimes)
+        every { getLibraryAnime.subscribe(any()) } returns flowOf(library)
 
         val getCategories = mockk<GetVisibleAnimeCategories>()
         every { getCategories.subscribe() } returns flowOf(listOf(category))
@@ -209,7 +235,7 @@ class AnimeLibraryScreenModelPerItemWorkTest {
             getTracksPerAnime = getTracksPerAnime,
             preferences = BasePreferences(mockk<Context>(relaxed = true), store),
             libraryPreferences = LibraryPreferences(store),
-            sourceManager = mockk<AnimeSourceManager>(relaxed = true),
+            sourceManager = sourceManager,
             downloadManager = downloadManager,
             downloadCache = downloadCache,
             trackerManager = trackerManager,
