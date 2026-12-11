@@ -15,12 +15,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.i18n.stringResource
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -56,7 +56,9 @@ class MangaLibraryDisplayPageTest {
         setPage(LibraryDisplayMode.ComfortableGrid, newUi = false)
 
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.all_display_card_grid)).assertDoesNotExist()
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_display_comfortable_grid)).assertIsSelected()
+        composeRule.onNodeWithText(
+            context.stringResource(MR.strings.action_display_comfortable_grid),
+        ).assertIsSelected()
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_display_show_tabs)).assertExists()
     }
 }

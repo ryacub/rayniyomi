@@ -4,8 +4,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FlipToBack
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +25,9 @@ import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.components.SelectionModeTransition
 import eu.kanade.tachiyomi.data.library.LibraryUpdateSummary
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.Pill
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.active
@@ -50,6 +54,9 @@ internal fun LibraryToolbar(
     onClickCancelUpdate: () -> Unit = {},
     onClickUpdateSummaryInfo: () -> Unit = {},
     onClickCloseUpdateSummary: () -> Unit = {},
+    onClickLayout: (() -> Unit)? = null,
+    layoutShowsList: Boolean = true,
+    showFilterAction: Boolean = true,
 ) {
     Column {
         SelectionModeTransition(selectedCount) { count ->
@@ -73,6 +80,9 @@ internal fun LibraryToolbar(
                     onClickOpenRandomEntry = onClickOpenRandomEntry,
                     scrollBehavior = scrollBehavior,
                     navigateUp = navigateUp,
+                    onClickLayout = onClickLayout,
+                    layoutShowsList = layoutShowsList,
+                    showFilterAction = showFilterAction,
                 )
             }
         }
@@ -104,6 +114,9 @@ private fun LibraryRegularToolbar(
     onClickOpenRandomEntry: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
     navigateUp: (() -> Unit)?,
+    onClickLayout: (() -> Unit)?,
+    layoutShowsList: Boolean,
+    showFilterAction: Boolean,
 ) {
     val pillAlpha = if (isSystemInDarkTheme()) 0.12f else 0.08f
     SearchToolbar(
@@ -129,13 +142,30 @@ private fun LibraryRegularToolbar(
         actions = {
             val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current
             AppBarActions(
-                persistentListOf(
+                listOfNotNull(
+                    onClickLayout?.let {
+                        AppBar.Action(
+                            title = stringResource(
+                                if (layoutShowsList) {
+                                    AYMR.strings.all_switch_to_list
+                                } else {
+                                    AYMR.strings.all_switch_to_grid
+                                },
+                            ),
+                            icon = if (layoutShowsList) {
+                                Icons.AutoMirrored.Outlined.ViewList
+                            } else {
+                                Icons.Outlined.GridView
+                            },
+                            onClick = it,
+                        )
+                    },
                     AppBar.Action(
                         title = stringResource(MR.strings.action_filter),
                         icon = Icons.Outlined.FilterList,
                         iconTint = filterTint,
                         onClick = onClickFilter,
-                    ),
+                    ).takeIf { showFilterAction },
                     AppBar.OverflowAction(
                         title = stringResource(MR.strings.action_update_library),
                         onClick = onClickGlobalUpdate,
@@ -152,7 +182,7 @@ private fun LibraryRegularToolbar(
                         title = stringResource(MR.strings.action_open_random_manga),
                         onClick = onClickOpenRandomEntry,
                     ),
-                ),
+                ).toImmutableList(),
             )
         },
         scrollBehavior = scrollBehavior,
