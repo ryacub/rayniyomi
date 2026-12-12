@@ -77,10 +77,12 @@ data object HistoriesTab : Tab {
 
         LaunchedEffect(Unit) {
             reselectEvents.receiveAsFlow().collect {
-                resumeNewestEntry(
-                    media = historyMediaOnScreen(currentNewUi, chipPreference.get(), pagerState.currentPage),
-                    anime = animeHistoryScreenModel.state.value.historyRows(),
-                    manga = mangaHistoryScreenModel.state.value.historyRows(),
+                resumeOnReselect(
+                    newUi = currentNewUi,
+                    chip = chipPreference.get(),
+                    page = pagerState.currentPage,
+                    animeState = animeHistoryScreenModel.state.value,
+                    mangaState = mangaHistoryScreenModel.state.value,
                     resumeAnime = animeHistoryScreenModel::getNextEpisodeForAnime,
                     resumeManga = mangaHistoryScreenModel::getNextChapterForManga,
                 )
@@ -118,6 +120,3 @@ data object HistoriesTab : Tab {
         )
     }
 }
-
-private const val TAB_ANIME = 0
-private const val TAB_MANGA = 1

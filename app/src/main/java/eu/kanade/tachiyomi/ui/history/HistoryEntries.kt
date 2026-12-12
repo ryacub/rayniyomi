@@ -50,25 +50,24 @@ fun groupHistoryByDate(entries: List<HistoryEntry>): List<HistoryDateGroup> {
         .map { (date, dayEntries) -> HistoryDateGroup(date, dayEntries) }
 }
 
-fun resumeNewestEntry(
-    media: HistoryMedia,
-    anime: List<AnimeHistoryWithRelations>,
-    manga: List<MangaHistoryWithRelations>,
+fun resumeOnReselect(
+    newUi: Boolean,
+    chip: HistoryMedia,
+    page: Int,
+    animeState: AnimeHistoryScreenModel.State,
+    mangaState: MangaHistoryScreenModel.State,
     resumeAnime: (animeId: Long, episodeId: Long) -> Unit,
     resumeManga: (mangaId: Long, chapterId: Long) -> Unit,
 ) {
-    when (val newest = historyEntries(media, anime, manga).firstOrNull()) {
-        is HistoryEntry.Anime -> resumeAnime(newest.history.animeId, newest.history.episodeId)
-        is HistoryEntry.Manga -> resumeManga(newest.history.mangaId, newest.history.chapterId)
-        null -> Unit
-    }
-}
-
-fun historyMediaOnScreen(newUi: Boolean, chip: HistoryMedia, page: Int): HistoryMedia {
-    return when {
+    val media = when {
         newUi -> chip
         page == 0 -> HistoryMedia.ANIME
         else -> HistoryMedia.MANGA
+    }
+    when (val newest = historyEntries(media, animeState.historyRows(), mangaState.historyRows()).firstOrNull()) {
+        is HistoryEntry.Anime -> resumeAnime(newest.history.animeId, newest.history.episodeId)
+        is HistoryEntry.Manga -> resumeManga(newest.history.mangaId, newest.history.chapterId)
+        null -> Unit
     }
 }
 
