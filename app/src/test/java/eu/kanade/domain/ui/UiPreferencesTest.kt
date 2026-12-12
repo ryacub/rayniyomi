@@ -5,6 +5,7 @@ import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.presentation.more.settings.widget.normalizeAccentSeed
 import eu.kanade.presentation.more.settings.widget.resolvePickerResultSeed
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
+import eu.kanade.tachiyomi.ui.updates.UpdatesMedia
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,24 @@ class UiPreferencesTest {
 
         assertEquals(Preference.appStateKey("library_media_chip"), preference.key())
         assertEquals(LibraryMedia.ALL, preference.defaultValue())
+    }
+
+    @Test
+    fun `updates media chip is an app state preference that defaults to Anime`() {
+        val preference = UiPreferences(MutablePreferenceStore()).updatesMediaChip()
+
+        assertEquals(Preference.appStateKey("updates_media_chip"), preference.key())
+        assertEquals(UpdatesMedia.ANIME, preference.defaultValue())
+        assertEquals(UpdatesMedia.ANIME, preference.get())
+    }
+
+    @Test
+    fun `updates media chip keeps the saved media for the next reader`() {
+        val store = MutablePreferenceStore()
+
+        UiPreferences(store).updatesMediaChip().set(UpdatesMedia.MANGA)
+
+        assertEquals(UpdatesMedia.MANGA, UiPreferences(store).updatesMediaChip().get())
     }
 
     @Test

@@ -178,6 +178,27 @@ class MangaUpdatesScreenModelTest {
         assertEquals(setOf("6"), env.libraryPreferences.filterAnimeUpdatesCategoriesExclude().get())
     }
 
+    @Test
+    fun `a selected update stays selected after a category filter change`() = runTest(vt.scheduler) {
+        val env = TestEnvironment()
+        env.stubInteractor(flowOf(emptyList()))
+        every { env.getUpdates.subscribe(any(), any(), any()) } answers {
+            if (secondArg<List<Long>>().isEmpty()) {
+                flowOf(listOf(update(10)))
+            } else {
+                flowOf(listOf(update(10), update(11)))
+            }
+        }
+        val model = env.model()
+        awaitAssert({ model.state.value.items }) { it.size == 1 }
+        model.toggleSelection(model.state.value.items.first(), true)
+
+        model.cycleCategory(category(id = 7, name = "Action"))
+
+        awaitAssert({ model.state.value.items }) { it.size == 2 }
+        assertEquals(listOf(10L), model.state.value.selected.map { it.update.chapterId })
+    }
+
     private inner class TestEnvironment {
         val preferences = InMemoryPreferenceStore()
         val libraryPreferences = LibraryPreferences(preferences)
