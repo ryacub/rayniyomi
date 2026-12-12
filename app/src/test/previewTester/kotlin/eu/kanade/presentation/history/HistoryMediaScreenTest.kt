@@ -8,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -84,12 +83,13 @@ class HistoryMediaScreenTest {
     }
 
     @Test
-    fun `selecting another chip keeps the query in the field`() {
-        setScreen(searchQuery = "frieren")
+    fun `selecting another chip keeps the query in the field and does not change the search`() {
+        val queries = mutableListOf<String?>()
+        setScreen(searchQuery = "frieren", onSearchQueryChange = { queries += it })
 
         composeRule.onNodeWithText("Manga").performClick()
 
-        composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
         composeRule.onNodeWithText("frieren").assertIsDisplayed()
+        assertEquals(emptyList<String?>(), queries)
     }
 }

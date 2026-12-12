@@ -1,5 +1,9 @@
 package eu.kanade.tachiyomi.ui.history
 
+import eu.kanade.presentation.history.anime.AnimeHistoryUiModel
+import eu.kanade.presentation.history.manga.MangaHistoryUiModel
+import eu.kanade.tachiyomi.ui.history.anime.AnimeHistoryScreenModel
+import eu.kanade.tachiyomi.ui.history.manga.MangaHistoryScreenModel
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -92,73 +96,83 @@ class HistoryEntriesTest {
         )
     }
 
-    @Test
-    fun `All resume opens the newest row across both media`() {
-        val resumed = mutableListOf<String>()
+    private fun animeState(vararg rows: AnimeHistoryWithRelations?) = AnimeHistoryScreenModel.State(
+        list = rows.map { row ->
+            if (row == null) AnimeHistoryUiModel.Header(LocalDate.of(2026, 12, 10)) else AnimeHistoryUiModel.Item(row)
+        },
+    )
 
-        resumeNewestEntry(
-            media = HistoryMedia.ALL,
-            anime = mixedAnime,
-            manga = mixedManga,
+    private fun mangaState(vararg rows: MangaHistoryWithRelations?) = MangaHistoryScreenModel.State(
+        list = rows.map { row ->
+            if (row == null) MangaHistoryUiModel.Header(LocalDate.of(2026, 12, 10)) else MangaHistoryUiModel.Item(row)
+        },
+    )
+
+    private fun reselect(
+        newUi: Boolean,
+        chip: HistoryMedia,
+        page: Int,
+        anime: AnimeHistoryScreenModel.State,
+        manga: MangaHistoryScreenModel.State,
+    ): List<String> {
+        val resumed = mutableListOf<String>()
+        resumeOnReselect(
+            newUi = newUi,
+            chip = chip,
+            page = page,
+            animeState = anime,
+            mangaState = manga,
             resumeAnime = { animeId, episodeId -> resumed += "anime $animeId $episodeId" },
             resumeManga = { mangaId, chapterId -> resumed += "manga $mangaId $chapterId" },
         )
+        return resumed
+    }
+
+    private val newerAnime = anime(id = 5, at = millis(2026, 12, 11, 20), animeId = 50, episodeId = 500)
+
+    @Test
+    fun `reselect with the switch off on the Manga page resumes only manga even when an anime row is newer`() {
+        val resumed =
+            reselect(false, HistoryMedia.ALL, 1, animeState(null, newerAnime), mangaState(null, mixedManga[0]))
 
         assertEquals(listOf("manga 1 10"), resumed)
     }
 
     @Test
-    fun `Manga resume never opens an episode even when an anime row is newer`() {
-        val newerAnime = listOf(anime(id = 5, at = millis(2026, 12, 11, 20), animeId = 50, episodeId = 500))
-        val resumed = mutableListOf<String>()
-
-        resumeNewestEntry(
-            media = HistoryMedia.MANGA,
-            anime = newerAnime,
-            manga = mixedManga,
-            resumeAnime = { animeId, episodeId -> resumed += "anime $animeId $episodeId" },
-            resumeManga = { mangaId, chapterId -> resumed += "manga $mangaId $chapterId" },
-        )
-
-        assertEquals(listOf("manga 1 10"), resumed)
-    }
-
-    @Test
-    fun `Anime resume opens the newest episode`() {
-        val resumed = mutableListOf<String>()
-
-        resumeNewestEntry(
-            media = HistoryMedia.ANIME,
-            anime = mixedAnime,
-            manga = mixedManga,
-            resumeAnime = { animeId, episodeId -> resumed += "anime $animeId $episodeId" },
-            resumeManga = { mangaId, chapterId -> resumed += "manga $mangaId $chapterId" },
-        )
+    fun `reselect with the switch off on the Anime page resumes the newest episode`() {
+        val resumed =
+            reselect(false, HistoryMedia.MANGA, 0, animeState(null, mixedAnime[0]), mangaState(null, mixedManga[0]))
 
         assertEquals(listOf("anime 1 10"), resumed)
     }
 
     @Test
-    fun `resume with no rows opens nothing`() {
-        var calls = 0
+    fun `reselect with the switch on and the All chip picks the newer media`() {
+        val mangaNewer =
+            reselect(true, HistoryMedia.ALL, 0, animeState(null, mixedAnime[0]), mangaState(null, mixedManga[0]))
+        val animeNewer =
+            reselect(true, HistoryMedia.ALL, 1, animeState(null, newerAnime), mangaState(null, mixedManga[0]))
 
-        resumeNewestEntry(
-            media = HistoryMedia.ALL,
-            anime = emptyList(),
-            manga = emptyList(),
-            resumeAnime = { _, _ -> calls++ },
-            resumeManga = { _, _ -> calls++ },
-        )
-
-        assertEquals(0, calls)
+        assertEquals(listOf("manga 1 10"), mangaNewer)
+        assertEquals(listOf("anime 50 500"), animeNewer)
     }
 
     @Test
-    fun `the media on screen follows the chip with the new interface and the page without it`() {
-        assertEquals(HistoryMedia.ALL, historyMediaOnScreen(newUi = true, chip = HistoryMedia.ALL, page = 1))
-        assertEquals(HistoryMedia.MANGA, historyMediaOnScreen(newUi = true, chip = HistoryMedia.MANGA, page = 0))
-        assertEquals(HistoryMedia.ANIME, historyMediaOnScreen(newUi = false, chip = HistoryMedia.MANGA, page = 0))
-        assertEquals(HistoryMedia.MANGA, historyMediaOnScreen(newUi = false, chip = HistoryMedia.ANIME, page = 1))
+    fun `reselect with the switch on follows the chip and ignores the page`() {
+        val resumed =
+            reselect(true, HistoryMedia.MANGA, 0, animeState(null, newerAnime), mangaState(null, mixedManga[0]))
+
+        assertEquals(listOf("manga 1 10"), resumed)
+    }
+
+    @Test
+    fun `reselect with a null list or only headers resumes nothing`() {
+        val loading =
+            reselect(true, HistoryMedia.ALL, 0, AnimeHistoryScreenModel.State(), MangaHistoryScreenModel.State())
+        val headersOnly = reselect(true, HistoryMedia.ALL, 0, animeState(null), mangaState(null))
+
+        assertEquals(emptyList<String>(), loading)
+        assertEquals(emptyList<String>(), headersOnly)
     }
 
     @Test
