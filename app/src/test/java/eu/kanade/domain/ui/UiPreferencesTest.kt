@@ -4,6 +4,7 @@ import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.presentation.more.settings.widget.normalizeAccentSeed
 import eu.kanade.presentation.more.settings.widget.resolvePickerResultSeed
+import eu.kanade.tachiyomi.ui.history.HistoryMedia
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
 import eu.kanade.tachiyomi.ui.updates.UpdatesMedia
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +55,24 @@ class UiPreferencesTest {
         UiPreferences(store).updatesMediaChip().set(UpdatesMedia.MANGA)
 
         assertEquals(UpdatesMedia.MANGA, UiPreferences(store).updatesMediaChip().get())
+    }
+
+    @Test
+    fun `history media chip is an app state preference that defaults to All`() {
+        val preference = UiPreferences(MutablePreferenceStore()).historyMediaChip()
+
+        assertEquals(Preference.appStateKey("history_media_chip"), preference.key())
+        assertEquals(HistoryMedia.ALL, preference.defaultValue())
+        assertEquals(HistoryMedia.ALL, preference.get())
+    }
+
+    @Test
+    fun `history media chip keeps the saved media for the next reader`() {
+        val store = MutablePreferenceStore()
+
+        UiPreferences(store).historyMediaChip().set(HistoryMedia.MANGA)
+
+        assertEquals(HistoryMedia.MANGA, UiPreferences(store).historyMediaChip().get())
     }
 
     @Test
