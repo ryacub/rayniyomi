@@ -16,9 +16,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
@@ -295,6 +297,25 @@ class MangaDownloadQueueScreenModelTest {
         advanceUntilIdle()
 
         model.state.value.map { it.isExpanded } shouldContainExactly listOf(true, false, true)
+    }
+
+    @Test
+    fun `expansion snapshot reads a collapse before state projection`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val source = createSource(1L)
+        val store = ViewModelStore()
+        try {
+            val model = store.create {
+                MangaDownloadQueueScreenModel(createManager(listOf(createDownload(source, 1L, 1L))))
+            }
+            runCurrent()
+
+            model.toggleExpanded(source.id)
+
+            model.snapshotCollapsedSources() shouldContainExactly setOf(source.id)
+        } finally {
+            store.clear()
+        }
     }
 
     @Test
