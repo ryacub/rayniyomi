@@ -7,6 +7,7 @@ import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySort
+import eu.kanade.tachiyomi.ui.updates.UpdatesMedia
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.isDynamicColorAvailable
 import kotlinx.coroutines.CoroutineScope
@@ -135,6 +136,8 @@ class UiPreferences(
     fun newUi() = preferenceStore.getBoolean("pref_new_ui", false)
 
     fun libraryMediaChip() = preferenceStore.getEnum(Preference.appStateKey("library_media_chip"), LibraryMedia.ALL)
+
+    fun updatesMediaChip() = preferenceStore.getEnum(Preference.appStateKey("updates_media_chip"), UpdatesMedia.ANIME)
 
     fun allFilterDownloaded() = preferenceStore.getEnum("pref_filter_alllib_downloaded_v2", TriState.DISABLED)
 

@@ -21,6 +21,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.updates.UpdatesCategoryFilterDialog
+import eu.kanade.presentation.updates.UpdatesCategoryFilterSheet
 import eu.kanade.presentation.updates.UpdatesDeleteConfirmationDialog
 import eu.kanade.presentation.updates.manga.MangaUpdateScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
@@ -41,6 +42,7 @@ import tachiyomi.presentation.core.theme.active
 fun Screen.mangaUpdatesTab(
     context: Context,
     fromMore: Boolean,
+    newLayout: Boolean = false,
 ): TabContent {
     val navigator = LocalNavigator.currentOrThrow
     val screenModel = metroViewModel<MangaUpdatesScreenModel>()
@@ -67,6 +69,7 @@ fun Screen.mangaUpdatesTab(
         searchEnabled = false,
         content = { contentPadding, _ ->
             MangaUpdateScreen(
+                newLayout = newLayout,
                 state = state,
                 snackbarHostState = screenModel.snackbarHostState,
                 lastUpdated = screenModel.lastUpdated,
@@ -97,14 +100,25 @@ fun Screen.mangaUpdatesTab(
                     )
                 }
                 MangaUpdatesScreenModel.Dialog.Filter -> {
-                    UpdatesCategoryFilterDialog(
-                        categories = screenModel.categories.collectAsStateWithLifecycle().value,
-                        included = screenModel.includedCategories,
-                        excluded = screenModel.excludedCategories,
-                        detailsText = context.stringResource(MR.strings.pref_filter_update_categories_details),
-                        onCycleCategory = screenModel::cycleCategory,
-                        onDismissRequest = onDismissDialog,
-                    )
+                    if (newLayout) {
+                        UpdatesCategoryFilterSheet(
+                            categories = screenModel.categories.collectAsStateWithLifecycle().value,
+                            included = screenModel.includedCategories,
+                            excluded = screenModel.excludedCategories,
+                            detailsText = context.stringResource(MR.strings.pref_filter_update_categories_details),
+                            onCycleCategory = screenModel::cycleCategory,
+                            onDismissRequest = onDismissDialog,
+                        )
+                    } else {
+                        UpdatesCategoryFilterDialog(
+                            categories = screenModel.categories.collectAsStateWithLifecycle().value,
+                            included = screenModel.includedCategories,
+                            excluded = screenModel.excludedCategories,
+                            detailsText = context.stringResource(MR.strings.pref_filter_update_categories_details),
+                            onCycleCategory = screenModel::cycleCategory,
+                            onDismissRequest = onDismissDialog,
+                        )
+                    }
                 }
                 null -> {}
             }
@@ -181,5 +195,7 @@ fun Screen.mangaUpdatesTab(
             )
         },
         navigateUp = navigateUp,
+        numberTitle = if (newLayout) state.selected.size else 0,
+        cancelAction = { screenModel.toggleAllSelection(false) },
     )
 }
