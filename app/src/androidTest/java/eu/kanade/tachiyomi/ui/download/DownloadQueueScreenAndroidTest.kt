@@ -1,12 +1,18 @@
 package eu.kanade.tachiyomi.ui.download
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -21,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 
 @RunWith(AndroidJUnit4::class)
 class DownloadQueueScreenAndroidTest {
@@ -55,7 +62,6 @@ class DownloadQueueScreenAndroidTest {
                 )
             }
         }
-
         val handles = composeRule.onAllNodesWithContentDescription(dragLabel)
         val from = handles[0].fetchSemanticsNode().boundsInRoot.center
         val destination = handles[1].fetchSemanticsNode().boundsInRoot
@@ -67,28 +73,100 @@ class DownloadQueueScreenAndroidTest {
         }
     }
 
+    @Test
+    fun progressFillUsesStatusAndDownloaderStateColors() {
+        val status = MutableStateFlow(DownloadDisplayStatus.WAITING_FOR_SLOT)
+        val isRunning = mutableStateOf(false)
+        var colors: ColorScheme? = null
+        val group = Group(1, listOf(Entry(11, status)), isExpanded = true)
+        val progressBar = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        composeRule.setContent {
+            MaterialTheme {
+                colors = MaterialTheme.colorScheme
+                DownloadQueueScreen(
+                    contentPadding = PaddingValues(),
+                    screenModel = Actions(),
+                    downloadList = listOf(group),
+                    nestedScrollConnection = object : NestedScrollConnection {},
+                    newUi = true,
+                    isDownloaderRunning = isRunning.value,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        val scheme = requireNotNull(colors)
+
+        val activeStatuses = setOf(
+            DownloadDisplayStatus.PREPARING,
+            DownloadDisplayStatus.CONNECTING,
+            DownloadDisplayStatus.DOWNLOADING,
+            DownloadDisplayStatus.STALLED,
+            DownloadDisplayStatus.RETRYING,
+            DownloadDisplayStatus.VERIFYING,
+        )
+        DownloadDisplayStatus.entries.forEach { displayStatus ->
+            listOf(false, true).forEach { downloaderRunning ->
+                composeRule.runOnIdle {
+                    status.value = displayStatus
+                    isRunning.value = downloaderRunning
+                }
+                composeRule.waitForIdle()
+                val actual = composeRule.onNode(progressBar, useUnmergedTree = true)
+                    .captureToImage()
+                    .toPixelMap()
+                    .let { pixels -> pixels[pixels.width / 4, pixels.height / 2] }
+                val expected = when {
+                    displayStatus == DownloadDisplayStatus.FAILED -> scheme.error
+                    downloaderRunning && displayStatus in activeStatuses -> scheme.primary
+                    else -> scheme.onSurfaceVariant
+                }
+                assertEquals("$displayStatus while running=$downloaderRunning", expected, actual)
+            }
+        }
+    }
+
+    @Test
+    fun queueMediaChipsShowCountsOnlyForNonemptyQueues() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeRule.setContent {
+            MaterialTheme {
+                DownloadQueueMediaChips(selected = 0, animeCount = 3, mangaCount = 0, onSelect = {})
+            }
+        }
+
+        composeRule.onNodeWithText("${context.stringResource(AYMR.strings.label_anime)} (3)")
+            .assertExists()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.label_manga))
+            .assertExists()
+    }
+
     private data class Group(
         override val sourceId: Long,
         override val downloads: List<Entry>,
+        override val isExpanded: Boolean = false,
     ) : DownloadQueueGroup<Entry> {
         override val sourceName = "Source $sourceId"
-        override val isExpanded = false
     }
 
-    private data class Entry(override val downloadId: Long) : DownloadQueueEntry {
+    private data class Entry(
+        override val downloadId: Long,
+        override val displayStatus: MutableStateFlow<DownloadDisplayStatus> =
+            MutableStateFlow(DownloadDisplayStatus.WAITING_FOR_SLOT),
+    ) : DownloadQueueEntry {
         override val entryId = downloadId
         override val key = downloadId.toString()
         override val name = "Download $downloadId"
-        override val progress = 0f
+        override val progress = 0.5f
         override val recovery = MutableStateFlow<DownloadRecovery?>(null)
-        override val displayStatus = MutableStateFlow(DownloadDisplayStatus.WAITING_FOR_SLOT)
         override val canRetryBlocked = false
     }
 
-    private class Actions(private val onReorder: (List<Long>) -> Unit) : DownloadQueueActions<Entry> {
+    private class Actions(private val onReorder: (List<Long>) -> Unit = {}) : DownloadQueueActions<Entry> {
         override fun reorder(downloadIds: List<Long>) = onReorder(downloadIds)
         override fun collapseAll() = Unit
         override fun expandHeader(sourceId: Long) = Unit
+        override fun snapshotCollapsedSources() = emptySet<Long>()
+        override fun restoreCollapsedSources(sourceIds: Set<Long>) = Unit
         override fun toggleExpanded(sourceId: Long) = Unit
         override fun moveToTop(item: Entry) = Unit
         override fun moveToBottom(item: Entry) = Unit

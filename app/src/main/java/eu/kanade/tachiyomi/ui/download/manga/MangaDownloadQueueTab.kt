@@ -17,6 +17,8 @@ import tachiyomi.i18n.aniyomi.AYMR
 @Composable
 fun Screen.mangaDownloadTab(
     nestedScrollConnection: NestedScrollConnection,
+    newUi: Boolean = false,
+    isDownloaderRunning: Boolean = false,
 ): TabContent {
     val navigator = LocalNavigator.currentOrThrow
     val screenModel = metroViewModel<MangaDownloadQueueScreenModel>()
@@ -34,6 +36,8 @@ fun Screen.mangaDownloadTab(
                 screenModel = screenModel,
                 downloadList = downloadList,
                 nestedScrollConnection = nestedScrollConnection,
+                newUi = newUi,
+                isDownloaderRunning = isDownloaderRunning,
             )
         },
         numberTitle = downloadCount,

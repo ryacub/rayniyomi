@@ -280,17 +280,21 @@ class AnimeDownloadQueueScreenModelTest {
     fun `drag restores every source expansion state`() = runTest(testDispatcher.scheduler) {
         val sources = (1L..3L).map(::createSource)
         val model = AnimeDownloadQueueScreenModel(
-            createManager(sources.mapIndexed { index, source -> createDownload(source, index.toLong(), index.toLong()) }),
+            createManager(
+                sources.mapIndexed { index, source ->
+                    createDownload(source, index.toLong(), index.toLong())
+                },
+            ),
         )
         model.toggleExpanded(sources[1].id)
         advanceUntilIdle()
-        val expandedBeforeDrag = model.state.value.map { it.isExpanded }
+        val collapsedBeforeDrag = model.snapshotCollapsedSources()
 
         model.collapseAll()
-        model.expandHeader(sources[0].id)
+        model.restoreCollapsedSources(collapsedBeforeDrag)
         advanceUntilIdle()
 
-        model.state.value.map { it.isExpanded } shouldContainExactly expandedBeforeDrag
+        model.state.value.map { it.isExpanded } shouldContainExactly listOf(true, false, true)
     }
 
     @Test

@@ -74,6 +74,13 @@ class AnimeDownloadQueueScreenModel(
         collapsedSources.update { it - sourceId }
     }
 
+    override fun snapshotCollapsedSources(): Set<Long> =
+        _state.value.filterNot { it.isExpanded }.mapTo(mutableSetOf()) { it.source.id }
+
+    override fun restoreCollapsedSources(sourceIds: Set<Long>) {
+        collapsedSources.value = sourceIds
+    }
+
     override fun moveToTop(item: AnimeDownloadUiItem) {
         val currentState = _state.value
         val reorderedEpisodeIds = mutableListOf<Long>()
