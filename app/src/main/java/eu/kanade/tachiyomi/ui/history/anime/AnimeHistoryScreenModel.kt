@@ -137,10 +137,11 @@ class AnimeHistoryScreenModel(
         }
     }
 
+    suspend fun clearHistory(): Boolean = removeHistory.awaitAll()
+
     fun removeAllHistory() {
         viewModelScope.launchIO {
-            val result = removeHistory.awaitAll()
-            if (!result) return@launchIO
+            if (!clearHistory()) return@launchIO
             _events.send(Event.HistoryCleared)
         }
     }
