@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,38 +38,16 @@ internal fun <T> LazyListScope.browseGroupedSection(
     rowKey: (T) -> String,
     count: Int? = null,
     shape: BrowseSectionShape = BrowseSectionShape.SEPARATE,
+    itemModifier: @Composable LazyItemScope.() -> Modifier = { Modifier },
     row: @Composable (T) -> Unit,
 ) {
     item(key = "header-$groupKey", contentType = "browse-header") {
-        Row(
-            modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = header().uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.outline,
-            )
-            if (count != null) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    shape = RoundedCornerShape(50),
-                ) {
-                    Text(
-                        text = count.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                    )
-                }
-            }
-        }
+        BrowseSectionHeader(title = header(), count = count, modifier = itemModifier())
     }
 
     when (shape) {
         BrowseSectionShape.SEPARATE -> items(rows, key = rowKey, contentType = { "browse-row" }) { item ->
-            BrowseGroupCard { row(item) }
+            BrowseGroupCard(modifier = itemModifier()) { row(item) }
         }
         BrowseSectionShape.JOINED -> item(key = "group-$groupKey", contentType = "browse-group") {
             BrowseGroupCard {
@@ -83,8 +62,44 @@ internal fun <T> LazyListScope.browseGroupedSection(
 }
 
 @Composable
-internal fun BrowseGroupCard(content: @Composable () -> Unit) {
+internal fun BrowseSectionHeader(
+    title: String,
+    count: Int?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.padding(start = 4.dp, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.outline,
+        )
+        if (count != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                shape = RoundedCornerShape(50),
+            ) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BrowseGroupCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     Surface(
+        modifier = modifier,
         shape = browseCardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
