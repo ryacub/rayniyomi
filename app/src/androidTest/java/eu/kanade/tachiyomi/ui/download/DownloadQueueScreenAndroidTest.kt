@@ -3,15 +3,20 @@ package eu.kanade.tachiyomi.ui.download
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -44,7 +49,7 @@ class DownloadQueueScreenAndroidTest {
             ),
         )
         var reorderedIds: List<Long>? = null
-        val actions = Actions { ids ->
+        val actions = Actions(groups) { ids ->
             reorderedIds = ids
             groups.value = groups.value.sortedBy { group -> ids.indexOf(group.downloads.first().downloadId) }
         }
@@ -70,7 +75,87 @@ class DownloadQueueScreenAndroidTest {
 
         composeRule.runOnIdle {
             assertEquals("Drag must move the source and keep its download order", listOf(21L, 11L, 12L), reorderedIds)
+            assertEquals(
+                "Legacy drag must expand only the dragged source",
+                listOf(1L),
+                groups.value.filter { it.isExpanded }.map { it.sourceId },
+            )
         }
+    }
+
+    @Test
+    fun newUiDragTemporarilyCollapsesGroupsAndRestoresTheFirstHandleSnapshot() {
+        val groups = mutableStateOf(
+            listOf(
+                Group(1, listOf(Entry(11)), isExpanded = true),
+                Group(2, listOf(Entry(21)), isExpanded = false),
+                Group(3, listOf(Entry(31)), isExpanded = true),
+            ),
+        )
+        val actions = Actions(groups)
+        val nestedScroll = object : NestedScrollConnection {}
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+        composeRule.setContent {
+            MaterialTheme {
+                DownloadQueueScreen(
+                    contentPadding = PaddingValues(),
+                    screenModel = actions,
+                    downloadList = groups.value,
+                    nestedScrollConnection = nestedScroll,
+                    newUi = true,
+                )
+            }
+        }
+
+        val dragLabel = { source: Int -> context.stringResource(MR.strings.action_drag_to_reorder, "Source $source") }
+        val collapseLabel = context.stringResource(MR.strings.action_collapse)
+        val expandLabel = context.stringResource(MR.strings.action_expand)
+        val firstHandleNode = composeRule.onNodeWithContentDescription(dragLabel(1))
+        val thirdHandleNode = composeRule.onNodeWithContentDescription(dragLabel(3))
+        val firstHandle = firstHandleNode.fetchSemanticsNode().boundsInRoot.center
+        val thirdHandle = thirdHandleNode.fetchSemanticsNode().boundsInRoot.center
+        firstHandleNode.assertExists()
+
+        composeRule.onRoot().performTouchInput {
+            down(0, firstHandle)
+            down(1, thirdHandle)
+            moveTo(0, firstHandle + Offset(48f, 0f), delayMillis = 100)
+            moveTo(1, thirdHandle + Offset(-48f, 0f), delayMillis = 100)
+        }
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            assertEquals(
+                "Every group must collapse while a drag is active",
+                emptyList<Long>(),
+                groups.value.filter { it.isExpanded }.map { it.sourceId },
+            )
+        }
+        composeRule.onAllNodesWithContentDescription(expandLabel)
+            .assertAll(isNotEnabled())
+
+        composeRule.onRoot().performTouchInput {
+            up(1)
+            up(0)
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(
+                "The first drag handle must restore the mixed source-ID expansion snapshot",
+                setOf(1L, 3L),
+                groups.value.filter { it.isExpanded }.mapTo(mutableSetOf()) { it.sourceId },
+            )
+        }
+        composeRule.onNode(
+            SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick)
+                .and(
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.ContentDescription,
+                        listOf(dragLabel(1)),
+                    ),
+                ),
+        ).assertExists()
     }
 
     @Test
@@ -161,13 +246,27 @@ class DownloadQueueScreenAndroidTest {
         override val canRetryBlocked = false
     }
 
-    private class Actions(private val onReorder: (List<Long>) -> Unit = {}) : DownloadQueueActions<Entry> {
+    private class Actions(
+        private val groups: MutableState<List<Group>>? = null,
+        private val onReorder: (List<Long>) -> Unit = {},
+    ) : DownloadQueueActions<Entry> {
         override fun reorder(downloadIds: List<Long>) = onReorder(downloadIds)
-        override fun collapseAll() = Unit
-        override fun expandHeader(sourceId: Long) = Unit
-        override fun snapshotCollapsedSources() = emptySet<Long>()
-        override fun restoreCollapsedSources(sourceIds: Set<Long>) = Unit
-        override fun toggleExpanded(sourceId: Long) = Unit
+        override fun collapseAll() {
+            groups?.value = groups.value.map { group -> group.copy(isExpanded = false) }
+        }
+        override fun expandHeader(sourceId: Long) {
+            groups?.value = groups.value.map { group -> group.copy(isExpanded = group.sourceId == sourceId) }
+        }
+        override fun snapshotCollapsedSources(): Set<Long> =
+            groups?.value.orEmpty().filterNot { it.isExpanded }.mapTo(mutableSetOf()) { it.sourceId }
+        override fun restoreCollapsedSources(sourceIds: Set<Long>) {
+            groups?.value = groups.value.map { group -> group.copy(isExpanded = group.sourceId !in sourceIds) }
+        }
+        override fun toggleExpanded(sourceId: Long) {
+            groups?.value = groups.value.map { group ->
+                if (group.sourceId == sourceId) group.copy(isExpanded = !group.isExpanded) else group
+            }
+        }
         override fun moveToTop(item: Entry) = Unit
         override fun moveToBottom(item: Entry) = Unit
         override fun moveToTopSeries(entryId: Long) = Unit
