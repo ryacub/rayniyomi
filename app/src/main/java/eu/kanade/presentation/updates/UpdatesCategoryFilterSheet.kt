@@ -77,11 +77,7 @@ internal fun UpdatesCategoryFilterContent(
         categories.forEach { category ->
             UpdatesCategoryFilterRow(
                 label = category.visualName,
-                state = when (category.id.toString()) {
-                    in included -> TriState.ENABLED_IS
-                    in excluded -> TriState.ENABLED_NOT
-                    else -> TriState.DISABLED
-                },
+                state = category.filterState(included, excluded),
                 onClick = { onCycleCategory(category) },
             )
         }
@@ -124,13 +120,6 @@ private fun UpdatesCategoryFilterRow(
             )
         }
     }
-}
-
-@Composable
-private fun TriState.stateLabel(): String = when (this) {
-    TriState.ENABLED_IS -> stringResource(MR.strings.updates_filter_state_included)
-    TriState.ENABLED_NOT -> stringResource(MR.strings.updates_filter_state_excluded)
-    TriState.DISABLED -> stringResource(MR.strings.updates_filter_state_not_filtered)
 }
 
 @PreviewLightDark
