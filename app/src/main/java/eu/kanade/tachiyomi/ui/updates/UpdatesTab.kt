@@ -30,6 +30,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.MediaChip
 import eu.kanade.presentation.components.MediaChipRow
+import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
@@ -100,37 +101,53 @@ data object UpdatesTab : Tab {
             UpdatesMedia.ANIME -> animeUpdatesTab(context, fromMore = false, newLayout = true)
             UpdatesMedia.MANGA -> mangaUpdatesTab(context, fromMore = false, newLayout = true)
         }
-        val snackbarHostState = remember { SnackbarHostState() }
         val chips = listOf(
             MediaChip(UpdatesMedia.ANIME, stringResource(AYMR.strings.label_anime), Icons.Outlined.PlayCircle),
             MediaChip(UpdatesMedia.MANGA, stringResource(AYMR.strings.label_manga), Icons.Outlined.Book),
         )
 
-        Scaffold(
-            topBar = {
-                AppBar(
-                    title = stringResource(MR.strings.label_recent_updates),
-                    actions = { AppBarActions(tab.actions) },
-                    actionModeCounter = tab.numberTitle,
-                    onCancelActionMode = tab.cancelAction,
-                )
-            },
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        ) { contentPadding ->
-            val layoutDirection = LocalLayoutDirection.current
-            Column(
-                modifier = Modifier.padding(
-                    top = contentPadding.calculateTopPadding(),
-                    start = contentPadding.calculateStartPadding(layoutDirection),
-                    end = contentPadding.calculateEndPadding(layoutDirection),
-                ),
-            ) {
-                if (tab.numberTitle == 0) {
-                    MediaChipRow(chips = chips, selected = chip, onSelect = chipPreference::set)
-                }
-                key(chip) {
-                    tab.content(PaddingValues(bottom = contentPadding.calculateBottomPadding()), snackbarHostState)
-                }
+        UpdatesMediaScaffold(
+            chips = chips,
+            selected = chip,
+            onSelect = chipPreference::set,
+            tab = tab,
+        )
+    }
+}
+
+@Composable
+internal fun UpdatesMediaScaffold(
+    chips: List<MediaChip<UpdatesMedia>>,
+    selected: UpdatesMedia,
+    onSelect: (UpdatesMedia) -> Unit,
+    tab: TabContent,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    Scaffold(
+        topBar = {
+            AppBar(
+                title = stringResource(MR.strings.label_recent_updates),
+                actions = { AppBarActions(tab.actions) },
+                actionModeCounter = tab.numberTitle,
+                onCancelActionMode = tab.cancelAction,
+            )
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+    ) { contentPadding ->
+        val layoutDirection = LocalLayoutDirection.current
+        Column(
+            modifier = Modifier.padding(
+                top = contentPadding.calculateTopPadding(),
+                start = contentPadding.calculateStartPadding(layoutDirection),
+                end = contentPadding.calculateEndPadding(layoutDirection),
+            ),
+        ) {
+            if (tab.numberTitle == 0) {
+                MediaChipRow(chips = chips, selected = selected, onSelect = onSelect)
+            }
+            key(selected) {
+                tab.content(PaddingValues(bottom = contentPadding.calculateBottomPadding()), snackbarHostState)
             }
         }
     }
