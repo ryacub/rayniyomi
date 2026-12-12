@@ -196,7 +196,7 @@ private fun HistoryEntryRow(
             title = entry.history.title,
             coverData = entry.history.coverData,
             details = entry.history.episodeNumber.takeIf { it > -1 }
-                ?.let { "${stringResource(AYMR.strings.library_hero_episode_number, formatEpisodeNumber(it))} • $time" }
+                ?.let { stringResource(AYMR.strings.recent_anime_time, formatEpisodeNumber(it), time) }
                 ?: time,
             inLibrary = entry.history.coverData.isAnimeFavorite,
             onClickCover = onClickCover,
@@ -208,7 +208,7 @@ private fun HistoryEntryRow(
             title = entry.history.title,
             coverData = entry.history.coverData,
             details = entry.history.chapterNumber.takeIf { it > -1 }
-                ?.let { "${stringResource(AYMR.strings.library_hero_chapter_number, formatChapterNumber(it))} • $time" }
+                ?.let { stringResource(MR.strings.recent_manga_time, formatChapterNumber(it), time) }
                 ?: time,
             inLibrary = entry.history.coverData.isMangaFavorite,
             onClickCover = onClickCover,
