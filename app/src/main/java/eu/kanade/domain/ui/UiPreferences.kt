@@ -6,8 +6,8 @@ import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
-import eu.kanade.tachiyomi.ui.updates.UpdatesMedia
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySort
+import eu.kanade.tachiyomi.ui.updates.UpdatesMedia
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.isDynamicColorAvailable
 import kotlinx.coroutines.CoroutineScope
