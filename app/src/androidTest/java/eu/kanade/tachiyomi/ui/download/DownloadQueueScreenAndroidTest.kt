@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
@@ -213,16 +214,32 @@ class DownloadQueueScreenAndroidTest {
     @Test
     fun queueMediaChipsShowCountsOnlyForNonemptyQueues() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val animeCount = mutableIntStateOf(3)
+        val mangaCount = mutableIntStateOf(0)
         composeRule.setContent {
             MaterialTheme {
-                DownloadQueueMediaChips(selected = 0, animeCount = 3, mangaCount = 0, onSelect = {})
+                DownloadQueueMediaChips(
+                    selected = 0,
+                    animeCount = animeCount.intValue,
+                    mangaCount = mangaCount.intValue,
+                    onSelect = {},
+                )
             }
         }
 
-        composeRule.onNodeWithText("${context.stringResource(AYMR.strings.label_anime)} (3)")
-            .assertExists()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.label_manga))
-            .assertExists()
+        val animeLabel = context.stringResource(AYMR.strings.label_anime)
+        val mangaLabel = context.stringResource(AYMR.strings.label_manga)
+        composeRule.onNodeWithText("$animeLabel (3)").assertExists()
+        composeRule.onNodeWithText(mangaLabel).assertExists()
+
+        composeRule.runOnIdle {
+            animeCount.intValue = 0
+            mangaCount.intValue = 4
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(animeLabel).assertExists()
+        composeRule.onNodeWithText("$mangaLabel (4)").assertExists()
     }
 
     private data class Group(

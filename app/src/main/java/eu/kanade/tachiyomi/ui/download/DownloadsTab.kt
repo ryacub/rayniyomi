@@ -27,7 +27,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -70,10 +69,8 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.download.anime.AnimeDownloadQueueScreenModel
 import eu.kanade.tachiyomi.ui.download.anime.AnimeDownloadUiHeaderItem
-import eu.kanade.tachiyomi.ui.download.anime.animeDownloadTab
 import eu.kanade.tachiyomi.ui.download.manga.MangaDownloadQueueScreenModel
 import eu.kanade.tachiyomi.ui.download.manga.MangaDownloadUiHeaderItem
-import eu.kanade.tachiyomi.ui.download.manga.mangaDownloadTab
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
@@ -114,7 +111,6 @@ data object DownloadsTab : Tab {
         }
 
         val state = rememberPagerState { 2 }
-        val snackbarHostState = remember { SnackbarHostState() }
         val queueStateHolder = rememberSaveableStateHolder()
         val newUi by remember { appGraph.uiPreferences.newUi() }.collectAsStateWithLifecycle()
         var selectedMedia by rememberSaveable { mutableIntStateOf(0) }
@@ -258,21 +254,21 @@ data object DownloadsTab : Tab {
                     )
                     queueStateHolder.SaveableStateProvider(selectedMedia) {
                         when (selectedMedia) {
-                            0 -> animeDownloadTab(
-                                nestedScrollConnection,
+                            0 -> DownloadQueueScreen(
+                                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                                screenModel = animeScreenModel,
+                                downloadList = animeDownloadList,
+                                nestedScrollConnection = nestedScrollConnection,
                                 newUi = true,
                                 isDownloaderRunning = animeIsRunning,
-                            ).content(
-                                PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                                snackbarHostState,
                             )
-                            1 -> mangaDownloadTab(
-                                nestedScrollConnection,
+                            1 -> DownloadQueueScreen(
+                                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                                screenModel = mangaScreenModel,
+                                downloadList = mangaDownloadList,
+                                nestedScrollConnection = nestedScrollConnection,
                                 newUi = true,
                                 isDownloaderRunning = mangaIsRunning,
-                            ).content(
-                                PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                                snackbarHostState,
                             )
                         }
                     }
@@ -313,13 +309,17 @@ data object DownloadsTab : Tab {
                         pageNestedScrollConnection = nestedScrollConnection,
                     ) { page ->
                         when (page) {
-                            0 -> animeDownloadTab(nestedScrollConnection).content(
-                                PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                                snackbarHostState,
+                            0 -> DownloadQueueScreen(
+                                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                                screenModel = animeScreenModel,
+                                downloadList = animeDownloadList,
+                                nestedScrollConnection = nestedScrollConnection,
                             )
-                            1 -> mangaDownloadTab(nestedScrollConnection).content(
-                                PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                                snackbarHostState,
+                            1 -> DownloadQueueScreen(
+                                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                                screenModel = mangaScreenModel,
+                                downloadList = mangaDownloadList,
+                                nestedScrollConnection = nestedScrollConnection,
                             )
                         }
                     }

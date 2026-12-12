@@ -75,7 +75,7 @@ class AnimeDownloadQueueScreenModel(
     }
 
     override fun snapshotCollapsedSources(): Set<Long> =
-        _state.value.filterNot { it.isExpanded }.mapTo(mutableSetOf()) { it.source.id }
+        collapsedSources.value
 
     override fun restoreCollapsedSources(sourceIds: Set<Long>) {
         collapsedSources.value = sourceIds
