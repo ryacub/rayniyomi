@@ -35,7 +35,6 @@ import logcat.LogPriority
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.category.anime.interactor.SetAnimeCategories
@@ -110,10 +109,6 @@ class AnimeHistoryScreenModel(
             }
     }
 
-    suspend fun getNextEpisode(): Episode? {
-        return withIOContext { getNextEpisodes.await(onlyUnseen = false).firstOrNull() }
-    }
-
     fun getNextEpisodeForAnime(animeId: Long, episodeId: Long) {
         viewModelScope.launchIO {
             sendNextEpisodeEvent(getNextEpisodes.await(animeId, episodeId, onlyUnseen = false))
@@ -137,10 +132,11 @@ class AnimeHistoryScreenModel(
         }
     }
 
+    suspend fun clearHistory(): Boolean = removeHistory.awaitAll()
+
     fun removeAllHistory() {
         viewModelScope.launchIO {
-            val result = removeHistory.awaitAll()
-            if (!result) return@launchIO
+            if (!clearHistory()) return@launchIO
             _events.send(Event.HistoryCleared)
         }
     }

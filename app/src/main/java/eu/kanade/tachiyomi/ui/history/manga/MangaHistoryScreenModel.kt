@@ -35,7 +35,6 @@ import logcat.LogPriority
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.SetMangaCategories
@@ -110,10 +109,6 @@ class MangaHistoryScreenModel(
             }
     }
 
-    suspend fun getNextChapter(): Chapter? {
-        return withIOContext { getNextChapters.await(onlyUnread = false).firstOrNull() }
-    }
-
     fun getNextChapterForManga(mangaId: Long, chapterId: Long) {
         viewModelScope.launchIO {
             sendNextChapterEvent(getNextChapters.await(mangaId, chapterId, onlyUnread = false))
@@ -137,10 +132,11 @@ class MangaHistoryScreenModel(
         }
     }
 
+    suspend fun clearHistory(): Boolean = removeHistory.awaitAll()
+
     fun removeAllHistory() {
         viewModelScope.launchIO {
-            val result = removeHistory.awaitAll()
-            if (!result) return@launchIO
+            if (!clearHistory()) return@launchIO
             _events.send(Event.HistoryCleared)
         }
     }

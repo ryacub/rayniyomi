@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -32,17 +33,13 @@ import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
-
-val resumeLastChapterReadEvent = Channel<Unit>()
 
 @Composable
 fun Screen.mangaHistoryTab(
@@ -55,15 +52,6 @@ fun Screen.mangaHistoryTab(
     val screenModel = metroViewModel<MangaHistoryScreenModel>()
     val state by screenModel.state.collectAsStateWithLifecycle()
     val searchQuery by screenModel.query.collectAsStateWithLifecycle()
-
-    suspend fun openChapter(context: Context, chapter: Chapter?) {
-        if (chapter != null) {
-            val intent = ReaderActivity.newIntent(context, chapter.mangaId, chapter.id)
-            context.startActivity(intent)
-        } else {
-            snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_chapter))
-        }
-    }
 
     val scope = rememberCoroutineScope()
     val navigateUp: (() -> Unit)? = if (fromMore) {
@@ -92,76 +80,7 @@ fun Screen.mangaHistoryTab(
                 onClickFavorite = screenModel::addFavorite,
             )
 
-            val onDismissRequest = { screenModel.setDialog(null) }
-            when (val dialog = state.dialog) {
-                is MangaHistoryScreenModel.Dialog.Delete -> {
-                    HistoryDeleteDialog(
-                        onDismissRequest = onDismissRequest,
-                        onDelete = { all ->
-                            if (all) {
-                                screenModel.removeAllFromHistory(dialog.history.mangaId)
-                            } else {
-                                screenModel.removeFromHistory(dialog.history)
-                            }
-                        },
-                        isManga = true,
-                    )
-                }
-                is MangaHistoryScreenModel.Dialog.DeleteAll -> {
-                    HistoryDeleteAllDialog(
-                        onDismissRequest = onDismissRequest,
-                        onDelete = screenModel::removeAllHistory,
-                    )
-                }
-                is MangaHistoryScreenModel.Dialog.DuplicateManga -> {
-                    DuplicateEntryDialog(
-                        onDismissRequest = onDismissRequest,
-                        onConfirm = {
-                            screenModel.addFavorite(dialog.manga)
-                        },
-                        onOpenEntry = { navigator.push(MangaScreen(dialog.duplicate.id)) },
-                        onMigrate = {
-                            screenModel.showMigrateDialog(dialog.manga, dialog.duplicate)
-                        },
-                        isManga = true,
-                    )
-                }
-                is MangaHistoryScreenModel.Dialog.ChangeCategory -> {
-                    ChangeCategoryDialog(
-                        initialSelection = dialog.initialSelection,
-                        onDismissRequest = onDismissRequest,
-                        onEditCategories = {
-                            navigator.push(CategoriesTab)
-                            CategoriesTab.showMangaCategory()
-                        },
-                        onConfirm = { include, _ ->
-                            screenModel.moveMangaToCategoriesAndAddToLibrary(dialog.manga, include)
-                        },
-                    )
-                }
-                is MangaHistoryScreenModel.Dialog.Migrate -> {
-                    MigrateMangaDialog(
-                        oldManga = dialog.oldManga,
-                        newManga = dialog.newManga,
-                        screenModel = metroViewModel<MigrateMangaDialogScreenModel>(),
-                        onDismissRequest = onDismissRequest,
-                        onClickTitle = { navigator.push(MangaScreen(dialog.oldManga.id)) },
-                        onPopScreen = {
-                            applyMigrationSuccess(
-                                migrationSuccessStep(
-                                    MigrationCaller.HistoryDuplicate,
-                                    MigrationMedia.Manga,
-                                    dialog.newManga.id,
-                                ),
-                                navigator,
-                                scope,
-                                onDismissRequest,
-                            )
-                        },
-                    )
-                }
-                null -> {}
-            }
+            MangaHistoryDialogs(screenModel, state, newUi = false)
 
             LaunchedEffect(state.list) {
                 if (state.list != null) {
@@ -169,23 +88,7 @@ fun Screen.mangaHistoryTab(
                 }
             }
 
-            LaunchedEffect(Unit) {
-                screenModel.events.collectLatest { e ->
-                    when (e) {
-                        MangaHistoryScreenModel.Event.InternalError ->
-                            snackbarHostState.showSnackbar(context.stringResource(MR.strings.internal_error))
-                        MangaHistoryScreenModel.Event.HistoryCleared ->
-                            snackbarHostState.showSnackbar(context.stringResource(MR.strings.clear_history_completed))
-                        is MangaHistoryScreenModel.Event.OpenChapter -> openChapter(context, e.chapter)
-                    }
-                }
-            }
-
-            LaunchedEffect(Unit) {
-                resumeLastChapterReadEvent.receiveAsFlow().collectLatest {
-                    openChapter(context, screenModel.getNextChapter())
-                }
-            }
+            MangaHistoryEventsEffect(screenModel, snackbarHostState)
         },
         actions =
         persistentListOf(
@@ -197,4 +100,113 @@ fun Screen.mangaHistoryTab(
         ),
         navigateUp = navigateUp,
     )
+}
+
+@Composable
+fun MangaHistoryDialogs(
+    screenModel: MangaHistoryScreenModel,
+    state: MangaHistoryScreenModel.State,
+    newUi: Boolean,
+) {
+    val navigator = LocalNavigator.currentOrThrow
+    val scope = rememberCoroutineScope()
+    val onDismissRequest = { screenModel.setDialog(null) }
+    when (val dialog = state.dialog) {
+        is MangaHistoryScreenModel.Dialog.Delete -> {
+            HistoryDeleteDialog(
+                onDismissRequest = onDismissRequest,
+                onDelete = { all ->
+                    if (all) {
+                        screenModel.removeAllFromHistory(dialog.history.mangaId)
+                    } else {
+                        screenModel.removeFromHistory(dialog.history)
+                    }
+                },
+                isManga = true,
+            )
+        }
+        is MangaHistoryScreenModel.Dialog.DeleteAll -> {
+            HistoryDeleteAllDialog(
+                onDismissRequest = onDismissRequest,
+                onDelete = screenModel::removeAllHistory,
+            )
+        }
+        is MangaHistoryScreenModel.Dialog.DuplicateManga -> {
+            DuplicateEntryDialog(
+                onDismissRequest = onDismissRequest,
+                onConfirm = {
+                    screenModel.addFavorite(dialog.manga)
+                },
+                onOpenEntry = { navigator.push(MangaScreen(dialog.duplicate.id)) },
+                onMigrate = {
+                    screenModel.showMigrateDialog(dialog.manga, dialog.duplicate)
+                },
+                isManga = true,
+                newUi = newUi,
+            )
+        }
+        is MangaHistoryScreenModel.Dialog.ChangeCategory -> {
+            ChangeCategoryDialog(
+                initialSelection = dialog.initialSelection,
+                onDismissRequest = onDismissRequest,
+                onEditCategories = {
+                    navigator.push(CategoriesTab)
+                    CategoriesTab.showMangaCategory()
+                },
+                onConfirm = { include, _ ->
+                    screenModel.moveMangaToCategoriesAndAddToLibrary(dialog.manga, include)
+                },
+            )
+        }
+        is MangaHistoryScreenModel.Dialog.Migrate -> {
+            MigrateMangaDialog(
+                oldManga = dialog.oldManga,
+                newManga = dialog.newManga,
+                screenModel = metroViewModel<MigrateMangaDialogScreenModel>(),
+                onDismissRequest = onDismissRequest,
+                onClickTitle = { navigator.push(MangaScreen(dialog.oldManga.id)) },
+                onPopScreen = {
+                    applyMigrationSuccess(
+                        migrationSuccessStep(
+                            MigrationCaller.HistoryDuplicate,
+                            MigrationMedia.Manga,
+                            dialog.newManga.id,
+                        ),
+                        navigator,
+                        scope,
+                        onDismissRequest,
+                    )
+                },
+            )
+        }
+        null -> {}
+    }
+}
+
+@Composable
+fun MangaHistoryEventsEffect(
+    screenModel: MangaHistoryScreenModel,
+    snackbarHostState: SnackbarHostState,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        screenModel.events.collectLatest { e ->
+            when (e) {
+                MangaHistoryScreenModel.Event.InternalError ->
+                    snackbarHostState.showSnackbar(context.stringResource(MR.strings.internal_error))
+                MangaHistoryScreenModel.Event.HistoryCleared ->
+                    snackbarHostState.showSnackbar(context.stringResource(MR.strings.clear_history_completed))
+                is MangaHistoryScreenModel.Event.OpenChapter -> openChapter(context, snackbarHostState, e.chapter)
+            }
+        }
+    }
+}
+
+internal suspend fun openChapter(context: Context, snackbarHostState: SnackbarHostState, chapter: Chapter?) {
+    if (chapter != null) {
+        val intent = ReaderActivity.newIntent(context, chapter.mangaId, chapter.id)
+        context.startActivity(intent)
+    } else {
+        snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_chapter))
+    }
 }

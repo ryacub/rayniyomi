@@ -5,6 +5,7 @@ import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
+import eu.kanade.tachiyomi.ui.history.HistoryMedia
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySort
 import eu.kanade.tachiyomi.ui.updates.UpdatesMedia
@@ -138,6 +139,8 @@ class UiPreferences(
     fun libraryMediaChip() = preferenceStore.getEnum(Preference.appStateKey("library_media_chip"), LibraryMedia.ALL)
 
     fun updatesMediaChip() = preferenceStore.getEnum(Preference.appStateKey("updates_media_chip"), UpdatesMedia.ANIME)
+
+    fun historyMediaChip() = preferenceStore.getEnum(Preference.appStateKey("history_media_chip"), HistoryMedia.ALL)
 
     fun allFilterDownloaded() = preferenceStore.getEnum("pref_filter_alllib_downloaded_v2", TriState.DISABLED)
 
