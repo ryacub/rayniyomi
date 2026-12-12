@@ -17,12 +17,14 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -84,4 +86,24 @@ private fun LibraryMedia.icon(): ImageVector = when (this) {
     LibraryMedia.ALL -> Icons.Outlined.Layers
     LibraryMedia.ANIME -> Icons.Outlined.PlayCircle
     LibraryMedia.MANGA, LibraryMedia.NOVELS -> Icons.Outlined.Book
+}
+
+@BoardWidthPreview
+@Composable
+private fun LibraryChipRowPreview() {
+    TachiyomiPreviewTheme {
+        Surface {
+            LibraryChipRow(
+                selected = LibraryMedia.ANIME,
+                onSelect = {},
+                showNovels = true,
+                counts = mapOf(
+                    LibraryMedia.ALL to 25,
+                    LibraryMedia.ANIME to 12,
+                    LibraryMedia.MANGA to 9,
+                    LibraryMedia.NOVELS to 4,
+                ),
+            )
+        }
+    }
 }
