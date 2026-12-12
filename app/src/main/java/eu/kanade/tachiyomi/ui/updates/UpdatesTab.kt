@@ -129,6 +129,7 @@ internal fun UpdatesMediaScaffold(
             AppBar(
                 title = stringResource(MR.strings.label_recent_updates),
                 actions = { AppBarActions(tab.actions) },
+                actionModeActions = { AppBarActions(tab.actions) },
                 actionModeCounter = tab.numberTitle,
                 onCancelActionMode = tab.cancelAction,
             )
