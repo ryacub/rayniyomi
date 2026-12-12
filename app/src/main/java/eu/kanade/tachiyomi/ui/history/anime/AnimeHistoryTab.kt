@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -58,16 +59,6 @@ fun Screen.animeHistoryTab(
     val state by screenModel.state.collectAsStateWithLifecycle()
     val searchQuery by screenModel.query.collectAsStateWithLifecycle()
 
-    suspend fun openEpisode(context: Context, episode: Episode?) {
-        val playerPreferences: PlayerPreferences by lazy { appGraph.playerPreferences }
-        val extPlayer = playerPreferences.alwaysUseExternalPlayer().get()
-        if (episode != null) {
-            MainActivity.startPlayerActivity(context, episode.animeId, episode.id, extPlayer)
-        } else {
-            snackbarHostState.showSnackbar(context.stringResource(AYMR.strings.no_next_episode))
-        }
-    }
-
     val scope = rememberCoroutineScope()
     val navigateUp: (() -> Unit)? = if (fromMore) {
         {
@@ -95,76 +86,7 @@ fun Screen.animeHistoryTab(
                 onClickFavorite = screenModel::addFavorite,
             )
 
-            val onDismissRequest = { screenModel.setDialog(null) }
-            when (val dialog = state.dialog) {
-                is AnimeHistoryScreenModel.Dialog.Delete -> {
-                    HistoryDeleteDialog(
-                        onDismissRequest = onDismissRequest,
-                        onDelete = { all ->
-                            if (all) {
-                                screenModel.removeAllFromHistory(dialog.history.animeId)
-                            } else {
-                                screenModel.removeFromHistory(dialog.history)
-                            }
-                        },
-                        isManga = false,
-                    )
-                }
-                is AnimeHistoryScreenModel.Dialog.DeleteAll -> {
-                    HistoryDeleteAllDialog(
-                        onDismissRequest = onDismissRequest,
-                        onDelete = screenModel::removeAllHistory,
-                    )
-                }
-                is AnimeHistoryScreenModel.Dialog.DuplicateAnime -> {
-                    DuplicateEntryDialog(
-                        onDismissRequest = onDismissRequest,
-                        onConfirm = {
-                            screenModel.addFavorite(dialog.anime)
-                        },
-                        onOpenEntry = { navigator.push(AnimeScreen(dialog.duplicate.id)) },
-                        onMigrate = {
-                            screenModel.showMigrateDialog(dialog.anime, dialog.duplicate)
-                        },
-                        isManga = false,
-                    )
-                }
-                is AnimeHistoryScreenModel.Dialog.ChangeCategory -> {
-                    ChangeCategoryDialog(
-                        initialSelection = dialog.initialSelection,
-                        onDismissRequest = onDismissRequest,
-                        onEditCategories = { navigator.push(CategoriesTab) },
-                        onConfirm = { include, _ ->
-                            screenModel.moveAnimeToCategoriesAndAddToLibrary(dialog.anime, include)
-                        },
-                    )
-                }
-                is AnimeHistoryScreenModel.Dialog.Migrate -> {
-                    MigrateAnimeDialog(
-                        oldAnime = dialog.oldAnime,
-                        newAnime = dialog.newAnime,
-                        screenModel = metroViewModel<MigrateAnimeDialogScreenModel>(),
-                        onDismissRequest = onDismissRequest,
-                        onClickTitle = { navigator.push(AnimeScreen(dialog.oldAnime.id)) },
-                        onClickSeasons = {
-                            navigator.push(MigrateSeasonSelectScreen(dialog.oldAnime, dialog.newAnime))
-                        },
-                        onPopScreen = {
-                            applyMigrationSuccess(
-                                migrationSuccessStep(
-                                    MigrationCaller.HistoryDuplicate,
-                                    MigrationMedia.Anime,
-                                    dialog.newAnime.id,
-                                ),
-                                navigator,
-                                scope,
-                                onDismissRequest,
-                            )
-                        },
-                    )
-                }
-                null -> {}
-            }
+            AnimeHistoryDialogs(screenModel, state, newUi = false)
 
             LaunchedEffect(state.list) {
                 if (state.list != null) {
@@ -172,21 +94,11 @@ fun Screen.animeHistoryTab(
                 }
             }
 
-            LaunchedEffect(Unit) {
-                screenModel.events.collectLatest { e ->
-                    when (e) {
-                        AnimeHistoryScreenModel.Event.InternalError ->
-                            snackbarHostState.showSnackbar(context.stringResource(MR.strings.internal_error))
-                        AnimeHistoryScreenModel.Event.HistoryCleared ->
-                            snackbarHostState.showSnackbar(context.stringResource(MR.strings.clear_history_completed))
-                        is AnimeHistoryScreenModel.Event.OpenEpisode -> openEpisode(context, e.episode)
-                    }
-                }
-            }
+            AnimeHistoryEventsEffect(screenModel, snackbarHostState)
 
             LaunchedEffect(Unit) {
                 resumeLastEpisodeSeenEvent.receiveAsFlow().collectLatest {
-                    openEpisode(context, screenModel.getNextEpisode())
+                    openEpisode(context, snackbarHostState, screenModel.getNextEpisode())
                 }
             }
         },
@@ -200,4 +112,114 @@ fun Screen.animeHistoryTab(
         ),
         navigateUp = navigateUp,
     )
+}
+
+@Composable
+fun AnimeHistoryDialogs(
+    screenModel: AnimeHistoryScreenModel,
+    state: AnimeHistoryScreenModel.State,
+    newUi: Boolean,
+) {
+    val navigator = LocalNavigator.currentOrThrow
+    val scope = rememberCoroutineScope()
+    val onDismissRequest = { screenModel.setDialog(null) }
+    when (val dialog = state.dialog) {
+        is AnimeHistoryScreenModel.Dialog.Delete -> {
+            HistoryDeleteDialog(
+                onDismissRequest = onDismissRequest,
+                onDelete = { all ->
+                    if (all) {
+                        screenModel.removeAllFromHistory(dialog.history.animeId)
+                    } else {
+                        screenModel.removeFromHistory(dialog.history)
+                    }
+                },
+                isManga = false,
+            )
+        }
+        is AnimeHistoryScreenModel.Dialog.DeleteAll -> {
+            HistoryDeleteAllDialog(
+                onDismissRequest = onDismissRequest,
+                onDelete = screenModel::removeAllHistory,
+            )
+        }
+        is AnimeHistoryScreenModel.Dialog.DuplicateAnime -> {
+            DuplicateEntryDialog(
+                onDismissRequest = onDismissRequest,
+                onConfirm = {
+                    screenModel.addFavorite(dialog.anime)
+                },
+                onOpenEntry = { navigator.push(AnimeScreen(dialog.duplicate.id)) },
+                onMigrate = {
+                    screenModel.showMigrateDialog(dialog.anime, dialog.duplicate)
+                },
+                isManga = false,
+                newUi = newUi,
+            )
+        }
+        is AnimeHistoryScreenModel.Dialog.ChangeCategory -> {
+            ChangeCategoryDialog(
+                initialSelection = dialog.initialSelection,
+                onDismissRequest = onDismissRequest,
+                onEditCategories = { navigator.push(CategoriesTab) },
+                onConfirm = { include, _ ->
+                    screenModel.moveAnimeToCategoriesAndAddToLibrary(dialog.anime, include)
+                },
+            )
+        }
+        is AnimeHistoryScreenModel.Dialog.Migrate -> {
+            MigrateAnimeDialog(
+                oldAnime = dialog.oldAnime,
+                newAnime = dialog.newAnime,
+                screenModel = metroViewModel<MigrateAnimeDialogScreenModel>(),
+                onDismissRequest = onDismissRequest,
+                onClickTitle = { navigator.push(AnimeScreen(dialog.oldAnime.id)) },
+                onClickSeasons = {
+                    navigator.push(MigrateSeasonSelectScreen(dialog.oldAnime, dialog.newAnime))
+                },
+                onPopScreen = {
+                    applyMigrationSuccess(
+                        migrationSuccessStep(
+                            MigrationCaller.HistoryDuplicate,
+                            MigrationMedia.Anime,
+                            dialog.newAnime.id,
+                        ),
+                        navigator,
+                        scope,
+                        onDismissRequest,
+                    )
+                },
+            )
+        }
+        null -> {}
+    }
+}
+
+@Composable
+fun AnimeHistoryEventsEffect(
+    screenModel: AnimeHistoryScreenModel,
+    snackbarHostState: SnackbarHostState,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        screenModel.events.collectLatest { e ->
+            when (e) {
+                AnimeHistoryScreenModel.Event.InternalError ->
+                    snackbarHostState.showSnackbar(context.stringResource(MR.strings.internal_error))
+                AnimeHistoryScreenModel.Event.HistoryCleared ->
+                    snackbarHostState.showSnackbar(context.stringResource(MR.strings.clear_history_completed))
+                is AnimeHistoryScreenModel.Event.OpenEpisode -> openEpisode(context, snackbarHostState, e.episode)
+            }
+        }
+    }
+}
+
+internal suspend fun openEpisode(context: Context, snackbarHostState: SnackbarHostState, episode: Episode?) {
+    val playerPreferences: PlayerPreferences by lazy { appGraph.playerPreferences }
+    val extPlayer = playerPreferences.alwaysUseExternalPlayer().get()
+    if (episode != null) {
+        MainActivity.startPlayerActivity(context, episode.animeId, episode.id, extPlayer)
+    } else {
+        snackbarHostState.showSnackbar(context.stringResource(AYMR.strings.no_next_episode))
+    }
 }
