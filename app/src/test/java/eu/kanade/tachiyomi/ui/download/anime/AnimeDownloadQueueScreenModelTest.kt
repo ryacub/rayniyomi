@@ -277,6 +277,23 @@ class AnimeDownloadQueueScreenModelTest {
     }
 
     @Test
+    fun `drag restores every source expansion state`() = runTest(testDispatcher.scheduler) {
+        val sources = (1L..3L).map(::createSource)
+        val model = AnimeDownloadQueueScreenModel(
+            createManager(sources.mapIndexed { index, source -> createDownload(source, index.toLong(), index.toLong()) }),
+        )
+        model.toggleExpanded(sources[1].id)
+        advanceUntilIdle()
+        val expandedBeforeDrag = model.state.value.map { it.isExpanded }
+
+        model.collapseAll()
+        model.expandHeader(sources[0].id)
+        advanceUntilIdle()
+
+        model.state.value.map { it.isExpanded } shouldContainExactly expandedBeforeDrag
+    }
+
+    @Test
     fun `clearing the store cancels the queue collection`() = runTest {
         val queue = MutableStateFlow(emptyList<AnimeDownload>())
         val manager = createManager().also { every { it.queueState } returns queue }
