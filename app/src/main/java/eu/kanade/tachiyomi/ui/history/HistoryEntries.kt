@@ -1,6 +1,10 @@
 package eu.kanade.tachiyomi.ui.history
 
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.history.anime.AnimeHistoryUiModel
+import eu.kanade.presentation.history.manga.MangaHistoryUiModel
+import eu.kanade.tachiyomi.ui.history.anime.AnimeHistoryScreenModel
+import eu.kanade.tachiyomi.ui.history.manga.MangaHistoryScreenModel
 import eu.kanade.tachiyomi.util.lang.toLocalDate
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
 import tachiyomi.domain.history.manga.model.MangaHistoryWithRelations
@@ -21,6 +25,12 @@ sealed interface HistoryEntry {
         override val timestamp = history.readAt?.time ?: 0L
     }
 }
+
+fun AnimeHistoryScreenModel.State.historyRows(): List<AnimeHistoryWithRelations> =
+    list.orEmpty().filterIsInstance<AnimeHistoryUiModel.Item>().map { it.item }
+
+fun MangaHistoryScreenModel.State.historyRows(): List<MangaHistoryWithRelations> =
+    list.orEmpty().filterIsInstance<MangaHistoryUiModel.Item>().map { it.item }
 
 data class HistoryDateGroup(val date: LocalDate, val entries: List<HistoryEntry>)
 

@@ -33,17 +33,13 @@ import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
-
-val resumeLastChapterReadEvent = Channel<Unit>()
 
 @Composable
 fun Screen.mangaHistoryTab(
@@ -93,12 +89,6 @@ fun Screen.mangaHistoryTab(
             }
 
             MangaHistoryEventsEffect(screenModel, snackbarHostState)
-
-            LaunchedEffect(Unit) {
-                resumeLastChapterReadEvent.receiveAsFlow().collectLatest {
-                    openChapter(context, snackbarHostState, screenModel.getNextChapter())
-                }
-            }
         },
         actions =
         persistentListOf(

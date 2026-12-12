@@ -35,17 +35,13 @@ import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
-
-val resumeLastEpisodeSeenEvent = Channel<Unit>()
 
 @Composable
 fun Screen.animeHistoryTab(
@@ -95,12 +91,6 @@ fun Screen.animeHistoryTab(
             }
 
             AnimeHistoryEventsEffect(screenModel, snackbarHostState)
-
-            LaunchedEffect(Unit) {
-                resumeLastEpisodeSeenEvent.receiveAsFlow().collectLatest {
-                    openEpisode(context, snackbarHostState, screenModel.getNextEpisode())
-                }
-            }
         },
         actions =
         persistentListOf(

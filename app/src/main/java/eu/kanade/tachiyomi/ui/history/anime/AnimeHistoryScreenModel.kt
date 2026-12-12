@@ -110,10 +110,6 @@ class AnimeHistoryScreenModel(
             }
     }
 
-    suspend fun getNextEpisode(): Episode? {
-        return withIOContext { getNextEpisodes.await(onlyUnseen = false).firstOrNull() }
-    }
-
     fun getNextEpisodeForAnime(animeId: Long, episodeId: Long) {
         viewModelScope.launchIO {
             sendNextEpisodeEvent(getNextEpisodes.await(animeId, episodeId, onlyUnseen = false))
