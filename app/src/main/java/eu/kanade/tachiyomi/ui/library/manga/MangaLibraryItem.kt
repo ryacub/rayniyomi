@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.ui.library.manga
 
+import eu.kanade.presentation.library.components.LibraryItemBadges
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 
@@ -13,6 +15,13 @@ class MangaLibraryItem(
     var sourceLanguage: String = "",
     private val sourceManager: MangaSourceManager = appGraph.mangaSourceManager,
 ) {
+    fun badges(options: CardOptions) = LibraryItemBadges(
+        downloadCount = if (options.showDownloads) downloadCount else 0L,
+        unviewedCount = if (options.showUnread) unreadCount else 0L,
+        isLocal = options.showLocal && isLocal,
+        sourceLanguage = if (options.showLanguage) sourceLanguage else "",
+    )
+
     internal val sortTitle by lazy { libraryManga.manga.title.lowercase() }
 
     val sourceName by lazy { sourceManager.getOrStub(libraryManga.manga.source).getNameForMangaInfo() }

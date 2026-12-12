@@ -184,7 +184,7 @@ class ReaderViewModelProgressTest {
         try {
             fixture.model.onPageSelected(fixture.pages[5])
 
-            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = false, lastPageRead = 5L))
+            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = false, lastPageRead = 5L, totalPages = 10L))
             assertEquals(false, fixture.chapter.chapter.read)
         } finally {
             fixture.close()
@@ -210,7 +210,7 @@ class ReaderViewModelProgressTest {
 
         try {
             fixture.model.onPageSelected(fixture.pages[8])
-            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = false, lastPageRead = 8L))
+            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = false, lastPageRead = 8L, totalPages = 10L))
             fixture.model.loadNextChapter()
             coVerify(timeout = WAIT_MS) { loader.loadChapter(nextChapter) }
 
@@ -255,12 +255,26 @@ class ReaderViewModelProgressTest {
     }
 
     @Test
+    fun `a page change records how many pages the chapter has`() = runTest(vt.scheduler) {
+        val fixture = Fixture(removeAfterReadSlots = -1)
+        try {
+            fixture.model.onPageSelected(fixture.pages[3])
+
+            coVerify(timeout = WAIT_MS) {
+                fixture.updateChapter.await(match { it.id == 3L && it.totalPages == fixture.pages.size.toLong() })
+            }
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
     fun `selecting the last page marks the chapter read`() = runTest(vt.scheduler) {
         val fixture = Fixture(removeAfterReadSlots = -1)
         try {
             fixture.model.onPageSelected(fixture.pages.last())
 
-            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = true, lastPageRead = 9L))
+            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = true, lastPageRead = 9L, totalPages = 10L))
             assertTrue(fixture.chapter.chapter.read)
         } finally {
             fixture.close()
@@ -272,11 +286,11 @@ class ReaderViewModelProgressTest {
         val fixture = Fixture(removeAfterReadSlots = -1)
         try {
             fixture.model.onPageSelected(fixture.pages.last())
-            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = true, lastPageRead = 9L))
+            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = true, lastPageRead = 9L, totalPages = 10L))
 
             fixture.model.onPageSelected(fixture.pages[2])
 
-            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = true, lastPageRead = 2L))
+            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = true, lastPageRead = 2L, totalPages = 10L))
         } finally {
             fixture.close()
         }
@@ -322,7 +336,7 @@ class ReaderViewModelProgressTest {
             fixture.model.onPageSelected(fixture.pages[4])
             fixture.model.onPageSelected(fixture.pages[1])
 
-            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = false, lastPageRead = 1L))
+            fixture.verifyUpdate(ChapterUpdate(id = 3L, read = false, lastPageRead = 1L, totalPages = 10L))
             coVerify(exactly = 1) { fixture.updateChapter.await(any()) }
         } finally {
             fixture.close()

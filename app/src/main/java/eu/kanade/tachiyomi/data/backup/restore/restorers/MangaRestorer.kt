@@ -198,6 +198,7 @@ class MangaRestorer(
             lastModifiedAt = 0L,
             version = 0L,
             memo = EmptyJsonObject,
+            totalPages = null,
         )
 
     private suspend fun insertNewChapters(chapters: List<Chapter>) {
@@ -241,6 +242,7 @@ class MangaRestorer(
                     version = chapter.version,
                     isSyncing = 0,
                     memo = null, // The live row keeps the source's memo (R1079).
+                    totalPages = null,
                 )
             }
         }

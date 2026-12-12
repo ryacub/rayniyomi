@@ -17,7 +17,12 @@ data class CardOptions(
     val showContinue: Boolean,
 )
 
-fun AllLibraryItem.toCardModel(options: CardOptions, sourceName: String): LibraryCardModel {
+fun AllLibraryItem.toCardModel(
+    options: CardOptions,
+    sourceName: String,
+    showPillMedia: Boolean = true,
+    showSeasonsLeft: Boolean = false,
+): LibraryCardModel {
     val media = if (this is AllLibraryItem.Anime) PillMedia.ANIME else PillMedia.MANGA
     val status = publishingStatus
     val completed = isCompletedTitle(status, unviewedCount)
@@ -26,7 +31,13 @@ fun AllLibraryItem.toCardModel(options: CardOptions, sourceName: String): Librar
         coverData = cover,
         title = title,
         media = media,
-        pill = libraryPillText(media, unviewedCount, completed, options.showUnread),
+        pill = libraryPillText(
+            media = media.takeIf { showPillMedia },
+            unseenCount = unviewedCount,
+            isCompleted = completed,
+            showUnread = options.showUnread,
+            isSeasonParent = showSeasonsLeft && isSeasonParent,
+        ),
         startedCount = seen.takeIf { it > 0 },
         author = author?.trim()?.takeIf { it.isNotEmpty() },
         source = sourceName,

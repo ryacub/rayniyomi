@@ -156,7 +156,20 @@ suspend fun continueItemsWithNext(
     return result
 }
 
-fun continueCandidates(items: List<AllLibraryItem>): List<AllLibraryItem> {
+data class ContinuePick<I : AllLibraryItem, T : Any>(val item: I, val next: T)
+
+suspend fun <I : AllLibraryItem, T : Any> firstContinueWithNext(
+    items: List<I>,
+    nextItem: suspend (I) -> T?,
+): ContinuePick<I, T>? {
+    for (candidate in continueCandidates(items)) {
+        val next = nextItem(candidate)
+        if (next != null) return ContinuePick(candidate, next)
+    }
+    return null
+}
+
+fun <I : AllLibraryItem> continueCandidates(items: List<I>): List<I> {
     return items
         .distinctBy { it.key }
         .filter { it.lastViewed > 0 && it.unviewedCount > 0 && !it.isSeasonParent }

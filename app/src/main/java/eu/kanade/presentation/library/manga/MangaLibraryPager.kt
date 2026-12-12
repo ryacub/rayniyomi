@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.presentation.util.LocalActiveCoverPage
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -38,13 +39,14 @@ fun MangaLibraryPager(
     selectedManga: List<LibraryManga>,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
-    getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
+    displayMode: LibraryDisplayMode,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     libraryListSize: Int,
     getLibraryForPage: (Int) -> List<MangaLibraryItem>,
     onClickManga: (LibraryManga) -> Unit,
     onLongClickManga: (LibraryManga) -> Unit,
     onClickContinueReading: ((LibraryManga) -> Unit)?,
+    cardOptions: CardOptions,
 ) {
     BoxWithConstraints {
         val density = LocalDensity.current
@@ -71,7 +73,6 @@ fun MangaLibraryPager(
                 return@HorizontalPager
             }
 
-            val displayMode by getDisplayMode(page)
             val configuration = LocalConfiguration.current
             val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             val columns by remember(isLandscape) { getColumnsForOrientation(isLandscape) }
@@ -90,6 +91,7 @@ fun MangaLibraryPager(
                             onClickContinueReading = onClickContinueReading,
                             searchQuery = searchQuery,
                             onGlobalSearchClicked = onGlobalSearchClicked,
+                            cardOptions = cardOptions,
                         )
                     }
 
@@ -105,10 +107,11 @@ fun MangaLibraryPager(
                             onClickContinueReading = onClickContinueReading,
                             searchQuery = searchQuery,
                             onGlobalSearchClicked = onGlobalSearchClicked,
+                            cardOptions = cardOptions,
                         )
                     }
 
-                    LibraryDisplayMode.ComfortableGrid, LibraryDisplayMode.CardGrid -> {
+                    LibraryDisplayMode.ComfortableGrid -> {
                         MangaLibraryComfortableGrid(
                             items = library,
                             columns = columns,
@@ -119,6 +122,22 @@ fun MangaLibraryPager(
                             onClickContinueReading = onClickContinueReading,
                             searchQuery = searchQuery,
                             onGlobalSearchClicked = onGlobalSearchClicked,
+                            cardOptions = cardOptions,
+                        )
+                    }
+
+                    LibraryDisplayMode.CardGrid -> {
+                        MangaLibraryCardGrid(
+                            items = library,
+                            columns = columns,
+                            contentPadding = contentPadding,
+                            selection = selectedManga,
+                            onClick = onClickManga,
+                            onLongClick = onLongClickManga,
+                            onClickContinueReading = onClickContinueReading,
+                            searchQuery = searchQuery,
+                            onGlobalSearchClicked = onGlobalSearchClicked,
+                            cardOptions = cardOptions,
                         )
                     }
                 }

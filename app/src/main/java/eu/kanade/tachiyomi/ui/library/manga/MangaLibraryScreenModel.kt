@@ -22,8 +22,10 @@ import eu.kanade.core.util.fastPartition
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.library.components.LibraryHero
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
@@ -32,6 +34,14 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.ViewModelIoDispatcher
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
+import eu.kanade.tachiyomi.ui.library.all.CatalogHeader
+import eu.kanade.tachiyomi.ui.library.all.catalogHeader
+import eu.kanade.tachiyomi.ui.library.all.categoryTabsVisible
+import eu.kanade.tachiyomi.ui.library.all.firstContinueWithNext
+import eu.kanade.tachiyomi.ui.library.toLibraryHero
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
@@ -42,6 +52,9 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -49,9 +62,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.preference.CheckboxState
@@ -77,6 +93,7 @@ import tachiyomi.domain.library.manga.model.MangaLibrarySort
 import tachiyomi.domain.library.manga.model.sort
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryFilter
+import tachiyomi.domain.library.model.shownDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetTracksPerManga
@@ -99,6 +116,7 @@ class MangaLibraryScreenModel(
     private val getTracksPerManga: GetTracksPerManga,
     private val preferences: BasePreferences,
     private val libraryPreferences: LibraryPreferences,
+    private val uiPreferences: UiPreferences,
     private val sourceManager: MangaSourceManager,
     private val downloadManager: MangaDownloadManager,
     private val downloadCache: MangaDownloadCache,
@@ -110,7 +128,16 @@ class MangaLibraryScreenModel(
         viewModelScope,
     )
 
-    private val displayMode = libraryPreferences.displayMode().asState(viewModelScope)
+    val shownDisplayMode: StateFlow<LibraryDisplayMode> = combine(
+        libraryPreferences.displayMode().changes(),
+        uiPreferences.newUi().changes(),
+    ) { _, newUi -> shownDisplayMode(libraryPreferences.displayMode(), newUi) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            shownDisplayMode(libraryPreferences.displayMode(), uiPreferences.newUi().get()),
+        )
+    private val unsearchedLibrary = MutableStateFlow<MangaLibraryMap>(emptyMap())
     private val portraitColumns = libraryPreferences.mangaPortraitColumns().asState(viewModelScope)
     private val landscapeColumns = libraryPreferences.mangaLandscapeColumns().asState(viewModelScope)
 
@@ -133,9 +160,11 @@ class MangaLibraryScreenModel(
                 getTrackingFilterFlow(),
             ) { searchQuery, library, tracks, trackingFilter ->
                 val searchMatcher = librarySearchMatcher(searchQuery)
-                library
+                val unsearched = library
                     .applyRemainingFilters(tracks, trackingFilter)
                     .applySort(tracks, trackingFilter.keys)
+                unsearchedLibrary.value = unsearched
+                unsearched
                     .mapValues { (_, value) ->
                         if (searchQuery != null) value.filter(searchMatcher) else value
                     }
@@ -150,17 +179,35 @@ class MangaLibraryScreenModel(
                 }
         }
 
+        uiPreferences.newUi().changes()
+            .flatMapLatest { newUi ->
+                if (newUi) unsearchedLibrary.mapLatest { library -> heroFor(library) } else flowOf(null)
+            }
+            .flowOn(ioDispatcher)
+            .onEach { hero -> mutableState.update { it.copy(hero = hero) } }
+            .launchIn(viewModelScope)
+
+        combine(
+            libraryPreferences.unreadBadge().changes(),
+            libraryPreferences.downloadBadge().changes(),
+            libraryPreferences.localBadge().changes(),
+            libraryPreferences.languageBadge().changes(),
+            libraryPreferences.showContinueViewingButton().changes(),
+        ) { unread, downloads, local, language, continueButton ->
+            CardOptions(unread, downloads, local, language, continueButton)
+        }
+            .onEach { options -> mutableState.update { it.copy(cardOptions = options) } }
+            .launchIn(viewModelScope)
+
         combine(
             libraryPreferences.categoryTabs().changes(),
             libraryPreferences.categoryNumberOfItems().changes(),
-            libraryPreferences.showContinueViewingButton().changes(),
-        ) { a, b, c -> arrayOf(a, b, c) }
-            .onEach { (showCategoryTabs, showMangaCount, showMangaContinueButton) ->
+        ) { a, b -> a to b }
+            .onEach { (showCategoryTabs, showMangaCount) ->
                 mutableState.update { state ->
                     state.copy(
                         showCategoryTabs = showCategoryTabs,
                         showMangaCount = showMangaCount,
-                        showMangaContinueButton = showMangaContinueButton,
                     )
                 }
             }
@@ -318,10 +365,6 @@ class MangaLibraryScreenModel(
 
     private fun getLibraryItemPreferencesFlow(): Flow<ItemPreferences> {
         return combine<Any, ItemPreferences>(
-            libraryPreferences.downloadBadge().changes(),
-            libraryPreferences.unreadBadge().changes(),
-            libraryPreferences.localBadge().changes(),
-            libraryPreferences.languageBadge().changes(),
             preferences.downloadedOnly().changes(),
             libraryPreferences.filterDownloadedManga().changes(),
             libraryPreferences.filterUnread().changes(),
@@ -331,17 +374,13 @@ class MangaLibraryScreenModel(
             libraryPreferences.filterIntervalCustom().changes(),
         ) {
             ItemPreferences(
-                downloadBadge = it[0] as Boolean,
-                unreadBadge = it[1] as Boolean,
-                localBadge = it[2] as Boolean,
-                languageBadge = it[3] as Boolean,
-                globalFilterDownloaded = it[4] as Boolean,
-                filterDownloaded = it[5] as TriState,
-                filterUnread = it[6] as TriState,
-                filterStarted = it[7] as TriState,
-                filterBookmarked = it[8] as TriState,
-                filterCompleted = it[9] as TriState,
-                filterIntervalCustom = it[10] as TriState,
+                globalFilterDownloaded = it[0] as Boolean,
+                filterDownloaded = it[1] as TriState,
+                filterUnread = it[2] as TriState,
+                filterStarted = it[3] as TriState,
+                filterBookmarked = it[4] as TriState,
+                filterCompleted = it[5] as TriState,
+                filterIntervalCustom = it[6] as TriState,
             )
         }
     }
@@ -355,26 +394,17 @@ class MangaLibraryScreenModel(
     private fun getLibraryFlow(dbFilter: LibraryFilter, downloadedOnly: Boolean): Flow<MangaLibraryMap> {
         val libraryMangasFlow = combine(
             getLibraryManga.subscribe(dbFilter),
-            getLibraryItemPreferencesFlow(),
             downloadCache.changes,
-        ) { libraryMangaList, prefs, _ ->
+        ) { libraryMangaList, _ ->
             libraryMangaList
                 .map { libraryManga ->
                     // Display mode based on user preference: take it from global library setting or category
                     MangaLibraryItem(
                         libraryManga,
-                        downloadCount = if (prefs.downloadBadge) {
-                            downloadManager.getDownloadCount(libraryManga.manga).toLong()
-                        } else {
-                            0
-                        },
-                        unreadCount = if (prefs.unreadBadge) libraryManga.unreadCount else 0,
-                        isLocal = if (prefs.localBadge) libraryManga.manga.isLocal() else false,
-                        sourceLanguage = if (prefs.languageBadge) {
-                            sourceManager.getOrStub(libraryManga.manga.source).lang
-                        } else {
-                            ""
-                        },
+                        downloadCount = downloadManager.getDownloadCount(libraryManga.manga).toLong(),
+                        unreadCount = libraryManga.unreadCount,
+                        isLocal = libraryManga.manga.isLocal(),
+                        sourceLanguage = sourceManager.getOrStub(libraryManga.manga.source).lang,
                     )
                 }
                 .groupBy { it.libraryManga.category }
@@ -414,6 +444,21 @@ class MangaLibraryScreenModel(
     }
 
     suspend fun getNextUnreadChapter(manga: Manga): Chapter? = actions.getNextUnreadChapter(manga)
+
+    suspend fun heroNextChapter(): Chapter? {
+        val id = state.value.hero?.id ?: return null
+        val manga = unsearchedLibrary.value.values.firstNotNullOfOrNull { items ->
+            items.firstOrNull { it.libraryManga.id == id }
+        }?.libraryManga?.manga ?: return null
+        return actions.getNextUnreadChapter(manga)
+    }
+
+    private suspend fun heroFor(library: MangaLibraryMap): LibraryHero? {
+        val items = library.values.flatten().map(AllLibraryItem::Manga)
+        val pick = firstContinueWithNext(items) { actions.getNextUnreadChapter(it.item.libraryManga.manga) }
+            ?: return null
+        return toLibraryHero(pick.item.item, pick.next)
+    }
 
     fun runDownloadActionSelection(action: DownloadAction) {
         val selection = state.value.selection
@@ -481,8 +526,6 @@ class MangaLibraryScreenModel(
         }
     }
 
-    fun getDisplayMode(): PreferenceMutableState<LibraryDisplayMode> = displayMode
-
     fun getColumnsPreferenceForCurrentOrientation(isLandscape: Boolean): PreferenceMutableState<Int> =
         if (isLandscape) landscapeColumns else portraitColumns
 
@@ -496,8 +539,8 @@ class MangaLibraryScreenModel(
         }
     }
 
-    fun showSettingsDialog() {
-        mutableState.update { it.copy(dialog = Dialog.SettingsSheet) }
+    fun showSettingsDialog(page: AllSettingsPage = AllSettingsPage.FILTER) {
+        mutableState.update { it.copy(dialog = Dialog.SettingsSheet(page)) }
     }
 
     fun showSearchHelp() {
@@ -624,7 +667,7 @@ class MangaLibraryScreenModel(
     }
 
     sealed interface Dialog {
-        data object SettingsSheet : Dialog
+        data class SettingsSheet(val page: AllSettingsPage = AllSettingsPage.FILTER) : Dialog
         data object SearchHelp : Dialog
         data class ChangeCategory(
             val manga: List<Manga>,
@@ -635,10 +678,6 @@ class MangaLibraryScreenModel(
 
     @Immutable
     private data class ItemPreferences(
-        val downloadBadge: Boolean,
-        val unreadBadge: Boolean,
-        val localBadge: Boolean,
-        val languageBadge: Boolean,
         val globalFilterDownloaded: Boolean,
         val filterDownloaded: TriState,
         val filterUnread: TriState,
@@ -656,11 +695,18 @@ class MangaLibraryScreenModel(
         val selection: PersistentList<LibraryManga> = persistentListOf(),
         val hasActiveFilters: Boolean = false,
         val showCategoryTabs: Boolean = false,
+        val cardOptions: CardOptions = CardOptions(
+            showUnread = false,
+            showDownloads = false,
+            showLocal = false,
+            showLanguage = false,
+            showContinue = false,
+        ),
         val showMangaCount: Boolean = false,
-        val showMangaContinueButton: Boolean = false,
+        val hero: LibraryHero? = null,
         val dialog: Dialog? = null,
     ) {
-        private val libraryCount by lazy {
+        val libraryCount by lazy {
             library.values
                 .flatten()
                 .fastDistinctBy { it.libraryManga.manga.id }
@@ -685,6 +731,14 @@ class MangaLibraryScreenModel(
         fun getMangaCountForCategory(category: Category): Int? {
             return if (showMangaCount || !searchQuery.isNullOrEmpty()) library[category]?.size else null
         }
+
+        fun collectionHeader(page: Int, categoryName: String): CatalogHeader = catalogHeader(
+            tabsVisible = categoryTabsVisible(showCategoryTabs, categories.size, searchQuery),
+            showCount = showMangaCount,
+            libraryCount = libraryCount,
+            categoryName = categoryName,
+            categoryCount = getLibraryItemsByPage(page).size,
+        )
 
         fun getToolbarTitle(
             defaultTitle: String,

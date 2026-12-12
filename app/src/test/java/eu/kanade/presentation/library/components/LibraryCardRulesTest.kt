@@ -116,4 +116,24 @@ class LibraryCardRulesTest {
         assertEquals(3, cardGridColumns(0, widthDp = 600, isLandscape = false))
         assertEquals(6, cardGridColumns(0, widthDp = 1280, isLandscape = false))
     }
+
+    @Test
+    fun `a season parent counts seasons left`() {
+        assertEquals(
+            LibraryPillText(PillMedia.ANIME, PillStatus.SeasonsLeft(2)),
+            libraryPillText(PillMedia.ANIME, 2, isCompleted = false, showUnread = true, isSeasonParent = true),
+        )
+    }
+
+    @Test
+    fun `a season parent with nothing left is up to date and hides with the unread option`() {
+        assertEquals(
+            LibraryPillText(PillMedia.ANIME, PillStatus.UpToDate),
+            libraryPillText(PillMedia.ANIME, 0, isCompleted = false, showUnread = true, isSeasonParent = true),
+        )
+        assertEquals(
+            LibraryPillText(PillMedia.ANIME, null),
+            libraryPillText(PillMedia.ANIME, 2, isCompleted = false, showUnread = false, isSeasonParent = true),
+        )
+    }
 }

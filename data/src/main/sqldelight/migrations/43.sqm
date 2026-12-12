@@ -1,0 +1,1 @@
+ALTER TABLE chapters ADD COLUMN total_pages INTEGER;

@@ -64,6 +64,7 @@ class ChapterRepositoryImpl(
                     version = chapterUpdate.version,
                     isSyncing = 0,
                     memo = chapterUpdate.memo?.let(MemoColumnAdapter::encode),
+                    totalPages = chapterUpdate.totalPages,
                 )
             }
         }
@@ -147,6 +148,7 @@ class ChapterRepositoryImpl(
         @Suppress("UNUSED_PARAMETER")
         isSyncing: Long,
         memo: JsonObject,
+        totalPages: Long?,
     ): Chapter = Chapter(
         id = id,
         mangaId = mangaId,
@@ -163,5 +165,6 @@ class ChapterRepositoryImpl(
         lastModifiedAt = lastModifiedAt,
         version = version,
         memo = memo,
+        totalPages = totalPages,
     )
 }

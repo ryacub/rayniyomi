@@ -24,6 +24,7 @@ import eu.kanade.presentation.library.anime.AnimeLibraryList
 import eu.kanade.presentation.library.manga.MangaLibraryComfortableGrid
 import eu.kanade.presentation.library.manga.MangaLibraryCompactGrid
 import eu.kanade.presentation.library.manga.MangaLibraryList
+import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import org.junit.Rule
@@ -72,6 +73,7 @@ class LibrarySelectionSemanticsAndroidTest {
                 onClickContinueReading = null,
                 searchQuery = null,
                 onGlobalSearchClicked = {},
+                cardOptions = allBadges,
             )
         }
 
@@ -93,6 +95,7 @@ class LibrarySelectionSemanticsAndroidTest {
                 onClickContinueReading = null,
                 searchQuery = null,
                 onGlobalSearchClicked = {},
+                cardOptions = allBadges,
             )
         }
 
@@ -114,6 +117,7 @@ class LibrarySelectionSemanticsAndroidTest {
                 onClickContinueWatching = null,
                 searchQuery = null,
                 onGlobalSearchClicked = {},
+                cardOptions = allBadges,
             )
         }
 
@@ -135,6 +139,7 @@ class LibrarySelectionSemanticsAndroidTest {
                 onClickContinueWatching = null,
                 searchQuery = null,
                 onGlobalSearchClicked = {},
+                cardOptions = allBadges,
             )
         }
 
@@ -155,6 +160,7 @@ class LibrarySelectionSemanticsAndroidTest {
                 onClickContinueWatching = null,
                 searchQuery = null,
                 onGlobalSearchClicked = {},
+                cardOptions = allBadges,
             )
         }
 
@@ -184,6 +190,14 @@ class LibrarySelectionSemanticsAndroidTest {
         title("Third manga").assertIsSelected()
     }
 
+    private val allBadges = CardOptions(
+        showUnread = true,
+        showDownloads = true,
+        showLocal = true,
+        showLanguage = true,
+        showContinue = false,
+    )
+
     private fun setMangaContent(content: @Composable (List<LibraryManga>) -> Unit) {
         composeRule.setContent { Themed { content(listOf(first)) } }
     }
@@ -205,6 +219,7 @@ class LibrarySelectionSemanticsAndroidTest {
             onClickContinueReading = null,
             searchQuery = null,
             onGlobalSearchClicked = {},
+            cardOptions = allBadges,
         )
     }
 

@@ -5,7 +5,10 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
@@ -15,11 +18,14 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.testAppGraph
 import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.awaitAssert
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -37,11 +43,14 @@ import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
+import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
+import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime
 import tachiyomi.domain.track.anime.model.AnimeTrack
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -64,8 +73,12 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         )
     }
 
+    private val sourceManager = mockk<AnimeSourceManager>()
     private val downloadChanges = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
     private val downloadCountCalls = AtomicInteger()
+    private val newUiOn = pref("pref_new_ui", true, false)
+    private var downloadCountFor: (Long) -> Int = { 1 }
+    private val actions = mockk<AnimeLibraryActions>(relaxed = true)
 
     @BeforeEach
     fun setUp() {
@@ -74,7 +87,6 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         val source = mockk<AnimeSource>()
         every { source.name } returns "TestSource"
         every { source.lang } returns "en"
-        val sourceManager = mockk<AnimeSourceManager>()
         every { sourceManager.getOrStub(any()) } returns source
         every { testAppGraph.animeSourceManager } returns sourceManager
     }
@@ -125,13 +137,6 @@ class AnimeLibraryScreenModelPerItemWorkTest {
     }
 
     @Test
-    fun `display mode state is created once`() = runTest(vt.scheduler) {
-        val model = createModel()
-
-        assertSame(model.getDisplayMode(), model.getDisplayMode())
-    }
-
-    @Test
     fun `column states are created once per orientation`() = runTest(vt.scheduler) {
         val model = createModel()
 
@@ -145,6 +150,167 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         )
     }
 
+    @Test
+    fun `items keep the real badge data when every badge preference is off`() = runTest(vt.scheduler) {
+        val localLibrary = libraryAnimes.map { it.copy(anime = it.anime.copy(source = LocalAnimeSource.ID)) }
+        val model = createModel(
+            prefs = listOf(
+                pref("display_download_badge", false, false),
+                pref("display_unread_badge", false, true),
+                pref("display_local_badge", false, true),
+                pref("display_language_badge", false, false),
+            ),
+            library = localLibrary,
+        )
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == ITEM_COUNT.toInt() }
+
+        val item = model.state.value.library[category].orEmpty().first()
+        assertEquals(1L, item.downloadCount)
+        assertEquals(10L, item.unseenCount)
+        assertTrue(item.isLocal)
+        assertEquals("en", item.sourceLanguage)
+    }
+
+    @Test
+    fun `the hero skips a title that the active filter hides`() = runTest(vt.scheduler) {
+        val newest = libraryAnimes[0].copy(lastSeen = 100L)
+        val older = libraryAnimes[1].copy(lastSeen = 50L)
+        downloadCountFor = { id -> if (id == newest.id) 0 else 1 }
+        coEvery { actions.getNextUnseenEpisode(any()) } returns
+            Episode.create().copy(id = 5L, name = "Next one", episodeNumber = 2.0)
+        val model = createModel(
+            prefs = listOf(
+                pref("pref_filter_animelib_downloaded_v2", TriState.ENABLED_IS, TriState.DISABLED),
+                newUiOn,
+            ),
+            library = listOf(newest, older),
+        )
+
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        assertEquals(older.id, model.state.value.hero?.id)
+    }
+
+    @Test
+    fun `without a filter the hero is the title viewed last`() = runTest(vt.scheduler) {
+        val newest = libraryAnimes[0].copy(lastSeen = 100L)
+        val older = libraryAnimes[1].copy(lastSeen = 50L)
+        downloadCountFor = { id -> if (id == newest.id) 0 else 1 }
+        coEvery { actions.getNextUnseenEpisode(any()) } returns
+            Episode.create().copy(id = 5L, name = "Next one", episodeNumber = 2.0)
+        val model = createModel(prefs = listOf(newUiOn), library = listOf(newest, older))
+
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        assertEquals(newest.id, model.state.value.hero?.id)
+    }
+
+    @Test
+    fun `a search that hides the newest title leaves it as the hero`() = runTest(vt.scheduler) {
+        val newest = libraryAnimes[0].copy(lastSeen = 100L)
+        val older = libraryAnimes[1].copy(lastSeen = 50L)
+        coEvery { actions.getNextUnseenEpisode(any()) } returns
+            Episode.create().copy(id = 5L, name = "Next one", episodeNumber = 2.0)
+        val model = createModel(prefs = listOf(newUiOn), library = listOf(newest, older))
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        model.search("Title ${older.id}")
+        advanceTimeBy(SEARCH_DEBOUNCE_MILLIS + 1)
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
+        advanceUntilIdle()
+
+        assertEquals(newest.id, model.state.value.hero?.id)
+    }
+
+    @Test
+    fun `the hero stays empty with the new interface off`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns
+            Episode.create().copy(id = 5L, name = "Next one", episodeNumber = 2.0)
+        val model = createModel(library = listOf(libraryAnimes[0].copy(lastSeen = 100L)))
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
+        advanceUntilIdle()
+
+        assertEquals(null, model.state.value.hero)
+    }
+
+    @Test
+    fun `the hero is empty when no title has a next item`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns null
+        val model = createModel(prefs = listOf(newUiOn), library = listOf(libraryAnimes[0].copy(lastSeen = 100L)))
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
+        advanceUntilIdle()
+
+        assertEquals(null, model.state.value.hero)
+    }
+
+    @Test
+    fun `the shown display mode follows the new interface switch`() = runTest(vt.scheduler) {
+        val on = createModel(prefs = listOf(pref("pref_new_ui", true, false)))
+        val off = createModel(prefs = listOf(pref("pref_new_ui", false, false)))
+
+        assertEquals(LibraryDisplayMode.CardGrid, on.shownDisplayMode.value)
+        assertEquals(LibraryDisplayMode.default, off.shownDisplayMode.value)
+    }
+
+    @Test
+    fun `the settings sheet opens on the page that was asked for`() = runTest(vt.scheduler) {
+        val model = createModel()
+
+        model.showSettingsDialog()
+        assertEquals(AnimeLibraryScreenModel.Dialog.SettingsSheet(AllSettingsPage.FILTER), model.state.value.dialog)
+
+        model.showSettingsDialog(AllSettingsPage.SORT)
+        assertEquals(AnimeLibraryScreenModel.Dialog.SettingsSheet(AllSettingsPage.SORT), model.state.value.dialog)
+    }
+
+    @Test
+    fun `the library count is the number of distinct titles`() = runTest(vt.scheduler) {
+        val model = createModel()
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == ITEM_COUNT.toInt() }
+
+        assertEquals(ITEM_COUNT.toInt(), model.state.value.libraryCount)
+    }
+
+    @Test
+    fun `a season parent opens its seasons whatever comes next`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns nextEpisode
+        val model = createModel()
+
+        assertEquals(CoverResume.OpenSeasons, model.coverResume(seasonParent()))
+    }
+
+    @Test
+    fun `a title with a next episode opens the player`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns nextEpisode
+        val model = createModel()
+
+        assertEquals(CoverResume.OpenEpisode(nextEpisode), model.coverResume(libraryAnimes[0].anime))
+    }
+
+    @Test
+    fun `a title without a next episode reports it`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns null
+        val model = createModel()
+
+        assertEquals(CoverResume.NoNext, model.coverResume(libraryAnimes[0].anime))
+    }
+
+    @Test
+    fun `the hero next episode is asked for again and can be gone`() = runTest(vt.scheduler) {
+        coEvery { actions.getNextUnseenEpisode(any()) } returns nextEpisode
+        val model = createModel(prefs = listOf(newUiOn), library = listOf(libraryAnimes[0].copy(lastSeen = 100L)))
+        awaitAssert({ model.state.value.hero }) { it != null }
+
+        assertEquals(nextEpisode, model.heroNextEpisode())
+
+        coEvery { actions.getNextUnseenEpisode(any()) } returns null
+        assertEquals(null, model.heroNextEpisode())
+    }
+
+    private val nextEpisode = Episode.create().copy(id = 5L, animeId = 1L, name = "Next one", episodeNumber = 2.0)
+
+    private fun seasonParent() = libraryAnimes[0].anime.copy(fetchType = FetchType.Seasons)
+
     private class CountingMap<K, V>(private val delegate: Map<K, V>) : Map<K, V> by delegate {
         val entriesReads = AtomicInteger()
         override val entries: Set<Map.Entry<K, V>>
@@ -155,6 +321,9 @@ class AnimeLibraryScreenModelPerItemWorkTest {
     }
 
     private fun pref(key: String, value: TriState, default: TriState) =
+        InMemoryPreferenceStore.InMemoryPreference(key = key, data = value, defaultValue = default)
+
+    private fun pref(key: String, value: Boolean, default: Boolean) =
         InMemoryPreferenceStore.InMemoryPreference(key = key, data = value, defaultValue = default)
 
     private fun track(animeId: Long) = AnimeTrack(
@@ -178,9 +347,10 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         prefs: List<InMemoryPreferenceStore.InMemoryPreference<*>> = emptyList(),
         tracks: Map<Long, List<AnimeTrack>> = emptyMap(),
         trackers: List<BaseTracker> = emptyList(),
+        library: List<LibraryAnime> = libraryAnimes,
     ): AnimeLibraryScreenModel {
         val getLibraryAnime = mockk<GetLibraryAnime>()
-        every { getLibraryAnime.subscribe(any()) } returns flowOf(libraryAnimes)
+        every { getLibraryAnime.subscribe(any()) } returns flowOf(library)
 
         val getCategories = mockk<GetVisibleAnimeCategories>()
         every { getCategories.subscribe() } returns flowOf(listOf(category))
@@ -198,18 +368,19 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         val downloadManager = mockk<AnimeDownloadManager>()
         every { downloadManager.getDownloadCount(any()) } answers {
             downloadCountCalls.incrementAndGet()
-            1
+            downloadCountFor(firstArg<Anime>().id)
         }
 
         val store = InMemoryPreferenceStore(prefs.asSequence())
         return AnimeLibraryScreenModel(
             getLibraryAnime = getLibraryAnime,
             getCategories = getCategories,
-            actions = mockk<AnimeLibraryActions>(relaxed = true),
+            actions = actions,
             getTracksPerAnime = getTracksPerAnime,
             preferences = BasePreferences(mockk<Context>(relaxed = true), store),
             libraryPreferences = LibraryPreferences(store),
-            sourceManager = mockk<AnimeSourceManager>(relaxed = true),
+            uiPreferences = UiPreferences(store),
+            sourceManager = sourceManager,
             downloadManager = downloadManager,
             downloadCache = downloadCache,
             trackerManager = trackerManager,

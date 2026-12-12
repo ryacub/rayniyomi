@@ -78,6 +78,7 @@ class LibraryControlsAndroidTest {
                             onDismissRequest = {},
                             screenModel = metroViewModel(),
                             category = null,
+                            shownDisplayMode = LibraryDisplayMode.List,
                         )
                     }
                     val displayTab = composeRule.activity.stringResource(MR.strings.action_display)

@@ -22,6 +22,13 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.presentation.core.components.Badge
 
+data class LibraryItemBadges(
+    val downloadCount: Long,
+    val unviewedCount: Long,
+    val isLocal: Boolean,
+    val sourceLanguage: String,
+)
+
 @Composable
 internal fun DownloadsBadge(count: Long) {
     if (count > 0) {

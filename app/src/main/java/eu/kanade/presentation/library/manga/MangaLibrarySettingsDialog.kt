@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,7 +27,6 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.manga.model.MangaLibrarySort
 import tachiyomi.domain.library.manga.model.sort
 import tachiyomi.domain.library.model.LibraryDisplayMode
-import tachiyomi.domain.library.model.legacyDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -45,9 +45,13 @@ fun MangaLibrarySettingsDialog(
     onDismissRequest: () -> Unit,
     screenModel: MangaLibrarySettingsScreenModel,
     category: Category?,
+    shownDisplayMode: LibraryDisplayMode,
+    initialPage: Int = 0,
+    newUi: Boolean = false,
 ) {
     TabbedDialog(
         onDismissRequest = onDismissRequest,
+        pagerState = rememberPagerState(initialPage) { 3 },
         tabTitles = persistentListOf(
             stringResource(MR.strings.action_filter),
             stringResource(MR.strings.action_sort),
@@ -68,7 +72,10 @@ fun MangaLibrarySettingsDialog(
                     screenModel = screenModel,
                 )
                 2 -> DisplayPage(
-                    screenModel = screenModel,
+                    libraryPreferences = screenModel.libraryPreferences,
+                    displayMode = shownDisplayMode,
+                    newUi = newUi,
+                    onSelectDisplayMode = screenModel::setDisplayMode,
                 )
             }
         }
@@ -227,23 +234,28 @@ private val displayModes = listOf(
     MR.strings.action_display_list to LibraryDisplayMode.List,
 )
 
+private val cardGridMode = AYMR.strings.all_display_card_grid to LibraryDisplayMode.CardGrid
+
 @Composable
-private fun ColumnScope.DisplayPage(
-    screenModel: MangaLibrarySettingsScreenModel,
+internal fun ColumnScope.DisplayPage(
+    libraryPreferences: LibraryPreferences,
+    displayMode: LibraryDisplayMode,
+    newUi: Boolean,
+    onSelectDisplayMode: (LibraryDisplayMode) -> Unit,
 ) {
-    val displayMode by screenModel.libraryPreferences.displayMode().collectAsStateWithLifecycle()
     SettingsChipRow(MR.strings.action_display_mode) {
-        displayModes.map { (titleRes, mode) ->
+        val modes = if (newUi) displayModes + cardGridMode else displayModes
+        modes.map { (titleRes, mode) ->
             FilterChip(
-                selected = legacyDisplayMode(displayMode) == mode,
-                onClick = { screenModel.setDisplayMode(mode) },
+                selected = displayMode == mode,
+                onClick = { onSelectDisplayMode(mode) },
                 label = { Text(stringResource(titleRes)) },
             )
         }
     }
 
     if (displayMode == LibraryDisplayMode.List) {
-        val listSizePreference = remember(screenModel) { screenModel.libraryPreferences.libraryListSize() }
+        val listSizePreference = remember(libraryPreferences) { libraryPreferences.libraryListSize() }
         val listSize by listSizePreference.collectAsStateWithLifecycle()
         SliderItem(
             value = listSize,
@@ -259,11 +271,11 @@ private fun ColumnScope.DisplayPage(
         )
     } else {
         val orientation = LocalConfiguration.current.orientation
-        val columnPreference = remember(screenModel, orientation) {
+        val columnPreference = remember(libraryPreferences, orientation) {
             if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                screenModel.libraryPreferences.mangaLandscapeColumns()
+                libraryPreferences.mangaLandscapeColumns()
             } else {
-                screenModel.libraryPreferences.mangaPortraitColumns()
+                libraryPreferences.mangaPortraitColumns()
             }
         }
         val columns by columnPreference.collectAsStateWithLifecycle()
@@ -284,32 +296,36 @@ private fun ColumnScope.DisplayPage(
     HeadingItem(MR.strings.overlay_header)
     CheckboxItem(
         label = stringResource(MR.strings.action_display_download_badge),
-        pref = screenModel.libraryPreferences.downloadBadge(),
+        pref = libraryPreferences.downloadBadge(),
     )
     CheckboxItem(
         label = stringResource(MR.strings.action_display_unread_badge),
-        pref = screenModel.libraryPreferences.unreadBadge(),
+        pref = libraryPreferences.unreadBadge(),
     )
     CheckboxItem(
         label = stringResource(MR.strings.action_display_local_badge),
-        pref = screenModel.libraryPreferences.localBadge(),
+        pref = libraryPreferences.localBadge(),
     )
     CheckboxItem(
         label = stringResource(MR.strings.action_display_language_badge),
-        pref = screenModel.libraryPreferences.languageBadge(),
+        pref = libraryPreferences.languageBadge(),
     )
     CheckboxItem(
         label = stringResource(AYMR.strings.action_display_show_continue_reading_button),
-        pref = screenModel.libraryPreferences.showContinueViewingButton(),
+        pref = libraryPreferences.showContinueViewingButton(),
     )
 
     HeadingItem(MR.strings.tabs_header)
     CheckboxItem(
-        label = stringResource(MR.strings.action_display_show_tabs),
-        pref = screenModel.libraryPreferences.categoryTabs(),
+        label = if (newUi) {
+            stringResource(AYMR.strings.library_show_category_chips)
+        } else {
+            stringResource(MR.strings.action_display_show_tabs)
+        },
+        pref = libraryPreferences.categoryTabs(),
     )
     CheckboxItem(
         label = stringResource(MR.strings.action_display_show_number_of_items),
-        pref = screenModel.libraryPreferences.categoryNumberOfItems(),
+        pref = libraryPreferences.categoryNumberOfItems(),
     )
 }

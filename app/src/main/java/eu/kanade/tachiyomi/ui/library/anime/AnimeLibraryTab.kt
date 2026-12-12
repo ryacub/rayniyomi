@@ -40,20 +40,27 @@ import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
 import eu.kanade.presentation.library.anime.AnimeLibraryContent
 import eu.kanade.presentation.library.anime.AnimeLibrarySettingsDialog
+import eu.kanade.presentation.library.components.LibraryCollectionHeader
+import eu.kanade.presentation.library.components.LibraryHeroCard
+import eu.kanade.presentation.library.components.LibraryNewLayout
 import eu.kanade.presentation.library.components.LibrarySearchHelpDialog
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.components.LibraryToolbarProgress
+import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.library.components.LibraryUpdateSummarySheet
+import eu.kanade.presentation.library.components.heroVisible
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
 import eu.kanade.presentation.more.settings.screen.SettingsLibraryScreen
 import eu.kanade.presentation.util.LibraryCoverKey
 import eu.kanade.presentation.util.LocalLibraryCoverTransition
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.library.LibraryUpdateMedia
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.library.launchLibraryUpdateCancellation
@@ -64,6 +71,10 @@ import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
+import eu.kanade.tachiyomi.ui.library.all.animeSortShortLabel
+import eu.kanade.tachiyomi.ui.library.all.layoutButtonShowsList
+import eu.kanade.tachiyomi.ui.library.all.layoutToggleTarget
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
@@ -76,10 +87,12 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
+import tachiyomi.domain.library.anime.model.sort
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -127,9 +140,12 @@ data object AnimeLibraryTab : Tab {
         val scope = rememberCoroutineScope()
         val haptic = LocalHapticFeedback.current
 
+        val newUi = chipRow != null
+
         val screenModel = metroViewModel<AnimeLibraryScreenModel>()
         val settingsScreenModel = metroViewModel<AnimeLibrarySettingsScreenModel>()
         val state by screenModel.state.collectAsStateWithLifecycle()
+        val shownDisplayMode by screenModel.shownDisplayMode.collectAsStateWithLifecycle()
         val updateProgressFlow = remember(context) {
             WorkManager.getInstance(context).getWorkInfosByTagFlow(AnimeLibraryUpdateJob.TAG)
                 .map { it.toLibraryUpdateProgressOrNull() }
@@ -192,13 +208,60 @@ data object AnimeLibraryTab : Tab {
             )
         }
 
+        val newLayout = if (newUi) {
+            LibraryNewLayout(
+                hero = {
+                    val hero = state.hero
+                    if (hero != null && heroVisible(hero, state.searchQuery, state.selectionMode)) {
+                        LibraryHeroCard(
+                            hero = hero,
+                            onResume = {
+                                scope.launchIO {
+                                    val next = screenModel.heroNextEpisode()
+                                    if (next != null) {
+                                        openEpisode(next)
+                                    } else {
+                                        snackbarHostState.showSnackbar(
+                                            context.stringResource(AYMR.strings.no_next_episode),
+                                        )
+                                    }
+                                }
+                            },
+                            onOpenList = { navigator.push(AnimeScreen(hero.id)) },
+                        )
+                    }
+                },
+                collectionHeader = { page ->
+                    val categories = state.categories
+                    val categoriesById = categories.associateBy { it.id }
+                    val category = categories.getOrNull(page)
+                    val categoryName = category?.visualName(categoriesById, context).orEmpty()
+                    val header = state.collectionHeader(page, categoryName)
+                    LibraryCollectionHeader(
+                        title = header.categoryName ?: stringResource(AYMR.strings.library_anime_collection),
+                        count = header.count,
+                        sortLabel = stringResource(animeSortShortLabel(category.sort.type)),
+                        hasActiveFilters = state.hasActiveFilters,
+                        onClickSort = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
+                        onClickFilter = { screenModel.showSettingsDialog(AllSettingsPage.FILTER) },
+                    )
+                },
+            )
+        } else {
+            null
+        }
+
         Scaffold(
             topBar = { scrollBehavior ->
-                val title = state.getToolbarTitle(
-                    defaultTitle = defaultTitle,
-                    defaultCategoryTitle = stringResource(MR.strings.label_default),
-                    page = screenModel.activeCategoryIndex,
-                )
+                val title = if (newUi) {
+                    LibraryToolbarTitle(stringResource(MR.strings.label_library))
+                } else {
+                    state.getToolbarTitle(
+                        defaultTitle = defaultTitle,
+                        defaultCategoryTitle = stringResource(MR.strings.label_default),
+                        page = screenModel.activeCategoryIndex,
+                    )
+                }
                 val tabVisible = state.showCategoryTabs && state.categories.size > 1
                 LibraryToolbar(
                     hasActiveFilters = state.hasActiveFilters,
@@ -212,6 +275,11 @@ data object AnimeLibraryTab : Tab {
                         )
                     },
                     onClickFilter = screenModel::showSettingsDialog,
+                    showFilterAction = !newUi,
+                    onClickLayout = {
+                        libraryPreferences.displayMode().set(layoutToggleTarget(shownDisplayMode))
+                    }.takeIf { newUi },
+                    layoutShowsList = layoutButtonShowsList(shownDisplayMode),
                     onClickSearchHelp = screenModel::showSearchHelp,
                     onClickRefresh = {
                         onClickRefresh(
@@ -300,11 +368,16 @@ data object AnimeLibraryTab : Tab {
                             },
                             onContinueWatchingClicked = { it: LibraryAnime ->
                                 scope.launchIO {
-                                    val episode = screenModel.getNextUnseenEpisode(it.anime)
-                                    if (episode != null) openEpisode(episode)
+                                    when (val resume = screenModel.coverResume(it.anime)) {
+                                        is CoverResume.OpenEpisode -> openEpisode(resume.episode)
+                                        CoverResume.OpenSeasons -> withUIContext { navigator.push(AnimeScreen(it.id)) }
+                                        CoverResume.NoNext -> snackbarHostState.showSnackbar(
+                                            context.stringResource(AYMR.strings.no_next_episode),
+                                        )
+                                    }
                                 }
                                 Unit
-                            }.takeIf { state.showAnimeContinueButton },
+                            }.takeIf { state.cardOptions.showContinue },
                             onToggleSelection = screenModel::toggleSelection,
                             onToggleRangeSelection = {
                                 screenModel.toggleRangeSelection(it)
@@ -321,13 +394,15 @@ data object AnimeLibraryTab : Tab {
                                 )
                             },
                             getNumberOfAnimeForCategory = { state.getAnimeCountForCategory(it) },
-                            getDisplayMode = { screenModel.getDisplayMode() },
                             getColumnsForOrientation = {
                                 screenModel.getColumnsPreferenceForCurrentOrientation(
                                     it,
                                 )
                             },
                             libraryListSize = libraryListSize,
+                            newLayout = newLayout,
+                            displayMode = shownDisplayMode,
+                            cardOptions = state.cardOptions,
                         ) { state.getAnimelibItemsByPage(it) }
                     }
                 }
@@ -362,6 +437,9 @@ data object AnimeLibraryTab : Tab {
                     onDismissRequest = onDismissRequest,
                     screenModel = settingsScreenModel,
                     category = category,
+                    shownDisplayMode = shownDisplayMode,
+                    initialPage = dialog.page.index,
+                    newUi = newUi,
                 )
             }
             is AnimeLibraryScreenModel.Dialog.SearchHelp -> {

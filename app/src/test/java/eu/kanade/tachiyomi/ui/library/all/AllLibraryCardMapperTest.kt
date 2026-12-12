@@ -4,6 +4,7 @@ import eu.kanade.presentation.library.components.CardProgress
 import eu.kanade.presentation.library.components.LibraryPillText
 import eu.kanade.presentation.library.components.PillMedia
 import eu.kanade.presentation.library.components.PillStatus
+import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.source.model.SManga
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -137,5 +138,45 @@ class AllLibraryCardMapperTest {
         assertNull(manga.author)
         assertEquals(9L, (manga.coverData as MangaCover).mangaId)
         assertEquals(PillMedia.MANGA, manga.media)
+    }
+
+    @Test
+    fun `without the media in the pill a manga still reads as manga`() {
+        val model = mangaItem(1, "M", total = 20, read = 8, lastRead = 5)
+            .toCardModel(allOn, "Source", showPillMedia = false)
+
+        assertEquals(LibraryPillText(null, PillStatus.Unviewed(12)), model.pill)
+        assertEquals(PillMedia.MANGA, model.media)
+    }
+
+    @Test
+    fun `the media stays in the pill by default`() {
+        val model = mangaItem(1, "M", total = 20, read = 8, lastRead = 5).toCardModel(allOn, "Source")
+
+        assertEquals(PillMedia.MANGA, model.pill.media)
+    }
+
+    @Test
+    fun `a season parent shows the seasons left when the chips ask for it`() {
+        val parent = animeItem(1, "A", total = 3, seen = 1, lastSeen = 5, fetchType = FetchType.Seasons)
+
+        assertEquals(
+            LibraryPillText(PillMedia.ANIME, PillStatus.SeasonsLeft(2)),
+            parent.toCardModel(allOn, "Source", showSeasonsLeft = true).pill,
+        )
+        assertEquals(
+            LibraryPillText(PillMedia.ANIME, PillStatus.Unviewed(2)),
+            parent.toCardModel(allOn, "Source").pill,
+        )
+    }
+
+    @Test
+    fun `a title that is not a season parent never shows seasons left`() {
+        val series = animeItem(1, "A", total = 12, seen = 4, lastSeen = 5)
+
+        assertEquals(
+            LibraryPillText(PillMedia.ANIME, PillStatus.Unviewed(8)),
+            series.toCardModel(allOn, "Source", showSeasonsLeft = true).pill,
+        )
     }
 }
