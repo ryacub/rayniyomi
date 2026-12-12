@@ -1,12 +1,16 @@
 package eu.kanade.tachiyomi.ui.history
 
+import android.content.Context
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.Navigator
@@ -17,6 +21,7 @@ import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.history.anime.AnimeHistoryScreenModel
 import eu.kanade.tachiyomi.ui.history.anime.animeHistoryTab
 import eu.kanade.tachiyomi.ui.history.manga.MangaHistoryScreenModel
@@ -27,6 +32,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 
 data object HistoriesTab : Tab {
 
@@ -56,15 +62,47 @@ data object HistoriesTab : Tab {
     @Composable
     override fun Content() {
         val context = LocalContext.current
+        val newUi by remember { appGraph.uiPreferences.newUi() }.collectAsStateWithLifecycle()
+        val currentNewUi by rememberUpdatedState(newUi)
+        val chipPreference = remember { appGraph.uiPreferences.historyMediaChip() }
+        val animeHistoryScreenModel = metroViewModel<AnimeHistoryScreenModel>()
+        val mangaHistoryScreenModel = metroViewModel<MangaHistoryScreenModel>()
+        val pagerState = rememberPagerState { 2 }
+
+        if (newUi) {
+            HistoryMediaContent(animeHistoryScreenModel, mangaHistoryScreenModel, chipPreference)
+        } else {
+            HistoryTabbedContent(context, animeHistoryScreenModel, mangaHistoryScreenModel, pagerState)
+        }
+
+        LaunchedEffect(Unit) {
+            reselectEvents.receiveAsFlow().collect {
+                resumeNewestEntry(
+                    media = historyMediaOnScreen(currentNewUi, chipPreference.get(), pagerState.currentPage),
+                    anime = animeHistoryScreenModel.state.value.historyRows(),
+                    manga = mangaHistoryScreenModel.state.value.historyRows(),
+                    resumeAnime = animeHistoryScreenModel::getNextEpisodeForAnime,
+                    resumeManga = mangaHistoryScreenModel::getNextChapterForManga,
+                )
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            (context as? MainActivity)?.ready = true
+        }
+    }
+
+    @Composable
+    private fun HistoryTabbedContent(
+        context: Context,
+        animeHistoryScreenModel: AnimeHistoryScreenModel,
+        mangaHistoryScreenModel: MangaHistoryScreenModel,
+        pagerState: PagerState,
+    ) {
         val fromMore = currentMovedNavStyle() == NavStyle.MOVE_HISTORY_TO_MORE
         // Hoisted for history tab's search bar
-        val mangaHistoryScreenModel = metroViewModel<MangaHistoryScreenModel>()
         val mangaSearchQuery by mangaHistoryScreenModel.query.collectAsStateWithLifecycle()
-
-        val animeHistoryScreenModel = metroViewModel<AnimeHistoryScreenModel>()
         val animeSearchQuery by animeHistoryScreenModel.query.collectAsStateWithLifecycle()
-
-        val pagerState = rememberPagerState { 2 }
 
         TabbedScreen(
             titleRes = MR.strings.label_recent_manga,
@@ -78,22 +116,6 @@ data object HistoriesTab : Tab {
             animeSearchQuery = animeSearchQuery,
             onChangeAnimeSearchQuery = animeHistoryScreenModel::search,
         )
-
-        LaunchedEffect(Unit) {
-            reselectEvents.receiveAsFlow().collect {
-                resumeNewestEntry(
-                    media = historyMediaOnScreen(newUi = false, chip = HistoryMedia.ALL, page = pagerState.currentPage),
-                    anime = animeHistoryScreenModel.state.value.historyRows(),
-                    manga = mangaHistoryScreenModel.state.value.historyRows(),
-                    resumeAnime = animeHistoryScreenModel::getNextEpisodeForAnime,
-                    resumeManga = mangaHistoryScreenModel::getNextChapterForManga,
-                )
-            }
-        }
-
-        LaunchedEffect(Unit) {
-            (context as? MainActivity)?.ready = true
-        }
     }
 }
 
