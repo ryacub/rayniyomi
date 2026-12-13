@@ -1,8 +1,8 @@
 [versions]
 aboutlib_version = "14.0.0"
 cast = "22.3.1"
-google_services = "4.4.4"
-firebase_crashlytics_gradle = "3.0.6"
+google_services = "4.6.0"
+firebase_crashlytics_gradle = "3.0.8"
 leakcanary = "2.14"
 mediarouter = "1.8.1"
 metro = "1.4.5"
