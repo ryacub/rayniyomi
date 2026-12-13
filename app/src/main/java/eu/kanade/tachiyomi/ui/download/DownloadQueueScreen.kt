@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,6 +57,7 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.data.download.model.DownloadDisplayStatus
 import eu.kanade.tachiyomi.data.download.model.DownloadRecovery
 import kotlinx.coroutines.flow.MutableStateFlow
+import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import tachiyomi.i18n.MR
@@ -124,41 +126,45 @@ fun <I : DownloadQueueEntry> DownloadQueueScreen(
                             key = header.sourceId,
                             animateItemModifier = Modifier.animateItem(),
                         ) { isDragging ->
-                            DownloadQueueHeaderContent(
-                                header = header,
-                                isDragging = isDragging,
-                                onToggleExpanded = {
-                                    if (!newUi || activeDrag == null) {
-                                        screenModel.toggleExpanded(header.sourceId)
-                                    }
-                                },
-                                redesigned = newUi,
-                                canToggleExpanded = !newUi || activeDrag == null,
-                                dragHandleModifier = Modifier.draggableHandle(
-                                    onDragStarted = {
-                                        if (!newUi) {
-                                            screenModel.collapseAll()
-                                        } else if (activeDrag == null) {
-                                            activeDrag = ActiveQueueDrag(
-                                                sourceId = header.sourceId,
-                                                collapsedSourceIds = screenModel.snapshotCollapsedSources(),
-                                            )
-                                            screenModel.collapseAll()
-                                        }
+                            if (newUi) {
+                                RedesignedDownloadQueueHeader(
+                                    header = header,
+                                    isDragging = isDragging,
+                                    onToggleExpanded = {
+                                        if (activeDrag == null) screenModel.toggleExpanded(header.sourceId)
                                     },
-                                    onDragStopped = {
-                                        if (!newUi) {
-                                            screenModel.expandHeader(header.sourceId)
-                                        } else if (activeDrag?.sourceId == header.sourceId) {
-                                            activeDrag?.let { drag ->
-                                                screenModel.restoreCollapsedSources(drag.collapsedSourceIds)
+                                    canToggleExpanded = activeDrag == null,
+                                    dragHandleModifier = Modifier.draggableHandle(
+                                        onDragStarted = {
+                                            if (activeDrag == null) {
+                                                activeDrag = ActiveQueueDrag(
+                                                    sourceId = header.sourceId,
+                                                    collapsedSourceIds = screenModel.snapshotCollapsedSources(),
+                                                )
+                                                screenModel.collapseAll()
                                             }
-                                            activeDrag = null
-                                        }
-                                    },
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                                        },
+                                        onDragStopped = {
+                                            if (activeDrag?.sourceId == header.sourceId) {
+                                                activeDrag?.let { drag ->
+                                                    screenModel.restoreCollapsedSources(drag.collapsedSourceIds)
+                                                }
+                                                activeDrag = null
+                                            }
+                                        },
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            } else {
+                                DownloadQueueHeader(
+                                    header = header,
+                                    isDragging = isDragging,
+                                    onDragStart = { screenModel.collapseAll() },
+                                    onDragEnd = { screenModel.expandHeader(header.sourceId) },
+                                    onToggleExpanded = { screenModel.toggleExpanded(header.sourceId) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
 
@@ -188,71 +194,94 @@ fun <I : DownloadQueueEntry> DownloadQueueScreen(
 }
 
 @Composable
-private fun DownloadQueueHeaderContent(
+private fun ReorderableCollectionItemScope.DownloadQueueHeader(
     header: DownloadQueueGroup<*>,
     isDragging: Boolean,
+    onDragStart: () -> Unit,
+    onDragEnd: () -> Unit,
     onToggleExpanded: () -> Unit,
-    redesigned: Boolean,
-    canToggleExpanded: Boolean = true,
-    dragHandleModifier: Modifier,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
-            .then(
-                if (redesigned) {
-                    Modifier
-                        .shadow(if (isDragging) 6.dp else 0.dp, RoundedCornerShape(16.dp))
-                        .background(
-                            if (isDragging) {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            } else {
-                                MaterialTheme.colorScheme.background
-                            },
-                            RoundedCornerShape(16.dp),
-                        )
-                } else {
-                    Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
-                },
-            )
-            .padding(horizontal = if (redesigned) 4.dp else 8.dp, vertical = 8.dp),
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val dragDescription = if (redesigned) {
-            stringResource(MR.strings.action_drag_to_reorder, header.sourceName)
-        } else {
-            stringResource(MR.strings.action_sort)
-        }
-        if (redesigned) {
-            IconButton(
-                onClick = {},
-                modifier = dragHandleModifier.clearAndSetSemantics {
-                    contentDescription = dragDescription
-                },
-            ) {
-                Icon(imageVector = Icons.Outlined.DragIndicator, contentDescription = null)
-            }
-        } else {
+        Icon(
+            imageVector = Icons.Outlined.DragIndicator,
+            contentDescription = stringResource(MR.strings.action_sort),
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .draggableHandle(
+                    onDragStarted = { onDragStart() },
+                    onDragStopped = onDragEnd,
+                ),
+        )
+
+        Text(
+            text = "${header.sourceName} (${header.downloads.size})",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp),
+        )
+
+        IconButton(
+            onClick = onToggleExpanded,
+            modifier = Modifier.minimumInteractiveComponentSize(),
+        ) {
             Icon(
-                imageVector = Icons.Outlined.DragIndicator,
-                contentDescription = dragDescription,
-                modifier = dragHandleModifier.minimumInteractiveComponentSize(),
+                imageVector = if (header.isExpanded) {
+                    Icons.Default.ExpandLess
+                } else {
+                    Icons.Default.ExpandMore
+                },
+                contentDescription = if (header.isExpanded) {
+                    stringResource(MR.strings.action_collapse)
+                } else {
+                    stringResource(MR.strings.action_expand)
+                },
             )
+        }
+    }
+}
+
+@Composable
+private fun RedesignedDownloadQueueHeader(
+    header: DownloadQueueGroup<*>,
+    isDragging: Boolean,
+    onToggleExpanded: () -> Unit,
+    canToggleExpanded: Boolean,
+    dragHandleModifier: Modifier,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = modifier
+            .shadow(if (isDragging) 6.dp else 0.dp, shape)
+            .background(
+                if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                shape,
+            )
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val dragDescription = stringResource(MR.strings.action_drag_to_reorder, header.sourceName)
+        IconButton(
+            onClick = {},
+            modifier = dragHandleModifier.clearAndSetSemantics {
+                contentDescription = dragDescription
+            },
+        ) {
+            Icon(imageVector = Icons.Outlined.DragIndicator, contentDescription = null)
         }
 
-        if (redesigned) {
-            BrowseSectionHeader(
-                title = header.sourceName,
-                count = header.downloads.size,
-                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-            )
-        } else {
-            Text(
-                text = "${header.sourceName} (${header.downloads.size})",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-            )
-        }
+        BrowseSectionHeader(
+            title = header.sourceName,
+            count = header.downloads.size,
+            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+        )
 
         IconButton(
             onClick = onToggleExpanded,
@@ -513,11 +542,10 @@ private fun DraggedQueueHeaderPreview() {
     )
     TachiyomiPreviewTheme {
         Surface {
-            DownloadQueueHeaderContent(
+            RedesignedDownloadQueueHeader(
                 header = group,
                 isDragging = true,
                 onToggleExpanded = {},
-                redesigned = true,
                 canToggleExpanded = false,
                 dragHandleModifier = Modifier,
             )
