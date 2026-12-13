@@ -185,6 +185,76 @@ class DownloadQueueScreenAndroidTest {
     }
 
     @Test
+    fun simultaneousHandleStartsKeepFirstOwnerAndIgnoreOtherStop() {
+        val groups = mutableStateOf(
+            listOf(
+                Group(1, listOf(Entry(11)), isExpanded = true),
+                Group(2, listOf(Entry(21)), isExpanded = false),
+                Group(3, listOf(Entry(31)), isExpanded = true),
+            ),
+        )
+        val actions = Actions(groups)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+        composeRule.setContent {
+            MaterialTheme {
+                DownloadQueueScreen(
+                    contentPadding = PaddingValues(),
+                    screenModel = actions,
+                    downloadList = groups.value,
+                    nestedScrollConnection = object : NestedScrollConnection {},
+                    newUi = true,
+                )
+            }
+        }
+
+        val dragLabel = { source: Int -> context.stringResource(MR.strings.action_drag_to_reorder, "Source $source") }
+        val firstHandle = composeRule.onNodeWithContentDescription(dragLabel(1))
+            .fetchSemanticsNode().boundsInRoot.center
+        val thirdHandle = composeRule.onNodeWithContentDescription(dragLabel(3))
+            .fetchSemanticsNode().boundsInRoot.center
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onRoot().performTouchInput {
+                down(0, firstHandle)
+                down(1, thirdHandle)
+                updatePointerTo(0, firstHandle + Offset(48f, 0f))
+                updatePointerTo(1, thirdHandle + Offset(-48f, 0f))
+                move()
+            }
+            composeRule.runOnIdle {
+                assertEquals(
+                    "Every group must collapse after the simultaneous drag starts",
+                    emptyList<Long>(),
+                    groups.value.filter { it.isExpanded }.map { it.sourceId },
+                )
+            }
+
+            composeRule.onRoot().performTouchInput { up(1) }
+            composeRule.runOnIdle {
+                assertEquals(
+                    "The non-owner stop must keep every group collapsed",
+                    emptyList<Long>(),
+                    groups.value.filter { it.isExpanded }.map { it.sourceId },
+                )
+            }
+
+            composeRule.onRoot().performTouchInput { up(0) }
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(
+                "The first handle must restore the mixed source-ID snapshot",
+                setOf(1L, 3L),
+                groups.value.filter { it.isExpanded }.mapTo(mutableSetOf()) { it.sourceId },
+            )
+        }
+    }
+
+    @Test
     fun progressFillUsesStatusAndDownloaderStateColors() {
         val status = MutableStateFlow(DownloadDisplayStatus.WAITING_FOR_SLOT)
         val isRunning = mutableStateOf(false)
