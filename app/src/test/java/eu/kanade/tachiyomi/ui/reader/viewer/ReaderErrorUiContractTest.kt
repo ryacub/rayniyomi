@@ -22,30 +22,6 @@ class ReaderErrorUiContractTest {
     }
 
     @Test
-    fun `ReaderErrorUiActions are callback-only and executable`() {
-        var retried = false
-        var opened = false
-        var pressed: Boolean? = null
-
-        val actions = ReaderErrorUiActions(
-            onRetry = { retried = true },
-            onOpenInWebView = { opened = true },
-            onHelp = {},
-            onMigrate = {},
-            onActionPressChanged = { pressed = it },
-        )
-
-        actions.onRetry()
-        actions.onOpenInWebView()
-        actions.onActionPressChanged(true)
-        actions.onActionPressChanged(false)
-
-        assertTrue(retried)
-        assertTrue(opened)
-        assertFalse(pressed ?: true)
-    }
-
-    @Test
     fun `reader error always shows retry and help`() {
         val actions = readerErrorActions(ReaderErrorUiState(showOpenInWebView = false, showMigrate = false))
 

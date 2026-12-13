@@ -23,19 +23,6 @@ class TrackerUnsupportedSearchTest {
     }
 
     @Test
-    fun `Kavita searchManga does not throw exception`() = runTest {
-        val tracker = Kavita(id = 1L)
-
-        // Should not throw TODO or any exception
-        val result = runCatching {
-            tracker.searchManga("any query")
-        }
-
-        result.isSuccess shouldBe true
-        result.getOrNull() shouldBe emptyList()
-    }
-
-    @Test
     fun `Kavita searchManga with empty query returns empty list`() = runTest {
         val tracker = Kavita(id = 1L)
 

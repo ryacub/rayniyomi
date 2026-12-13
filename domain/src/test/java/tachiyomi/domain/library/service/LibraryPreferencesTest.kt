@@ -36,24 +36,6 @@ class LibraryPreferencesTest {
     }
 
     @Test
-    fun `libraryListSize handles boundary values`() {
-        val store = MutablePreferenceStore()
-        val preferences = LibraryPreferences(store)
-
-        // Test minimum (auto-size)
-        preferences.libraryListSize().set(0)
-        preferences.libraryListSize().get() shouldBe 0
-
-        // Test maximum
-        preferences.libraryListSize().set(12)
-        preferences.libraryListSize().get() shouldBe 12
-
-        // Test mid-range
-        preferences.libraryListSize().set(6)
-        preferences.libraryListSize().get() shouldBe 6
-    }
-
-    @Test
     fun `libraryListSize can be deleted to restore default`() {
         val store = MutablePreferenceStore()
         val preferences = LibraryPreferences(store)

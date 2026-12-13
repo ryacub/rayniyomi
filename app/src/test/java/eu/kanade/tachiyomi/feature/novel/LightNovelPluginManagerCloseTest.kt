@@ -14,20 +14,6 @@ class LightNovelPluginManagerCloseTest {
     private val mockPreferences = mockk<NovelFeaturePreferences>(relaxed = true)
 
     @Test
-    fun closeCanBeCalledWithoutThrowing() {
-        // Arrange
-        val pluginManager = LightNovelPluginManager(
-            context = mockContext,
-            network = mockNetwork,
-            json = mockJson,
-            preferences = mockPreferences,
-        )
-
-        // Act & Assert (no exception should be thrown)
-        pluginManager.close()
-    }
-
-    @Test
     fun closeIsIdempotent() {
         // Arrange
         val pluginManager = LightNovelPluginManager(

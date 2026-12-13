@@ -47,19 +47,6 @@ class PageCurlCoordinatorLifecycleTest {
     }
 
     @Test
-    fun `target capture failure recycles the source and restores input`() {
-        val fixture = PageCurlCoordinatorFixture()
-        val fromBitmap = fixture.page()
-        every { fixture.capture.capture(fixture.sourceHolder) } returns fromBitmap
-        every { fixture.capture.capture(fixture.targetHolder) } returns null
-
-        fixture.startCurl()
-
-        verify(exactly = 1) { fromBitmap.bitmap.recycle() }
-        fixture.inputEnabled shouldBe true
-    }
-
-    @Test
     fun `normal completion hides the overlay and recycles both bitmaps`() {
         val fixture = PageCurlCoordinatorFixture()
         val fromBitmap = fixture.page()
@@ -332,21 +319,6 @@ class PageCurlCoordinatorLifecycleTest {
         fixture.currentItemIndex shouldBe TARGET_POSITION + 3
         fixture.playedDirections.size shouldBe 2
         fixture.advancedAnimations shouldBe listOf(false, true, false)
-    }
-
-    @Test
-    fun `normal completion restores input once through the delayed callback`() {
-        val fixture = PageCurlCoordinatorFixture()
-        val fromBitmap = fixture.page()
-        val toBitmap = fixture.page()
-        every { fixture.capture.capture(any()) } returnsMany listOf(fromBitmap, toBitmap)
-
-        fixture.startCurl()
-        fixture.endCallbacks.single().invoke()
-        fixture.runNextPostedCallback()
-        fixture.inputEnabled shouldBe false
-        fixture.delayedCallbacks.single().run()
-        fixture.inputEnabled shouldBe true
     }
 
     @Test

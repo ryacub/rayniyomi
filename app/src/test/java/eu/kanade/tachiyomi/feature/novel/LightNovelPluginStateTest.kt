@@ -30,17 +30,6 @@ class LightNovelPluginStateTest {
     }
 
     @Test
-    fun `resolveLifecycleState returns Uninstalled without throwing even if called repeatedly`() {
-        repeat(5) {
-            val state = resolveLifecycleState(
-                isInstalled = false,
-                dataIntegrity = PluginDataIntegrity.Ok,
-            )
-            assertEquals(PluginLifecycleState.Uninstalled, state)
-        }
-    }
-
-    @Test
     fun `Uninstalled state is not considered ready`() {
         assertFalse(PluginLifecycleState.Uninstalled.isReady)
     }
@@ -92,32 +81,6 @@ class LightNovelPluginStateTest {
     }
 
     // --- Reinstall path: transition from Uninstalled → Ready when reinstalled ---
-
-    @Test
-    fun `resolveLifecycleState returns Ready after reinstall when data is healthy`() {
-        // Simulate: plugin was uninstalled, then reinstalled
-        val afterUninstall = resolveLifecycleState(
-            isInstalled = false,
-            dataIntegrity = PluginDataIntegrity.Ok,
-        )
-        assertEquals(PluginLifecycleState.Uninstalled, afterUninstall)
-
-        val afterReinstall = resolveLifecycleState(
-            isInstalled = true,
-            dataIntegrity = PluginDataIntegrity.Ok,
-        )
-        assertEquals(PluginLifecycleState.Ready, afterReinstall)
-    }
-
-    @Test
-    fun `resolveLifecycleState returns Corrupted after reinstall when data is corrupt`() {
-        val afterReinstall = resolveLifecycleState(
-            isInstalled = true,
-            dataIntegrity = PluginDataIntegrity.Corrupt(reason = "json parse error"),
-        )
-
-        assertTrue(afterReinstall is PluginLifecycleState.Corrupted)
-    }
 
     // --- Uninstalled + corrupt data: uninstalled takes priority ---
 

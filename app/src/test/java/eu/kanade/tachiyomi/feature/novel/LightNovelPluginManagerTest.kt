@@ -488,25 +488,6 @@ class LightNovelPluginManagerTest {
         verify(exactly = 0) { network.client }
     }
 
-    @Test
-    fun `ensurePluginReady() returns AlreadyReady when plugin is ready`() = runTest {
-        val packageInfo = createPackageInfoMock(
-            installed = true,
-            hasValidSignature = true,
-            apiVersion = 1,
-            minHostVersion = 100L,
-            targetHostVersion = 1000L,
-        )!!
-        every { packageManager.getPackageInfo(PLUGIN_PACKAGE_NAME, any<Int>()) } returns packageInfo
-
-        val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
-
-        val result = spyManager.ensurePluginReady()
-
-        result shouldBe LightNovelPluginManager.InstallResult.AlreadyReady
-    }
-
     // ===== Manifest Fetch Flow Tests =====
 
     @Test

@@ -15,11 +15,6 @@ class AllLibraryCategoriesTest {
     }
 
     @Test
-    fun `the same title has the same key in every category`() {
-        assertEquals(animeItem(3).key, animeItem(3).key)
-    }
-
-    @Test
     fun `Default from both media merges into one tab with the sentinel key`() {
         val result = mergeAllCategories(
             animeCategories = listOf(defaultCategory, category(1, "Action")),

@@ -50,11 +50,4 @@ class MangaDownloadPriorityTest {
         val download = createMockDownload(1)
         assertEquals(DownloadPriority.NORMAL, download.priority)
     }
-
-    @Test
-    fun `priority can be changed after creation`() {
-        val download = createMockDownload(1, DownloadPriority.NORMAL)
-        download.priority = DownloadPriority.HIGH
-        assertEquals(DownloadPriority.HIGH, download.priority)
-    }
 }

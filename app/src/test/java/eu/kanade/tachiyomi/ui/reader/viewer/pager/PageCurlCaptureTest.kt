@@ -10,7 +10,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -409,11 +408,5 @@ class PageCurlCaptureTest {
         result shouldBe null
         verify(exactly = 0) { source.draw(any<Canvas>()) }
         verify(exactly = 0) { Bitmap.createBitmap(any<Int>(), any<Int>(), any()) }
-    }
-
-    @Test
-    fun `the hardware config constant is distinct from the software config`() {
-        Bitmap.Config.HARDWARE shouldNotBe null
-        Bitmap.Config.HARDWARE shouldNotBe Bitmap.Config.ARGB_8888
     }
 }

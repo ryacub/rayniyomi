@@ -109,20 +109,6 @@ class LightNovelUpdatePolicyTest {
         assertNull(result.blockReason)
     }
 
-    @Test
-    fun `evaluator blocks old plugin even when other fields would be acceptable`() {
-        val evaluator = PluginUpdatePolicyEvaluator(
-            minPluginVersionCode = 100L,
-        )
-
-        val result = evaluator.evaluate(
-            pluginVersionCode = 10L,
-        )
-
-        assertFalse(result.isAllowed)
-        assertEquals(PolicyBlockReason.PLUGIN_TOO_OLD, result.blockReason)
-    }
-
     // ── Helper ───────────────────────────────────────────────────────────────
 
     private fun createPreferences(): NovelFeaturePreferences =

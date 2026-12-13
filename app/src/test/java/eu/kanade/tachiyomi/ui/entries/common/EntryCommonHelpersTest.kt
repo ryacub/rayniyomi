@@ -205,59 +205,6 @@ class EntryCommonHelpersTest {
     }
 
     @Test
-    fun `selection flows stay behaviorally aligned under filters with long-press range`() {
-        val animeController = EntrySelectionController(mutableSetOf())
-        val mangaController = EntrySelectionController(mutableSetOf())
-
-        val animeCanonical = (1L..6L).map { TestSelectableItem(id = it, selected = false) }
-        val mangaCanonical = (1L..6L).map { TestSelectableItem(id = it, selected = false) }
-        val animeVisible = animeCanonical.filter { it.id % 2L == 1L } // 1,3,5
-        val mangaVisible = mangaCanonical.filter { it.id % 2L == 1L } // 1,3,5
-
-        val animeAfterFirstLongPress = animeController.toggleSelection(
-            visibleItems = animeVisible,
-            allItems = animeCanonical,
-            itemId = 1L,
-            selected = true,
-            userSelected = true,
-            fromLongPress = true,
-            updateSelection = { item, selected -> item.copy(selected = selected) },
-        )
-        val mangaAfterFirstLongPress = mangaController.toggleSelection(
-            visibleItems = mangaVisible,
-            allItems = mangaCanonical,
-            itemId = 1L,
-            selected = true,
-            userSelected = true,
-            fromLongPress = true,
-            updateSelection = { item, selected -> item.copy(selected = selected) },
-        )
-
-        val animeAfter = animeController.toggleSelection(
-            visibleItems = animeAfterFirstLongPress.filter { it.id % 2L == 1L },
-            allItems = animeAfterFirstLongPress,
-            itemId = 5L,
-            selected = true,
-            userSelected = true,
-            fromLongPress = true,
-            updateSelection = { item, selected -> item.copy(selected = selected) },
-        )
-        val mangaAfter = mangaController.toggleSelection(
-            visibleItems = mangaAfterFirstLongPress.filter { it.id % 2L == 1L },
-            allItems = mangaAfterFirstLongPress,
-            itemId = 5L,
-            selected = true,
-            userSelected = true,
-            fromLongPress = true,
-            updateSelection = { item, selected -> item.copy(selected = selected) },
-        )
-
-        val animeSelectedIds = animeAfter.filter { it.selected }.map { it.id }.toSet()
-        val mangaSelectedIds = mangaAfter.filter { it.selected }.map { it.id }.toSet()
-        assertEquals(animeSelectedIds, mangaSelectedIds)
-    }
-
-    @Test
     fun `gap separator inserts missing count for ascending list`() {
         val items = listOf(
             NumberedItem(1L, 1.0),

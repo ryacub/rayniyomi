@@ -5,7 +5,6 @@ import eu.kanade.tachiyomi.data.track.shikimori.dto.SMGraphQLEntry
 import eu.kanade.tachiyomi.data.track.shikimori.dto.SMGraphQLError
 import eu.kanade.tachiyomi.data.track.shikimori.dto.SMGraphQLResponse
 import eu.kanade.tachiyomi.data.track.shikimori.dto.SMUserRate
-import eu.kanade.tachiyomi.data.track.shikimori.dto.SMUserRateMedia
 import eu.kanade.tachiyomi.data.track.shikimori.dto.requireData
 import eu.kanade.tachiyomi.data.track.shikimori.dto.shikimoriAnimeSearchPayload
 import eu.kanade.tachiyomi.data.track.shikimori.dto.shikimoriMangaByIdPayload
@@ -259,20 +258,6 @@ class ShikimoriApiTest {
             val rate = SMUserRate(id = 1L, score = 0L, status = "planned")
             val track = rate.toMangaTrack(trackId = 4L, mediaId = 11L, manga = entry)
             track.tracking_url shouldBe "https://shikimori.one/manga/11"
-        }
-
-        @Test
-        @DisplayName("SMUserRate.manga.id is used for client-side filtering")
-        fun smUserRateMangaIdForFiltering() {
-            val rate = SMUserRate(id = 1L, score = 0L, status = "planned", manga = SMUserRateMedia(id = "11"))
-            rate.manga?.id shouldBe "11"
-        }
-
-        @Test
-        @DisplayName("SMUserRate.anime.id is used for client-side filtering")
-        fun smUserRateAnimeIdForFiltering() {
-            val rate = SMUserRate(id = 1L, score = 0L, status = "planned", anime = SMUserRateMedia(id = "20"))
-            rate.anime?.id shouldBe "20"
         }
     }
 

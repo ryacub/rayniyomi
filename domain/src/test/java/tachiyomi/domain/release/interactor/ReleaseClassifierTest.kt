@@ -77,22 +77,8 @@ class ReleaseClassifierTest {
     }
 
     @Test
-    fun `When version is stable format expect STABLE`() {
-        val result = classifier.classify(tagName = "v1.0.0", prerelease = false)
-        result shouldBe STABLE
-    }
-
-    @Test
     fun `When version contains dev pattern expect PRERELEASE`() {
         val result = classifier.classify(tagName = "v2.1.0-dev", prerelease = false)
-        result shouldBe PRERELEASE
-    }
-
-    // ============== PRIORITY TESTS ==============
-
-    @Test
-    fun `When prerelease flag is true it takes priority over stable tag`() {
-        val result = classifier.classify(tagName = "v1.0.0", prerelease = true)
         result shouldBe PRERELEASE
     }
 

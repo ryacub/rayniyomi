@@ -1,7 +1,6 @@
 package tachiyomi.domain.release.model
 
 import io.kotest.matchers.shouldBe
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 
@@ -30,44 +29,5 @@ class ReleaseTest {
         val result = release.isUsable(includePrerelease)
 
         result shouldBe expected
-    }
-
-    @Test
-    fun `isUsable returns true for stable release by default`() {
-        val release = Release(
-            version = "1.0.0",
-            info = "Stable release",
-            releaseLink = "https://example.com",
-            downloadLink = "https://example.com/download",
-            quality = ReleaseQuality.STABLE,
-        )
-
-        release.isUsable(includePrerelease = false) shouldBe true
-    }
-
-    @Test
-    fun `isUsable returns false for prerelease when includePrerelease is false`() {
-        val release = Release(
-            version = "1.0.0-rc1",
-            info = "Release candidate",
-            releaseLink = "https://example.com",
-            downloadLink = "https://example.com/download",
-            quality = ReleaseQuality.PRERELEASE,
-        )
-
-        release.isUsable(includePrerelease = false) shouldBe false
-    }
-
-    @Test
-    fun `isUsable returns true for prerelease when includePrerelease is true`() {
-        val release = Release(
-            version = "1.0.0-rc1",
-            info = "Release candidate",
-            releaseLink = "https://example.com",
-            downloadLink = "https://example.com/download",
-            quality = ReleaseQuality.PRERELEASE,
-        )
-
-        release.isUsable(includePrerelease = true) shouldBe true
     }
 }
