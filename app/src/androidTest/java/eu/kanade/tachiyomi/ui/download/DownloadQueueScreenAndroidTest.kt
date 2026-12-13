@@ -117,6 +117,10 @@ class DownloadQueueScreenAndroidTest {
         val firstHandle = firstHandleNode.fetchSemanticsNode().boundsInRoot.center
         val thirdHandle = thirdHandleNode.fetchSemanticsNode().boundsInRoot.center
         firstHandleNode.assertExists()
+        val staleChevronClick = requireNotNull(
+            composeRule.onAllNodesWithContentDescription(collapseLabel)[0]
+                .fetchSemanticsNode().config[SemanticsActions.OnClick].action,
+        )
 
         composeRule.onRoot().performTouchInput {
             down(0, firstHandle)
@@ -135,9 +139,30 @@ class DownloadQueueScreenAndroidTest {
         }
         composeRule.onAllNodesWithContentDescription(expandLabel)
             .assertAll(isNotEnabled())
+        composeRule.runOnIdle {
+            staleChevronClick()
+            assertEquals(
+                "A stale chevron callback must not expand a group during a drag",
+                emptyList<Long>(),
+                groups.value.filter { it.isExpanded }.map { it.sourceId },
+            )
+        }
 
         composeRule.onRoot().performTouchInput {
             up(1)
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(
+                "A non-owner handle stop must keep all groups collapsed",
+                emptyList<Long>(),
+                groups.value.filter { it.isExpanded }.map { it.sourceId },
+            )
+        }
+        composeRule.onAllNodesWithContentDescription(expandLabel)
+            .assertAll(isNotEnabled())
+
+        composeRule.onRoot().performTouchInput {
             up(0)
         }
         composeRule.waitForIdle()
