@@ -74,6 +74,7 @@ internal fun BrowseSectionHeader(
     ) {
         Text(
             text = title.uppercase(),
+            modifier = Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.outline,
