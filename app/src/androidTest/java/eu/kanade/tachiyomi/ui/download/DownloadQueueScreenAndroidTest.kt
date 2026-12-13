@@ -1,14 +1,19 @@
 package eu.kanade.tachiyomi.ui.download
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -22,12 +27,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import eu.kanade.presentation.browse.BrowseSectionHeader
 import eu.kanade.tachiyomi.data.download.model.DownloadDisplayStatus
 import eu.kanade.tachiyomi.data.download.model.DownloadRecovery
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -252,6 +261,30 @@ class DownloadQueueScreenAndroidTest {
                 groups.value.filter { it.isExpanded }.mapTo(mutableSetOf()) { it.sourceId },
             )
         }
+    }
+
+    @Test
+    fun sourceCountStaysVisibleBesideLongTitleAtLargeFontScale() {
+        composeRule.setContent {
+            MaterialTheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                    Box(Modifier.width(180.dp)) {
+                        BrowseSectionHeader(
+                            title = "AnimeKai (Unoriginal)",
+                            count = 2,
+                        )
+                    }
+                }
+            }
+        }
+
+        val countNode = composeRule.onNodeWithText("2")
+        countNode.assertExists()
+        assertTrue(
+            "The source count pill must keep a visible width",
+            countNode.fetchSemanticsNode().boundsInRoot.width > 0f,
+        )
     }
 
     @Test
