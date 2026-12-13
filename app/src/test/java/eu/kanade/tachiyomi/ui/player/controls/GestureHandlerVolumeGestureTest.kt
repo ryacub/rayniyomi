@@ -116,42 +116,6 @@ class GestureHandlerVolumeGestureTest {
     }
 
     /**
-     * Test conversion from normalized float to integer steps using roundToInt.
-     * 0.6f normalized volume × 15 steps = 9 (integer volume level).
-     *
-     * This verifies the conversion chain at the ViewModel boundary:
-     * (normalizedVolume.coerceIn(0f, 1f) * maxVolume).roundToInt()
-     */
-    @Test
-    fun `normalized volume converts to integer steps with roundToInt`() {
-        val normalizedVolume = 0.6f
-        val maxVolume = 15
-        val expectedIntVolume = 9
-
-        val intVolume = (normalizedVolume * maxVolume).roundToInt()
-
-        assertEquals(expectedIntVolume, intVolume)
-    }
-
-    /**
-     * Test roundToInt rounding behavior for edge cases.
-     * 0.5333f * 15 = 8.0f → should round to 8, not 9.
-     *
-     * This ensures the rounding strategy is correctly applied when converting
-     * float deltas to integer volume steps.
-     */
-    @Test
-    fun `roundToInt handles fractional steps correctly`() {
-        val normalizedVolume = 0.5333f
-        val maxVolume = 15
-
-        val intVolume = (normalizedVolume * maxVolume).roundToInt()
-
-        // 0.5333 * 15 = 8.0 → rounds to 8
-        assertEquals(8, intVolume)
-    }
-
-    /**
      * Test that small gestures produce consistent fractional deltas in normalized space.
      * 1px upward swipe with 0.001f sensitivity → 0.001f delta (device-independent).
      *

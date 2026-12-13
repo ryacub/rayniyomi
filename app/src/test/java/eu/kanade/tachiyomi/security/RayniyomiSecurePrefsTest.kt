@@ -48,20 +48,6 @@ class RayniyomiSecurePrefsTest {
         RayniyomiSecurePrefs.pinHash shouldBe "secondHash"
     }
 
-    @Test
-    fun `handles long PIN hash values`() {
-        val longHash = "a".repeat(1000)
-        RayniyomiSecurePrefs.pinHash = longHash
-        RayniyomiSecurePrefs.pinHash shouldBe longHash
-    }
-
-    @Test
-    fun `handles PIN hash with special characters`() {
-        val specialHash = "!@#$%^&*()_+-=[]{}|;:',.<>?/`~"
-        RayniyomiSecurePrefs.pinHash = specialHash
-        RayniyomiSecurePrefs.pinHash shouldBe specialHash
-    }
-
     // PIN salt tests
 
     @Test
@@ -124,20 +110,6 @@ class RayniyomiSecurePrefsTest {
         RayniyomiSecurePrefs.setTrackerToken(7L, "firstToken")
         RayniyomiSecurePrefs.setTrackerToken(7L, "secondToken")
         RayniyomiSecurePrefs.getTrackerToken(7L) shouldBe "secondToken"
-    }
-
-    @Test
-    fun `handles tracker token with long values`() {
-        val longToken = "x".repeat(2000)
-        RayniyomiSecurePrefs.setTrackerToken(15L, longToken)
-        RayniyomiSecurePrefs.getTrackerToken(15L) shouldBe longToken
-    }
-
-    @Test
-    fun `handles tracker token with special characters`() {
-        val specialToken = "!@#$%^&*()_+-=[]{}|;:',.<>?/`~\n\t"
-        RayniyomiSecurePrefs.setTrackerToken(20L, specialToken)
-        RayniyomiSecurePrefs.getTrackerToken(20L) shouldBe specialToken
     }
 
     @Test

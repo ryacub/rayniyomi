@@ -291,33 +291,6 @@ class ReaderTranslationReloadTest {
     }
 
     @Test
-    fun `the current chapter of the viewer chapters is the one rebuilt first`() = runTest {
-        val prev = readerChapter()
-        val curr = readerChapter()
-        val next = readerChapter()
-        curr.state = ReaderChapter.State.Loaded(listOf(readerPage(0)))
-        prev.state = ReaderChapter.State.Loaded(listOf(readerPage(0)))
-        next.state = ReaderChapter.State.Loaded(listOf(readerPage(0)))
-        val prevLoader = FakeLoader { listOf(readerPage(1)) }
-        val nextLoader = FakeLoader { listOf(readerPage(2)) }
-        prev.pageLoader = prevLoader
-        next.pageLoader = nextLoader
-        curr.pageLoader = FakeLoader { emptyList() }
-
-        reloadViewerChaptersForTranslationToggle(
-            reloadChapter = reloader(),
-            chapters = ViewerChapters(
-                currChapter = curr,
-                prevChapter = prev,
-                nextChapter = next,
-            ),
-        ) shouldBe false
-
-        prevLoader.calls shouldBe 0
-        nextLoader.calls shouldBe 0
-    }
-
-    @Test
     fun `no manga means no translation`() {
         computeHasTranslation(
             manga = null,

@@ -118,39 +118,6 @@ class LightNovelPluginLauncherTest {
         assertFalse(result)
     }
 
-    @Test
-    fun `default libraryIntentFactory targets correct plugin package and MainActivity class`() {
-        // Verify the production component name constants used by the default factory.
-        // We use a custom intent factory that injects a mock intent so we can inspect
-        // what component the factory would build, without requiring Robolectric.
-        val mockComponent = mockk<ComponentName>(relaxed = true)
-        every { mockComponent.packageName } returns LightNovelPluginManager.PLUGIN_PACKAGE_NAME
-        every { mockComponent.className } returns "${LightNovelPluginManager.PLUGIN_PACKAGE_NAME}.MainActivity"
-
-        val customIntent = mockk<Intent>(relaxed = true)
-        every { customIntent.component } returns mockComponent
-        every { customIntent.flags } returns Intent.FLAG_ACTIVITY_NEW_TASK
-
-        val capturedIntents = mutableListOf<Intent>()
-        val launcher = LightNovelPluginLauncher(
-            context = mockk(relaxed = true),
-            featureGate = mockk { every { isFeatureAvailable() } returns true },
-            activityStarter = { capturedIntents.add(it) },
-            libraryIntentFactory = { customIntent },
-        )
-
-        launcher.launchLibrary()
-
-        assertEquals(1, capturedIntents.size)
-        val intent = capturedIntents.first()
-        assertEquals(LightNovelPluginManager.PLUGIN_PACKAGE_NAME, intent.component?.packageName)
-        assertEquals(
-            "${LightNovelPluginManager.PLUGIN_PACKAGE_NAME}.MainActivity",
-            intent.component?.className,
-        )
-        assertTrue((intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
-    }
-
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------

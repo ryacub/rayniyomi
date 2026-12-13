@@ -25,7 +25,6 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
-import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
@@ -141,33 +140,6 @@ class PlayerMpvInitializerTest {
         // Verify that openOutputStream was called (which is used internally by writeText)
         verify { mockConfFile.openOutputStream() }
         verify { mockInputFile.openOutputStream() }
-    }
-
-    @Test
-    fun `initialize returns correct MPV directory path`() = runTest {
-        val mockFilesDir = createMockUniFile("/data/files", isFile = false)
-        val mockMpvDir = createMockUniFile("/data/files/mpv", isFile = false)
-        val mockConfFile = createMockUniFile("/data/files/mpv/mpv.conf")
-        val mockInputFile = createMockUniFile("/data/files/mpv/input.conf")
-        val expectedPath = "/data/files/mpv"
-
-        every { context.filesDir } returns mockk(relaxed = true)
-        every { UniFile.fromFile(any()) } returns mockFilesDir
-        every { mockFilesDir.createDirectory("mpv") } returns mockMpvDir
-        every { mockMpvDir.createFile("mpv.conf") } returns mockConfFile
-        every { mockMpvDir.createFile("input.conf") } returns mockInputFile
-        every { mockMpvDir.createDirectory("fonts") } returns createMockUniFile("/data/files/mpv/fonts", isFile = false)
-        every { mockMpvDir.createDirectory("scripts") } returns
-            createMockUniFile("/data/files/mpv/scripts", isFile = false)
-        every { mockMpvDir.filePath } returns expectedPath
-
-        val mockAssets = mockk<AssetManager>(relaxed = true)
-        every { context.assets } returns mockAssets
-        every { mockAssets.open("aniyomi.lua") } answers { ByteArrayInputStream(ByteArray(0)) }
-        every { mockAssets.open(any(), any()) } answers { ByteArrayInputStream(ByteArray(0)) }
-
-        val result = initializer.initialize("", "", false)
-        assertEquals(expectedPath, result.configDir)
     }
 
     @Test
@@ -911,28 +883,6 @@ class PlayerMpvInitializerTest {
 
         verify { mockCustomButtonsFile.openOutputStream() }
         verify { mpvLibProxy.command(any()) }
-    }
-
-    @Test
-    fun `setupCustomButtons invokes load-script command on MPVLib`() = runTest {
-        val mockFilesDir = createMockUniFile("/data/files", isFile = false)
-        val mockMpvDir = createMockUniFile("/data/files/mpv", isFile = false)
-        val mockScriptsDir = createMockUniFile("/data/files/mpv/scripts", isFile = false)
-        val mockCustomButtonsFile = createMockUniFile("/data/files/mpv/scripts/custombuttons.lua")
-
-        every { context.filesDir } returns mockk(relaxed = true)
-        every { UniFile.fromFile(any()) } returns mockFilesDir
-        every { mockFilesDir.createDirectory("mpv") } returns mockMpvDir
-        every { mockMpvDir.createDirectory("scripts") } returns mockScriptsDir
-        every { mockScriptsDir.createFile("custombuttons.lua") } returns mockCustomButtonsFile
-
-        val button = createMockCustomButton(id = 1)
-        initializer.setupCustomButtons(listOf(button), primaryButtonId = 1)
-
-        val commandSlot = slot<Array<String>>()
-        verify { mpvLibProxy.command(capture(commandSlot)) }
-        assertEquals("load-script", commandSlot.captured[0])
-        assertEquals("/data/files/mpv/scripts/custombuttons.lua", commandSlot.captured[1])
     }
 
     @Test

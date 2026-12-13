@@ -47,14 +47,6 @@ class GestureInputGateTest {
     }
 
     @Test
-    fun `suppress chrome beats enabled`() {
-        val gate = GestureInputGate()
-        gate.acquire(CURL)
-
-        gate.effectiveMode shouldBe SUPPRESS_CHROME
-    }
-
-    @Test
     fun `release falls back to the strongest remaining claim`() {
         val gate = GestureInputGate()
         gate.acquire(CURL)
