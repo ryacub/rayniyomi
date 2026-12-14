@@ -19,13 +19,14 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -33,9 +34,12 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,15 +61,16 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.MediaChip
+import eu.kanade.presentation.components.MediaChipRow
 import eu.kanade.presentation.components.NestedMenuItem
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.download.anime.AnimeDownloadQueueScreenModel
 import eu.kanade.tachiyomi.ui.download.anime.AnimeDownloadUiHeaderItem
-import eu.kanade.tachiyomi.ui.download.anime.animeDownloadTab
 import eu.kanade.tachiyomi.ui.download.manga.MangaDownloadQueueScreenModel
 import eu.kanade.tachiyomi.ui.download.manga.MangaDownloadUiHeaderItem
-import eu.kanade.tachiyomi.ui.download.manga.mangaDownloadTab
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
@@ -74,6 +79,7 @@ import tachiyomi.presentation.core.components.Pill
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.TabText
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 
 data object DownloadsTab : Tab {
 
@@ -105,7 +111,12 @@ data object DownloadsTab : Tab {
         }
 
         val state = rememberPagerState { 2 }
-        val snackbarHostState = remember { SnackbarHostState() }
+        val queueStateHolder = rememberSaveableStateHolder()
+        val newUi by remember { appGraph.uiPreferences.newUi() }.collectAsStateWithLifecycle()
+        var selectedMedia by rememberSaveable { mutableIntStateOf(0) }
+        val animeIsRunning by animeScreenModel.isDownloaderRunning.collectAsStateWithLifecycle()
+        val mangaIsRunning by mangaScreenModel.isDownloaderRunning.collectAsStateWithLifecycle()
+        val selectedPage = if (newUi) selectedMedia else state.currentPage
 
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
         var fabExpanded by remember { mutableStateOf(true) }
@@ -142,7 +153,7 @@ data object DownloadsTab : Tab {
                                 modifier = Modifier.weight(1f, false),
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (animeDownloadCount > 0) {
+                            if (!newUi && animeDownloadCount > 0) {
                                 val pillAlpha = if (isSystemInDarkTheme()) 0.12f else 0.08f
                                 Pill(
                                     text = "$animeDownloadCount",
@@ -156,7 +167,7 @@ data object DownloadsTab : Tab {
                     },
                     navigateUp = navigator::pop,
                     actions = {
-                        when (state.currentPage) {
+                        when (selectedPage) {
                             0 -> AnimeActions(animeScreenModel, animeDownloadList)
                             1 -> MangaActions(mangaScreenModel, mangaDownloadList)
                         }
@@ -166,7 +177,7 @@ data object DownloadsTab : Tab {
             },
             floatingActionButton = {
                 AnimatedVisibility(
-                    visible = when (state.currentPage) {
+                    visible = when (selectedPage) {
                         0 -> animeDownloadList.isNotEmpty()
                         1 -> mangaDownloadList.isNotEmpty()
                         else -> false
@@ -174,11 +185,9 @@ data object DownloadsTab : Tab {
                     enter = fadeIn(),
                     exit = fadeOut(),
                 ) {
-                    val animeIsRunning by animeScreenModel.isDownloaderRunning.collectAsStateWithLifecycle()
-                    val mangaIsRunning by mangaScreenModel.isDownloaderRunning.collectAsStateWithLifecycle()
                     ExtendedFloatingActionButton(
                         text = {
-                            val id = when (state.currentPage) {
+                            val id = when (selectedPage) {
                                 0 -> if (animeIsRunning) {
                                     AYMR.strings.action_stop
                                 } else {
@@ -194,7 +203,7 @@ data object DownloadsTab : Tab {
                             Text(text = stringResource(id))
                         },
                         icon = {
-                            val icon = when (state.currentPage) {
+                            val icon = when (selectedPage) {
                                 0 -> if (animeIsRunning) {
                                     Icons.Outlined.Pause
                                 } else {
@@ -210,7 +219,7 @@ data object DownloadsTab : Tab {
                             Icon(imageVector = icon, contentDescription = null)
                         },
                         onClick = {
-                            when (state.currentPage) {
+                            when (selectedPage) {
                                 0 -> if (animeIsRunning) {
                                     animeScreenModel.pauseDownloads()
                                 } else {
@@ -236,55 +245,83 @@ data object DownloadsTab : Tab {
                     end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
                 ),
             ) {
-                PrimaryTabRow(
-                    selectedTabIndex = state.currentPage,
-                    modifier = Modifier.zIndex(1f),
-                ) {
-                    listOf(
-                        Tab(
-                            selected = state.currentPage == 0,
-                            onClick = { scope.launch { state.animateScrollToPage(0) } },
-                            text = {
-                                TabText(
-                                    text = stringResource(AYMR.strings.label_anime),
-                                    badgeCount = animeDownloadCount,
-                                )
-                            },
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                        Tab(
-                            selected = state.currentPage == 1,
-                            onClick = { scope.launch { state.animateScrollToPage(1) } },
-                            text = {
-                                TabText(
-                                    text = stringResource(AYMR.strings.manga),
-                                    badgeCount = mangaDownloadCount,
-                                )
-                            },
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
+                if (newUi) {
+                    DownloadQueueMediaChips(
+                        selected = selectedMedia,
+                        animeCount = animeDownloadCount,
+                        mangaCount = mangaDownloadCount,
+                        onSelect = { selectedMedia = it },
                     )
-                }
-
-                HorizontalPager(
-                    modifier = Modifier.fillMaxSize(),
-                    state = state,
-                    verticalAlignment = Alignment.Top,
-                    pageNestedScrollConnection = nestedScrollConnection,
-                ) { page ->
-                    when (page) {
-                        0 -> animeDownloadTab(
-                            nestedScrollConnection,
-                        ).content(
-                            PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                            snackbarHostState,
+                    queueStateHolder.SaveableStateProvider(selectedMedia) {
+                        when (selectedMedia) {
+                            0 -> DownloadQueueScreen(
+                                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                                screenModel = animeScreenModel,
+                                downloadList = animeDownloadList,
+                                nestedScrollConnection = nestedScrollConnection,
+                                newUi = true,
+                                isDownloaderRunning = animeIsRunning,
+                            )
+                            1 -> DownloadQueueScreen(
+                                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                                screenModel = mangaScreenModel,
+                                downloadList = mangaDownloadList,
+                                nestedScrollConnection = nestedScrollConnection,
+                                newUi = true,
+                                isDownloaderRunning = mangaIsRunning,
+                            )
+                        }
+                    }
+                } else {
+                    PrimaryTabRow(
+                        selectedTabIndex = state.currentPage,
+                        modifier = Modifier.zIndex(1f),
+                    ) {
+                        listOf(
+                            Tab(
+                                selected = state.currentPage == 0,
+                                onClick = { scope.launch { state.animateScrollToPage(0) } },
+                                text = {
+                                    TabText(
+                                        text = stringResource(AYMR.strings.label_anime),
+                                        badgeCount = animeDownloadCount,
+                                    )
+                                },
+                                unselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            Tab(
+                                selected = state.currentPage == 1,
+                                onClick = { scope.launch { state.animateScrollToPage(1) } },
+                                text = {
+                                    TabText(
+                                        text = stringResource(AYMR.strings.manga),
+                                        badgeCount = mangaDownloadCount,
+                                    )
+                                },
+                                unselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
                         )
-                        1 -> mangaDownloadTab(
-                            nestedScrollConnection,
-                        ).content(
-                            PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                            snackbarHostState,
-                        )
+                    }
+                    HorizontalPager(
+                        modifier = Modifier.fillMaxSize(),
+                        state = state,
+                        verticalAlignment = Alignment.Top,
+                        pageNestedScrollConnection = nestedScrollConnection,
+                    ) { page ->
+                        when (page) {
+                            0 -> DownloadQueueScreen(
+                                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                                screenModel = animeScreenModel,
+                                downloadList = animeDownloadList,
+                                nestedScrollConnection = nestedScrollConnection,
+                            )
+                            1 -> DownloadQueueScreen(
+                                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                                screenModel = mangaScreenModel,
+                                downloadList = mangaDownloadList,
+                                nestedScrollConnection = nestedScrollConnection,
+                            )
+                        }
                     }
                 }
             }
@@ -458,4 +495,31 @@ data object DownloadsTab : Tab {
             )
         }
     }
+}
+
+@Composable
+internal fun DownloadQueueMediaChips(
+    selected: Int,
+    animeCount: Int,
+    mangaCount: Int,
+    onSelect: (Int) -> Unit,
+) {
+    MediaChipRow(
+        chips = listOf(
+            MediaChip(
+                value = 0,
+                label = stringResource(AYMR.strings.label_anime),
+                icon = Icons.Outlined.PlayCircle,
+                count = animeCount.takeIf { it > 0 },
+            ),
+            MediaChip(
+                value = 1,
+                label = stringResource(AYMR.strings.label_manga),
+                icon = Icons.Outlined.Book,
+                count = mangaCount.takeIf { it > 0 },
+            ),
+        ),
+        selected = selected,
+        onSelect = onSelect,
+    )
 }

@@ -26,6 +26,8 @@ interface DownloadQueueActions<I : DownloadQueueEntry> {
     fun reorder(downloadIds: List<Long>)
     fun collapseAll()
     fun expandHeader(sourceId: Long)
+    fun snapshotCollapsedSources(): Set<Long>
+    fun restoreCollapsedSources(sourceIds: Set<Long>)
     fun toggleExpanded(sourceId: Long)
     fun moveToTop(item: I)
     fun moveToBottom(item: I)
