@@ -1,10 +1,10 @@
 [versions]
 aboutlib_version = "14.0.0"
-cast = "22.3.1"
+cast = "23.0.0"
 google_services = "4.6.0"
 firebase_crashlytics_gradle = "3.0.8"
 leakcanary = "2.14"
-mediarouter = "1.8.1"
+mediarouter = "1.9.0"
 metro = "1.4.5"
 moko = "0.26.0"
 okhttp = "5.5.1"
