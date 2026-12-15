@@ -335,7 +335,7 @@
     <string name="hide_notification_content">Hide notification content</string>
     <string name="pref_usage_analytics">Send usage analytics</string>
     <string name="pref_usage_analytics_summary">On by default. Turn off to stop sending usage data.</string>
-    <string name="pref_usage_analytics_info">Usage analytics (Firebase) sends active use, the app and Android version, and a device class (phone, small tablet or large tablet). Firebase also adds the device model and brand, country, language and engagement time. It never sends titles, search terms, extension or source names, URLs, reading or watch history, or the advertising ID. Crash logs are separate.</string>
+    <string name="pref_usage_analytics_info">Sends: active use, app and Android version, device class (phone, small tablet or large tablet). Firebase adds device model and brand, country, language and engagement time.\nNever sends: titles, search terms, extension or source names, URLs, reading or watch history, or the advertising ID.\nCrash logs (Firebase Crashlytics) are separate.</string>
     <string name="secure_screen">Secure screen</string>
     <string name="secure_screen_summary">Secure screen hides app contents when switching apps and block screenshots</string>
     <string name="firebase_summary">Sending crash logs and analytics will allow us to identify and fix issues, improve performance, and make future updates more relevant to your needs</string>
