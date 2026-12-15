@@ -109,6 +109,19 @@ class UsageAnalytics(
         }
     }
 
+    fun logFeatureOpen(feature: UsageFeature) {
+        logEvent(FEATURE_OPEN, mapOf(FEATURE to feature.analyticsName))
+    }
+
+    fun logDownloadsQueued(feature: UsageFeature, itemCount: Int) {
+        if (itemCount == 0) return
+        logEvent(FEATURE_OPEN, mapOf(FEATURE to feature.analyticsName, ITEM_COUNT to itemCountBucket(itemCount)))
+    }
+
+    fun logHomeTab(tab: String) {
+        logEvent(HOME_TAB_VIEW, mapOf(TAB to tab))
+    }
+
     internal fun logEvent(name: String, params: Map<String, String> = emptyMap()) {
         val client = client ?: return
         if (!preference.get() || !allowlist.allowsEvent(name, params)) return
@@ -125,6 +138,12 @@ fun deviceClassFor(smallestWidthDp: Int): String = when (windowWidthClassFor(sma
     WindowWidthClass.Compact -> PHONE
     WindowWidthClass.Medium -> SMALL_TABLET
     WindowWidthClass.Expanded -> LARGE_TABLET
+}
+
+fun itemCountBucket(count: Int): String = when {
+    count <= 1 -> ItemCountBucket.ONE
+    count <= 10 -> ItemCountBucket.TWO_TO_TEN
+    else -> ItemCountBucket.ELEVEN_PLUS
 }
 
 private const val FEATURE_OPEN = "feature_open"
