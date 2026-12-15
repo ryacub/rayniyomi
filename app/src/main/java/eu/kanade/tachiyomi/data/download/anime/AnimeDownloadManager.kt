@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.data.download.anime
 import android.content.Context
 import android.os.PowerManager
 import androidx.annotation.VisibleForTesting
+import eu.kanade.tachiyomi.analytics.UsageAnalytics
+import eu.kanade.tachiyomi.analytics.UsageFeature
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
@@ -50,6 +52,7 @@ import tachiyomi.source.local.io.anime.LocalAnimeSourceFileSystem
  */
 class AnimeDownloadManager(
     private val context: Context,
+    private val usageAnalytics: UsageAnalytics = appGraph.usageAnalytics,
     private val storageManager: StorageManager = appGraph.storageManager,
     private val provider: AnimeDownloadProvider = appGraph.animeDownloadProvider,
     private val cache: AnimeDownloadCache = appGraph.animeDownloadCache,
@@ -232,10 +235,12 @@ class AnimeDownloadManager(
         alt: Boolean = false,
         video: Video? = null,
     ) {
+        usageAnalytics.logDownloadsQueued(UsageFeature.AnimeDownload, episodes.size)
         downloader.queueEpisodes(anime, prepareEpisodes(episodes), autoStart, alt, video)
     }
 
     internal suspend fun downloadEpisodesAndAwait(anime: Anime, episodes: List<Episode>): Int {
+        usageAnalytics.logDownloadsQueued(UsageFeature.AnimeDownload, episodes.size)
         return downloader.queueEpisodesAndAwait(anime, prepareEpisodes(episodes))
     }
 

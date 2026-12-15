@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.PowerManager
 import androidx.annotation.VisibleForTesting
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.analytics.UsageAnalytics
+import eu.kanade.tachiyomi.analytics.UsageFeature
 import eu.kanade.tachiyomi.data.download.core.BatteryOptimizationChecker
 import eu.kanade.tachiyomi.data.download.core.BatteryOptimizationPromptRequest
 import eu.kanade.tachiyomi.data.download.core.DownloadQueueMutations
@@ -58,6 +60,7 @@ import tachiyomi.source.local.io.manga.LocalMangaSourceFileSystem
  */
 class MangaDownloadManager(
     private val context: Context,
+    private val usageAnalytics: UsageAnalytics = appGraph.usageAnalytics,
     private val storageManager: StorageManager = appGraph.storageManager,
     private val provider: MangaDownloadProvider = appGraph.mangaDownloadProvider,
     private val cache: MangaDownloadCache = appGraph.mangaDownloadCache,
@@ -243,11 +246,13 @@ class MangaDownloadManager(
      * @param autoStart whether to start the downloader after enqueing the chapters.
      */
     fun downloadChapters(manga: Manga, chapters: List<Chapter>, autoStart: Boolean = true) {
+        usageAnalytics.logDownloadsQueued(UsageFeature.MangaDownload, chapters.size)
         maybeCheckBatteryOptimizationPrompt(chapters)
         downloader.queueChapters(manga, chapters, autoStart)
     }
 
     internal suspend fun downloadChaptersAndAwait(manga: Manga, chapters: List<Chapter>): Int {
+        usageAnalytics.logDownloadsQueued(UsageFeature.MangaDownload, chapters.size)
         maybeCheckBatteryOptimizationPrompt(chapters)
         return downloader.queueChaptersAndAwait(manga, chapters)
     }
