@@ -81,6 +81,7 @@ import eu.kanade.presentation.util.FoldState
 import eu.kanade.presentation.util.ReaderFoldState
 import eu.kanade.presentation.util.readerFoldStateFrom
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.analytics.UsageFeature
 import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
@@ -161,6 +162,7 @@ class ReaderActivity : BaseActivity() {
 
     private val readerPreferences = appGraph.readerPreferences
     private val preferences = appGraph.basePreferences
+    private val usageAnalytics by lazy { appGraph.usageAnalytics }
 
     private lateinit var rootView: FrameLayout
     private lateinit var readerContainer: FrameLayout
@@ -204,6 +206,7 @@ class ReaderActivity : BaseActivity() {
         applyEntryTransition(entry, hasCover = cover != null)
 
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) usageAnalytics.logFeatureOpen(UsageFeature.MangaReader)
 
         viewerContainer = FrameLayout(this).apply {
             descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS

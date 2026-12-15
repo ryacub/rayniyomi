@@ -61,6 +61,7 @@ import com.google.android.gms.cast.MediaStatus
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.material.snackbar.Snackbar
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.analytics.UsageFeature
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SerializableHoster.Companion.serialize
@@ -144,6 +145,7 @@ class PlayerActivity : BaseActivity() {
     private val storageManager: StorageManager = appGraph.storageManager
 
     private val castManager: CastManager by lazy { appGraph.castManager }
+    private val usageAnalytics by lazy { appGraph.usageAnalytics }
 
     private val mpvLibProxy: MPVLibProxy = RealMPVLibProxy()
 
@@ -212,6 +214,7 @@ class PlayerActivity : BaseActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        usageAnalytics.logFeatureOpen(UsageFeature.VideoPlayer)
         if (!mpvReady) {
             pendingPlayerIntent = intent
             setIntent(intent)
@@ -278,6 +281,7 @@ class PlayerActivity : BaseActivity() {
         registerSecureActivity(this)
         castManager.resetForNewActivity()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) usageAnalytics.logFeatureOpen(UsageFeature.VideoPlayer)
         playerView = LayoutInflater.from(this).inflate(R.layout.player_surface, null, false) as AniyomiMPVView
 
         lifecycleScope.launch {
