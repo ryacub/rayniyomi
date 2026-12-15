@@ -14,7 +14,7 @@ import tachiyomi.core.common.preference.InMemoryPreferenceStore.InMemoryPreferen
 @OptIn(ExperimentalCoroutinesApi::class)
 class UsageAnalyticsTest {
 
-    private val client = RecordingClient()
+    private val client = RecordingUsageAnalyticsClient()
     private var clientsCreated = 0
 
     private val testAllowlist = UsageAnalyticsAllowlist(
@@ -199,38 +199,77 @@ class UsageAnalyticsTest {
         assertEquals("large_tablet", deviceClassFor(840))
     }
 
-    private fun preference(value: Boolean) = InMemoryPreference(KEY, value, true)
+    @Test
+    fun `each feature value reaches the client as feature_open`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
 
-    private class RecordingClient : UsageAnalyticsClient {
-        val calls = mutableListOf<String>()
-        var failNextUserProperty = false
+        FEATURE_VALUES.forEach { analytics.logEvent("feature_open", mapOf("feature" to it)) }
 
-        override fun setCollectionEnabled(enabled: Boolean) {
-            calls += "setCollectionEnabled($enabled)"
-        }
-
-        override fun resetData() {
-            calls += "resetData()"
-        }
-
-        override fun logEvent(name: String, params: Map<String, String>) {
-            calls += "logEvent($name, $params)"
-        }
-
-        override fun setUserProperty(name: String, value: String) {
-            if (failNextUserProperty) {
-                failNextUserProperty = false
-                error("Test client failure")
-            }
-            calls += "setUserProperty($name, $value)"
-        }
+        assertEquals(FEATURE_VALUES.map { "logEvent(feature_open, {feature=$it})" }, client.calls)
     }
+
+    @Test
+    fun `a download item count bucket reaches the client with the feature`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        listOf("1", "2-10", "11+").forEach {
+            analytics.logEvent("feature_open", mapOf("feature" to "anime_download", "item_count" to it))
+        }
+
+        assertEquals(
+            listOf("1", "2-10", "11+").map { "logEvent(feature_open, {feature=anime_download, item_count=$it})" },
+            client.calls,
+        )
+    }
+
+    @Test
+    fun `with the switch off no feature_open event reaches the client`() = runTest {
+        val enabled = preference(false)
+        val analytics = analytics(enabled = enabled, allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+
+        FEATURE_VALUES.forEach { analytics.logEvent("feature_open", mapOf("feature" to it)) }
+
+        assertEquals(listOf("setCollectionEnabled(false)"), client.calls)
+    }
+
+    @Test
+    fun `each tab value reaches the client as home_tab_view`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        TAB_VALUES.forEach { analytics.logEvent("home_tab_view", mapOf("tab" to it)) }
+
+        assertEquals(TAB_VALUES.map { "logEvent(home_tab_view, {tab=$it})" }, client.calls)
+    }
+
+    @Test
+    fun `a tab value and a feature value outside the enums do not reach the client`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        analytics.logEvent("home_tab_view", mapOf("tab" to "downloads"))
+        analytics.logEvent("feature_open", mapOf("feature" to "settings"))
+        analytics.logEvent("feature_open", mapOf("feature" to "anime_download", "item_count" to "12"))
+
+        assertEquals(emptyList<String>(), client.calls)
+    }
+
+    private fun preference(value: Boolean) = InMemoryPreference(KEY, value, true)
 
     private companion object {
         const val KEY = "__PRIVATE_usage_analytics"
         const val TEST_EVENT = "test_event"
         const val TEST_PARAM = "test_param"
         const val TEST_VALUE = "test_value"
+        val FEATURE_VALUES = listOf("video_player", "manga_reader", "light_novel", "anime_download", "manga_download")
+        val TAB_VALUES = listOf("anime_library", "manga_library", "library", "updates", "history", "browse", "more")
         val FORBIDDEN_CALLS = listOf("setUserId", "setDefaultEventParameters", "setConsent")
     }
 }
