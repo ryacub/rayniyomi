@@ -13,6 +13,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ## Unreleased
 
 ### Added
+- Add usage analytics (Firebase), on by default, with an off switch in onboarding and Settings > Security and privacy (#1632).
 - With "Use new interface" on, Downloads uses Anime and Manga chips and Browse queue cards. The selected chip survives rotation and process death (#1618).
 - Settings > Advanced has a Beta group with a "Use new interface" switch. It is off by default. Screens that are not redesigned yet do not change (#1548).
 - With "Use new interface" on, Browse shows the tabs Sources, Extensions, and Migrate, and a chip row that picks Anime, Manga, or Novels. The Novels chip shows only when the Novels plugin is ready. The tab, the chip, and the extension search survive rotation and process death (#1513).
