@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import eu.kanade.tachiyomi.analytics.UsageAnalytics
+import eu.kanade.tachiyomi.analytics.UsageFeature
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 
@@ -24,6 +26,7 @@ import tachiyomi.core.common.util.system.logcat
 class LightNovelPluginLauncher(
     private val context: Context,
     private val featureGate: LightNovelFeatureGate,
+    private val usageAnalytics: UsageAnalytics,
     private val activityStarter: (Intent) -> Unit = context::startActivity,
     private val libraryIntentFactory: () -> Intent = {
         Intent(Intent.ACTION_MAIN).apply {
@@ -49,7 +52,9 @@ class LightNovelPluginLauncher(
      */
     fun launchLibrary(): Boolean {
         if (!isAvailable()) return false
-        return tryLaunchActivity(libraryIntentFactory())
+        return tryLaunchActivity(libraryIntentFactory()).also { launched ->
+            if (launched) usageAnalytics.logFeatureOpen(UsageFeature.LightNovel)
+        }
     }
 
     private fun tryLaunchActivity(intent: Intent): Boolean {

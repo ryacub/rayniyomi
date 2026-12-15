@@ -626,8 +626,9 @@ object AppModule {
     fun provideLightNovelPluginLauncher(
         application: Application,
         featureGate: LightNovelFeatureGate,
+        usageAnalytics: UsageAnalytics,
     ): LightNovelPluginLauncher =
-        LightNovelPluginLauncher(context = application, featureGate = featureGate)
+        LightNovelPluginLauncher(context = application, featureGate = featureGate, usageAnalytics = usageAnalytics)
 
     @Provides
     @SingleIn(AppScope::class)
