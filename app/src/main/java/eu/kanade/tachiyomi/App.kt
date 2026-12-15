@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Resources
 import android.os.Build
 import android.os.StrictMode
 import android.provider.Settings
@@ -67,6 +68,7 @@ import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.crashIdentitySignals
 import eu.kanade.tachiyomi.util.system.notify
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -178,6 +180,7 @@ class App :
         AppGraphHolder.graph = createGraphFactory<AppGraph.Factory>().create(this)
         installExtensionInjekt(this, this)
         appGraph.warmUp(scope, TranslationNotifier(this))
+        scope.launch(Dispatchers.IO) { startUsageAnalytics() }
 
         setupNotificationChannels()
 
@@ -325,6 +328,16 @@ class App :
         }
 
         return super.getPackageName()
+    }
+
+    private suspend fun startUsageAnalytics() {
+        try {
+            appGraph.usageAnalytics.start { Resources.getSystem().configuration.smallestScreenWidthDp }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Failed to start usage analytics" }
+        }
     }
 
     private fun initializeCrashlytics() {

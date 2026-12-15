@@ -94,6 +94,7 @@ import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.recovery.RecoveryModule
+import eu.kanade.tachiyomi.util.system.UsageAnalytics
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import mihon.domain.extensionrepo.anime.interactor.CreateAnimeExtensionRepo
@@ -269,6 +270,7 @@ interface AppGraph : LocalSourceGraph, WidgetGraph, ViewModelGraph {
     val lightNovelPluginStateManager: LightNovelPluginStateManager
     val externalIntents: ExternalIntents
     val castManager: CastManager
+    val usageAnalytics: UsageAnalytics
     val preferenceStore: PreferenceStore
     val libraryUpdateSummaryStore: LibraryUpdateSummaryStore
     val networkPreferences: NetworkPreferences

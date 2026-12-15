@@ -3,6 +3,8 @@
   Fork compliance - Firebase configuration for this fork.
 
   Firebase Crashlytics: ENABLED (monitors app crashes)
+  Firebase Analytics: OFF in the manifest. UsageAnalytics turns it on in release builds
+  only when the user switch is on (Settings > Security and privacy).
 
   This fork uses its own Firebase project (rayniyomi) to prevent upstream data pollution.
 -->
