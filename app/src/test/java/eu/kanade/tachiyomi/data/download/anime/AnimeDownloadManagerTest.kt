@@ -366,15 +366,20 @@ class AnimeDownloadManagerTest {
         assertEquals(emptyList<String>(), client.events)
     }
 
-    private fun managerWith(usageAnalytics: UsageAnalytics) = AnimeDownloadManager(
-        usageAnalytics = usageAnalytics,
-        context = context,
-        storageManager = mockk(relaxed = true),
-        provider = mockk(relaxed = true),
-        cache = mockk(relaxed = true),
-        getCategories = mockk(relaxed = true),
-        sourceManager = mockk(relaxed = true),
-        downloadPreferences = mockk(relaxed = true),
-        downloaderForTesting = mockDownloader,
-    )
+    private fun managerWith(usageAnalytics: UsageAnalytics): AnimeDownloadManager {
+        val downloadPreferences: DownloadPreferences = mockk(relaxed = true) {
+            every { downloadFillermarkedItems().get() } returns true
+        }
+        return AnimeDownloadManager(
+            usageAnalytics = usageAnalytics,
+            context = context,
+            storageManager = mockk(relaxed = true),
+            provider = mockk(relaxed = true),
+            cache = mockk(relaxed = true),
+            getCategories = mockk(relaxed = true),
+            sourceManager = mockk(relaxed = true),
+            downloadPreferences = downloadPreferences,
+            downloaderForTesting = mockDownloader,
+        )
+    }
 }
