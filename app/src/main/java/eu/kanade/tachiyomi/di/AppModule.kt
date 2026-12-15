@@ -32,6 +32,9 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
 import eu.kanade.domain.track.manga.store.DelayedMangaTrackingStore
 import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.analytics.FirebaseUsageAnalyticsClient
+import eu.kanade.tachiyomi.analytics.UsageAnalytics
+import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.cache.ChapterCache
@@ -652,6 +655,17 @@ object AppModule {
         playerPreferences: PlayerPreferences,
     ): CastManager =
         CastManager(context = application, network = network, playerPreferences = playerPreferences)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideUsageAnalytics(
+        application: Application,
+        securityPreferences: SecurityPreferences,
+    ): UsageAnalytics =
+        UsageAnalytics(
+            clientFactory = { FirebaseUsageAnalyticsClient(application) },
+            preference = securityPreferences.usageAnalytics(),
+        )
 
     @Provides
     @SingleIn(AppScope::class)

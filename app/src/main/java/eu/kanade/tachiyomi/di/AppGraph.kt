@@ -49,6 +49,7 @@ import eu.kanade.domain.track.service.TrackerSyncCoordinator
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.update.UpdatePromptGatekeeper
 import eu.kanade.domain.update.UpdatePromptPreferences
+import eu.kanade.tachiyomi.analytics.UsageAnalytics
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
@@ -269,6 +270,7 @@ interface AppGraph : LocalSourceGraph, WidgetGraph, ViewModelGraph {
     val lightNovelPluginStateManager: LightNovelPluginStateManager
     val externalIntents: ExternalIntents
     val castManager: CastManager
+    val usageAnalytics: UsageAnalytics
     val preferenceStore: PreferenceStore
     val libraryUpdateSummaryStore: LibraryUpdateSummaryStore
     val networkPreferences: NetworkPreferences

@@ -18,6 +18,9 @@ class SecurityPreferences(
 
     fun hideNotificationContent() = preferenceStore.getBoolean("hide_notification_content", false)
 
+    /** The usage analytics switch. On by default. Private, so backups do not copy it. */
+    fun usageAnalytics() = preferenceStore.getBoolean(Preference.privateKey("usage_analytics"), true)
+
     /**
      * For app lock. Will be set when there is a pending timed lock.
      * Otherwise this pref should be deleted.

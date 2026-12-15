@@ -246,6 +246,7 @@
     <string name="onboarding_permission_crashlytics_description">Send anonymized crash logs to the developers.</string>
     <string name="onboarding_permission_analytics">Allow analytics</string>
     <string name="onboarding_permission_analytics_description">Send anonymized usage data to improve app features.</string>
+    <string name="onboarding_usage_analytics_description">Analytics is on by default. It sends usage data, with no name or account, to improve the app. You can turn it off here or in Settings &gt; Security and privacy.</string>
     <string name="onboarding_permission_action_grant">Grant</string>
     <string name="onboarding_guides_new_user">New to %s? We recommend checking out the getting started guide.</string>
     <string name="onboarding_guides_returning_user">Reinstalling %s?</string>
@@ -332,6 +333,9 @@
     <string name="lock_always">Always</string>
     <string name="lock_never">Never</string>
     <string name="hide_notification_content">Hide notification content</string>
+    <string name="pref_usage_analytics">Send usage analytics</string>
+    <string name="pref_usage_analytics_summary">On by default. Turn off to stop sending usage data.</string>
+    <string name="pref_usage_analytics_info">Sends: active use, app and Android version, device class (phone, small tablet or large tablet). Firebase adds device model and brand, country, language and engagement time.\nNever sends: titles, search terms, extension or source names, URLs, reading or watch history, or the advertising ID.\nCrash logs (Firebase Crashlytics) are separate.</string>
     <string name="secure_screen">Secure screen</string>
     <string name="secure_screen_summary">Secure screen hides app contents when switching apps and block screenshots</string>
     <string name="firebase_summary">Sending crash logs and analytics will allow us to identify and fix issues, improve performance, and make future updates more relevant to your needs</string>

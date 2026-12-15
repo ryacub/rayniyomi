@@ -66,6 +66,20 @@ The developer(s) of this application does not have any affiliation with the cont
 
 Get it from [releases](https://github.com/ryacub/rayniyomi/releases). The app needs Android 8.0 or later. The CloudStream runtime has its own releases there.
 
+## Privacy
+
+Release builds send usage analytics with Firebase Analytics. Analytics is on by default. To turn it off, use the switch in onboarding or in Settings > Security and privacy. Turning it off stops collection and deletes the analytics data on the device.
+
+The app sends only this data:
+
+- Active use, the app version and the Android version.
+- A device class: phone, small tablet or large tablet.
+- Feature use counts and home tab use, in a later release.
+
+Firebase also adds this data automatically, and the app cannot turn it off: the device model and brand, country, language, first open time, app store, engagement time, a random app instance ID, and the automatic events (`first_open`, `session_start`, `user_engagement`, `app_update`, `os_update`, `app_remove`, `app_exception`).
+
+The app never sends titles, search terms, extension or source names, URLs, reading or watch history, or the advertising ID. Crash logs (Firebase Crashlytics) are separate.
+
 ## License
 
 Copyright © 2015 Javier Tomás
