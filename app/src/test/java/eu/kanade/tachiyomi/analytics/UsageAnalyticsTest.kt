@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.util.system
+package eu.kanade.tachiyomi.analytics
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -122,7 +122,7 @@ class UsageAnalyticsTest {
     }
 
     @Test
-    fun `a client error on one switch change does not stop later changes`() = runTest {
+    fun `a client error at start does not stop later switch changes`() = runTest {
         val enabled = preference(true)
         client.failNextUserProperty = true
         val analytics = analytics(enabled = enabled)
@@ -163,6 +163,31 @@ class UsageAnalyticsTest {
         start(analytics, smallestWidthDp = 700)
 
         assertEquals(listOf("setCollectionEnabled(true)"), client.calls)
+    }
+
+    @Test
+    fun `a user property value that is not on the allowlist is dropped`() = runTest {
+        val phoneOnly = UsageAnalyticsAllowlist(
+            events = emptyMap(),
+            userProperties = mapOf("device_class" to setOf("phone")),
+        )
+        val analytics = analytics(enabled = preference(true), allowlist = phoneOnly)
+        start(analytics, smallestWidthDp = 700)
+
+        assertEquals(listOf("setCollectionEnabled(true)"), client.calls)
+    }
+
+    @Test
+    fun `after the switch turns off an allowlisted event is dropped`() = runTest {
+        val enabled = preference(true)
+        val analytics = analytics(enabled = enabled)
+        start(analytics)
+        enabled.set(false)
+        client.calls.clear()
+
+        analytics.logEvent(TEST_EVENT, mapOf(TEST_PARAM to TEST_VALUE))
+
+        assertEquals(emptyList<String>(), client.calls)
     }
 
     @Test

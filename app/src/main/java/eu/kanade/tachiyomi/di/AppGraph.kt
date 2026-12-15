@@ -49,6 +49,7 @@ import eu.kanade.domain.track.service.TrackerSyncCoordinator
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.update.UpdatePromptGatekeeper
 import eu.kanade.domain.update.UpdatePromptPreferences
+import eu.kanade.tachiyomi.analytics.UsageAnalytics
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
@@ -94,7 +95,6 @@ import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.recovery.RecoveryModule
-import eu.kanade.tachiyomi.util.system.UsageAnalytics
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import mihon.domain.extensionrepo.anime.interactor.CreateAnimeExtensionRepo

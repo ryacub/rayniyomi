@@ -1,7 +1,8 @@
-package eu.kanade.tachiyomi.util.system
+package eu.kanade.tachiyomi.analytics
 
 import eu.kanade.presentation.util.WindowWidthClass
 import eu.kanade.presentation.util.windowWidthClassFor
+import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import kotlinx.coroutines.CancellationException
 import logcat.LogPriority
 import tachiyomi.core.common.preference.Preference

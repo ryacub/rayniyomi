@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.util.system
+package eu.kanade.tachiyomi.analytics
 
 import android.content.Context
 import android.os.Bundle
