@@ -4,6 +4,7 @@ import cafe.adriel.voyager.navigator.tab.Tab
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.startTab
+import eu.kanade.tachiyomi.analytics.HomeTabName
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
@@ -41,3 +42,16 @@ fun tabAfterSwitchOff(current: Tab, navStyle: NavStyle, startScreen: StartScreen
     val start = startTab(startScreen, newUi = false)
     return if (start == navStyle.moreTab) AnimeLibraryTab else start
 }
+
+fun homeTabAnalyticsName(tab: Tab): String? = when (tab) {
+    AnimeLibraryTab -> HomeTabName.ANIME_LIBRARY
+    MangaLibraryTab -> HomeTabName.MANGA_LIBRARY
+    LibraryTab -> HomeTabName.LIBRARY
+    UpdatesTab -> HomeTabName.UPDATES
+    HistoriesTab -> HomeTabName.HISTORY
+    BrowseTab -> HomeTabName.BROWSE
+    MoreTab -> HomeTabName.MORE
+    else -> null
+}
+
+fun homeTabToLog(shown: Tab, lastLogged: String?): String? = homeTabAnalyticsName(shown)?.takeIf { it != lastLogged }

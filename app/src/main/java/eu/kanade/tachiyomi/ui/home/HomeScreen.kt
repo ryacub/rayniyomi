@@ -83,6 +83,7 @@ object HomeScreen : Screen() {
     private const val TAB_NAVIGATOR_KEY = "HomeTabs"
 
     private val uiPreferences: UiPreferences by lazy { appGraph.uiPreferences }
+    private val usageAnalytics by lazy { appGraph.usageAnalytics }
 
     private fun currentStartTab(): eu.kanade.presentation.util.Tab {
         return startTab(uiPreferences.startScreen().get(), uiPreferences.newUi().get())
@@ -102,6 +103,7 @@ object HomeScreen : Screen() {
         val navigationLayout = homeNavigationLayoutFor(currentWindowWidthClass())
         val navigator = LocalNavigator.currentOrThrow
         var previousNewUi by rememberSaveable { mutableStateOf(newUi) }
+        var lastLoggedTab by rememberSaveable { mutableStateOf<String?>(null) }
         TabNavigator(
             tab = startTab(startScreenPreference.get(), newUi),
             key = TAB_NAVIGATOR_KEY,
@@ -147,6 +149,14 @@ object HomeScreen : Screen() {
                 if (mapped != tabNavigator.current) {
                     chip?.let(chipPreference::set)
                     tabNavigator.current = mapped
+                }
+            }
+
+            val loggedTab = tabForLayout(tabNavigator.current, newUi).first
+            LaunchedEffect(loggedTab) {
+                homeTabToLog(loggedTab, lastLoggedTab)?.let {
+                    usageAnalytics.logHomeTab(it)
+                    lastLoggedTab = it
                 }
             }
 
