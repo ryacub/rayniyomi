@@ -212,6 +212,16 @@ object SettingsSecurityScreen : SearchableSettings {
                 ),
             )
             add(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = securityPreferences.usageAnalytics(),
+                    title = stringResource(MR.strings.pref_usage_analytics),
+                    subtitle = stringResource(MR.strings.pref_usage_analytics_summary),
+                ),
+            )
+            add(
+                Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_usage_analytics_info)),
+            )
+            add(
                 Preference.PreferenceItem.ListPreference(
                     preference = securityPreferences.secureScreen(),
                     entries = SecurityPreferences.SecureScreenMode.entries

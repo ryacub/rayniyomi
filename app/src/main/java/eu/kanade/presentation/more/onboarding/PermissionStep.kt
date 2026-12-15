@@ -18,6 +18,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,15 +35,19 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import eu.kanade.presentation.util.rememberRequestPackageInstallsPermissionState
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 
 internal class PermissionStep : OnboardingStep {
 
     private var notificationGranted by mutableStateOf(false)
     private var batteryGranted by mutableStateOf(false)
+    private val usageAnalytics: Preference<Boolean> = appGraph.securityPreferences.usageAnalytics()
 
     override val isComplete: Boolean = true
 
@@ -109,6 +114,8 @@ internal class PermissionStep : OnboardingStep {
                     context.startActivity(intent)
                 },
             )
+
+            UsageAnalyticsItem(preference = usageAnalytics)
         }
     }
 
@@ -123,6 +130,26 @@ internal class PermissionStep : OnboardingStep {
             modifier = modifier
                 .padding(horizontal = 16.dp)
                 .secondaryItemAlpha(),
+        )
+    }
+
+    @Composable
+    private fun UsageAnalyticsItem(
+        preference: Preference<Boolean>,
+        modifier: Modifier = Modifier,
+    ) {
+        val enabled by preference.collectAsState()
+        ListItem(
+            modifier = modifier,
+            headlineContent = { Text(text = stringResource(MR.strings.onboarding_permission_analytics)) },
+            supportingContent = { Text(text = stringResource(MR.strings.onboarding_usage_analytics_description)) },
+            trailingContent = {
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = { preference.set(it) },
+                )
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }
 
