@@ -74,7 +74,15 @@ The app sends only this data:
 
 - Active use, the app version and the Android version.
 - A device class: phone, small tablet or large tablet.
-- Feature use counts and home tab use, in a later release.
+- Feature use counts, as the `feature_open` event with one `feature` value: `video_player`, `manga_reader`, `light_novel`, `anime_download` or `manga_download`.
+- Home tab use, as the `home_tab_view` event with one `tab` value: `anime_library`, `manga_library`, `library`, `updates`, `history`, `browse` or `more`.
+
+What the counts mean:
+
+- `video_player` and `manga_reader` count each time the player or reader opens, and a video player that gets a new video while open. A rotation or a restore after process death does not count.
+- `light_novel` counts each time the app launches the Novels plugin. A launch that fails does not count.
+- `anime_download` and `manga_download` count download requests that were queued, from any path including automatic downloads. A batch for several titles counts once per title. Their `item_count` is the size of the list passed in, bucketed `1`, `2-10` or `11+`. A request for 0 items sends no event.
+- `home_tab_view` counts the first tab after a cold start, then each change of the shown tab from any source. A rotation and a return from a pushed screen do not count. A tab opened from More is not counted. After process death the restored tab is not logged again. Switching the new interface or the navigation style can log one extra event for the remapped tab.
 
 Firebase also adds this data automatically, and the app cannot turn it off: the device model and brand, country, language, first open time, app store, engagement time, a random app instance ID, and the automatic events (`first_open`, `session_start`, `user_engagement`, `app_update`, `os_update`, `app_remove`, `app_exception`).
 

@@ -13,6 +13,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ## Unreleased
 
 ### Added
+- Usage analytics now count which features are used: the video player, the manga reader, light novels, and queued downloads with a count bucket, plus which home tab is shown. No titles or other content are sent, and the same off switch applies (#1633).
 - Add usage analytics (Firebase), on by default, with an off switch in onboarding and Settings > Security and privacy (#1632).
 - With "Use new interface" on, Downloads uses Anime and Manga chips and Browse queue cards. The selected chip survives rotation and process death (#1618).
 - Settings > Advanced has a Beta group with a "Use new interface" switch. It is off by default. Screens that are not redesigned yet do not change (#1548).
