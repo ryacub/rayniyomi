@@ -16,6 +16,30 @@ interface UsageAnalyticsClient {
     fun setUserProperty(name: String, value: String)
 }
 
+enum class UsageFeature(val analyticsName: String) {
+    VideoPlayer("video_player"),
+    MangaReader("manga_reader"),
+    LightNovel("light_novel"),
+    AnimeDownload("anime_download"),
+    MangaDownload("manga_download"),
+}
+
+object HomeTabName {
+    const val ANIME_LIBRARY = "anime_library"
+    const val MANGA_LIBRARY = "manga_library"
+    const val LIBRARY = "library"
+    const val UPDATES = "updates"
+    const val HISTORY = "history"
+    const val BROWSE = "browse"
+    const val MORE = "more"
+}
+
+object ItemCountBucket {
+    const val ONE = "1"
+    const val TWO_TO_TEN = "2-10"
+    const val ELEVEN_PLUS = "11+"
+}
+
 // Every value must be listed, so free text (titles, search terms, URLs) cannot pass.
 class UsageAnalyticsAllowlist(
     val events: Map<String, Map<String, Set<String>>>,
@@ -30,7 +54,23 @@ class UsageAnalyticsAllowlist(
 
     companion object {
         val DEFAULT = UsageAnalyticsAllowlist(
-            events = emptyMap(),
+            events = mapOf(
+                FEATURE_OPEN to mapOf(
+                    FEATURE to UsageFeature.entries.map { it.analyticsName }.toSet(),
+                    ITEM_COUNT to setOf(ItemCountBucket.ONE, ItemCountBucket.TWO_TO_TEN, ItemCountBucket.ELEVEN_PLUS),
+                ),
+                HOME_TAB_VIEW to mapOf(
+                    TAB to setOf(
+                        HomeTabName.ANIME_LIBRARY,
+                        HomeTabName.MANGA_LIBRARY,
+                        HomeTabName.LIBRARY,
+                        HomeTabName.UPDATES,
+                        HomeTabName.HISTORY,
+                        HomeTabName.BROWSE,
+                        HomeTabName.MORE,
+                    ),
+                ),
+            ),
             userProperties = mapOf(DEVICE_CLASS to setOf(PHONE, SMALL_TABLET, LARGE_TABLET)),
         )
     }
@@ -87,6 +127,11 @@ fun deviceClassFor(smallestWidthDp: Int): String = when (windowWidthClassFor(sma
     WindowWidthClass.Expanded -> LARGE_TABLET
 }
 
+private const val FEATURE_OPEN = "feature_open"
+private const val FEATURE = "feature"
+private const val ITEM_COUNT = "item_count"
+private const val HOME_TAB_VIEW = "home_tab_view"
+private const val TAB = "tab"
 private const val DEVICE_CLASS = "device_class"
 private const val PHONE = "phone"
 private const val SMALL_TABLET = "small_tablet"
