@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.download.manga
 import android.content.Context
 import android.net.Uri
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.analytics.disabledUsageAnalytics
 import eu.kanade.tachiyomi.data.download.manga.model.DownloadedChapterPage
 import eu.kanade.tachiyomi.source.MangaSource
 import io.mockk.every
@@ -61,6 +62,7 @@ class MangaDownloadManagerBuildPageListTest {
         every { context.stringResource(any()) } returns NO_PAGES_MESSAGE
 
         manager = MangaDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = mockk(relaxed = true),
             provider = provider,
@@ -114,6 +116,7 @@ class MangaDownloadManagerBuildPageListTest {
             archive
         }
         val archiveManager = MangaDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = mockk(relaxed = true),
             provider = provider,

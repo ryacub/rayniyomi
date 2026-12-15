@@ -4,6 +4,7 @@ import android.app.Notification
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.analytics.disabledUsageAnalytics
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
@@ -553,6 +554,7 @@ class AnimeDownloaderTest {
         downloader.addToStartOfQueue(listOf(download))
         download.status = AnimeDownload.State.DOWNLOADING
         val manager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = testContext,
             storageManager = mockk(relaxed = true),
             provider = provider,

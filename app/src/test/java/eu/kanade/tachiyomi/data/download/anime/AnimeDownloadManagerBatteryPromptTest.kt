@@ -3,6 +3,7 @@
 package eu.kanade.tachiyomi.data.download.anime
 
 import android.content.Context
+import eu.kanade.tachiyomi.analytics.disabledUsageAnalytics
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloader
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.core.BatteryOptimizationChecker
@@ -98,6 +99,7 @@ class AnimeDownloadManagerBatteryPromptTest {
 
         // Create manager with test scope
         manager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,
@@ -139,6 +141,7 @@ class AnimeDownloadManagerBatteryPromptTest {
 
         // Create manager with test scope
         manager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,
@@ -180,6 +183,7 @@ class AnimeDownloadManagerBatteryPromptTest {
 
         // Create manager with test scope
         manager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,
@@ -225,6 +229,7 @@ class AnimeDownloadManagerBatteryPromptTest {
 
         // Create manager with test scope
         manager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,
@@ -266,6 +271,7 @@ class AnimeDownloadManagerBatteryPromptTest {
 
         // Create manager with test scope
         manager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,
@@ -313,6 +319,7 @@ class AnimeDownloadManagerBatteryPromptTest {
         val emittedRequests = mutableListOf<BatteryOptimizationPromptRequest>()
 
         manager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,

@@ -1,6 +1,10 @@
 package eu.kanade.tachiyomi.data.download.anime
 
 import android.content.Context
+import eu.kanade.tachiyomi.analytics.RecordingUsageAnalyticsClient
+import eu.kanade.tachiyomi.analytics.UsageAnalytics
+import eu.kanade.tachiyomi.analytics.disabledUsageAnalytics
+import eu.kanade.tachiyomi.analytics.startedUsageAnalytics
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import io.mockk.coEvery
@@ -58,6 +62,7 @@ class AnimeDownloadManagerTest {
         }
 
         manager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = mockk(relaxed = true),
             provider = mockk(relaxed = true),
@@ -200,6 +205,7 @@ class AnimeDownloadManagerTest {
         }
 
         val localManager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = mockk(relaxed = true),
             provider = mockk(relaxed = true) {
@@ -243,6 +249,7 @@ class AnimeDownloadManagerTest {
         every { mockDownloader.removeFromQueueByEpisodeIds(any()) } answers {}
 
         val localManager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = mockk(relaxed = true),
             provider = mockk(relaxed = true) {
@@ -300,6 +307,7 @@ class AnimeDownloadManagerTest {
             SupervisorJob() + StandardTestDispatcher(testScheduler) + CoroutineExceptionHandler { _, _ -> },
         )
         val localManager = AnimeDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = mockk(relaxed = true),
             provider = mockk(relaxed = true) {
@@ -326,4 +334,47 @@ class AnimeDownloadManagerTest {
             localManager.close()
         }
     }
+
+    @Test
+    fun `downloadEpisodes logs one anime_download event with the size of the list`() = runTest {
+        val client = RecordingUsageAnalyticsClient()
+        val manager = managerWith(startedUsageAnalytics(client))
+
+        manager.downloadEpisodes(mockk(relaxed = true), List(3) { mockk(relaxed = true) })
+
+        assertEquals(listOf("logEvent(feature_open, {feature=anime_download, item_count=2-10})"), client.events)
+    }
+
+    @Test
+    fun `downloadEpisodesAndAwait logs one anime_download event with the size of the list`() = runTest {
+        val client = RecordingUsageAnalyticsClient()
+        val manager = managerWith(startedUsageAnalytics(client))
+
+        manager.downloadEpisodesAndAwait(mockk(relaxed = true), List(1) { mockk(relaxed = true) })
+
+        assertEquals(listOf("logEvent(feature_open, {feature=anime_download, item_count=1})"), client.events)
+    }
+
+    @Test
+    fun `downloadEpisodes with an empty list logs no event`() = runTest {
+        val client = RecordingUsageAnalyticsClient()
+        val manager = managerWith(startedUsageAnalytics(client))
+
+        manager.downloadEpisodes(mockk(relaxed = true), emptyList())
+        manager.downloadEpisodesAndAwait(mockk(relaxed = true), emptyList())
+
+        assertEquals(emptyList<String>(), client.events)
+    }
+
+    private fun managerWith(usageAnalytics: UsageAnalytics) = AnimeDownloadManager(
+        usageAnalytics = usageAnalytics,
+        context = context,
+        storageManager = mockk(relaxed = true),
+        provider = mockk(relaxed = true),
+        cache = mockk(relaxed = true),
+        getCategories = mockk(relaxed = true),
+        sourceManager = mockk(relaxed = true),
+        downloadPreferences = mockk(relaxed = true),
+        downloaderForTesting = mockDownloader,
+    )
 }

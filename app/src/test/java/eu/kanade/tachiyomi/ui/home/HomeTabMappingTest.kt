@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.home
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
+import eu.kanade.tachiyomi.ui.download.DownloadsTab
 import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
 import eu.kanade.tachiyomi.ui.library.LibraryTab
@@ -11,6 +12,7 @@ import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -121,5 +123,41 @@ class HomeTabMappingTest {
         val restored = ObjectInputStream(ByteArrayInputStream(bytes)).use { it.readObject() }
 
         assertEquals(LibraryTab, restored)
+    }
+
+    @Test
+    fun `analytics name covers the seven home tabs`() {
+        assertEquals("anime_library", homeTabAnalyticsName(AnimeLibraryTab))
+        assertEquals("manga_library", homeTabAnalyticsName(MangaLibraryTab))
+        assertEquals("library", homeTabAnalyticsName(LibraryTab))
+        assertEquals("updates", homeTabAnalyticsName(UpdatesTab))
+        assertEquals("history", homeTabAnalyticsName(HistoriesTab))
+        assertEquals("browse", homeTabAnalyticsName(BrowseTab))
+        assertEquals("more", homeTabAnalyticsName(MoreTab))
+    }
+
+    @Test
+    fun `analytics name is null for a tab outside the home bar`() {
+        assertNull(homeTabAnalyticsName(DownloadsTab))
+    }
+
+    @Test
+    fun `tab to log is the name when nothing was logged yet`() {
+        assertEquals("updates", homeTabToLog(UpdatesTab, lastLogged = null))
+    }
+
+    @Test
+    fun `tab to log is the name when the tab changed`() {
+        assertEquals("updates", homeTabToLog(UpdatesTab, lastLogged = "browse"))
+    }
+
+    @Test
+    fun `tab to log is null when the tab is the one already logged`() {
+        assertNull(homeTabToLog(UpdatesTab, lastLogged = "updates"))
+    }
+
+    @Test
+    fun `tab to log is null for a tab outside the home bar`() {
+        assertNull(homeTabToLog(DownloadsTab, lastLogged = null))
     }
 }

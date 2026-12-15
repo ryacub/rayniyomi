@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.download.manga
 
 import android.content.Context
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.analytics.disabledUsageAnalytics
 import eu.kanade.tachiyomi.data.translation.TranslationStorageLayout
 import eu.kanade.tachiyomi.source.MangaSource
 import io.mockk.coVerify
@@ -84,6 +85,7 @@ class MangaDownloadManagerRenameChapterTest {
             every { queueState } returns MutableStateFlow(emptyList())
         }
         return MangaDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = mockk(relaxed = true),
             storageManager = mockk(relaxed = true),
             provider = provider,

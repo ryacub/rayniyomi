@@ -5,8 +5,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import eu.kanade.domain.novel.NovelFeaturePreferences
+import eu.kanade.tachiyomi.analytics.RecordingUsageAnalyticsClient
+import eu.kanade.tachiyomi.analytics.UsageAnalytics
+import eu.kanade.tachiyomi.analytics.disabledUsageAnalytics
+import eu.kanade.tachiyomi.analytics.startedUsageAnalytics
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -118,6 +123,51 @@ class LightNovelPluginLauncherTest {
         assertFalse(result)
     }
 
+    @Test
+    fun `a successful launch logs the light novel feature once`() = runTest {
+        val client = RecordingUsageAnalyticsClient()
+        val launcher =
+            createLauncher(enabled = true, pluginReady = true, usageAnalytics = startedUsageAnalytics(client))
+
+        launcher.launchLibrary()
+
+        assertEquals(listOf("logEvent(feature_open, {feature=light_novel})"), client.events)
+    }
+
+    @Test
+    fun `a launch with the gate off logs nothing`() = runTest {
+        val client = RecordingUsageAnalyticsClient()
+        val launcher =
+            createLauncher(enabled = false, pluginReady = true, usageAnalytics = startedUsageAnalytics(client))
+
+        launcher.launchLibrary()
+
+        assertEquals(emptyList<String>(), client.events)
+    }
+
+    @Test
+    fun `a launch with the plugin not ready logs nothing`() = runTest {
+        val client = RecordingUsageAnalyticsClient()
+        val launcher =
+            createLauncher(enabled = true, pluginReady = false, usageAnalytics = startedUsageAnalytics(client))
+
+        launcher.launchLibrary()
+
+        assertEquals(emptyList<String>(), client.events)
+    }
+
+    @Test
+    fun `a launch the system refuses logs nothing`() = runTest {
+        val client = RecordingUsageAnalyticsClient()
+        val notFound: (Intent) -> Unit = { throw ActivityNotFoundException("not found") }
+        val blocked: (Intent) -> Unit = { throw SecurityException("blocked") }
+
+        createLauncher(true, true, notFound, startedUsageAnalytics(client)).launchLibrary()
+        createLauncher(true, true, blocked, startedUsageAnalytics(client)).launchLibrary()
+
+        assertEquals(emptyList<String>(), client.events)
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
@@ -126,6 +176,7 @@ class LightNovelPluginLauncherTest {
         enabled: Boolean,
         pluginReady: Boolean,
         starter: (Intent) -> Unit = { launchedIntents.add(it) },
+        usageAnalytics: UsageAnalytics = disabledUsageAnalytics(),
     ): LightNovelPluginLauncher {
         val preferences = NovelFeaturePreferences(
             InMemoryPreferenceStore(
@@ -144,6 +195,7 @@ class LightNovelPluginLauncherTest {
         return LightNovelPluginLauncher(
             context = context,
             featureGate = gate,
+            usageAnalytics = usageAnalytics,
             activityStarter = starter,
             libraryIntentFactory = { mockLibraryIntent },
         )

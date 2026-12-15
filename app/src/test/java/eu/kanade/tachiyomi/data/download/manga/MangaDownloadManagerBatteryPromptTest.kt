@@ -3,6 +3,7 @@
 package eu.kanade.tachiyomi.data.download.manga
 
 import android.content.Context
+import eu.kanade.tachiyomi.analytics.disabledUsageAnalytics
 import eu.kanade.tachiyomi.data.download.core.BatteryOptimizationChecker
 import eu.kanade.tachiyomi.data.download.core.BatteryOptimizationPromptRequest
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
@@ -94,6 +95,7 @@ class MangaDownloadManagerBatteryPromptTest {
 
         // Create manager with test scope
         manager = MangaDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,
@@ -135,6 +137,7 @@ class MangaDownloadManagerBatteryPromptTest {
 
         // Create manager with test scope
         manager = MangaDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,
@@ -176,6 +179,7 @@ class MangaDownloadManagerBatteryPromptTest {
 
         // Create manager with test scope
         manager = MangaDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,
@@ -221,6 +225,7 @@ class MangaDownloadManagerBatteryPromptTest {
 
         // Create manager with test scope
         manager = MangaDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,
@@ -262,6 +267,7 @@ class MangaDownloadManagerBatteryPromptTest {
 
         // Create manager with test scope
         manager = MangaDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,
@@ -323,6 +329,7 @@ class MangaDownloadManagerBatteryPromptTest {
         val emittedRequests = mutableListOf<BatteryOptimizationPromptRequest>()
 
         manager = MangaDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = storageManager,
             provider = provider,

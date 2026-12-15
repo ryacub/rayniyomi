@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.download.manga
 
 import android.content.Context
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.analytics.disabledUsageAnalytics
 import eu.kanade.tachiyomi.source.MangaSource
 import io.mockk.coEvery
 import io.mockk.every
@@ -77,6 +78,7 @@ class MangaDownloadManagerDeleteChaptersTest {
         }
 
         return MangaDownloadManager(
+            usageAnalytics = disabledUsageAnalytics(),
             context = context,
             storageManager = mockk(relaxed = true),
             provider = provider,

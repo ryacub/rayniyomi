@@ -261,6 +261,51 @@ class UsageAnalyticsTest {
         assertEquals(emptyList<String>(), client.calls)
     }
 
+    @Test
+    fun `item count bucket splits at one, ten and eleven`() {
+        assertEquals("1", itemCountBucket(1))
+        assertEquals("2-10", itemCountBucket(2))
+        assertEquals("2-10", itemCountBucket(10))
+        assertEquals("11+", itemCountBucket(11))
+    }
+
+    @Test
+    fun `logDownloadsQueued sends the feature then the bucket`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        analytics.logDownloadsQueued(UsageFeature.MangaDownload, 11)
+
+        assertEquals(listOf("logEvent(feature_open, {feature=manga_download, item_count=11+})"), client.calls)
+    }
+
+    @Test
+    fun `logDownloadsQueued with no items sends nothing`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        analytics.logDownloadsQueued(UsageFeature.AnimeDownload, 0)
+
+        assertEquals(emptyList<String>(), client.calls)
+    }
+
+    @Test
+    fun `logFeatureOpen and logHomeTab send their events`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        analytics.logFeatureOpen(UsageFeature.VideoPlayer)
+        analytics.logHomeTab("browse")
+
+        assertEquals(
+            listOf("logEvent(feature_open, {feature=video_player})", "logEvent(home_tab_view, {tab=browse})"),
+            client.calls,
+        )
+    }
+
     private fun preference(value: Boolean) = InMemoryPreference(KEY, value, true)
 
     private companion object {
