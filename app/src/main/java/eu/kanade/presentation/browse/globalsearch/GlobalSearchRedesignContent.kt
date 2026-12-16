@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -541,7 +542,13 @@ internal fun SearchCoverItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    Column(modifier = Modifier.width(104.dp).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+    val inLibraryLabel = if (isFavorite) stringResource(MR.strings.in_library) else null
+    Column(
+        modifier = Modifier
+            .width(104.dp)
+            .semantics { if (inLibraryLabel != null) stateDescription = inLibraryLabel }
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
         Box(modifier = Modifier.fillMaxWidth().aspectRatio(ItemCover.Book.ratio)) {
             LibraryTransitionCover(
                 data = cover,
