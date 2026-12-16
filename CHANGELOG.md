@@ -75,7 +75,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Outside contributors can pass PR validation without a Rayniyomi ticket number (#1597).
 - Pull requests now check screenshots of shared Compose components on phone and foldable layouts (#1555).
 - Pull requests now check a screenshot of every Compose preview in `:app` and `:presentation-core` in a separate "Verify preview screenshots" job, and fail when a preview reads a random value or the clock (#1562).
-- Gradle now downloads Maven Central dependencies from Google's mirror first, so CI no longer fails on Maven Central rate limits (#1642).
+- Gradle now requests Maven Central dependencies from Google's mirror first to reduce CI rate-limit failures (#1642).
 
 ### Other
 - Preview builds (`assembleStablePreview`) work again. They skip the google-services setup and the Crashlytics mapping upload, like debug builds, because Firebase has no app registered for the preview package (#1635).
