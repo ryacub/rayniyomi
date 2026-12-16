@@ -1,4 +1,5 @@
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import io.github.takahirom.roborazzi.RoborazziExtension
 import mihon.buildlogic.Config
 import mihon.buildlogic.getBuildTime
@@ -27,11 +28,13 @@ val previewScreenshots = providers.gradleProperty("rayniyomi.previewScreenshots"
 // Apply Google Services plugin before AGP variant configuration and only for builds whose
 // applicationId is registered in google-services.json.
 // google-services.json contains only the release package (xyz.rayniyomi); applying it for
-// debug would fail because xyz.rayniyomi.dev is not registered.
+// debug or preview would fail because xyz.rayniyomi.dev and xyz.rayniyomi.debug are not registered.
 // The Crashlytics plugin is applied unconditionally in the plugins block above so the build ID
 // is reliably embedded in every release APK regardless of Gradle invocation order or cache.
 if (
-    gradle.startParameter.taskNames.none { it.contains("Debug", ignoreCase = true) }
+    gradle.startParameter.taskNames.none {
+        it.contains("Debug", ignoreCase = true) || it.contains("Preview", ignoreCase = true)
+    }
 ) {
     apply(plugin = "com.google.gms.google-services")
 }
@@ -79,6 +82,11 @@ android {
             initWith(release)
 
             applicationIdSuffix = ".debug"
+
+            // Preview has no google-services config, so there is nowhere to upload the R8 mapping.
+            configure<CrashlyticsExtension> {
+                mappingFileUploadEnabled = false
+            }
 
             versionNameSuffix = debug.versionNameSuffix
             signingConfig = debug.signingConfig
