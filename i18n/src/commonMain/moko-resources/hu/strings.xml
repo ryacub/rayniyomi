@@ -805,9 +805,7 @@
     <string name="action_copy_link">Hivatkozás másolása</string>
     <string name="onboarding_permission_crashlytics">Összeomlási jelentés küldése</string>
     <string name="onboarding_permission_analytics">Analitika engedélyezése</string>
-    <string name="onboarding_permission_analytics_description">Anonimizált használati adatok küldése a funkciók fejlesztésének érdekében.</string>
     <string name="action_sort_random">Véletlenszerű</string>
     <string name="pref_security">Biztonság</string>
     <string name="pref_firebase">Analitika és összeomlási jelentések</string>
-    <string name="onboarding_permission_crashlytics_description">Anonimizált összeomlási jelentés küldése a fejlesztőknek.</string>
 </resources>

@@ -214,9 +214,7 @@
     <string name="onboarding_permission_ignore_battery_opts">பின்னணி பேட்டரி பயன்பாடு</string>
     <string name="onboarding_permission_ignore_battery_opts_description">நீண்டகால நூலக புதுப்பிப்புகள், பதிவிறக்கம் மற்றும் காப்புப்பிரதி மீட்டமைப்புக்கு குறுக்கீடுகளைத் தவிர்க்கவும்.</string>
     <string name="onboarding_permission_crashlytics">செயலிழப்பு பதிவுகளை அனுப்பவும்</string>
-    <string name="onboarding_permission_crashlytics_description">டெவலப்பர்களுக்கு அநாமதேய செயலிழப்பு பதிவுகளை அனுப்பவும்.</string>
     <string name="onboarding_permission_analytics">பகுப்பாய்வுகளை அனுமதிக்கவும்</string>
-    <string name="onboarding_permission_analytics_description">பயன்பாட்டு அம்சங்களை மேம்படுத்த அநாமதேய பயன்பாட்டு தரவை அனுப்பவும்.</string>
     <string name="onboarding_storage_help_action">சேமிப்பக வழிகாட்டி</string>
     <string name="onboarding_permission_install_apps">பயன்பாடுகளின் அனுமதியை நிறுவவும்</string>
     <string name="onboarding_permission_install_apps_description">மூல நீட்டிப்புகளை நிறுவ.</string>

@@ -819,8 +819,6 @@
     <string name="invalid_backup_file_json">Backup JSON não suportado</string>
     <string name="invalid_backup_file_unknown">O arquivo de backup está corrompido</string>
     <string name="label_auto">Automático</string>
-    <string name="onboarding_permission_crashlytics_description">Envie lgos de falhas anônimas para os desenvolvedores.</string>
-    <string name="onboarding_permission_analytics_description">Enviar dados de uso anônimos para melhorar os recursos do aplicativo.</string>
     <string name="pref_firebase">Análises e registros de falhas</string>
     <string name="action_sort_random">Aleatório</string>
     <string name="onboarding_permission_crashlytics">Enviar logs de falhas</string>
