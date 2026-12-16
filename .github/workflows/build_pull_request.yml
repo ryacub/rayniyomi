@@ -155,6 +155,9 @@ jobs:
       - name: Set up gradle
         uses: gradle/actions/setup-gradle@94baf225fe0a508e581a564467443d0e2379123b # v4.3.0
 
+      - name: Check build variant task graphs
+        run: python3 scripts/check_build_variant_task_graph.py
+
       - name: Build app
         run: ./gradlew assembleStableRelease :cloudstream-runtime:assembleRelease :cloudstream-runtime:verifyNoHostClasses :cloudstream-runtime-host:verifyHostRuntimeClasses --build-cache
 
