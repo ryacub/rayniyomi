@@ -83,10 +83,15 @@ class CiWorkflowTieringTest(unittest.TestCase):
 
     def test_pr_build_checks_build_variant_task_graphs(self) -> None:
         job = read_job(read_workflow("build_pull_request.yml"), "build")
-        command = "python3 scripts/check_build_variant_task_graph.py"
 
-        self.assertIn(command, job)
-        self.assertLess(job.index(command), job.index("- name: Build app"))
+        # The whole step, with no `if:` or `continue-on-error:`, right before Build app.
+        self.assertIn(
+            "      - name: Check build variant task graphs\n"
+            "        run: python3 scripts/check_build_variant_task_graph.py\n"
+            "\n"
+            "      - name: Build app\n",
+            job,
+        )
 
     def test_release_checks_user_agent_freshness(self) -> None:
         release_job = read_job(read_workflow("build_push.yml"), "release")

@@ -127,7 +127,13 @@ class CheckDryRunTest(unittest.TestCase):
     def test_trailing_whitespace_on_task_lines_is_ignored(self) -> None:
         output = ":app:processStablePreviewGoogleServices SKIPPED  \r\n"
 
-        self.assertEqual(1, len(check_dry_run(PREVIEW, 0, output)))
+        self.assertEqual(
+            [
+                "FAIL stablePreview: forbidden task :app:processStablePreviewGoogleServices "
+                "is in the dry-run task graph"
+            ],
+            check_dry_run(PREVIEW, 0, output),
+        )
 
     def test_non_zero_exit_fails_with_gradle_tail(self) -> None:
         lines = [f"line {n}" for n in range(40)]
