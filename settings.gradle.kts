@@ -12,7 +12,24 @@ pluginManagement {
         google()
         maven(url = "https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
         mavenCentral()
-        maven(url = "https://www.jitpack.io")
+        exclusiveContent {
+            forRepository {
+                maven(url = "https://www.jitpack.io")
+            }
+            filter {
+                includeGroup("com.github.aniyomiorg")
+                includeGroup("com.github.Blatzar")
+                includeGroup("com.github.chrisbanes")
+                includeGroup("com.github.gpanther")
+                includeGroup("com.github.jmir1")
+                includeGroup("com.github.mihon")
+                includeGroup("com.github.mihonapp")
+                includeGroup("com.github.recloudstream.cloudstream")
+                includeGroup("com.github.requery")
+                includeGroup("com.github.tachiyomiorg")
+                includeGroup("com.github.zhanghai.quickjs-java")
+            }
+        }
     }
 }
 
@@ -36,7 +53,24 @@ dependencyResolutionManagement {
         google()
         maven(url = "https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
         mavenCentral()
-        maven(url = "https://www.jitpack.io")
+        exclusiveContent {
+            forRepository {
+                maven(url = "https://www.jitpack.io")
+            }
+            filter {
+                includeGroup("com.github.aniyomiorg")
+                includeGroup("com.github.Blatzar")
+                includeGroup("com.github.chrisbanes")
+                includeGroup("com.github.gpanther")
+                includeGroup("com.github.jmir1")
+                includeGroup("com.github.mihon")
+                includeGroup("com.github.mihonapp")
+                includeGroup("com.github.recloudstream.cloudstream")
+                includeGroup("com.github.requery")
+                includeGroup("com.github.tachiyomiorg")
+                includeGroup("com.github.zhanghai.quickjs-java")
+            }
+        }
     }
 }
 
