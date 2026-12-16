@@ -1070,6 +1070,7 @@ class PlayerActivity : BaseActivity() {
      * @param autoPlay whether the episode is switching due to auto play
      */
     internal fun changeEpisode(episodeId: Long?, autoPlay: Boolean = false) {
+        if (!autoPlay) usageAnalytics.logFeatureOpen(UsageFeature.VideoPlayer)
         viewModel.changeEpisode(
             episodeId = episodeId,
             autoPlay = autoPlay,

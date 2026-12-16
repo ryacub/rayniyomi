@@ -79,7 +79,7 @@ The app sends only this data:
 
 What the counts mean:
 
-- `video_player` and `manga_reader` count each time the player or reader opens, and a video player that gets a new video while open. A rotation or a restore after process death does not count.
+- `video_player` and `manga_reader` count each time the player or reader opens. `video_player` also counts each new player request that reaches an open player, and each next, previous or picked episode inside the player. Autoplay to the next episode does not count. A rotation or a restore after process death does not count.
 - `light_novel` counts each time the app launches the Novels plugin. A launch that fails does not count.
 - `anime_download` and `manga_download` count download requests that were queued, from any path including automatic downloads. A batch for several titles counts once per title. Their `item_count` is the size of the list passed in, bucketed `1`, `2-10` or `11+`. A request for 0 items sends no event.
 - `home_tab_view` counts the first tab after a cold start, then each change of the shown tab from any source. A rotation and a return from a pushed screen do not count. A tab opened from More is not counted. After process death the restored tab is not logged again. Switching the new interface or the navigation style can log one extra event for the remapped tab.
