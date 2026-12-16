@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -7,13 +8,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/"
-CENTRAL = "mavenCentral()"
-GOOGLE = "google()"
+MIRROR_RE = re.compile(r'maven\s*\(\s*url\s*=\s*"' + re.escape(MIRROR) + '"')
+CENTRAL_RE = re.compile(r"\bmavenCentral\s*[({]")
+GOOGLE_RE = re.compile(r"\bgoogle\s*\(")
+BLOCK_START_RE = re.compile(r"\brepositories\s*\{")
+# `//` only starts a comment at line start or after whitespace, so `https://` is kept.
+COMMENT_RE = re.compile(r"/\*.*?\*/|(?:^|(?<=\s))//[^\n]*", re.DOTALL | re.MULTILINE)
 
 
 def gradle_files() -> list[str]:
     output = subprocess.run(
-        ["git", "ls-files", "*.gradle.kts"],
+        ["git", "ls-files", "*.gradle.kts", "*.gradle"],
         cwd=ROOT,
         check=True,
         capture_output=True,
@@ -23,19 +28,18 @@ def gradle_files() -> list[str]:
 
 
 def repository_blocks(text: str) -> list[str]:
+    text = COMMENT_RE.sub("", text)
     blocks = []
-    start = text.find("repositories {")
-    while start != -1:
+    for match in BLOCK_START_RE.finditer(text):
         depth = 0
-        for end in range(text.index("{", start), len(text)):
+        for end in range(match.end() - 1, len(text)):
             if text[end] == "{":
                 depth += 1
             elif text[end] == "}":
                 depth -= 1
                 if depth == 0:
                     break
-        blocks.append(text[start : end + 1])
-        start = text.find("repositories {", end)
+        blocks.append(text[match.start() : end + 1])
     return blocks
 
 
@@ -44,26 +48,46 @@ def central_blocks() -> list[tuple[str, str]]:
         (path, block)
         for path in gradle_files()
         for block in repository_blocks((ROOT / path).read_text(encoding="utf-8"))
-        if CENTRAL in block
+        if CENTRAL_RE.search(block)
     ]
+
+
+def position(pattern: re.Pattern[str], block: str) -> int:
+    match = pattern.search(block)
+    return match.start() if match else -1
 
 
 class MavenRepositoryOrderTest(unittest.TestCase):
     def test_every_central_block_lists_mirror_first(self) -> None:
         for path, block in central_blocks():
             with self.subTest(path=path, block=block):
-                self.assertIn(MIRROR, block)
-                self.assertLess(block.index(MIRROR), block.index(CENTRAL))
+                self.assertRegex(block, MIRROR_RE)
+                self.assertLess(position(MIRROR_RE, block), position(CENTRAL_RE, block))
 
     def test_google_before_mirror(self) -> None:
         for path, block in central_blocks():
             with self.subTest(path=path, block=block):
-                self.assertIn(MIRROR, block)
-                self.assertIn(GOOGLE, block)
-                self.assertLess(block.index(GOOGLE), block.index(MIRROR))
+                self.assertRegex(block, MIRROR_RE)
+                self.assertRegex(block, GOOGLE_RE)
+                self.assertLess(position(GOOGLE_RE, block), position(MIRROR_RE, block))
 
     def test_found_expected_blocks(self) -> None:
         self.assertGreaterEqual(len(central_blocks()), 3)
+
+    def test_parser_ignores_comments_and_spacing(self) -> None:
+        text = (
+            "repositories{\n"
+            f'    // maven(url = "{MIRROR}")\n'
+            "    /* google() */\n"
+            "    mavenCentral { content { includeGroup(\"x\") } }\n"
+            "}\n"
+        )
+        [block] = repository_blocks(text)
+        self.assertRegex(block, CENTRAL_RE)
+        self.assertNotRegex(block, MIRROR_RE)
+        self.assertNotRegex(block, GOOGLE_RE)
+        kept = repository_blocks(f'repositories {{ maven(url = "{MIRROR}") }}')
+        self.assertRegex(kept[0], MIRROR_RE)
 
 
 if __name__ == "__main__":
