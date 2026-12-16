@@ -14,7 +14,7 @@ import tachiyomi.core.common.preference.InMemoryPreferenceStore.InMemoryPreferen
 @OptIn(ExperimentalCoroutinesApi::class)
 class UsageAnalyticsTest {
 
-    private val client = RecordingClient()
+    private val client = RecordingUsageAnalyticsClient()
     private var clientsCreated = 0
 
     private val testAllowlist = UsageAnalyticsAllowlist(
@@ -199,38 +199,122 @@ class UsageAnalyticsTest {
         assertEquals("large_tablet", deviceClassFor(840))
     }
 
-    private fun preference(value: Boolean) = InMemoryPreference(KEY, value, true)
+    @Test
+    fun `each feature value reaches the client as feature_open`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
 
-    private class RecordingClient : UsageAnalyticsClient {
-        val calls = mutableListOf<String>()
-        var failNextUserProperty = false
+        UsageFeature.entries.forEach { analytics.logFeatureOpen(it) }
 
-        override fun setCollectionEnabled(enabled: Boolean) {
-            calls += "setCollectionEnabled($enabled)"
-        }
-
-        override fun resetData() {
-            calls += "resetData()"
-        }
-
-        override fun logEvent(name: String, params: Map<String, String>) {
-            calls += "logEvent($name, $params)"
-        }
-
-        override fun setUserProperty(name: String, value: String) {
-            if (failNextUserProperty) {
-                failNextUserProperty = false
-                error("Test client failure")
-            }
-            calls += "setUserProperty($name, $value)"
-        }
+        assertEquals(FEATURE_VALUES.map { "logEvent(feature_open, {feature=$it})" }, client.calls)
     }
+
+    @Test
+    fun `a download item count bucket reaches the client with the feature`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        listOf(1, 10, 11).forEach { analytics.logDownloadsQueued(UsageFeature.AnimeDownload, it) }
+
+        assertEquals(
+            listOf("1", "2-10", "11+").map { "logEvent(feature_open, {feature=anime_download, item_count=$it})" },
+            client.calls,
+        )
+    }
+
+    @Test
+    fun `with the switch off no feature_open event reaches the client`() = runTest {
+        val enabled = preference(false)
+        val analytics = analytics(enabled = enabled, allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+
+        UsageFeature.entries.forEach { analytics.logFeatureOpen(it) }
+        analytics.logDownloadsQueued(UsageFeature.MangaDownload, 3)
+        TAB_VALUES.forEach { analytics.logHomeTab(it) }
+
+        assertEquals(listOf("setCollectionEnabled(false)"), client.calls)
+    }
+
+    @Test
+    fun `each tab value reaches the client as home_tab_view`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        TAB_VALUES.forEach { analytics.logHomeTab(it) }
+
+        assertEquals(TAB_VALUES.map { "logEvent(home_tab_view, {tab=$it})" }, client.calls)
+    }
+
+    @Test
+    fun `a tab value and a feature value outside the enums do not reach the client`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        analytics.logEvent("home_tab_view", mapOf("tab" to "downloads"))
+        analytics.logEvent("feature_open", mapOf("feature" to "settings"))
+        analytics.logEvent("feature_open", mapOf("feature" to "anime_download", "item_count" to "12"))
+
+        assertEquals(emptyList<String>(), client.calls)
+    }
+
+    @Test
+    fun `item count bucket splits at one, ten and eleven`() {
+        assertEquals("1", itemCountBucket(1))
+        assertEquals("2-10", itemCountBucket(2))
+        assertEquals("2-10", itemCountBucket(10))
+        assertEquals("11+", itemCountBucket(11))
+    }
+
+    @Test
+    fun `logDownloadsQueued sends the feature then the bucket`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        analytics.logDownloadsQueued(UsageFeature.MangaDownload, 11)
+
+        assertEquals(listOf("logEvent(feature_open, {feature=manga_download, item_count=11+})"), client.calls)
+    }
+
+    @Test
+    fun `logDownloadsQueued with no items sends nothing`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        analytics.logDownloadsQueued(UsageFeature.AnimeDownload, 0)
+
+        assertEquals(emptyList<String>(), client.calls)
+    }
+
+    @Test
+    fun `logFeatureOpen and logHomeTab send their events`() = runTest {
+        val analytics = analytics(enabled = preference(true), allowlist = UsageAnalyticsAllowlist.DEFAULT)
+        start(analytics)
+        client.calls.clear()
+
+        analytics.logFeatureOpen(UsageFeature.VideoPlayer)
+        analytics.logHomeTab("browse")
+
+        assertEquals(
+            listOf("logEvent(feature_open, {feature=video_player})", "logEvent(home_tab_view, {tab=browse})"),
+            client.calls,
+        )
+    }
+
+    private fun preference(value: Boolean) = InMemoryPreference(KEY, value, true)
 
     private companion object {
         const val KEY = "__PRIVATE_usage_analytics"
         const val TEST_EVENT = "test_event"
         const val TEST_PARAM = "test_param"
         const val TEST_VALUE = "test_value"
+        val FEATURE_VALUES = listOf("video_player", "manga_reader", "light_novel", "anime_download", "manga_download")
+        val TAB_VALUES = listOf("anime_library", "manga_library", "library", "updates", "history", "browse", "more")
         val FORBIDDEN_CALLS = listOf("setUserId", "setDefaultEventParameters", "setConsent")
     }
 }

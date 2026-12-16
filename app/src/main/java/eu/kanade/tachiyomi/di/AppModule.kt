@@ -400,9 +400,11 @@ object AppModule {
         getCategories: GetMangaCategories,
         sourceManager: MangaSourceManager,
         downloadPreferences: DownloadPreferences,
+        usageAnalytics: UsageAnalytics,
     ): MangaDownloadManager =
         MangaDownloadManager(
             context = application,
+            usageAnalytics = usageAnalytics,
             storageManager = storageManager,
             provider = provider,
             cache = cache,
@@ -443,9 +445,11 @@ object AppModule {
         getCategories: GetAnimeCategories,
         sourceManager: AnimeSourceManager,
         downloadPreferences: DownloadPreferences,
+        usageAnalytics: UsageAnalytics,
     ): AnimeDownloadManager =
         AnimeDownloadManager(
             context = application,
+            usageAnalytics = usageAnalytics,
             storageManager = storageManager,
             provider = provider,
             cache = cache,
@@ -626,8 +630,9 @@ object AppModule {
     fun provideLightNovelPluginLauncher(
         application: Application,
         featureGate: LightNovelFeatureGate,
+        usageAnalytics: UsageAnalytics,
     ): LightNovelPluginLauncher =
-        LightNovelPluginLauncher(context = application, featureGate = featureGate)
+        LightNovelPluginLauncher(context = application, featureGate = featureGate, usageAnalytics = usageAnalytics)
 
     @Provides
     @SingleIn(AppScope::class)
