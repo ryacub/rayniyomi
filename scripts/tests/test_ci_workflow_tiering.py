@@ -81,6 +81,18 @@ class CiWorkflowTieringTest(unittest.TestCase):
         self.assertIn("./gradlew :app:checkBlockingCalls", spotless_job)
         self.assertIn("python3 scripts/check_coroutine_rules.py", branding_job)
 
+    def test_pr_build_checks_build_variant_task_graphs(self) -> None:
+        job = read_job(read_workflow("build_pull_request.yml"), "build")
+
+        # The whole step, with no `if:` or `continue-on-error:`, right before Build app.
+        self.assertIn(
+            "      - name: Check build variant task graphs\n"
+            "        run: python3 scripts/check_build_variant_task_graph.py\n"
+            "\n"
+            "      - name: Build app\n",
+            job,
+        )
+
     def test_release_checks_user_agent_freshness(self) -> None:
         release_job = read_job(read_workflow("build_push.yml"), "release")
 
