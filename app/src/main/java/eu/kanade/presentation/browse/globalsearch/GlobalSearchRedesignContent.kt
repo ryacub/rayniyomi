@@ -534,7 +534,7 @@ private fun CoverRow(isEmpty: Boolean, content: LazyListScope.() -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SearchCoverItem(
+internal fun SearchCoverItem(
     title: String,
     cover: EntryCover,
     isFavorite: Boolean,

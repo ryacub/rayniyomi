@@ -115,18 +115,7 @@ internal fun ExtensionDetailsRedesign(
     ) {
         if (metadata.isObsolete) {
             item(key = "obsolete-extension") {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ) {
-                    Text(
-                        text = stringResource(MR.strings.obsolete_extension_message),
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                ObsoleteExtensionBanner()
             }
         }
 
@@ -312,6 +301,23 @@ internal fun ExtensionDetailsRedesign(
 
     if (showNsfwWarning) {
         NsfwWarningDialog(onClickConfirm = { showNsfwWarning = false })
+    }
+}
+
+@Composable
+internal fun ObsoleteExtensionBanner(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.error,
+        contentColor = MaterialTheme.colorScheme.onError,
+    ) {
+        Text(
+            text = stringResource(MR.strings.obsolete_extension_message),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
