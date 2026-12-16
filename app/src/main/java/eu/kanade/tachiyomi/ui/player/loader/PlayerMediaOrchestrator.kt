@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.ui.player.loader
 import android.content.Context
 import android.net.Uri
 import eu.kanade.tachiyomi.animesource.model.ChapterType
+import eu.kanade.tachiyomi.ui.player.MPVLibProxy
+import eu.kanade.tachiyomi.ui.player.RealMPVLibProxy
 import eu.kanade.tachiyomi.ui.player.controls.components.IndexedSegment
 import eu.kanade.tachiyomi.ui.player.getFileName
 import eu.kanade.tachiyomi.ui.player.model.VideoTrack
@@ -12,8 +14,12 @@ import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils
 import eu.kanade.tachiyomi.ui.player.utils.TrackSelect
 import eu.kanade.tachiyomi.ui.player.utils.shouldAutoSkipSegment
 import `is`.xyz.mpv.MPVLib
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,11 +30,17 @@ import logcat.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
-class PlayerMediaOrchestrator(
+/**
+ * @param mpvDispatcher runs every mpv read of [loadTracks] and [loadChapters]. mpv JNI calls
+ * block, so they must stay off the main thread; one-at-a-time keeps them in call order.
+ */
+class PlayerMediaOrchestrator internal constructor(
     private val scope: CoroutineScope,
     private val context: Context,
     private val playerPreferences: PlayerPreferences,
     private val trackSelect: TrackSelect,
+    private val mpv: MPVLibProxy = RealMPVLibProxy(),
+    private val mpvDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
 ) {
     private val _audioTracks = MutableStateFlow<List<VideoTrack>>(emptyList())
     val audioTracks: StateFlow<List<VideoTrack>> = _audioTracks.asStateFlow()
@@ -53,9 +65,14 @@ class PlayerMediaOrchestrator(
 
     private var trackLoadingJob: Job? = null
 
-    fun loadTracks() {
+    /**
+     * Reads the track list on [mpvDispatcher] and publishes it. Cancels a load still running,
+     * so only the newest load publishes. Must be called on the main thread.
+     * Join the returned job before reading [audioTracks] or [subtitleTracks].
+     */
+    fun loadTracks(): Job {
         trackLoadingJob?.cancel()
-        trackLoadingJob = scope.launch {
+        return scope.launch(mpvDispatcher) {
             val supportedTrackTypes = listOf("audio", "sub")
             val subtitleTracks = mutableListOf<VideoTrack>()
             val audioTracks = mutableListOf(
@@ -63,15 +80,17 @@ class PlayerMediaOrchestrator(
             )
 
             try {
-                val totalTracks = MPVLib.getPropertyInt("track-list/count") ?: 0
+                val totalTracks = mpv.getPropertyInt("track-list/count") ?: 0
 
                 for (trackIndex in 0..<totalTracks) {
-                    val trackType = MPVLib.getPropertyString("track-list/$trackIndex/type")
+                    // Stop reading once a newer load or the player's teardown cancelled this one.
+                    ensureActive()
+                    val trackType = mpv.getPropertyString("track-list/$trackIndex/type")
                     if (trackType == null || trackType !in supportedTrackTypes) continue
 
-                    val trackId = MPVLib.getPropertyInt("track-list/$trackIndex/id") ?: continue
-                    val trackTitle = MPVLib.getPropertyString("track-list/$trackIndex/title") ?: ""
-                    val trackLanguage = MPVLib.getPropertyString("track-list/$trackIndex/lang")
+                    val trackId = mpv.getPropertyInt("track-list/$trackIndex/id") ?: continue
+                    val trackTitle = mpv.getPropertyString("track-list/$trackIndex/title") ?: ""
+                    val trackLanguage = mpv.getPropertyString("track-list/$trackIndex/lang")
 
                     val videoTrack = VideoTrack(trackId, trackTitle, trackLanguage)
                     when (trackType) {
@@ -80,13 +99,15 @@ class PlayerMediaOrchestrator(
                     }
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 logcat(LogPriority.ERROR) { "Couldn't load tracks: ${e.message}" }
                 return@launch
             }
 
+            ensureActive() // a load cancelled during its last read must not overwrite a newer load
             _subtitleTracks.update { subtitleTracks }
             _audioTracks.update { audioTracks }
-        }
+        }.also { trackLoadingJob = it }
     }
 
     fun selectAudio(id: Int) {
@@ -138,12 +159,17 @@ class PlayerMediaOrchestrator(
         }
     }
 
-    fun loadChapters() {
+    /**
+     * Reads the chapter list on [mpvDispatcher] and publishes it.
+     * Join the returned job before reading [chapters].
+     */
+    fun loadChapters(): Job = scope.launch(mpvDispatcher) {
         val chapters = mutableListOf<IndexedSegment>()
-        val count = MPVLib.getPropertyInt("chapter-list/count") ?: 0
+        val count = mpv.getPropertyInt("chapter-list/count") ?: 0
         for (i in 0 until count) {
-            val title = MPVLib.getPropertyString("chapter-list/$i/title")
-            val time = MPVLib.getPropertyInt("chapter-list/$i/time") ?: 0
+            ensureActive()
+            val title = mpv.getPropertyString("chapter-list/$i/title").orEmpty()
+            val time = mpv.getPropertyInt("chapter-list/$i/time") ?: 0
             chapters.add(
                 IndexedSegment(
                     name = title,

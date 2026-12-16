@@ -99,6 +99,7 @@ import `is`.xyz.mpv.MPVLib
 import `is`.xyz.mpv.Utils
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
@@ -320,11 +321,18 @@ class PlayerViewModel internal constructor(
     val selectedHosterVideoIndex = hosterOrchestrator.selectedHosterVideoIndex
     val currentVideo = hosterOrchestrator.currentVideo
 
+    /**
+     * Runs mpv track reads, track selection and seek commands one at a time off the main thread.
+     * These JNI calls block while mpv is busy, which froze the UI with hardware decoding on.
+     */
+    private val mpvDispatcher = Dispatchers.IO.limitedParallelism(1)
+
     private val mediaOrchestrator = PlayerMediaOrchestrator(
         scope = viewModelScope,
         context = activity,
         playerPreferences = playerPreferences,
         trackSelect = trackSelect,
+        mpvDispatcher = mpvDispatcher,
     ).apply {
         onSeekRequested = { seekValue, text ->
             seekToWithText(seekValue, text ?: "")
@@ -481,9 +489,8 @@ class PlayerViewModel internal constructor(
         MPVLib.setPropertyString("hwdec", decoder.value)
     }
 
-    fun loadTracks() {
-        mediaOrchestrator.loadTracks()
-    }
+    /** Join the returned job before reading [audioTracks] or [subtitleTracks]. */
+    fun loadTracks(): Job = mediaOrchestrator.loadTracks()
 
     /**
      * When all subtitle/audio tracks are loaded, select the preferred one based on preferences,
@@ -491,23 +498,24 @@ class PlayerViewModel internal constructor(
      */
     fun onFinishLoadingTracks() {
         val preferredSubtitle = trackSelect.getPreferredTrackIndex(subtitleTracks.value)
-        (preferredSubtitle ?: subtitleTracks.value.firstOrNull())?.let {
-            activity.player.sid = it.id
-            activity.player.secondarySid = -1
-        }
-
+        val subtitle = preferredSubtitle ?: subtitleTracks.value.firstOrNull()
         val preferredAudio = trackSelect.getPreferredTrackIndex(audioTracks.value, subtitle = false)
-        (preferredAudio ?: audioTracks.value.getOrNull(1))?.let {
-            activity.player.aid = it.id
+        val audio = preferredAudio ?: audioTracks.value.getOrNull(1)
+        val player = activity.player
+        viewModelScope.launch(mpvDispatcher) {
+            subtitle?.let {
+                player.sid = it.id
+                player.secondarySid = -1
+            }
+            audio?.let { player.aid = it.id }
         }
 
         updateIsLoadingEpisode(false)
         setPausedState()
     }
 
-    fun loadChapters() {
-        mediaOrchestrator.loadChapters()
-    }
+    /** Join the returned job before reading [chapters]. */
+    fun loadChapters(): Job = mediaOrchestrator.loadChapters()
 
     fun updateChapters(chapters: List<IndexedSegment>) {
         mediaOrchestrator.updateChapters(chapters)
@@ -683,12 +691,17 @@ class PlayerViewModel internal constructor(
     }
 
     fun seekBy(offset: Int, precise: Boolean = false) {
-        MPVLib.command(arrayOf("seek", offset.toString(), if (precise) "relative+exact" else "relative"))
+        viewModelScope.launch(mpvDispatcher) {
+            MPVLib.command(arrayOf("seek", offset.toString(), if (precise) "relative+exact" else "relative"))
+        }
     }
 
     fun seekTo(position: Int, precise: Boolean = true) {
-        if (position !in 0..(activity.player.duration ?: 0)) return
-        MPVLib.command(arrayOf("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes"))
+        val player = activity.player
+        viewModelScope.launch(mpvDispatcher) {
+            if (position !in 0..(player.duration ?: 0)) return@launch
+            MPVLib.command(arrayOf("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes"))
+        }
     }
 
     fun changeBrightnessTo(

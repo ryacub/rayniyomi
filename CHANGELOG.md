@@ -40,6 +40,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Upgrade OkHttp to 5.5.1, okio to 3.18.2 and kotlinx-serialization to 1.13.0. OkHttp now blocks 8 compromised eMudhra certificates on all devices. With DNS over HTTPS on, a failed lookup is cached for 10 seconds (#1563).
 
 ### Fixed
+- The video player no longer freezes with 'App isn't responding' while loading tracks or seeking with hardware decoding on (#1644).
 - Settings > About > Open source licenses now shows generated library and license data (#1615).
 - A cover resume button on an anime tells you when no next episode is left, and opens the details screen of a title that has seasons. It used to do nothing (#1552).
 - The cover resume button no longer disappears when the unread or unseen badge is turned off (#1552).

@@ -212,7 +212,6 @@ app/src/main/java/eu/kanade/tachiyomi/ui/player/cast/CastStreamProxy.kt	} catch 
 app/src/main/java/eu/kanade/tachiyomi/ui/player/cast/CastVideoConverter.kt	} catch (error: Throwable) {
 app/src/main/java/eu/kanade/tachiyomi/ui/player/loader/EpisodeLoader.kt	} catch (e: Exception) {
 app/src/main/java/eu/kanade/tachiyomi/ui/player/loader/EpisodeLoader.kt	} catch (e: Throwable) {
-app/src/main/java/eu/kanade/tachiyomi/ui/player/loader/PlayerMediaOrchestrator.kt	} catch (e: Exception) {
 app/src/main/java/eu/kanade/tachiyomi/ui/player/utils/AniSkipApi.kt	} catch (_: Exception) {
 app/src/main/java/eu/kanade/tachiyomi/ui/player/utils/AniSkipApi.kt	} catch (_: Exception) {
 app/src/main/java/eu/kanade/tachiyomi/ui/player/utils/AniSkipCache.kt	} catch (_: Exception) {

@@ -720,12 +720,15 @@ class PlayerActivity : BaseActivity() {
     internal fun onObserverEvent(property: String) {
         if (player.isExiting) return
         when (property) {
-            "chapter-list" -> {
-                viewModel.loadChapters()
+            "chapter-list" -> lifecycleScope.launch {
+                viewModel.loadChapters().join()
                 viewModel.updateChapter(0)
             }
-            "track-list" -> {
-                viewModel.loadTracks()
+            "track-list" -> lifecycleScope.launch {
+                val tracksLoad = viewModel.loadTracks()
+                tracksLoad.join()
+                // A newer load replaced this one and selects tracks itself.
+                if (tracksLoad.isCancelled || player.isExiting) return@launch
                 val request = mpvLoadTracker.loadedItem()
                 if (request != null && request === tracksReadyRequest &&
                     viewModel.currentEpisode.value?.id == request.episodeId
@@ -1242,7 +1245,7 @@ class PlayerActivity : BaseActivity() {
         viewModel.waitingSkipIntro = playerPreferences.waitingTimeIntroSkip().get()
 
         lifecycleScope.launchIO {
-            viewModel.loadChapters()
+            viewModel.loadChapters().join()
             fileLoadedHandler.onFileLoaded(
                 currentVideo = video,
                 animeTitle = viewModel.currentAnime.value?.title,
@@ -1264,8 +1267,10 @@ class PlayerActivity : BaseActivity() {
                             viewModel.currentEpisode.value?.id == request.episodeId
                         ) {
                             tracksReadyRequest = request
-                            viewModel.loadTracks()
-                            viewModel.onFinishLoadingTracks()
+                            val tracksLoad = viewModel.loadTracks()
+                            tracksLoad.join()
+                            // A newer load replaced this one and selects tracks itself.
+                            if (!tracksLoad.isCancelled && !player.isExiting) viewModel.onFinishLoadingTracks()
                         }
                     }
                 },
