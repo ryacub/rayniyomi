@@ -815,8 +815,6 @@
     <string name="action_sort_random">Casuale</string>
     <string name="onboarding_permission_crashlytics">Invia registri dei crash</string>
     <string name="onboarding_permission_analytics">Consenti l\'analitica</string>
-    <string name="onboarding_permission_analytics_description">Invia dati di uso anonimizzati per migliorare le funzionalità dell\'app.</string>
-    <string name="onboarding_permission_crashlytics_description">Invia registri anonimizzati dei crash agli sviluppatori.</string>
     <string name="pref_security">Sicurezza</string>
     <string name="pref_firebase">Analitica e registri di crash</string>
     <string name="extensionRepo_settings">Repository delle estensioni</string>

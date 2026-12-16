@@ -745,7 +745,6 @@
     <string name="action_sort_random">Willekeurig</string>
     <string name="onboarding_description">Laten we eerst enkele dingen instellen. Je kunt deze later altijd wijzigen in de instellingen.</string>
     <string name="onboarding_storage_action_select">Selecteer een map</string>
-    <string name="onboarding_permission_crashlytics_description">Stuur geanonimiseerde crashlogs naar de ontwikkelaars.</string>
     <string name="pref_security">Beveiliging</string>
     <string name="pref_firebase">Analytics en crashlogs</string>
     <string name="error_repo_exists">Deze repo bestaat al!</string>
@@ -753,7 +752,6 @@
     <string name="action_sort_tracker_score">Tracker score</string>
     <string name="onboarding_action_skip">Overslaan</string>
     <string name="onboarding_storage_help_action">Opslaggids</string>
-    <string name="onboarding_permission_analytics_description">Stuur geanonimiseerde gebruiksgegevens om functies van de app te verbeteren.</string>
     <string name="onboarding_permission_crashlytics">Crashlogs verzenden</string>
     <string name="onboarding_permission_analytics">Analytics toestaan</string>
     <string name="remove_private_extension_message">Weet je zeker dat je de extensie \"%s\" wil verwijderen?</string>

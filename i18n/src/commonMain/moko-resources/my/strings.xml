@@ -183,9 +183,7 @@
     <string name="onboarding_permission_ignore_battery_opts">ဘက်ထရီအနေအထားများကိုသွင်းခြင်း</string>
     <string name="onboarding_permission_ignore_battery_opts_description">ဘက်ထရီစွမ်းအင်ကြီးလွန်ခြင်းများအားလုံးဖော်ပြပါ</string>
     <string name="onboarding_permission_crashlytics">အမှားဖြစ်သောအချက်အလက်များမှတ်တမ်းတင်ခြင်း</string>
-    <string name="onboarding_permission_crashlytics_description">အမှားအချက်များအတွက်ပါဝင်ရန်</string>
     <string name="onboarding_permission_analytics">စွမ်းဆောင်မှုများစာရင်း</string>
-    <string name="onboarding_permission_analytics_description">မှတ်တမ်းများနှင့်ယခုနှင့်အတူ စွမ်းဆောင်မှုစစ်ဆေးမှု</string>
     <string name="pref_reader_summary">စာဖတ်သူအနှစ်ချုပ်</string>
     <string name="pref_downloads_summary">ဒေါင်းလုဒ်များအနှစ်ချုပ်</string>
     <string name="pref_browse_summary">လမ်းညွှန်ရှာဖွေရေးအနှစ်ချုပ်</string>

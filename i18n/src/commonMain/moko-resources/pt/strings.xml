@@ -813,7 +813,6 @@
     <string name="invalid_backup_file_unknown">Ficheiro de Cópia de Segurança corrompido</string>
     <string name="extensionRepo_settings">Repositórios de Extensões</string>
     <string name="action_sort_random">Aleatório</string>
-    <string name="onboarding_permission_analytics_description">Enviar dados de utilização anónimos para melhorar funções da aplicação.</string>
     <string name="firebase_summary">A enviar logs de crash e estatísticas para permitir-nos identificar e resolver problemas, melhorar a performance e realizar futuras atualizações que sejam mais revelantes aos teus desejos</string>
     <string name="pref_firebase">Estatíscas e Logs de Crash</string>
     <string name="pref_auto_update_manga_on_mark_read">Atualizar progresso quando for marcado como lido</string>
@@ -821,7 +820,6 @@
     <string name="trackers_updated_summary">Trackers atualizados para o capítulo %d</string>
     <string name="file_picker_uri_permission_unsupported">Erro ao adquirir acesso persistente à pasta. A aplicação pode apresentar certos erros</string>
     <string name="onboarding_permission_crashlytics">Enviar logs de crash</string>
-    <string name="onboarding_permission_crashlytics_description">Enviar logs de crash anónimos para os desenvolvedores.</string>
     <string name="onboarding_permission_analytics">Permitir estatísticas</string>
     <string name="pref_security">Segurança</string>
     <string name="pref_flash_duration_summary">%1$s ms</string>

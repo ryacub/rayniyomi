@@ -820,9 +820,7 @@
     <string name="confirm_tracker_update">Perbarui pelacak ke bab %d?</string>
     <string name="action_sort_random">Acak</string>
     <string name="onboarding_permission_crashlytics">Kirim log kerusakan</string>
-    <string name="onboarding_permission_crashlytics_description">Kirim catatan kerusakan yang anonim ke pengembang.</string>
     <string name="onboarding_permission_analytics">Izinkan analitik</string>
-    <string name="onboarding_permission_analytics_description">Kirim data penggunaan anonim untuk meningkatkan fitur aplikasi.</string>
     <string name="pref_firebase">Analisis dan Log Kerusakan</string>
     <string name="firebase_summary">Mengirim log kerusakan dan analitik akan memungkinkan kami mengidentifikasi dan memperbaiki masalah, meningkatkan kinerja, dan membuat pembaruan mendatang lebih relevan dengan kebutuhan anda</string>
     <string name="pref_security">Keamanan</string>

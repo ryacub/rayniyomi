@@ -811,8 +811,6 @@
     <string name="pref_auto_update_manga_on_mark_read">Aktualizovat postup po přečtení</string>
     <string name="action_copy_link">Zkopírovat odkaz</string>
     <string name="action_sort_random">Náhodně</string>
-    <string name="onboarding_permission_crashlytics_description">Pošle anonymizovaná chybová hlášení vývojářům.</string>
-    <string name="onboarding_permission_analytics_description">Pošle anonymizované údaje o používání pro vylepšení aplikace.</string>
     <string name="pref_security">Zabezpečení</string>
     <string name="pref_firebase">Analytika a záznamy o pádech</string>
     <string name="firebase_summary">Odesílání záznamů o pádech a analytických dat nám umožní identifikovat a opravit problémy, zlepšit výkon a přizpůsobit budoucí aktualizace vašim potřebám</string>

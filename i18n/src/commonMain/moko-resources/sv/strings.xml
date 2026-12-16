@@ -817,8 +817,6 @@
     <string name="action_copy_link">Kopiera länk</string>
     <string name="action_sort_random">Slumpmässigt</string>
     <string name="onboarding_permission_crashlytics">Skicka kraschloggar</string>
-    <string name="onboarding_permission_crashlytics_description">Skicka anonymiserade kraschloggar till utvecklarna.</string>
-    <string name="onboarding_permission_analytics_description">Skicka anonymiserade användningsdata för att förbättra appens funktioner.</string>
     <string name="pref_security">Säkerhet</string>
     <string name="add_repo_confirmation">Vill du verkligen lägga till förrådet \"%s\"?</string>
     <string name="pref_hardware_bitmap_threshold_summary">Om läsaren laddar en tom bild, minska stegvis tröskelvärdet.\nVal: %s</string>
