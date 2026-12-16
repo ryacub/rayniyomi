@@ -74,6 +74,35 @@ class MavenRepositoryOrderTest(unittest.TestCase):
     def test_found_expected_blocks(self) -> None:
         self.assertGreaterEqual(len(central_blocks()), 3)
 
+    def test_github_groups_resolve_exclusively_from_jitpack(self) -> None:
+        verified = {
+            "com.github.aniyomiorg",
+            "com.github.Blatzar",
+            "com.github.chrisbanes",
+            "com.github.gpanther",
+            "com.github.jmir1",
+            "com.github.mihon",
+            "com.github.mihonapp",
+            "com.github.recloudstream.cloudstream",
+            "com.github.requery",
+            "com.github.tachiyomiorg",
+            "com.github.zhanghai.quickjs-java",
+        }
+        for path, block in central_blocks():
+            with self.subTest(path=path, block=block):
+                self.assertRegex(
+                    block,
+                    r'exclusiveContent\s*\{\s*forRepository\s*\{\s*'
+                    r'maven\(url = "https://www\.jitpack\.io"\)\s*\}\s*'
+                    r'filter\s*\{',
+                )
+                self.assertEqual(
+                    verified,
+                    set(re.findall(r'includeGroup\("([^"]+)"\)', block)),
+                )
+                self.assertNotRegex(block, r"includeGroupByRegex")
+                self.assertNotIn("com.github.skydoves", block)
+
     def test_parser_ignores_comments_and_spacing(self) -> None:
         text = (
             "repositories{\n"
