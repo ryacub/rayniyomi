@@ -205,7 +205,7 @@ class UsageAnalyticsTest {
         start(analytics)
         client.calls.clear()
 
-        FEATURE_VALUES.forEach { analytics.logEvent("feature_open", mapOf("feature" to it)) }
+        UsageFeature.entries.forEach { analytics.logFeatureOpen(it) }
 
         assertEquals(FEATURE_VALUES.map { "logEvent(feature_open, {feature=$it})" }, client.calls)
     }
@@ -216,9 +216,7 @@ class UsageAnalyticsTest {
         start(analytics)
         client.calls.clear()
 
-        listOf("1", "2-10", "11+").forEach {
-            analytics.logEvent("feature_open", mapOf("feature" to "anime_download", "item_count" to it))
-        }
+        listOf(1, 10, 11).forEach { analytics.logDownloadsQueued(UsageFeature.AnimeDownload, it) }
 
         assertEquals(
             listOf("1", "2-10", "11+").map { "logEvent(feature_open, {feature=anime_download, item_count=$it})" },
@@ -232,7 +230,9 @@ class UsageAnalyticsTest {
         val analytics = analytics(enabled = enabled, allowlist = UsageAnalyticsAllowlist.DEFAULT)
         start(analytics)
 
-        FEATURE_VALUES.forEach { analytics.logEvent("feature_open", mapOf("feature" to it)) }
+        UsageFeature.entries.forEach { analytics.logFeatureOpen(it) }
+        analytics.logDownloadsQueued(UsageFeature.MangaDownload, 3)
+        TAB_VALUES.forEach { analytics.logHomeTab(it) }
 
         assertEquals(listOf("setCollectionEnabled(false)"), client.calls)
     }
@@ -243,7 +243,7 @@ class UsageAnalyticsTest {
         start(analytics)
         client.calls.clear()
 
-        TAB_VALUES.forEach { analytics.logEvent("home_tab_view", mapOf("tab" to it)) }
+        TAB_VALUES.forEach { analytics.logHomeTab(it) }
 
         assertEquals(TAB_VALUES.map { "logEvent(home_tab_view, {tab=$it})" }, client.calls)
     }
