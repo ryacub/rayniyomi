@@ -442,6 +442,9 @@
     <string name="library_card_unread">%1$d unread</string>
     <string name="library_card_seasons_left">%1$d seasons left</string>
     <string name="library_show_category_chips">Show category chips</string>
+    <string name="library_filter_hint">Tap to include, tap again to exclude</string>
+    <string name="library_sort_hint">Tap the active option to reverse the order</string>
+    <string name="settings_applies_to_only">Applies to %s only</string>
     <string name="library_anime_collection">Anime Collection</string>
     <string name="library_manga_collection">Manga Collection</string>
     <string name="library_hero_continue_playback">Continue playback</string>

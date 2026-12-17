@@ -9,6 +9,7 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.ui.library.resetSharedDisplayPreferences
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import tachiyomi.core.common.preference.Preference
@@ -49,6 +50,24 @@ class MangaLibrarySettingsScreenModel(
 
     fun toggleTracker(id: Int) {
         toggleFilter { libraryPreferences.filterTrackedManga(id) }
+    }
+
+    fun resetFilters() {
+        with(libraryPreferences) {
+            filterDownloadedManga().delete()
+            filterUnread().delete()
+            filterStartedManga().delete()
+            filterBookmarkedManga().delete()
+            filterCompletedManga().delete()
+            filterIntervalCustom().delete()
+            trackersFlow.value.forEach { filterTrackedManga(it.id.toInt()).delete() }
+        }
+    }
+
+    fun resetDisplay() {
+        libraryPreferences.resetSharedDisplayPreferences()
+        libraryPreferences.mangaPortraitColumns().delete()
+        libraryPreferences.mangaLandscapeColumns().delete()
     }
 
     fun setDisplayMode(mode: LibraryDisplayMode) {
