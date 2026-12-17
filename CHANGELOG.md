@@ -13,6 +13,25 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ## Unreleased
 
 ### Added
+
+### Changed
+
+### Improved
+
+### Fixed
+
+### Changed
+
+### Removed
+
+### CI
+
+### Other
+
+
+## [0.18.1.553] - 2026-12-17
+
+### Added
 - Usage analytics now count which features are used: the video player, the manga reader, light novels, and queued downloads with a count bucket, plus which home tab is shown. No titles or other content are sent, and the same off switch applies (#1633).
 - Add usage analytics (Firebase), on by default, with an off switch in onboarding and Settings > Security and privacy (#1632).
 - With "Use new interface" on, Downloads uses Anime and Manga chips and Browse queue cards. The selected chip survives rotation and process death (#1618).
@@ -85,6 +104,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Upgrade Gradle to 9.7.1 and the Android Gradle plugin to 9.3.3. AGP 9.3.3 supports compile SDK 37.1 and fixes R8 bugs in minified builds (#1625).
 - Upgrade the Firebase BoM to 35.3.0, which brings Crashlytics 21.1.1, with the Crashlytics Gradle plugin 3.0.8 and google-services 4.6.0. Crashlytics 21.1.1 fixes crash reporting that bad server settings could turn off silently (#1626).
 - Upgrade mediarouter to 1.9.0 and Cast to 23.0.0. mediarouter 1.9.0 fixes wrong Cast route selection and crashes from other apps' route providers (#1627).
+
 
 ## [0.18.1.504] - 2026-11-18
 
