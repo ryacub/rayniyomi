@@ -149,7 +149,7 @@ private fun ColumnScope.FilterPage(screenModel: AllLibrarySettingsScreenModel) {
             }
             val state by pref.collectAsStateWithLifecycle()
             LibraryFilterRow(
-        newUi = true,
+                newUi = true,
                 label = service.name,
                 state = state,
                 onClick = { pref.getAndSet { it.next() } },

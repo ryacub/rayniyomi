@@ -92,7 +92,10 @@ class AllLibrarySettingsSheetTest {
 
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.all_sort_alphabetically)).performClick()
 
-        assertEquals(AllLibrarySort(AllLibrarySortType.ALPHABETICAL, isAscending = false), uiPreferences.allSorting().get())
+        assertEquals(
+            AllLibrarySort(AllLibrarySortType.ALPHABETICAL, isAscending = false),
+            uiPreferences.allSorting().get(),
+        )
     }
 
     @Test

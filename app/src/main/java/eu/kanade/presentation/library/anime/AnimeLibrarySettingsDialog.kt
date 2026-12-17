@@ -172,7 +172,7 @@ private fun ColumnScope.FilterPage(
                 service.id.toInt(),
             ).collectAsStateWithLifecycle()
             LibraryFilterRow(
-        newUi = newUi,
+                newUi = newUi,
                 label = stringResource(MR.strings.action_filter_tracked),
                 state = filterTracker,
                 onClick = { screenModel.toggleTracker(service.id.toInt()) },
@@ -185,7 +185,7 @@ private fun ColumnScope.FilterPage(
                     service.id.toInt(),
                 ).collectAsStateWithLifecycle()
                 LibraryFilterRow(
-        newUi = newUi,
+                    newUi = newUi,
                     label = service.name,
                     state = filterTracker,
                     onClick = { screenModel.toggleTracker(service.id.toInt()) },
