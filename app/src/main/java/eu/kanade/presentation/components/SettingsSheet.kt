@@ -34,11 +34,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.TabText
 
-/**
- * Shared M3 bottom sheet frame used by settings sheets behind "Use new interface":
- * drag handle, 28dp top corners, at most 78% of the screen height and an optional
- * title row with a trailing slot.
- */
+/** The title row's [trailing] slot is for actions that sit next to the title, such as "Set as default". */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
@@ -83,9 +79,6 @@ fun SettingsSheet(
     }
 }
 
-/**
- * [SettingsSheet] with the tab row and pager of [TabbedDialog].
- */
 @Composable
 fun TabbedSettingsSheet(
     onDismissRequest: () -> Unit,

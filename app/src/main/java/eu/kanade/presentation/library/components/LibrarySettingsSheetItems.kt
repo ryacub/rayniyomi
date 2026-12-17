@@ -48,13 +48,6 @@ import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
-/**
- * Rows of the library Filter, Sort and Display sheets shown behind "Use new interface".
- * The old [tachiyomi.presentation.core.components.TriStateItem] and
- * [tachiyomi.presentation.core.components.SortItem] stay as they are for the old dialogs.
- */
-
-/** Tri-state filter row with a trailing Included / Excluded badge. */
 @Composable
 internal fun LibraryTriStateRow(
     label: String,
@@ -116,7 +109,6 @@ private fun StateBadge(text: String) {
     )
 }
 
-/** Sort row. The active option is highlighted and exposed as selected. */
 @Composable
 internal fun LibrarySortRow(
     label: String,
@@ -173,7 +165,6 @@ internal fun LibrarySortRow(
     }
 }
 
-/** Hint line with a Reset button on the same row. */
 @Composable
 internal fun LibrarySettingsHint(
     text: String?,
@@ -198,7 +189,6 @@ internal fun LibrarySettingsHint(
     }
 }
 
-/** Display modes in two columns. */
 @Composable
 internal fun LibraryDisplayModeGrid(
     modes: List<Pair<StringResource, LibraryDisplayMode>>,
@@ -230,7 +220,6 @@ internal fun LibraryDisplayModeGrid(
     }
 }
 
-/** Filter row of the new sheet, or the old [TriStateItem] when [newUi] is off. */
 @Composable
 internal fun LibraryFilterRow(
     newUi: Boolean,
@@ -246,7 +235,6 @@ internal fun LibraryFilterRow(
     }
 }
 
-/** Sort row of the new sheet, or the old [SortItem] when [newUi] is off. */
 @Composable
 internal fun LibrarySortOption(
     newUi: Boolean,
@@ -261,7 +249,6 @@ internal fun LibrarySortOption(
     }
 }
 
-/** Random sort row with the refresh icon while active. */
 @Composable
 internal fun LibraryRandomSortOption(
     newUi: Boolean,
