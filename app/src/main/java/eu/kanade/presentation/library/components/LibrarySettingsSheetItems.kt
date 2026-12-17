@@ -3,8 +3,8 @@ package eu.kanade.presentation.library.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,8 +31,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.updates.stateLabel
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -271,5 +273,30 @@ internal fun LibraryRandomSortOption(
         LibrarySortRow(label = label, icon = icon, onClick = onClick)
     } else {
         BaseSortItem(label = label, icon = icon, onClick = onClick)
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun LibrarySettingsSheetRowsPreview() {
+    TachiyomiPreviewTheme {
+        Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+            LibrarySettingsHint(text = "Tap to include, tap again to exclude", onReset = {})
+            LibraryTriStateRow(label = "Downloaded", state = TriState.ENABLED_IS, onClick = {})
+            LibraryTriStateRow(label = "Started", state = TriState.ENABLED_NOT, onClick = {})
+            LibraryTriStateRow(label = "Completed", state = TriState.DISABLED, onClick = {})
+            LibrarySortRow(label = "Alphabetically", sortDescending = false, onClick = {})
+            LibrarySortRow(label = "Date added", sortDescending = null, onClick = {})
+            LibraryDisplayModeGrid(
+                modes = listOf(
+                    MR.strings.action_display_grid to LibraryDisplayMode.CompactGrid,
+                    MR.strings.action_display_comfortable_grid to LibraryDisplayMode.ComfortableGrid,
+                    MR.strings.action_display_cover_only_grid to LibraryDisplayMode.CoverOnlyGrid,
+                    MR.strings.action_display_list to LibraryDisplayMode.List,
+                ),
+                selected = LibraryDisplayMode.CompactGrid,
+                onSelect = {},
+            )
+        }
     }
 }
