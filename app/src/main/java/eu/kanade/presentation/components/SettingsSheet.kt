@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
@@ -46,36 +48,44 @@ fun SettingsSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.78f),
+        modifier = modifier,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        dragHandle = {
+        contentWindowInsets = { WindowInsets(0) },
+        dragHandle = null,
+    ) {
+        // The cap sits on this column: a heightIn on the sheet itself leaves the sheet pinned to the top.
+        Column(
+            Modifier
+                .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.78f)
+                .navigationBarsPadding(),
+        ) {
             Box(
                 Modifier
+                    .align(Alignment.CenterHorizontally)
                     .padding(vertical = 12.dp)
                     .size(width = 32.dp, height = 4.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
             )
-        },
-    ) {
-        if (title != null || trailing != null) {
-            Row(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                if (title != null) {
-                    Text(
-                        text = title,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+            if (title != null || trailing != null) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    if (title != null) {
+                        Text(
+                            text = title,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    trailing?.invoke(this)
                 }
-                trailing?.invoke(this)
             }
+            content()
         }
-        content()
     }
 }
 
