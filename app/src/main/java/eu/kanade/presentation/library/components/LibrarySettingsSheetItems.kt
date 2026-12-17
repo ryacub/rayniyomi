@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.DisabledByDefault
@@ -36,7 +37,10 @@ import eu.kanade.presentation.updates.stateLabel
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.BaseSortItem
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
+import tachiyomi.presentation.core.components.SortItem
+import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -220,5 +224,52 @@ internal fun LibraryDisplayModeGrid(
                 if (rowModes.size == 1) Spacer(modifier = Modifier.weight(1f))
             }
         }
+    }
+}
+
+/** Filter row of the new sheet, or the old [TriStateItem] when [newUi] is off. */
+@Composable
+internal fun LibraryFilterRow(
+    newUi: Boolean,
+    label: String,
+    state: TriState,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    if (newUi) {
+        LibraryTriStateRow(label = label, state = state, enabled = enabled, onClick = onClick)
+    } else {
+        TriStateItem(label = label, state = state, enabled = enabled, onClick = { onClick() })
+    }
+}
+
+/** Sort row of the new sheet, or the old [SortItem] when [newUi] is off. */
+@Composable
+internal fun LibrarySortOption(
+    newUi: Boolean,
+    label: String,
+    sortDescending: Boolean?,
+    onClick: () -> Unit,
+) {
+    if (newUi) {
+        LibrarySortRow(label = label, sortDescending = sortDescending, onClick = onClick)
+    } else {
+        SortItem(label = label, sortDescending = sortDescending, onClick = onClick)
+    }
+}
+
+/** Random sort row with the refresh icon while active. */
+@Composable
+internal fun LibraryRandomSortOption(
+    newUi: Boolean,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val icon = Icons.Default.Refresh.takeIf { active }
+    if (newUi) {
+        LibrarySortRow(label = label, icon = icon, onClick = onClick)
+    } else {
+        BaseSortItem(label = label, icon = icon, onClick = onClick)
     }
 }
