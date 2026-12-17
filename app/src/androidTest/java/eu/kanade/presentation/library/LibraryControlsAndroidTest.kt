@@ -98,6 +98,44 @@ class LibraryControlsAndroidTest {
         }
     }
 
+    @Test
+    fun listSizeSliderWithNewUiWritesSamePreference() {
+        val preferences = appGraph.libraryPreferences
+        val orientation = composeRule.activity.resources.configuration.orientation
+        val columns = if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            preferences.mangaLandscapeColumns()
+        } else {
+            preferences.mangaPortraitColumns()
+        }
+        withPreference(preferences.displayMode(), LibraryDisplayMode.List) {
+            withPreference(preferences.libraryListSize(), 4) {
+                withPreference(columns, 3) {
+                    setContent {
+                        MangaLibrarySettingsDialog(
+                            onDismissRequest = {},
+                            screenModel = metroViewModel(),
+                            category = null,
+                            shownDisplayMode = LibraryDisplayMode.List,
+                            newUi = true,
+                        )
+                    }
+                    val displayTab = composeRule.activity.stringResource(MR.strings.action_display)
+                    composeRule.onNodeWithText(displayTab).performSemanticsAction(SemanticsActions.OnClick)
+                    composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+                        .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+                    composeRule.runOnIdle {
+                        assertEquals(
+                            "The new sheet slider must write the shared list size",
+                            7,
+                            preferences.libraryListSize().get(),
+                        )
+                        assertEquals("The new sheet slider must preserve the grid columns", 3, columns.get())
+                    }
+                }
+            }
+        }
+    }
+
     private fun setContent(content: @Composable () -> Unit) {
         composeRule.setContent {
             MaterialTheme {
