@@ -435,6 +435,32 @@ class LightNovelPluginManagerTest {
     // ===== Install Disabled Flow Tests =====
 
     @Test
+    fun `isPluginInstallEnabled() is true on a release build`() {
+        manager.isPluginInstallEnabled(isDebug = false) shouldBe true
+    }
+
+    // Characterization test: debug behaviour is unchanged by the release flag.
+    @Test
+    fun `isPluginInstallEnabled() is true on a debug build`() {
+        manager.isPluginInstallEnabled(isDebug = true) shouldBe true
+    }
+
+    @Test
+    fun `ensurePluginReady() on a release build reaches the manifest fetch`() = runTest {
+        every { network.client.newCall(any()) } returns createNetworkCallThatFails()
+
+        // Runs the real gate with the release value (isDebug = false).
+        val spyManager = spyk(manager)
+        every { spyManager.isPluginInstallEnabled(any()) } answers { manager.isPluginInstallEnabled(false) }
+
+        val result = spyManager.ensurePluginReady()
+
+        result shouldBe LightNovelPluginManager.InstallResult.Error(
+            LightNovelPluginManager.InstallErrorCode.MANIFEST_FETCH_FAILED,
+        )
+    }
+
+    @Test
     fun `ensurePluginReady() returns Error(INSTALL_DISABLED) when installation disabled`() = runTest {
         // BuildConfig.DEBUG is true in debug unit tests, so we use spyk to force
         // isPluginInstallEnabled() = false, simulating the kill switch turned off.
