@@ -22,7 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.TabbedSettingsSheet
-import eu.kanade.presentation.library.components.LibraryDisplayModeGrid
+import eu.kanade.presentation.library.components.LibraryDisplayModeChips
 import eu.kanade.presentation.library.components.LibraryFilterRow
 import eu.kanade.presentation.library.components.LibraryRandomSortOption
 import eu.kanade.presentation.library.components.LibrarySettingsHint
@@ -208,8 +208,7 @@ private fun ColumnScope.DisplayPage(screenModel: AllLibrarySettingsScreenModel) 
     val stored by displayModePreference.collectAsStateWithLifecycle()
     val displayMode = remember(stored) { newUiDisplayMode(displayModePreference) }
     LibrarySettingsHint(text = null, onReset = screenModel::resetDisplay)
-    HeadingItem(MR.strings.action_display_mode)
-    LibraryDisplayModeGrid(
+    LibraryDisplayModeChips(
         modes = displayModes,
         selected = displayMode,
         onSelect = screenModel::setDisplayMode,

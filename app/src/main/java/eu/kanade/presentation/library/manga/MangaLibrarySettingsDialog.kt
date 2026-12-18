@@ -19,7 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.TabbedSettingsSheet
-import eu.kanade.presentation.library.components.LibraryDisplayModeGrid
+import eu.kanade.presentation.library.components.LibraryDisplayModeChips
 import eu.kanade.presentation.library.components.LibraryFilterRow
 import eu.kanade.presentation.library.components.LibraryRandomSortOption
 import eu.kanade.presentation.library.components.LibrarySettingsHint
@@ -291,8 +291,7 @@ internal fun ColumnScope.DisplayPage(
         LibrarySettingsHint(text = null, onReset = onReset)
     }
     if (newUi) {
-        HeadingItem(MR.strings.action_display_mode)
-        LibraryDisplayModeGrid(
+        LibraryDisplayModeChips(
             modes = displayModes + cardGridMode,
             selected = displayMode,
             onSelect = onSelectDisplayMode,

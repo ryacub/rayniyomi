@@ -41,6 +41,7 @@ import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BaseSortItem
+import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.components.TriStateItem
@@ -194,33 +195,20 @@ internal fun LibrarySettingsHint(
     }
 }
 
+/** Display mode chips, laid out like the old dialog: sized to their label and wrapping onto the next line. */
 @Composable
-internal fun LibraryDisplayModeGrid(
+internal fun LibraryDisplayModeChips(
     modes: List<Pair<StringResource, LibraryDisplayMode>>,
     selected: LibraryDisplayMode,
     onSelect: (LibraryDisplayMode) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SettingsItemsPaddings.Horizontal, vertical = SettingsItemsPaddings.Vertical),
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-    ) {
-        modes.chunked(2).forEach { rowModes ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-            ) {
-                rowModes.forEach { (titleRes, mode) ->
-                    FilterChip(
-                        modifier = Modifier.weight(1f),
-                        selected = selected == mode,
-                        onClick = { onSelect(mode) },
-                        label = { Text(stringResource(titleRes)) },
-                    )
-                }
-                if (rowModes.size == 1) Spacer(modifier = Modifier.weight(1f))
-            }
+    SettingsChipRow(MR.strings.action_display_mode) {
+        modes.forEach { (titleRes, mode) ->
+            FilterChip(
+                selected = selected == mode,
+                onClick = { onSelect(mode) },
+                label = { Text(stringResource(titleRes)) },
+            )
         }
     }
 }
@@ -280,7 +268,7 @@ private fun LibrarySettingsSheetRowsPreview() {
             LibraryTriStateRow(label = "Completed", state = TriState.DISABLED, onClick = {})
             LibrarySortRow(label = "Alphabetically", sortDescending = false, onClick = {})
             LibrarySortRow(label = "Date added", sortDescending = null, onClick = {})
-            LibraryDisplayModeGrid(
+            LibraryDisplayModeChips(
                 modes = listOf(
                     MR.strings.action_display_grid to LibraryDisplayMode.CompactGrid,
                     MR.strings.action_display_comfortable_grid to LibraryDisplayMode.ComfortableGrid,
