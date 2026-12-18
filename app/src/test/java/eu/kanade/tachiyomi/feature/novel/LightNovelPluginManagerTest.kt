@@ -530,7 +530,8 @@ class LightNovelPluginManagerTest {
 
         spyManager.ensurePluginReady()
 
-        requestSlot.captured.url.toString() shouldBe STABLE_MANIFEST_URL
+        requestSlot.captured.url.toString() shouldBe
+            "https://github.com/ryacub/rayniyomi/releases/download/plugin-stable/lightnovel-plugin-manifest.json"
     }
 
     // ===== Manifest Compatibility Verification Flow Tests =====
@@ -831,8 +832,6 @@ class LightNovelPluginManagerTest {
         private const val META_API_VERSION = "rayniyomi.plugin.api_version"
         private const val META_MIN_HOST_VERSION = "rayniyomi.plugin.min_host_version"
         private const val META_TARGET_HOST_VERSION = "rayniyomi.plugin.target_host_version"
-        private const val STABLE_MANIFEST_URL =
-            "https://github.com/ryacub/rayniyomi/releases/latest/download/lightnovel-plugin-manifest.json"
 
         // SHA-256 of an empty byte array / empty file
         private const val SHA256_EMPTY_BYTES =
