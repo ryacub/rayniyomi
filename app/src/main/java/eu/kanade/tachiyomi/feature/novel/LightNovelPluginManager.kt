@@ -163,7 +163,7 @@ class LightNovelPluginManager(
                         isFatal = false,
                     ),
                     channel = channel,
-                    enabled = ::isPluginInstallEnabled,
+                    enabled = { isPluginInstallEnabled() },
                 )
                 return@withLock InstallResult.Error(InstallErrorCode.MANIFEST_FETCH_FAILED)
             }
@@ -175,7 +175,7 @@ class LightNovelPluginManager(
                         isFatal = true,
                     ),
                     channel = channel,
-                    enabled = ::isPluginInstallEnabled,
+                    enabled = { isPluginInstallEnabled() },
                 )
                 return@withLock InstallResult.Error(InstallErrorCode.MANIFEST_PACKAGE_MISMATCH)
             }
@@ -184,7 +184,7 @@ class LightNovelPluginManager(
                 stage = PluginStage.FETCH,
                 result = PluginResult.Success,
                 channel = channel,
-                enabled = ::isPluginInstallEnabled,
+                enabled = { isPluginInstallEnabled() },
             )
 
             // --- VERIFY stage ---
@@ -203,7 +203,7 @@ class LightNovelPluginManager(
                         isFatal = true,
                     ),
                     channel = channel,
-                    enabled = ::isPluginInstallEnabled,
+                    enabled = { isPluginInstallEnabled() },
                 )
                 return@withLock InstallResult.Error(
                     manifestCompatibility.toInstallErrorCode(),
@@ -213,7 +213,7 @@ class LightNovelPluginManager(
                 stage = PluginStage.VERIFY,
                 result = PluginResult.Success,
                 channel = channel,
-                enabled = ::isPluginInstallEnabled,
+                enabled = { isPluginInstallEnabled() },
             )
 
             // R236-J: enforce version and channel policy from the manifest.
@@ -238,7 +238,7 @@ class LightNovelPluginManager(
                         isFatal = false,
                     ),
                     channel = channel,
-                    enabled = ::isPluginInstallEnabled,
+                    enabled = { isPluginInstallEnabled() },
                 )
                 return@withLock InstallResult.Error(InstallErrorCode.DOWNLOAD_FAILED)
             }
@@ -255,7 +255,7 @@ class LightNovelPluginManager(
                             isFatal = true,
                         ),
                         channel = channel,
-                        enabled = ::isPluginInstallEnabled,
+                        enabled = { isPluginInstallEnabled() },
                     )
                     return@withLock InstallResult.Error(InstallErrorCode.INVALID_PLUGIN_APK)
                 }
@@ -269,7 +269,7 @@ class LightNovelPluginManager(
                         isFatal = true,
                     ),
                     channel = channel,
-                    enabled = ::isPluginInstallEnabled,
+                    enabled = { isPluginInstallEnabled() },
                 )
                 return@withLock InstallResult.Error(InstallErrorCode.ARCHIVE_PACKAGE_MISMATCH)
             }
@@ -282,7 +282,7 @@ class LightNovelPluginManager(
                     stage = PluginStage.INSTALL,
                     result = PluginResult.Success,
                     channel = channel,
-                    enabled = ::isPluginInstallEnabled,
+                    enabled = { isPluginInstallEnabled() },
                 )
                 InstallResult.InstallLaunched
             } catch (e: Throwable) {
@@ -295,7 +295,7 @@ class LightNovelPluginManager(
                         isFatal = true,
                     ),
                     channel = channel,
-                    enabled = ::isPluginInstallEnabled,
+                    enabled = { isPluginInstallEnabled() },
                 )
                 InstallResult.Error(InstallErrorCode.INSTALL_LAUNCH_FAILED)
             }
@@ -460,8 +460,8 @@ class LightNovelPluginManager(
         }
     }
 
-    internal fun isPluginInstallEnabled(): Boolean {
-        return BuildConfig.DEBUG || ENABLE_PLUGIN_INSTALL_FOR_RELEASE
+    internal fun isPluginInstallEnabled(isDebug: Boolean = BuildConfig.DEBUG): Boolean {
+        return isDebug || ENABLE_PLUGIN_INSTALL_FOR_RELEASE
     }
 
     companion object {
@@ -478,8 +478,8 @@ class LightNovelPluginManager(
 
         private const val ENABLE_PLUGIN_INSTALL_FOR_RELEASE = false
 
-        private const val STABLE_MANIFEST_URL =
-            "https://github.com/ryacub/rayniyomi/releases/latest/download/lightnovel-plugin-manifest.json"
+        internal const val STABLE_MANIFEST_URL =
+            "https://github.com/ryacub/rayniyomi/releases/download/plugin-stable/lightnovel-plugin-manifest.json"
 
         private val TRUSTED_PLUGIN_CERT_SHA256 = setOf(
             "f3565300f2957a3e1f2aab2870d25dc1d222a996a350ffa840484623e85f2098",
