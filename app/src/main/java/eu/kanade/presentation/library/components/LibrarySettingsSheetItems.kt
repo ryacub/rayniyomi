@@ -161,6 +161,11 @@ internal fun LibrarySortRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
+            color = if (active) {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
         )
     }
 }
