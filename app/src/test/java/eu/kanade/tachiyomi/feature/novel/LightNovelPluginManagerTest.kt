@@ -435,11 +435,37 @@ class LightNovelPluginManagerTest {
     // ===== Install Disabled Flow Tests =====
 
     @Test
+    fun `isPluginInstallEnabled() is true on a release build`() {
+        manager.isPluginInstallEnabled(isDebug = false) shouldBe true
+    }
+
+    // Characterization test: debug behaviour is unchanged by the release flag.
+    @Test
+    fun `isPluginInstallEnabled() is true on a debug build`() {
+        manager.isPluginInstallEnabled(isDebug = true) shouldBe true
+    }
+
+    @Test
+    fun `ensurePluginReady() on a release build reaches the manifest fetch`() = runTest {
+        every { network.client.newCall(any()) } returns createNetworkCallThatFails()
+
+        // Runs the real gate with the release value (isDebug = false).
+        val spyManager = spyk(manager)
+        every { spyManager.isPluginInstallEnabled(any()) } answers { manager.isPluginInstallEnabled(false) }
+
+        val result = spyManager.ensurePluginReady()
+
+        result shouldBe LightNovelPluginManager.InstallResult.Error(
+            LightNovelPluginManager.InstallErrorCode.MANIFEST_FETCH_FAILED,
+        )
+    }
+
+    @Test
     fun `ensurePluginReady() returns Error(INSTALL_DISABLED) when installation disabled`() = runTest {
         // BuildConfig.DEBUG is true in debug unit tests, so we use spyk to force
-        // isPluginInstallEnabled() = false, simulating a release build with flag off.
+        // isPluginInstallEnabled() = false, simulating the kill switch turned off.
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns false
+        every { spyManager.isPluginInstallEnabled(any()) } returns false
 
         val result = spyManager.ensurePluginReady()
 
@@ -462,7 +488,7 @@ class LightNovelPluginManagerTest {
         every { packageManager.getPackageInfo(PLUGIN_PACKAGE_NAME, any<Int>()) } returns packageInfo
 
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -481,7 +507,7 @@ class LightNovelPluginManagerTest {
         every { packageManager.getPackageInfo(PLUGIN_PACKAGE_NAME, any<Int>()) } returns packageInfo
 
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         spyManager.ensurePluginReady()
 
@@ -495,7 +521,7 @@ class LightNovelPluginManagerTest {
         every { network.client.newCall(any()) } returns createNetworkCallThatFails()
 
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -511,7 +537,7 @@ class LightNovelPluginManagerTest {
         )
 
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -526,11 +552,17 @@ class LightNovelPluginManagerTest {
         every { network.client.newCall(capture(requestSlot)) } returns createNetworkCallThatFails()
 
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         spyManager.ensurePluginReady()
 
-        requestSlot.captured.url.toString() shouldBe STABLE_MANIFEST_URL
+        requestSlot.captured.url.toString() shouldBe LightNovelPluginManager.STABLE_MANIFEST_URL
+    }
+
+    @Test
+    fun `STABLE_MANIFEST_URL points at the plugin-stable release asset`() {
+        LightNovelPluginManager.STABLE_MANIFEST_URL shouldBe
+            "https://github.com/ryacub/rayniyomi/releases/download/plugin-stable/lightnovel-plugin-manifest.json"
     }
 
     // ===== Manifest Compatibility Verification Flow Tests =====
@@ -541,7 +573,7 @@ class LightNovelPluginManagerTest {
             validManifestJson(pluginApiVersion = 2),
         )
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -556,7 +588,7 @@ class LightNovelPluginManagerTest {
             validManifestJson(minHostVersion = 999L),
         )
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -571,7 +603,7 @@ class LightNovelPluginManagerTest {
             validManifestJson(targetHostVersion = 100L),
         )
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -588,7 +620,7 @@ class LightNovelPluginManagerTest {
             validManifestJson(versionCode = 1L, minPluginVersionCode = 5L),
         )
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -606,7 +638,7 @@ class LightNovelPluginManagerTest {
         every { network.client.newCall(match { it.url.toString().endsWith(".apk") }) } returns
             createNetworkCallThatFails()
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -623,7 +655,7 @@ class LightNovelPluginManagerTest {
         every { network.client.newCall(match { it.url.toString().endsWith(".apk") }) } returns
             createApkDownloadCallThatSucceeds()
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -639,7 +671,7 @@ class LightNovelPluginManagerTest {
         stubForInstallStage()
         every { packageManager.getPackageArchiveInfo(any(), any<Int>()) } returns null
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -655,7 +687,7 @@ class LightNovelPluginManagerTest {
         wrongArchive.packageName = "xyz.wrong.package"
         every { packageManager.getPackageArchiveInfo(any(), any<Int>()) } returns wrongArchive
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -674,7 +706,7 @@ class LightNovelPluginManagerTest {
         every { packageManager.getPackageArchiveInfo(any(), any<Int>()) } returns validArchive
         every { FileProvider.getUriForFile(any(), any(), any()) } returns mockk<Uri>()
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -690,7 +722,7 @@ class LightNovelPluginManagerTest {
         every { FileProvider.getUriForFile(any(), any(), any()) } returns mockk<Uri>()
         every { context.startActivity(any()) } throws ActivityNotFoundException("No activity found")
         val spyManager = spyk(manager)
-        every { spyManager.isPluginInstallEnabled() } returns true
+        every { spyManager.isPluginInstallEnabled(any()) } returns true
 
         val result = spyManager.ensurePluginReady()
 
@@ -831,8 +863,6 @@ class LightNovelPluginManagerTest {
         private const val META_API_VERSION = "rayniyomi.plugin.api_version"
         private const val META_MIN_HOST_VERSION = "rayniyomi.plugin.min_host_version"
         private const val META_TARGET_HOST_VERSION = "rayniyomi.plugin.target_host_version"
-        private const val STABLE_MANIFEST_URL =
-            "https://github.com/ryacub/rayniyomi/releases/latest/download/lightnovel-plugin-manifest.json"
 
         // SHA-256 of an empty byte array / empty file
         private const val SHA256_EMPTY_BYTES =

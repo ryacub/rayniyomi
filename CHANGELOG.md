@@ -22,6 +22,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Fixed
 
+- Release builds can now install the Light Novel plugin. The plugin details are read from the plugin-stable release, because the old link pointed at the app release and returned a 404 (#1652).
+
 ### Changed
 
 ### Removed
