@@ -123,7 +123,7 @@ class LightNovelPluginStateManagerTest {
                 compatible = false,
                 installedVersionCode = null,
             )
-            every { isPluginInstallEnabled() } returns true
+            every { isPluginInstallEnabled(any()) } returns true
         }
 
         return LightNovelPluginStateManager(
