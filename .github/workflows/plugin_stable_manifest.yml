@@ -1,0 +1,123 @@
+name: Plugin Stable Manifest
+
+# Copies the manifest of a published plugin release to the plugin-stable release,
+# which is where the app reads it (LightNovelPluginManager.STABLE_MANIFEST_URL).
+# It runs only after the owner publishes a plugin-v* release, so the stable
+# channel never changes before review.
+
+permissions: {}
+
+on:
+  release:
+    types: [published]
+
+# One shared asset, so one run at a time. Later runs wait; they do not cancel.
+concurrency:
+  group: plugin-stable-manifest
+  cancel-in-progress: false
+
+jobs:
+  publish-stable-manifest:
+    name: Publish stable plugin manifest
+    runs-on: ubuntu-latest
+    if: >-
+      github.repository == 'ryacub/rayniyomi' &&
+      startsWith(github.event.release.tag_name, 'plugin-v') &&
+      !github.event.release.prerelease
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PLUGIN_TAG: ${{ github.event.release.tag_name }}
+      STABLE_RELEASE_TAG: plugin-stable
+      MANIFEST_NAME: lightnovel-plugin-manifest.json
+      # Keep in sync with LightNovelPluginManager.STABLE_MANIFEST_URL.
+      STABLE_MANIFEST_URL: https://github.com/ryacub/rayniyomi/releases/download/plugin-stable/lightnovel-plugin-manifest.json
+
+    steps:
+      - name: Clone repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Download the published manifest and APK
+        run: |
+          set -euo pipefail
+          # The tag is passed through env and checked here, never put into the script text.
+          if ! [[ "$PLUGIN_TAG" =~ ^plugin-v[0-9A-Za-z._-]+$ ]]; then
+            echo "::error::Unexpected release tag: $PLUGIN_TAG"
+            exit 1
+          fi
+          mkdir published
+          gh release download "$PLUGIN_TAG" --repo "$GITHUB_REPOSITORY" \
+            --dir published --pattern "$MANIFEST_NAME"
+          # The app downloads whatever apk_url says, so check apk_url is this release's APK
+          # and download the APK from that URL.
+          expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${PLUGIN_TAG}/lightnovel-plugin-${PLUGIN_TAG}.apk"
+          actual_url=$(jq -r '.apk_url // empty' "published/$MANIFEST_NAME")
+          if [ "$actual_url" != "$expected_url" ]; then
+            echo "::error::apk_url is '$actual_url', expected '$expected_url'"
+            exit 1
+          fi
+          curl -fsSL --retry 3 -o published/plugin.apk "$expected_url"
+
+      - name: Verify the manifest against the APK
+        run: scripts/verify-plugin-stable-manifest.sh "published/$MANIFEST_NAME" published/plugin.apk
+
+      - name: Check the stable channel does not go backwards
+        id: guard
+        run: |
+          set -euo pipefail
+          # A missing plugin-stable release is an error (owner step), not "no manifest yet".
+          assets=$(gh release view "$STABLE_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          if ! grep -qxF "$MANIFEST_NAME" <<<"$assets"; then
+            echo "plugin-stable has no manifest yet, continuing."
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir current
+          gh release download "$STABLE_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --dir current --pattern "$MANIFEST_NAME"
+          new_code=$(jq -er '.version_code | select(type == "number" and . == floor and . >= 0)' "published/$MANIFEST_NAME")
+          current_code=$(jq -er '.version_code | select(type == "number" and . == floor and . >= 0)' "current/$MANIFEST_NAME")
+          if ! [[ "$new_code" =~ ^[0-9]+$ && "$current_code" =~ ^[0-9]+$ ]]; then
+            echo "::error::version_code is not a whole number"
+            exit 1
+          fi
+          if [ "$new_code" -gt "$current_code" ]; then
+            echo "version_code $new_code is newer than $current_code, uploading."
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          elif [ "$new_code" -eq "$current_code" ] && cmp -s "published/$MANIFEST_NAME" "current/$MANIFEST_NAME"; then
+            echo "plugin-stable already has this manifest, skipping the upload."
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::version_code $new_code is not newer than the current $current_code, or the manifest differs at the same version_code. Not replacing the stable manifest."
+            exit 1
+          fi
+
+      - name: Upload the manifest to plugin-stable
+        if: steps.guard.outputs.upload == 'true'
+        run: |
+          set -euo pipefail
+          gh release upload "$STABLE_RELEASE_TAG" "published/$MANIFEST_NAME" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Check the URL the app reads
+        run: |
+          set -euo pipefail
+          expected=$(sha256sum "published/$MANIFEST_NAME" | awk '{ print $1 }')
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsSL -o served.json "$STABLE_MANIFEST_URL"; then
+              actual=$(sha256sum served.json | awk '{ print $1 }')
+              if [ "$actual" = "$expected" ]; then
+                echo "OK: $STABLE_MANIFEST_URL serves the published manifest ($actual)."
+                exit 0
+              fi
+              echo "Attempt $attempt: sha256 is $actual, expected $expected."
+            else
+              echo "Attempt $attempt: could not download $STABLE_MANIFEST_URL."
+            fi
+            sleep 6
+          done
+          echo "::error::$STABLE_MANIFEST_URL does not serve the published manifest."
+          exit 1
