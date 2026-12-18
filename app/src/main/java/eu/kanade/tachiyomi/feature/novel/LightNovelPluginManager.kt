@@ -476,7 +476,7 @@ class LightNovelPluginManager(
         private const val META_MIN_HOST_VERSION = "rayniyomi.plugin.min_host_version"
         private const val META_TARGET_HOST_VERSION = "rayniyomi.plugin.target_host_version"
 
-        private const val ENABLE_PLUGIN_INSTALL_FOR_RELEASE = false
+        private const val ENABLE_PLUGIN_INSTALL_FOR_RELEASE = true
 
         internal const val STABLE_MANIFEST_URL =
             "https://github.com/ryacub/rayniyomi/releases/download/plugin-stable/lightnovel-plugin-manifest.json"
