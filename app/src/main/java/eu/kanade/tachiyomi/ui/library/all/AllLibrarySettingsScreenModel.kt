@@ -10,6 +10,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.ui.library.resetSharedDisplayPreferences
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import tachiyomi.core.common.preference.Preference
@@ -44,6 +45,27 @@ class AllLibrarySettingsScreenModel(
     fun setSort(type: AllLibrarySortType, ascending: Boolean) {
         if (type == AllLibrarySortType.RANDOM) uiPreferences.allRandomSortSeed().set(Random.nextInt())
         uiPreferences.allSorting().set(AllLibrarySort(type, ascending))
+    }
+
+    fun resetFilters() {
+        with(uiPreferences) {
+            allFilterDownloaded().delete()
+            allFilterUnviewed().delete()
+            allFilterStarted().delete()
+            allFilterBookmarked().delete()
+            allFilterCompleted().delete()
+            allFilterIntervalCustom().delete()
+            trackersFlow.value.forEach {
+                allFilterTrackedAnime(it.id.toInt()).delete()
+                allFilterTrackedManga(it.id.toInt()).delete()
+            }
+        }
+    }
+
+    fun resetDisplay() {
+        libraryPreferences.resetSharedDisplayPreferences()
+        uiPreferences.allPortraitColumns().delete()
+        uiPreferences.allLandscapeColumns().delete()
     }
 
     fun setDisplayMode(mode: LibraryDisplayMode) {
