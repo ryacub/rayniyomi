@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+- **Release 0.3.0** — version bump to 0.3.0 (versionCode 3) for `plugin-v0.3.0`. It ships the changes merged since 0.2.0: the dependency refresh (R668), coordinated backup and storage handling (R1039), library data protection and reader loading (R1161), and the Compose screens (R1271)
 - **Compose screens** — the library and reader screens now use Jetpack Compose instead of XML layouts; behavior, reading progress, and cover accent colors stay the same
 - **Library integrity and reader loading** — preserve unreadable indexes and unindexed EPUBs that backups may reference, clean abandoned import staging files after a process restart, limit streamed imports to 100 MiB, and load EPUB content on the IO dispatcher
 - **Backup and storage coordination** — share the host/plugin backup contract and preserve valid local EPUB entries during coordinated restores
