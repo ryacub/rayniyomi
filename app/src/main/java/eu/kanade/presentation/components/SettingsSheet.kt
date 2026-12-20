@@ -74,20 +74,7 @@ fun SettingsSheet(
                     .background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
             )
             if (title != null || trailing != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    if (title != null) {
-                        Text(
-                            text = title,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                    trailing?.invoke(this)
-                }
+                SettingsSheetTitleRow(title = title, trailing = trailing)
             }
             if (footer != null) {
                 // The content shrinks to leave room for the footer.
@@ -145,5 +132,31 @@ fun TabbedSettingsSheet(
                 pageContent = { page -> content(page) },
             )
         }
+    }
+}
+
+/**
+ * The title row of a settings sheet. The sheet and its previews both draw this one row.
+ * The title color is set here so it stays readable in dark mode, also where no Surface provides a content color.
+ */
+@Composable
+internal fun SettingsSheetTitleRow(
+    title: String?,
+    trailing: (@Composable RowScope.() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        if (title != null) {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        trailing?.invoke(this)
     }
 }

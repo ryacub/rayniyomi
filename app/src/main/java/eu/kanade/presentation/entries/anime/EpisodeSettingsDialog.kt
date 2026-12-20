@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.entries.anime.model.downloadedFilter
+import eu.kanade.presentation.components.SettingsSheetTitleRow
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.entries.components.EntryFilterHint
@@ -290,17 +291,7 @@ internal fun SetAsDefaultDialog(
 private fun EpisodeSettingsSheetPreview() {
     TachiyomiPreviewTheme {
         Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
-            Row(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Episode settings",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                SetAsDefaultChip(onClick = {})
-            }
+            SettingsSheetTitleRow(title = "Episode settings", trailing = { SetAsDefaultChip(onClick = {}) })
             FilterPage(
                 newUi = true,
                 downloadFilter = TriState.ENABLED_NOT,

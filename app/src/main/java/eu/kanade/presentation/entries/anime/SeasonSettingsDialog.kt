@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import aniyomi.domain.anime.SeasonDisplayMode
 import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
+import eu.kanade.presentation.components.SettingsSheetTitleRow
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.entries.components.EntryFilterHint
@@ -376,17 +377,7 @@ private fun ColumnScope.SeasonDisplayPage(
 private fun SeasonSettingsSheetPreview() {
     TachiyomiPreviewTheme {
         Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
-            Row(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Season settings",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                SetAsDefaultChip(onClick = {})
-            }
+            SettingsSheetTitleRow(title = "Season settings", trailing = { SetAsDefaultChip(onClick = {}) })
             SeasonFilterPage(
                 newUi = true,
                 downloadFilter = TriState.ENABLED_NOT,

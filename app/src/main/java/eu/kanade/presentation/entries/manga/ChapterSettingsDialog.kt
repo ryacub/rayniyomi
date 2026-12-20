@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.entries.manga.model.downloadedFilter
+import eu.kanade.presentation.components.SettingsSheetTitleRow
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.entries.components.EntryFilterHint
@@ -300,17 +301,7 @@ private fun SetAsDefaultDialog(
 private fun ChapterSettingsSheetPreview() {
     TachiyomiPreviewTheme {
         Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
-            Row(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Chapter settings",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                SetAsDefaultChip(onClick = {})
-            }
+            SettingsSheetTitleRow(title = "Chapter settings", trailing = { SetAsDefaultChip(onClick = {}) })
             FilterPage(
                 newUi = true,
                 downloadFilter = TriState.ENABLED_NOT,
