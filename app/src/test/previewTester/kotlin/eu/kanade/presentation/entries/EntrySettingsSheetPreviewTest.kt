@@ -28,6 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.i18n.MR
@@ -71,14 +72,18 @@ class EntrySettingsSheetPreviewTest {
 
     private fun text(res: StringResource) = context.stringResource(res)
 
-    private fun setEpisodeSheet(newUi: Boolean = true, onSetAsDefault: (Boolean) -> Unit = {}) {
+    private fun setEpisodeSheet(
+        newUi: Boolean = true,
+        onUnseenFilterChanged: (TriState) -> Unit = {},
+        onSetAsDefault: (Boolean) -> Unit = {},
+    ) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 EpisodeSettingsDialog(
                     onDismissRequest = {},
                     anime = anime,
                     onDownloadFilterChanged = {},
-                    onUnseenFilterChanged = {},
+                    onUnseenFilterChanged = onUnseenFilterChanged,
                     onBookmarkedFilterChanged = {},
                     onFillermarkedFilterChanged = {},
                     onSortModeChanged = {},
@@ -125,6 +130,7 @@ class EntrySettingsSheetPreviewTest {
     private fun setChapterSheet(
         newUi: Boolean = true,
         scanlatorFilterActive: Boolean = false,
+        onUnreadFilterChanged: (TriState) -> Unit = {},
         onSetAsDefault: (Boolean) -> Unit = {},
         onResetToDefault: () -> Unit = {},
     ) {
@@ -134,7 +140,7 @@ class EntrySettingsSheetPreviewTest {
                     onDismissRequest = {},
                     manga = manga,
                     onDownloadFilterChanged = {},
-                    onUnreadFilterChanged = {},
+                    onUnreadFilterChanged = onUnreadFilterChanged,
                     onBookmarkedFilterChanged = {},
                     scanlatorFilterActive = scanlatorFilterActive,
                     onScanlatorFilterClicked = {},
@@ -279,6 +285,27 @@ class EntrySettingsSheetPreviewTest {
         composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertExists()
         composeRule.onNodeWithText(text(MR.strings.updates_filter_state_included)).assertExists()
         composeRule.onNodeWithText(text(MR.strings.updates_filter_state_excluded)).assertExists()
+    }
+
+    @Test
+    fun `newUiEpisodeFilterRowPassesTheNextState`() {
+        val changes = mutableListOf<TriState>()
+        setEpisodeSheet(onUnseenFilterChanged = { changes += it })
+
+        // Unseen starts included, so the next state is excluded.
+        composeRule.onNodeWithText(text(AYMR.strings.action_filter_unseen)).performClick()
+
+        assertEquals(listOf(TriState.ENABLED_NOT), changes)
+    }
+
+    @Test
+    fun `newUiChapterFilterRowPassesTheNextState`() {
+        val changes = mutableListOf<TriState>()
+        setChapterSheet(onUnreadFilterChanged = { changes += it })
+
+        composeRule.onNodeWithText(text(MR.strings.action_filter_unread)).performClick()
+
+        assertEquals(listOf(TriState.ENABLED_NOT), changes)
     }
 
     @Test
