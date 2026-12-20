@@ -8,7 +8,9 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.updates.UpdatesCategoryFilterDialog
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
+import mihon.feature.upcoming.UpcomingCategoryFilterSheet
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -34,14 +36,28 @@ class UpcomingAnimeScreen : Screen() {
 
         when (val dialog = state.dialog) {
             UpcomingAnimeScreenModel.Dialog.Filter -> {
-                UpdatesCategoryFilterDialog(
-                    categories = screenModel.categories.collectAsStateWithLifecycle().value,
-                    included = screenModel.includedCategories,
-                    excluded = screenModel.excludedCategories,
-                    detailsText = stringResource(MR.strings.pref_filter_upcoming_categories_details),
-                    onCycleCategory = screenModel::cycleCategory,
-                    onDismissRequest = { screenModel.setDialog(null) },
-                )
+                val categories = screenModel.categories.collectAsStateWithLifecycle().value
+                val detailsText = stringResource(MR.strings.pref_filter_upcoming_categories_details)
+                if (appGraph.uiPreferences.newUi().get()) {
+                    UpcomingCategoryFilterSheet(
+                        categories = categories,
+                        included = screenModel.includedCategories,
+                        excluded = screenModel.excludedCategories,
+                        detailsText = detailsText,
+                        onCycleCategory = screenModel::cycleCategory,
+                        onReset = screenModel::resetCategories,
+                        onDismissRequest = { screenModel.setDialog(null) },
+                    )
+                } else {
+                    UpdatesCategoryFilterDialog(
+                        categories = categories,
+                        included = screenModel.includedCategories,
+                        excluded = screenModel.excludedCategories,
+                        detailsText = detailsText,
+                        onCycleCategory = screenModel::cycleCategory,
+                        onDismissRequest = { screenModel.setDialog(null) },
+                    )
+                }
             }
             null -> {}
         }

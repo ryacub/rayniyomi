@@ -37,7 +37,10 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.TabText
 
-/** The title row's [trailing] slot is for actions that sit next to the title, such as "Set as default". */
+/**
+ * The title row's [trailing] slot is for actions that sit next to the title, such as "Set as default".
+ * The [footer] is drawn below [content], outside of any scrolling, so it stays visible.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
@@ -45,6 +48,7 @@ fun SettingsSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -85,7 +89,13 @@ fun SettingsSheet(
                     trailing?.invoke(this)
                 }
             }
-            content()
+            if (footer != null) {
+                // The content shrinks to leave room for the footer.
+                Column(Modifier.weight(1f, fill = false)) { content() }
+                footer()
+            } else {
+                content()
+            }
         }
     }
 }
@@ -98,6 +108,7 @@ fun TabbedSettingsSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable (page: Int) -> Unit,
 ) {
     SettingsSheet(
@@ -105,6 +116,7 @@ fun TabbedSettingsSheet(
         modifier = modifier,
         title = title,
         trailing = trailing,
+        footer = footer,
     ) {
         val scope = rememberCoroutineScope()
 
@@ -126,7 +138,8 @@ fun TabbedSettingsSheet(
             HorizontalDivider()
 
             HorizontalPager(
-                modifier = Modifier.animateContentSize(),
+                modifier = (if (footer != null) Modifier.weight(1f, fill = false) else Modifier)
+                    .animateContentSize(),
                 state = pagerState,
                 verticalAlignment = Alignment.Top,
                 pageContent = { page -> content(page) },

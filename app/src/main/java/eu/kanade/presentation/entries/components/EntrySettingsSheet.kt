@@ -1,0 +1,120 @@
+package eu.kanade.presentation.entries.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.TabbedSettingsSheet
+import eu.kanade.presentation.library.components.LibrarySettingsHint
+import eu.kanade.presentation.library.components.LibraryTriStateRow
+import kotlinx.collections.immutable.ImmutableList
+import tachiyomi.core.common.preference.TriState
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.components.SettingsItemsPaddings
+import tachiyomi.presentation.core.components.TriStateItem
+import tachiyomi.presentation.core.i18n.stringResource
+
+/**
+ * The episode, season and chapter settings sheet. "Set as default" is a chip next to the [title];
+ * the footer names the entry the settings apply to, with Reset for sheets that pass [onReset].
+ */
+@Composable
+internal fun EntrySettingsSheet(
+    onDismissRequest: () -> Unit,
+    title: String,
+    appliesTo: String?,
+    tabTitles: ImmutableList<String>,
+    onSetAsDefaultClick: () -> Unit,
+    onReset: (() -> Unit)? = null,
+    content: @Composable (page: Int) -> Unit,
+) {
+    TabbedSettingsSheet(
+        onDismissRequest = onDismissRequest,
+        tabTitles = tabTitles,
+        pagerState = rememberPagerState { tabTitles.size },
+        title = title,
+        trailing = { SetAsDefaultChip(onClick = onSetAsDefaultClick) },
+        footer = { EntrySettingsFooter(appliesTo = appliesTo, onReset = onReset) },
+        content = content,
+    )
+}
+
+@Composable
+internal fun SetAsDefaultChip(onClick: () -> Unit) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(stringResource(MR.strings.set_chapter_settings_as_default)) },
+    )
+}
+
+@Composable
+internal fun EntrySettingsFooter(
+    appliesTo: String?,
+    onReset: (() -> Unit)?,
+) {
+    Column {
+        HorizontalDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = SettingsItemsPaddings.Horizontal, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = appliesTo?.let { stringResource(AYMR.strings.settings_applies_to_only, it) }.orEmpty(),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 12.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (onReset != null) {
+                TextButton(onClick = onReset) {
+                    Text(stringResource(MR.strings.action_reset))
+                }
+            }
+        }
+    }
+}
+
+/** The hint under the Filter tab of the entry sheets, drawn with the new sheet only. */
+@Composable
+internal fun EntryFilterHint(newUi: Boolean) {
+    if (newUi) {
+        LibrarySettingsHint(text = stringResource(AYMR.strings.library_filter_hint))
+    }
+}
+
+/**
+ * A Filter tab row. The entry settings callbacks take the next state, so the new row passes
+ * `state.next()`. A null [onChange] disables the row, such as Downloaded while "Downloaded only" is on.
+ */
+@Composable
+internal fun EntryFilterRow(
+    newUi: Boolean,
+    label: String,
+    state: TriState,
+    onChange: ((TriState) -> Unit)?,
+) {
+    if (newUi) {
+        LibraryTriStateRow(
+            label = label,
+            state = state,
+            enabled = onChange != null,
+            onClick = { onChange?.invoke(state.next()) },
+        )
+    } else {
+        TriStateItem(label = label, state = state, onClick = onChange)
+    }
+}

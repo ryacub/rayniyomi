@@ -57,17 +57,20 @@ internal fun UpdatesCategoryFilterContent(
     excluded: Set<String>,
     detailsText: String,
     onCycleCategory: (Category) -> Unit,
+    showTitle: Boolean = true,
 ) {
     Column(
         modifier = Modifier
             .verticalScroll(rememberScrollState())
             .padding(vertical = 16.dp),
     ) {
-        Text(
-            text = stringResource(MR.strings.categories),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
+        if (showTitle) {
+            Text(
+                text = stringResource(MR.strings.categories),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+        }
         Text(
             text = detailsText,
             style = MaterialTheme.typography.bodyMedium,

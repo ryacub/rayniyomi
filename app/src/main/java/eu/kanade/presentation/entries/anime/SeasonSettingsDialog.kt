@@ -1,7 +1,9 @@
 package eu.kanade.presentation.entries.anime
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,11 +17,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
 import aniyomi.domain.anime.SeasonDisplayMode
 import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.presentation.entries.components.EntryFilterHint
+import eu.kanade.presentation.entries.components.EntryFilterRow
+import eu.kanade.presentation.entries.components.EntrySettingsFooter
+import eu.kanade.presentation.entries.components.EntrySettingsSheet
+import eu.kanade.presentation.entries.components.SetAsDefaultChip
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.di.appGraph
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
@@ -33,7 +44,6 @@ import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.components.SortItem
-import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -64,6 +74,7 @@ fun SeasonSettingsDialog(
 
     // Overflow action
     onSetAsDefault: (applyToExistingAnime: Boolean) -> Unit,
+    newUi: Boolean = false,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
     if (showSetAsDefaultDialog) {
@@ -76,23 +87,12 @@ fun SeasonSettingsDialog(
 
     val downloadedOnly = remember { appGraph.basePreferences.downloadedOnly().get() }
 
-    TabbedDialog(
-        onDismissRequest = onDismissRequest,
-        tabTitles = persistentListOf(
-            stringResource(MR.strings.action_filter),
-            stringResource(MR.strings.action_sort),
-            stringResource(MR.strings.action_display),
-        ),
-        tabOverflowMenuContent = { closeMenu ->
-            DropdownMenuItem(
-                text = { Text(stringResource(MR.strings.set_chapter_settings_as_default)) },
-                onClick = {
-                    showSetAsDefaultDialog = true
-                    closeMenu()
-                },
-            )
-        },
-    ) { page ->
+    val tabTitles = persistentListOf(
+        stringResource(MR.strings.action_filter),
+        stringResource(MR.strings.action_sort),
+        stringResource(MR.strings.action_display),
+    )
+    val pageContent: @Composable (Int) -> Unit = { page ->
         Column(
             modifier = Modifier
                 .padding(vertical = TabbedDialogPaddings.Vertical)
@@ -101,6 +101,7 @@ fun SeasonSettingsDialog(
             when (page) {
                 0 -> {
                     SeasonFilterPage(
+                        newUi = newUi,
                         downloadFilter = anime?.seasonDownloadedFilter ?: TriState.DISABLED,
                         onDownloadFilterChanged = onDownloadFilterChanged
                             .takeUnless { downloadedOnly },
@@ -146,10 +147,36 @@ fun SeasonSettingsDialog(
             }
         }
     }
+    if (newUi) {
+        EntrySettingsSheet(
+            onDismissRequest = onDismissRequest,
+            title = stringResource(AYMR.strings.season_settings),
+            appliesTo = anime?.title,
+            tabTitles = tabTitles,
+            onSetAsDefaultClick = { showSetAsDefaultDialog = true },
+            content = pageContent,
+        )
+    } else {
+        TabbedDialog(
+            onDismissRequest = onDismissRequest,
+            tabTitles = tabTitles,
+            tabOverflowMenuContent = { closeMenu ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(MR.strings.set_chapter_settings_as_default)) },
+                    onClick = {
+                        showSetAsDefaultDialog = true
+                        closeMenu()
+                    },
+                )
+            },
+            content = pageContent,
+        )
+    }
 }
 
 @Composable
 private fun ColumnScope.SeasonFilterPage(
+    newUi: Boolean,
     downloadFilter: TriState,
     onDownloadFilterChanged: ((TriState) -> Unit)?,
     unseenFilter: TriState,
@@ -163,35 +190,42 @@ private fun ColumnScope.SeasonFilterPage(
     fillermarkedFilter: TriState,
     onFillermarkedFilterChanged: (TriState) -> Unit,
 ) {
-    TriStateItem(
+    EntryFilterHint(newUi)
+    EntryFilterRow(
+        newUi = newUi,
         label = stringResource(MR.strings.label_downloaded),
         state = downloadFilter,
-        onClick = onDownloadFilterChanged,
+        onChange = onDownloadFilterChanged,
     )
-    TriStateItem(
+    EntryFilterRow(
+        newUi = newUi,
         label = stringResource(AYMR.strings.action_filter_unseen),
         state = unseenFilter,
-        onClick = onUnseenFilterChanged,
+        onChange = onUnseenFilterChanged,
     )
-    TriStateItem(
+    EntryFilterRow(
+        newUi = newUi,
         label = stringResource(MR.strings.label_started),
         state = startedFilter,
-        onClick = onStartedFilterChanged,
+        onChange = onStartedFilterChanged,
     )
-    TriStateItem(
+    EntryFilterRow(
+        newUi = newUi,
         label = stringResource(MR.strings.completed),
         state = completedFilter,
-        onClick = onCompletedFilterChanged,
+        onChange = onCompletedFilterChanged,
     )
-    TriStateItem(
+    EntryFilterRow(
+        newUi = newUi,
         label = stringResource(MR.strings.action_filter_bookmarked),
         state = bookmarkedFilter,
-        onClick = onBookmarkedFilterChanged,
+        onChange = onBookmarkedFilterChanged,
     )
-    TriStateItem(
+    EntryFilterRow(
+        newUi = newUi,
         label = stringResource(AYMR.strings.action_filter_fillermarked),
         state = fillermarkedFilter,
-        onClick = onFillermarkedFilterChanged,
+        onChange = onFillermarkedFilterChanged,
     )
 }
 
@@ -334,5 +368,41 @@ private fun ColumnScope.SeasonDisplayPage(
             selected = displayMode == mode,
             onClick = { displayModeChange(mode) },
         )
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SeasonSettingsSheetPreview() {
+    TachiyomiPreviewTheme {
+        Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Season settings",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                SetAsDefaultChip(onClick = {})
+            }
+            SeasonFilterPage(
+                newUi = true,
+                downloadFilter = TriState.ENABLED_NOT,
+                onDownloadFilterChanged = {},
+                unseenFilter = TriState.ENABLED_IS,
+                onUnseenFilterChanged = {},
+                startedFilter = TriState.DISABLED,
+                onStartedFilterChanged = {},
+                completedFilter = TriState.DISABLED,
+                onCompletedFilterChanged = {},
+                bookmarkedFilter = TriState.DISABLED,
+                onBookmarkedFilterChanged = {},
+                fillermarkedFilter = TriState.DISABLED,
+                onFillermarkedFilterChanged = {},
+            )
+            EntrySettingsFooter(appliesTo = "One Piece", onReset = null)
+        }
     }
 }

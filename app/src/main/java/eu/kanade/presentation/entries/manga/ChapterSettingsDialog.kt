@@ -1,5 +1,6 @@
 package eu.kanade.presentation.entries.manga
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,10 +27,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.entries.manga.model.downloadedFilter
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.presentation.entries.components.EntryFilterHint
+import eu.kanade.presentation.entries.components.EntryFilterRow
+import eu.kanade.presentation.entries.components.EntrySettingsFooter
+import eu.kanade.presentation.entries.components.EntrySettingsSheet
+import eu.kanade.presentation.entries.components.SetAsDefaultChip
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.di.appGraph
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
@@ -39,7 +47,6 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.components.RadioItem
 import tachiyomi.presentation.core.components.SortItem
-import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.active
 
@@ -56,6 +63,7 @@ fun ChapterSettingsDialog(
     onDisplayModeChanged: (Long) -> Unit,
     onSetAsDefault: (applyToExistingManga: Boolean) -> Unit,
     onResetToDefault: () -> Unit,
+    newUi: Boolean = false,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
     if (showSetAsDefaultDialog) {
@@ -67,30 +75,12 @@ fun ChapterSettingsDialog(
 
     val downloadedOnly = remember { appGraph.basePreferences.downloadedOnly().get() }
 
-    TabbedDialog(
-        onDismissRequest = onDismissRequest,
-        tabTitles = persistentListOf(
-            stringResource(MR.strings.action_filter),
-            stringResource(MR.strings.action_sort),
-            stringResource(MR.strings.action_display),
-        ),
-        tabOverflowMenuContent = { closeMenu ->
-            DropdownMenuItem(
-                text = { Text(stringResource(MR.strings.set_chapter_settings_as_default)) },
-                onClick = {
-                    showSetAsDefaultDialog = true
-                    closeMenu()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(MR.strings.action_reset)) },
-                onClick = {
-                    onResetToDefault()
-                    closeMenu()
-                },
-            )
-        },
-    ) { page ->
+    val tabTitles = persistentListOf(
+        stringResource(MR.strings.action_filter),
+        stringResource(MR.strings.action_sort),
+        stringResource(MR.strings.action_display),
+    )
+    val pageContent: @Composable (Int) -> Unit = { page ->
         Column(
             modifier = Modifier
                 .padding(vertical = TabbedDialogPaddings.Vertical)
@@ -99,6 +89,7 @@ fun ChapterSettingsDialog(
             when (page) {
                 0 -> {
                     FilterPage(
+                        newUi = newUi,
                         downloadFilter = manga?.downloadedFilter ?: TriState.DISABLED,
                         onDownloadFilterChanged = onDownloadFilterChanged
                             .takeUnless { downloadedOnly },
@@ -126,10 +117,44 @@ fun ChapterSettingsDialog(
             }
         }
     }
+    if (newUi) {
+        EntrySettingsSheet(
+            onDismissRequest = onDismissRequest,
+            title = stringResource(MR.strings.chapter_settings),
+            appliesTo = manga?.title,
+            tabTitles = tabTitles,
+            onSetAsDefaultClick = { showSetAsDefaultDialog = true },
+            onReset = onResetToDefault,
+            content = pageContent,
+        )
+    } else {
+        TabbedDialog(
+            onDismissRequest = onDismissRequest,
+            tabTitles = tabTitles,
+            tabOverflowMenuContent = { closeMenu ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(MR.strings.set_chapter_settings_as_default)) },
+                    onClick = {
+                        showSetAsDefaultDialog = true
+                        closeMenu()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(MR.strings.action_reset)) },
+                    onClick = {
+                        onResetToDefault()
+                        closeMenu()
+                    },
+                )
+            },
+            content = pageContent,
+        )
+    }
 }
 
 @Composable
 private fun ColumnScope.FilterPage(
+    newUi: Boolean,
     downloadFilter: TriState,
     onDownloadFilterChanged: ((TriState) -> Unit)?,
     unreadFilter: TriState,
@@ -139,20 +164,24 @@ private fun ColumnScope.FilterPage(
     scanlatorFilterActive: Boolean,
     onScanlatorFilterClicked: (() -> Unit),
 ) {
-    TriStateItem(
+    EntryFilterHint(newUi)
+    EntryFilterRow(
+        newUi = newUi,
         label = stringResource(MR.strings.label_downloaded),
         state = downloadFilter,
-        onClick = onDownloadFilterChanged,
+        onChange = onDownloadFilterChanged,
     )
-    TriStateItem(
+    EntryFilterRow(
+        newUi = newUi,
         label = stringResource(MR.strings.action_filter_unread),
         state = unreadFilter,
-        onClick = onUnreadFilterChanged,
+        onChange = onUnreadFilterChanged,
     )
-    TriStateItem(
+    EntryFilterRow(
+        newUi = newUi,
         label = stringResource(MR.strings.action_filter_bookmarked),
         state = bookmarkedFilter,
-        onClick = onBookmarkedFilterChanged,
+        onChange = onBookmarkedFilterChanged,
     )
     ScanlatorFilterItem(
         active = scanlatorFilterActive,
@@ -264,4 +293,36 @@ private fun SetAsDefaultDialog(
             }
         },
     )
+}
+
+@PreviewLightDark
+@Composable
+private fun ChapterSettingsSheetPreview() {
+    TachiyomiPreviewTheme {
+        Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Chapter settings",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                SetAsDefaultChip(onClick = {})
+            }
+            FilterPage(
+                newUi = true,
+                downloadFilter = TriState.ENABLED_NOT,
+                onDownloadFilterChanged = {},
+                unreadFilter = TriState.ENABLED_IS,
+                onUnreadFilterChanged = {},
+                bookmarkedFilter = TriState.DISABLED,
+                onBookmarkedFilterChanged = {},
+                scanlatorFilterActive = false,
+                onScanlatorFilterClicked = {},
+            )
+            EntrySettingsFooter(appliesTo = "One Piece", onReset = {})
+        }
+    }
 }
