@@ -1,6 +1,5 @@
 package eu.kanade.presentation.entries.manga
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -300,20 +300,22 @@ private fun SetAsDefaultDialog(
 @Composable
 private fun ChapterSettingsSheetPreview() {
     TachiyomiPreviewTheme {
-        Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
-            SettingsSheetTitleRow(title = "Chapter settings", trailing = { SetAsDefaultChip(onClick = {}) })
-            FilterPage(
-                newUi = true,
-                downloadFilter = TriState.ENABLED_NOT,
-                onDownloadFilterChanged = {},
-                unreadFilter = TriState.ENABLED_IS,
-                onUnreadFilterChanged = {},
-                bookmarkedFilter = TriState.DISABLED,
-                onBookmarkedFilterChanged = {},
-                scanlatorFilterActive = false,
-                onScanlatorFilterClicked = {},
-            )
-            EntrySettingsFooter(appliesTo = "One Piece", onReset = {})
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column {
+                SettingsSheetTitleRow(title = "Chapter settings", trailing = { SetAsDefaultChip(onClick = {}) })
+                FilterPage(
+                    newUi = true,
+                    downloadFilter = TriState.ENABLED_NOT,
+                    onDownloadFilterChanged = {},
+                    unreadFilter = TriState.ENABLED_IS,
+                    onUnreadFilterChanged = {},
+                    bookmarkedFilter = TriState.DISABLED,
+                    onBookmarkedFilterChanged = {},
+                    scanlatorFilterActive = false,
+                    onScanlatorFilterClicked = {},
+                )
+                EntrySettingsFooter(appliesTo = "One Piece", onReset = {})
+            }
         }
     }
 }

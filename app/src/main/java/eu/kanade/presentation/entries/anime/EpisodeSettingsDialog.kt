@@ -1,6 +1,5 @@
 package eu.kanade.presentation.entries.anime
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -290,20 +290,22 @@ internal fun SetAsDefaultDialog(
 @Composable
 private fun EpisodeSettingsSheetPreview() {
     TachiyomiPreviewTheme {
-        Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
-            SettingsSheetTitleRow(title = "Episode settings", trailing = { SetAsDefaultChip(onClick = {}) })
-            FilterPage(
-                newUi = true,
-                downloadFilter = TriState.ENABLED_NOT,
-                onDownloadFilterChanged = {},
-                unseenFilter = TriState.ENABLED_IS,
-                onUnseenFilterChanged = {},
-                bookmarkedFilter = TriState.DISABLED,
-                onBookmarkedFilterChanged = {},
-                fillermarkedFilter = TriState.DISABLED,
-                onFillermarkedFilterChanged = {},
-            )
-            EntrySettingsFooter(appliesTo = "One Piece", onReset = null)
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column {
+                SettingsSheetTitleRow(title = "Episode settings", trailing = { SetAsDefaultChip(onClick = {}) })
+                FilterPage(
+                    newUi = true,
+                    downloadFilter = TriState.ENABLED_NOT,
+                    onDownloadFilterChanged = {},
+                    unseenFilter = TriState.ENABLED_IS,
+                    onUnseenFilterChanged = {},
+                    bookmarkedFilter = TriState.DISABLED,
+                    onBookmarkedFilterChanged = {},
+                    fillermarkedFilter = TriState.DISABLED,
+                    onFillermarkedFilterChanged = {},
+                )
+                EntrySettingsFooter(appliesTo = "One Piece", onReset = null)
+            }
         }
     }
 }
