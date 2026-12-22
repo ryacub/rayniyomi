@@ -312,6 +312,7 @@ class AnimeScreen(
                 onShowPreviewsEnabled = screenModel::showEpisodePreviews,
                 onShowSummariesEnabled = screenModel::showEpisodeSummaries,
                 onSetAsDefault = screenModel::setCurrentSettingsAsDefault,
+                newUi = appGraph.uiPreferences.newUi().get(),
             )
             AnimeScreenModel.Dialog.SeasonSettingsSheet -> SeasonSettingsDialog(
                 onDismissRequest = onDismissRequest,
@@ -332,6 +333,7 @@ class AnimeScreen(
                 onOverlayContinueChanged = screenModel::setSeasonContinueOverlay,
                 onDisplayModeChanged = screenModel::setSeasonDisplayMode,
                 onSetAsDefault = screenModel::setSeasonCurrentSettingsAsDefault,
+                newUi = appGraph.uiPreferences.newUi().get(),
             )
             AnimeScreenModel.Dialog.TrackSheet -> {
                 NavigatorAdaptiveSheet(

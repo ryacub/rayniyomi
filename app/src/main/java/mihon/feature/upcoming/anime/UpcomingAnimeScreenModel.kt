@@ -98,6 +98,11 @@ class UpcomingAnimeScreenModel(
         }
     }
 
+    fun resetCategories() {
+        includedCategoriesPref.set(emptySet())
+        excludedCategoriesPref.set(emptySet())
+    }
+
     private fun List<Anime>.toUpcomingAnimeUIModels(): ImmutableList<UpcomingAnimeUIModel> {
         var animeCount = 0
         return fastMap { UpcomingAnimeUIModel.Item(it) }

@@ -37,7 +37,10 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.TabText
 
-/** The title row's [trailing] slot is for actions that sit next to the title, such as "Set as default". */
+/**
+ * The title row's [trailing] slot is for actions that sit next to the title, such as "Set as default".
+ * The [footer] is drawn below [content], outside of any scrolling, so it stays visible.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
@@ -45,6 +48,7 @@ fun SettingsSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -70,22 +74,15 @@ fun SettingsSheet(
                     .background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
             )
             if (title != null || trailing != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    if (title != null) {
-                        Text(
-                            text = title,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                    trailing?.invoke(this)
-                }
+                SettingsSheetTitleRow(title = title, trailing = trailing)
             }
-            content()
+            if (footer != null) {
+                // The content shrinks to leave room for the footer.
+                Column(Modifier.weight(1f, fill = false)) { content() }
+                footer()
+            } else {
+                content()
+            }
         }
     }
 }
@@ -98,6 +95,7 @@ fun TabbedSettingsSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable (page: Int) -> Unit,
 ) {
     SettingsSheet(
@@ -105,6 +103,7 @@ fun TabbedSettingsSheet(
         modifier = modifier,
         title = title,
         trailing = trailing,
+        footer = footer,
     ) {
         val scope = rememberCoroutineScope()
 
@@ -126,11 +125,38 @@ fun TabbedSettingsSheet(
             HorizontalDivider()
 
             HorizontalPager(
-                modifier = Modifier.animateContentSize(),
+                modifier = (if (footer != null) Modifier.weight(1f, fill = false) else Modifier)
+                    .animateContentSize(),
                 state = pagerState,
                 verticalAlignment = Alignment.Top,
                 pageContent = { page -> content(page) },
             )
         }
+    }
+}
+
+/**
+ * The title row of a settings sheet. The sheet and its previews both draw this one row.
+ * The title color is set here so it stays readable in dark mode, also where no Surface provides a content color.
+ */
+@Composable
+internal fun SettingsSheetTitleRow(
+    title: String?,
+    trailing: (@Composable RowScope.() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        if (title != null) {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        trailing?.invoke(this)
     }
 }

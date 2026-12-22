@@ -15,6 +15,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ### Added
 
 - With "Use new interface" on, the library Filter, Sort and Display settings open in a new sheet with hints, Included/Excluded badges, wrapping display mode chips and Reset (#1647).
+- With "Use new interface" on, the episode, season and chapter settings open in the same new sheet, with "Set as default" next to the title, a footer that names the entry (and Reset for chapters), and Included/Excluded badges. The Upcoming category filter uses the new sheet too, with a Reset (#1648).
 
 ### Changed
 

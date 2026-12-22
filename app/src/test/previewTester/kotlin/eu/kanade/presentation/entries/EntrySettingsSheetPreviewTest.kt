@@ -1,0 +1,353 @@
+package eu.kanade.presentation.entries
+
+import android.app.Application
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import dev.icerock.moko.resources.StringResource
+import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
+import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
+import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.tachiyomi.di.AppGraph
+import eu.kanade.tachiyomi.di.AppGraphHolder
+import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.preference.TriState
+import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class EntrySettingsSheetPreviewTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context get() = ApplicationProvider.getApplicationContext<Application>()
+
+    private var previousGraph: AppGraph? = null
+
+    private val anime = Anime.create().copy(
+        title = "Fixture Anime",
+        // One row included, one excluded: Unseen is included, Downloaded is excluded.
+        episodeFlags = Anime.EPISODE_SHOW_UNSEEN or Anime.EPISODE_SHOW_NOT_DOWNLOADED,
+        seasonFlags = Anime.SEASON_SHOW_UNSEEN or Anime.SEASON_SHOW_NOT_DOWNLOADED,
+    )
+    private val manga = Manga.create().copy(
+        title = "Fixture Manga",
+        chapterFlags = Manga.CHAPTER_SHOW_UNREAD or Manga.CHAPTER_SHOW_NOT_DOWNLOADED,
+    )
+
+    @Before
+    fun setUp() {
+        previousGraph = AppGraphHolder.graphOrNull
+        val basePreferences = BasePreferences(context, InMemoryPreferenceStore())
+        AppGraphHolder.graph = mockk<AppGraph>(relaxed = true) {
+            every { this@mockk.basePreferences } returns basePreferences
+        }
+    }
+
+    @After
+    fun tearDown() {
+        AppGraphHolder.graphOrNull = previousGraph
+    }
+
+    private fun text(res: StringResource) = context.stringResource(res)
+
+    private fun setEpisodeSheet(
+        newUi: Boolean = true,
+        onUnseenFilterChanged: (TriState) -> Unit = {},
+        onSetAsDefault: (Boolean) -> Unit = {},
+    ) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                EpisodeSettingsDialog(
+                    onDismissRequest = {},
+                    anime = anime,
+                    onDownloadFilterChanged = {},
+                    onUnseenFilterChanged = onUnseenFilterChanged,
+                    onBookmarkedFilterChanged = {},
+                    onFillermarkedFilterChanged = {},
+                    onSortModeChanged = {},
+                    onDisplayModeChanged = {},
+                    onShowPreviewsEnabled = {},
+                    onShowSummariesEnabled = {},
+                    onSetAsDefault = onSetAsDefault,
+                    newUi = newUi,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun setSeasonSheet(newUi: Boolean = true, onSetAsDefault: (Boolean) -> Unit = {}) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                SeasonSettingsDialog(
+                    onDismissRequest = {},
+                    anime = anime,
+                    onDownloadFilterChanged = {},
+                    onUnseenFilterChanged = {},
+                    onStartedFilterChanged = {},
+                    onCompletedFilterChanged = {},
+                    onBookmarkedFilterChanged = {},
+                    onFillermarkedFilterChanged = {},
+                    onSortModeChanged = {},
+                    onDisplayGridModeChanged = {},
+                    onDisplayGridSizeChanged = {},
+                    onOverlayDownloadedChanged = {},
+                    onOverlayUnseenChanged = {},
+                    onOverlayLocalChanged = {},
+                    onOverlayLangChanged = {},
+                    onOverlayContinueChanged = {},
+                    onDisplayModeChanged = {},
+                    onSetAsDefault = onSetAsDefault,
+                    newUi = newUi,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun setChapterSheet(
+        newUi: Boolean = true,
+        scanlatorFilterActive: Boolean = false,
+        onUnreadFilterChanged: (TriState) -> Unit = {},
+        onSetAsDefault: (Boolean) -> Unit = {},
+        onResetToDefault: () -> Unit = {},
+    ) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                ChapterSettingsDialog(
+                    onDismissRequest = {},
+                    manga = manga,
+                    onDownloadFilterChanged = {},
+                    onUnreadFilterChanged = onUnreadFilterChanged,
+                    onBookmarkedFilterChanged = {},
+                    scanlatorFilterActive = scanlatorFilterActive,
+                    onScanlatorFilterClicked = {},
+                    onSortModeChanged = {},
+                    onDisplayModeChanged = {},
+                    onSetAsDefault = onSetAsDefault,
+                    onResetToDefault = onResetToDefault,
+                    newUi = newUi,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `newUiEpisodeSheetShowsItsTitle`() {
+        setEpisodeSheet()
+        composeRule.onNodeWithText(text(AYMR.strings.episode_settings)).assertExists()
+    }
+
+    @Test
+    fun `newUiSeasonSheetShowsItsTitle`() {
+        setSeasonSheet()
+        composeRule.onNodeWithText(text(AYMR.strings.season_settings)).assertExists()
+    }
+
+    @Test
+    fun `newUiChapterSheetShowsItsTitle`() {
+        setChapterSheet()
+        composeRule.onNodeWithText(text(MR.strings.chapter_settings)).assertExists()
+    }
+
+    @Test
+    fun `newUiEpisodeSheetSetAsDefaultChipOpensTheDialogAndConfirmSaves`() {
+        var saved: Boolean? = null
+        setEpisodeSheet(onSetAsDefault = { saved = it })
+
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).performClick()
+        composeRule.onNodeWithText(text(MR.strings.confirm_set_chapter_settings)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.action_ok)).performClick()
+
+        assertEquals(false, saved)
+    }
+
+    @Test
+    fun `newUiSeasonSheetSetAsDefaultChipOpensTheDialogAndConfirmSaves`() {
+        var saved: Boolean? = null
+        setSeasonSheet(onSetAsDefault = { saved = it })
+
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).performClick()
+        composeRule.onNodeWithText(text(MR.strings.confirm_set_chapter_settings)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.action_ok)).performClick()
+
+        assertEquals(false, saved)
+    }
+
+    @Test
+    fun `newUiChapterSheetSetAsDefaultChipOpensTheDialogAndConfirmSaves`() {
+        var saved: Boolean? = null
+        setChapterSheet(onSetAsDefault = { saved = it })
+
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).performClick()
+        composeRule.onNodeWithText(text(MR.strings.confirm_set_chapter_settings)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.action_ok)).performClick()
+
+        assertEquals(false, saved)
+    }
+
+    @Test
+    fun `newUiFootersNameTheEntryTheSettingsApplyTo`() {
+        setEpisodeSheet()
+        composeRule.onNodeWithText("Applies to Fixture Anime only").assertExists()
+    }
+
+    @Test
+    fun `newUiSeasonFooterNamesTheAnime`() {
+        setSeasonSheet()
+        composeRule.onNodeWithText("Applies to Fixture Anime only").assertExists()
+    }
+
+    @Test
+    fun `newUiChapterFooterNamesTheManga`() {
+        setChapterSheet()
+        composeRule.onNodeWithText("Applies to Fixture Manga only").assertExists()
+    }
+
+    @Test
+    fun `newUiChapterFooterResetCallsOnResetToDefault`() {
+        var resets = 0
+        setChapterSheet(onResetToDefault = { resets++ })
+
+        composeRule.onNodeWithText(text(MR.strings.action_reset)).performClick()
+
+        assertEquals(1, resets)
+    }
+
+    @Test
+    fun `newUiEpisodeSheetHasNoReset`() {
+        setEpisodeSheet()
+        composeRule.onNodeWithText(text(MR.strings.action_reset)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `newUiSeasonSheetHasNoReset`() {
+        setSeasonSheet()
+        composeRule.onNodeWithText(text(MR.strings.action_reset)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `newUiFooterStaysOnTheSortTab`() {
+        setChapterSheet()
+
+        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Applies to Fixture Manga only").assertExists()
+        composeRule.onNodeWithText(text(MR.strings.action_reset)).assertExists()
+    }
+
+    @Test
+    fun `newUiEpisodeFilterTabShowsBadgesAndHint`() {
+        setEpisodeSheet()
+
+        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_included)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_excluded)).assertExists()
+    }
+
+    @Test
+    fun `newUiSeasonFilterTabShowsBadgesAndHint`() {
+        setSeasonSheet()
+
+        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_included)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_excluded)).assertExists()
+    }
+
+    @Test
+    fun `newUiChapterFilterTabShowsBadgesAndHint`() {
+        setChapterSheet()
+
+        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_included)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_excluded)).assertExists()
+    }
+
+    @Test
+    fun `newUiEpisodeFilterRowPassesTheNextState`() {
+        val changes = mutableListOf<TriState>()
+        setEpisodeSheet(onUnseenFilterChanged = { changes += it })
+
+        // Unseen starts included, so the next state is excluded.
+        composeRule.onNodeWithText(text(AYMR.strings.action_filter_unseen)).performClick()
+
+        assertEquals(listOf(TriState.ENABLED_NOT), changes)
+    }
+
+    @Test
+    fun `newUiChapterFilterRowPassesTheNextState`() {
+        val changes = mutableListOf<TriState>()
+        setChapterSheet(onUnreadFilterChanged = { changes += it })
+
+        composeRule.onNodeWithText(text(MR.strings.action_filter_unread)).performClick()
+
+        assertEquals(listOf(TriState.ENABLED_NOT), changes)
+    }
+
+    @Test
+    fun `newUiScanlatorRowHasNoBadge`() {
+        setChapterSheet(scanlatorFilterActive = true)
+
+        composeRule.onNodeWithText(text(MR.strings.scanlator)).assertExists()
+        composeRule.onAllNodesWithText(text(MR.strings.updates_filter_state_included)).assertCountEquals(1)
+        composeRule.onAllNodesWithText(text(MR.strings.updates_filter_state_excluded)).assertCountEquals(1)
+    }
+
+    @Test
+    fun `newUiOffKeepsTheOverflowMenuAndHasNoChip`() {
+        var resets = 0
+        setChapterSheet(newUi = false, onResetToDefault = { resets++ })
+
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
+        composeRule.onNodeWithText("Applies to Fixture Manga only").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription(text(MR.strings.label_more)).performClick()
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.action_reset)).performClick()
+
+        assertEquals(1, resets)
+    }
+
+    @Test
+    fun `newUiOffEpisodeSheetKeepsTheOverflowMenu`() {
+        setEpisodeSheet(newUi = false)
+
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(text(MR.strings.label_more)).performClick()
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertExists()
+    }
+
+    @Test
+    fun `newUiOffSeasonSheetKeepsTheOverflowMenu`() {
+        setSeasonSheet(newUi = false)
+
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(text(MR.strings.label_more)).performClick()
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertExists()
+    }
+}

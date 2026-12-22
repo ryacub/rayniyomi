@@ -98,6 +98,11 @@ class UpcomingMangaScreenModel(
         }
     }
 
+    fun resetCategories() {
+        includedCategoriesPref.set(emptySet())
+        excludedCategoriesPref.set(emptySet())
+    }
+
     private fun List<Manga>.toUpcomingMangaUIModels(): ImmutableList<UpcomingMangaUIModel> {
         var mangaCount = 0
         return fastMap { UpcomingMangaUIModel.Item(it) }

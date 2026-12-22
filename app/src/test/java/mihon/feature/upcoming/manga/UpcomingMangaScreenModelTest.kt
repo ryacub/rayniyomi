@@ -111,6 +111,40 @@ class UpcomingMangaScreenModelTest {
     }
 
     @Test
+    fun `resetCategories clears the included and excluded categories`() = runTest(vt.scheduler) {
+        val env = TestEnvironment()
+        val interactorCalls = env.stubInteractor(flowOf(emptyList()))
+        val model = env.model()
+        awaitAssert({ interactorCalls.toList() }) { it.isNotEmpty() }
+        model.cycleCategory(category(id = 1, name = "Horror"))
+        model.cycleCategory(category(id = 2, name = "Action"))
+        model.cycleCategory(category(id = 2, name = "Action"))
+        assertEquals(setOf("1"), env.libraryPreferences.filterMangaUpcomingCategories().get())
+        assertEquals(setOf("2"), env.libraryPreferences.filterMangaUpcomingCategoriesExclude().get())
+
+        model.resetCategories()
+
+        assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpcomingCategories().get())
+        assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpcomingCategoriesExclude().get())
+    }
+
+    @Test
+    fun `manga resetCategories does not mutate anime preferences`() = runTest(vt.scheduler) {
+        val env = TestEnvironment()
+        env.libraryPreferences.filterAnimeUpcomingCategories().set(setOf("5"))
+        env.libraryPreferences.filterAnimeUpcomingCategoriesExclude().set(setOf("6"))
+        val interactorCalls = env.stubInteractor(flowOf(emptyList()))
+        val model = env.model()
+        awaitAssert({ interactorCalls.toList() }) { it.isNotEmpty() }
+        model.cycleCategory(category(id = 1, name = "Horror"))
+
+        model.resetCategories()
+
+        assertEquals(setOf("5"), env.libraryPreferences.filterAnimeUpcomingCategories().get())
+        assertEquals(setOf("6"), env.libraryPreferences.filterAnimeUpcomingCategoriesExclude().get())
+    }
+
+    @Test
     fun `date grouping still emits items across dates`() = runTest(vt.scheduler) {
         val env = TestEnvironment()
         env.stubInteractor(

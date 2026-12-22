@@ -174,12 +174,17 @@ internal fun LibrarySortRow(
 @Composable
 internal fun LibrarySettingsHint(
     text: String?,
-    onReset: () -> Unit,
+    onReset: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = SettingsItemsPaddings.Horizontal, end = 12.dp),
+            .padding(
+                start = SettingsItemsPaddings.Horizontal,
+                end = if (onReset != null) 12.dp else SettingsItemsPaddings.Horizontal,
+                top = if (onReset != null) 0.dp else 8.dp,
+                bottom = if (onReset != null) 0.dp else 4.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -189,8 +194,10 @@ internal fun LibrarySettingsHint(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
-        TextButton(onClick = onReset) {
-            Text(stringResource(MR.strings.action_reset))
+        if (onReset != null) {
+            TextButton(onClick = onReset) {
+                Text(stringResource(MR.strings.action_reset))
+            }
         }
     }
 }
