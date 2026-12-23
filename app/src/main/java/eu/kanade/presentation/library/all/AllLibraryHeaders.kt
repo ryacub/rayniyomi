@@ -1,5 +1,6 @@
 package eu.kanade.presentation.library.all
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,19 +36,39 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.presentation.library.components.PillMedia
+import kotlinx.coroutines.launch
 import tachiyomi.domain.entries.EntryCover
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
+import kotlin.math.absoluteValue
 
 data class ContinueCardModel(
     val key: String,
@@ -56,13 +79,42 @@ data class ContinueCardModel(
     val fraction: Float,
 )
 
+private val ContinueCardWidth = 264.dp
+private val ContinueCardGap = 12.dp
+private val ContinueRowPadding = 16.dp
+private val MaxFadeWidth = 45.dp
+private const val MAX_FADE_FRACTION = 0.12f
+
+internal data class ContinueRowFade(val start: Dp, val end: Dp) {
+    val isVisible: Boolean
+        get() = start > 0.dp || end > 0.dp
+
+    companion object {
+        val None = ContinueRowFade(start = 0.dp, end = 0.dp)
+    }
+}
+
+internal fun continueRowFade(scroll: Dp, maxScroll: Dp, rowWidth: Dp, cardCount: Int): ContinueRowFade {
+    if (maxScroll <= 0.dp) return ContinueRowFade.None
+    val widest = minOf(rowWidth * MAX_FADE_FRACTION, MaxFadeWidth)
+    val cardStarts = List(cardCount) { ContinueRowPadding + (ContinueCardWidth + ContinueCardGap) * it - scroll }
+    val startGap = cardStarts.minOf { (it - ContinueRowPadding).value.absoluteValue }.dp
+    val endGap = cardStarts.minOf { (rowWidth - ContinueRowPadding - it - ContinueCardWidth).value.absoluteValue }.dp
+    return ContinueRowFade(
+        start = minOf(widest, scroll, ContinueRowPadding + startGap),
+        end = minOf(widest, maxScroll - scroll, ContinueRowPadding + endGap),
+    )
+}
+
 @Composable
 fun ContinueRow(
     items: List<ContinueCardModel>,
     onOpen: (ContinueCardModel) -> Unit,
     onResume: (ContinueCardModel) -> Unit,
     onOpenHistory: () -> Unit,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
+    var cardHasFocus by remember { mutableStateOf(false) }
     Column {
         Row(
             modifier = Modifier
@@ -99,15 +151,69 @@ fun ContinueRow(
         }
         Row(
             modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .onFocusChanged { cardHasFocus = it.hasFocus }
+                .fadeWhereMoreCardsFollow(scrollState, items.size) { cardHasFocus }
+                .horizontalScroll(scrollState)
+                .padding(start = ContinueRowPadding, end = ContinueRowPadding, top = 4.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(ContinueCardGap),
         ) {
             items.forEach { model ->
-                ContinueCard(model = model, onOpen = { onOpen(model) }, onResume = { onResume(model) })
+                ContinueCard(
+                    model = model,
+                    onOpen = { onOpen(model) },
+                    onResume = { onResume(model) },
+                    modifier = Modifier.showWholeCardOnFocus(),
+                )
             }
         }
     }
+}
+
+private fun Modifier.fadeWhereMoreCardsFollow(
+    scrollState: ScrollState,
+    cardCount: Int,
+    cardHasFocus: () -> Boolean,
+): Modifier {
+    fun Density.currentFade() = if (cardHasFocus()) {
+        ContinueRowFade.None
+    } else {
+        continueRowFade(
+            scroll = scrollState.value.toDp(),
+            maxScroll = scrollState.maxValue.toDp(),
+            rowWidth = scrollState.viewportSize.toDp(),
+            cardCount = cardCount,
+        )
+    }
+    return graphicsLayer {
+        compositingStrategy =
+            if (currentFade().isVisible) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }.drawWithContent {
+        drawContent()
+        val fade = currentFade()
+        val isLtr = layoutDirection == LayoutDirection.Ltr
+        val leftWidth = if (isLtr) fade.start else fade.end
+        val rightWidth = if (isLtr) fade.end else fade.start
+        eraseTowards(edgeX = 0f, innerX = leftWidth.toPx())
+        eraseTowards(edgeX = size.width, innerX = size.width - rightWidth.toPx())
+    }
+}
+
+private fun DrawScope.eraseTowards(edgeX: Float, innerX: Float) {
+    if (edgeX == innerX) return
+    drawRect(
+        brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = edgeX, endX = innerX),
+        topLeft = Offset(minOf(edgeX, innerX), 0f),
+        size = Size((innerX - edgeX).absoluteValue, size.height),
+        blendMode = BlendMode.DstIn,
+    )
+}
+
+@Composable
+private fun Modifier.showWholeCardOnFocus(): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    return bringIntoViewRequester(requester)
+        .onFocusChanged { if (it.hasFocus) scope.launch { requester.bringIntoView() } }
 }
 
 @Composable
@@ -122,7 +228,7 @@ fun ContinueCard(
     val accent = if (isAnime) colors.primary else colors.tertiary
     Row(
         modifier = modifier
-            .width(264.dp)
+            .width(ContinueCardWidth)
             .clip(RoundedCornerShape(16.dp))
             .background(colors.surfaceContainer)
             .padding(10.dp),

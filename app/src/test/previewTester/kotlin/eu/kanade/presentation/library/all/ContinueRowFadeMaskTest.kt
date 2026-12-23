@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
@@ -19,11 +20,14 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.library.components.PillMedia
@@ -46,6 +50,7 @@ class ContinueRowFadeMaskTest {
     val composeRule = createComposeRule()
 
     private lateinit var view: View
+    private val opened = mutableListOf<String>()
 
     @Test
     fun `cards fade at the end side only when the row is not scrolled`() {
@@ -111,6 +116,16 @@ class ContinueRowFadeMaskTest {
         assertTrue("the card spans $start to $end", start >= (-0.5).dp && end <= 390.5.dp)
     }
 
+    @Test
+    fun `a tap on the faded part of a card opens it`() {
+        setRow()
+        val y = cardPaddingY() + 20f
+
+        composeRule.onRoot().performTouchInput { click(Offset(380f, y)) }
+
+        composeRule.runOnIdle { assertEquals(listOf("Second card"), opened) }
+    }
+
     private fun setRow(
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         inputModeManager: InputModeManager? = null,
@@ -126,7 +141,7 @@ class ContinueRowFadeMaskTest {
                     Box(Modifier.fillMaxWidth().background(Color.White)) {
                         ContinueRow(
                             items = listOf(card(1, "First card"), card(2, "Second card")),
-                            onOpen = {},
+                            onOpen = { opened += it.title },
                             onResume = {},
                             onOpenHistory = {},
                         )

@@ -1,11 +1,17 @@
 package eu.kanade.presentation.library.all
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.library.components.BoardWidthPreview
 import eu.kanade.presentation.library.components.PillMedia
@@ -34,6 +40,26 @@ private val MangaContinue = ContinueCardModel(
 @BoardWidthPreview
 @Composable
 private fun ContinueRowPreview() {
+    ContinueRowBoard()
+}
+
+@BoardWidthPreview
+@Composable
+private fun ContinueRowScrolledPreview() {
+    val middle = with(LocalDensity.current) { 91.dp.roundToPx() }
+    ContinueRowBoard(scrollState = rememberScrollState(initial = middle))
+}
+
+@BoardWidthPreview
+@Composable
+private fun ContinueRowRtlPreview() {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        ContinueRowBoard()
+    }
+}
+
+@Composable
+private fun ContinueRowBoard(scrollState: ScrollState = rememberScrollState()) {
     TachiyomiPreviewTheme {
         Surface {
             Column(modifier = Modifier.width(390.dp)) {
@@ -42,6 +68,7 @@ private fun ContinueRowPreview() {
                     onOpen = {},
                     onResume = {},
                     onOpenHistory = {},
+                    scrollState = scrollState,
                 )
             }
         }
