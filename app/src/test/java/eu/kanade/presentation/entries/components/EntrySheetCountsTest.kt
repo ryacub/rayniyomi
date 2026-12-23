@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.MangaSourceLink
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.service.getChapterSort
 import tachiyomi.domain.items.episode.model.Episode
@@ -76,6 +77,16 @@ class EntrySheetCountsTest {
         )
 
         count shouldBe ShownCount(2, 4)
+        chapterShownCount(
+            manga,
+            "First",
+            chapters,
+            chapters.take(2),
+            linked,
+            "Second",
+            linkedChapters,
+            MangaSourceLink(1L, 2L),
+        ) shouldBe ShownCount(2, 4)
     }
 
     @Test
@@ -86,6 +97,7 @@ class EntrySheetCountsTest {
         val blocks = seasonBlocks(visible, all)
 
         blocks.size shouldBe 12
+        seasonBlocks(emptyList(), all).none { it.lit } shouldBe true
         blocks.map { it.label } shouldBe (1..12).map { it.toString() }
         blocks.map { it.lit } shouldBe (1..12).map { it == 1 || it == 3 || it == 12 }
 

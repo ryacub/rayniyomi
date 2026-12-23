@@ -233,8 +233,7 @@ internal fun SingleChoiceChips(
 ) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = label },
+            .fillMaxWidth(),
     ) {
         SettingsSectionLabel(label)
         FlowRow(
@@ -242,7 +241,8 @@ internal fun SingleChoiceChips(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .selectableGroup(),
+                .selectableGroup()
+                .semantics { contentDescription = label },
         ) {
             options.forEachIndexed { index, option ->
                 val selected = index == selectedIndex
@@ -371,8 +371,7 @@ internal fun ConnectedPair(
     )
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = label },
+            .fillMaxWidth(),
     ) {
         SettingsSectionLabel(label)
         Row(
@@ -380,7 +379,8 @@ internal fun ConnectedPair(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
                 .height(IntrinsicSize.Min)
-                .selectableGroup(),
+                .selectableGroup()
+                .semantics { contentDescription = label },
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             PairHalf(
@@ -538,7 +538,6 @@ internal fun SideOrBelowRow(
 @Composable
 private fun focusBorder() = BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
 
-/** For buttons that draw their own shape inside a larger touch target. */
 @Composable
 internal fun focusedBorder(interactionSource: InteractionSource): BorderStroke? {
     val focused by interactionSource.collectIsFocusedAsState()

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -55,6 +57,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.intercept.Interceptor
+import coil3.request.ErrorResult
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.components.ConnectedPair
@@ -108,6 +114,8 @@ import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.service.getEpisodeSort
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -142,6 +150,7 @@ class EntrySettingsSheetPreviewTest {
 
     @After
     fun tearDown() {
+        SingletonImageLoader.reset()
         AppGraphHolder.graphOrNull = previousGraph
     }
 
@@ -773,6 +782,8 @@ class EntrySettingsSheetPreviewTest {
 
     private fun groupBoundsDp(row: String): TestBounds = boundsDp(hasContentDescription(row))
 
+    private fun isSelectableGroup() = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+
     private fun hasRadioRole() = SemanticsMatcher("hasRadioRole") { node ->
         node.config.contains(SemanticsProperties.Role) &&
             node.config[SemanticsProperties.Role] == Role.RadioButton
@@ -800,7 +811,7 @@ class EntrySettingsSheetPreviewTest {
     fun `filterRowIsOneNamedGroupWithThreeSingleChoiceOptions`() {
         setFilterRow(initial = TriState.ENABLED_IS)
 
-        composeRule.onNode(hasContentDescription(unseenRow)).assertExists()
+        composeRule.onNode(hasContentDescription(unseenRow)).assert(isSelectableGroup())
         word(unseenRow, onlyWord).assertIsSelected()
         word(unseenRow, anyWord).assertIsNotSelected()
         word(unseenRow, hideWord).assertIsNotSelected()
@@ -908,6 +919,7 @@ class EntrySettingsSheetPreviewTest {
         }
         composeRule.waitForIdle()
 
+        composeRule.onNode(hasContentDescription("Sort by")).assert(isSelectableGroup())
         composeRule.onNodeWithText("Episode number").assertIsSelected()
         composeRule.onNodeWithText("Source order").assertIsNotSelected()
         val radios = composeRule.onAllNodes(
@@ -945,6 +957,7 @@ class EntrySettingsSheetPreviewTest {
         }
         composeRule.waitForIdle()
 
+        composeRule.onNode(hasContentDescription("Order")).assert(isSelectableGroup())
         composeRule.onNodeWithText("First to last").assertIsSelected()
         composeRule.onNodeWithText("Last to first").assertIsNotSelected()
 
@@ -1235,26 +1248,31 @@ class EntrySettingsSheetPreviewTest {
     @Test
     @Config(qualifiers = "w411dp-h891dp")
     fun `aWideSwitchMovesBelowTheName`() {
+        // As wide as a switch with long translated words. 411 - 12 gap - 136 for the name leaves 263.
+        var endWidth by mutableStateOf(262.dp)
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 SideOrBelowRow(
-                    minStartWidth = 96.dp,
+                    minStartWidth = 136.dp,
                     belowIndent = 40.dp,
                     forceBelow = false,
                     stretchEndBelow = false,
-                    modifier = Modifier.testTag("row"),
+                    modifier = Modifier.width(411.dp).testTag("row"),
                     start = { Text("Name", Modifier.testTag("start")) },
-                    // As wide as a switch with long translated words.
-                    end = { Box(Modifier.testTag("end").size(width = 360.dp, height = 48.dp)) },
+                    end = { Box(Modifier.testTag("end").size(width = endWidth, height = 48.dp)) },
                 )
             }
         }
         composeRule.waitForIdle()
+        fun bounds(tag: String) = composeRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
-        val row = composeRule.onNodeWithTag("row").getUnclippedBoundsInRoot()
-        val start = composeRule.onNodeWithTag("start", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val end = composeRule.onNodeWithTag("end", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("end top ${end.top} is above the name bottom ${start.bottom}", end.top >= start.bottom)
+        assertTrue("a 262 dp end is not beside the name", bounds("end").top < bounds("start").bottom)
+
+        endWidth = 264.dp
+        composeRule.waitForIdle()
+        val row = bounds("row")
+        val end = bounds("end")
+        assertTrue("a 264 dp end is not below the name", end.top >= bounds("start").bottom)
         assertTrue("end ${end.left}..${end.right} leaves the row", end.left >= row.left && end.right <= row.right)
     }
 
@@ -1312,7 +1330,6 @@ class EntrySettingsSheetPreviewTest {
         assertEquals(listOf(Manga.CHAPTER_DISPLAY_NAME), modes)
     }
 
-    /** The label of the order button that describes the list the sorter really returns. */
     private fun orderLabel(kind: EntrySortKind, firstNumber: Double, firstSourceOrder: Long) = when (kind) {
         EntrySortKind.SOURCE -> text(
             if (firstSourceOrder == 0L) {
@@ -1498,5 +1515,72 @@ class EntrySettingsSheetPreviewTest {
             assertEquals(filterTabTop, tabTop())
             footer.assertIsDisplayed()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterSheetKeepsTheTabRowInPlaceOnEveryTab`() {
+        setChapterSheet()
+        val tabTitle = text(MR.strings.action_filter)
+        fun tabTop() = composeRule.onNodeWithText(tabTitle).getUnclippedBoundsInRoot().top
+        val footer = composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default))
+        val filterTabTop = tabTop()
+
+        for (tab in listOf(MR.strings.action_sort, MR.strings.action_display)) {
+            openTab(tab)
+            assertEquals(filterTabTop, tabTop())
+            footer.assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSampleThumbnailLoadsOnlyWhenThumbnailsAreOn`() {
+        val url = "https://example.org/1.jpg"
+        val requests = CopyOnWriteArrayList<Any>()
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(context)
+                .components {
+                    add(
+                        Interceptor { chain ->
+                            requests += chain.request.data
+                            ErrorResult(null, chain.request, IOException("recorded"))
+                        },
+                    )
+                }
+                .build(),
+        )
+        val withPicture = episode(1).let { it.copy(episode = it.episode.copy(previewUrl = url)) }
+        var shown by mutableStateOf(anime.copy(episodeFlags = Anime.EPISODE_SHOW_NOT_PREVIEWS))
+        setEpisodeSheet(anime = { shown }, episodes = listOf(withPicture))
+        openTab(MR.strings.action_display)
+
+        assertEquals(emptyList<Any>(), requests.toList())
+
+        shown = anime.copy(episodeFlags = Anime.EPISODE_SHOW_PREVIEWS)
+        composeRule.waitForIdle()
+        composeRule.waitUntil { requests.isNotEmpty() }
+
+        assertEquals(listOf<Any>(url), requests.toList())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeDisplayChipsTurnBothSettingsBackOn`() {
+        val previews = mutableListOf<Long>()
+        val summaries = mutableListOf<Long>()
+        val off = anime.copy(episodeFlags = Anime.EPISODE_SHOW_NOT_PREVIEWS or Anime.EPISODE_SHOW_NOT_SUMMARIES)
+        setEpisodeSheet(
+            anime = { off },
+            onShowPreviewsEnabled = { previews += it },
+            onShowSummariesEnabled = { summaries += it },
+        )
+        openTab(MR.strings.action_display)
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_thumbnails)).performClick()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_summaries)).performClick()
+
+        assertEquals(listOf(Anime.EPISODE_SHOW_PREVIEWS), previews)
+        assertEquals(listOf(Anime.EPISODE_SHOW_SUMMARIES), summaries)
     }
 }
