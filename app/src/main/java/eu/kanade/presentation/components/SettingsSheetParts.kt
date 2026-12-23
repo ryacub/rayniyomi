@@ -78,12 +78,6 @@ internal fun filterTrack(sheet: Color, colorScheme: ColorScheme, isDark: Boolean
     return FilterTrack(color = color, bordered = sheet.luminance() < 0.005f)
 }
 
-internal fun contrastRatio(a: Color, b: Color): Float {
-    val lighter = maxOf(a.luminance(), b.luminance())
-    val darker = minOf(a.luminance(), b.luminance())
-    return (lighter + 0.05f) / (darker + 0.05f)
-}
-
 @Composable
 internal fun FilterRow3(
     label: String,
@@ -461,7 +455,10 @@ internal fun SideOrBelowRow(
     end: @Composable () -> Unit,
 ) {
     Layout(
-        content = { start(); end() },
+        content = {
+            start()
+            end()
+        },
         modifier = modifier,
     ) { measurables, constraints ->
         val startMeasurable = measurables[0]

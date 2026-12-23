@@ -13,17 +13,19 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -38,7 +40,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -47,15 +48,21 @@ import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.components.ConnectedPair
-import eu.kanade.presentation.components.contrastRatio
-import eu.kanade.presentation.components.filterTrack
 import eu.kanade.presentation.components.FilterRow3
 import eu.kanade.presentation.components.SingleChoiceChips
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
+import eu.kanade.presentation.components.filterTrack
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
+import eu.kanade.presentation.entries.components.entrySheetScheme
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.colorscheme.DoomColorScheme
+import eu.kanade.presentation.theme.colorscheme.MatrixColorScheme
+import eu.kanade.presentation.theme.colorscheme.NordColorScheme
+import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
+import eu.kanade.presentation.theme.colorscheme.contrastRatio
+import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
@@ -75,9 +82,6 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
-import eu.kanade.presentation.entries.components.entrySheetScheme
-import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
-import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
@@ -765,39 +769,34 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     fun `coverSheetTextStaysReadable`() {
-        for (isDark in listOf(false, true)) {
-            val app = TachiyomiColorScheme.getColorScheme(isDark = isDark, isAmoled = false)
-            val cover = CoverThemeColorUtils.buildTokens(
-                seed = app.surfaceContainer,
-                isDark = isDark,
-            ).applyTo(app)
-            val merged = entrySheetScheme(app, cover, isDark)
-
-            val track = filterTrack(merged.surfaceContainer, merged, isDark).color
-            assertTrue(
-                "dark=$isDark onSurface on sheet",
-                contrastRatio(merged.onSurface, merged.surfaceContainer) >= 4.5f,
-            )
-            assertTrue(
-                "dark=$isDark onSurfaceVariant on sheet",
-                contrastRatio(merged.onSurfaceVariant, merged.surfaceContainer) >= 4.5f,
-            )
-            assertTrue(
-                "dark=$isDark onSurfaceVariant on tab row",
-                contrastRatio(merged.onSurfaceVariant, merged.surfaceContainerHigh) >= 4.5f,
-            )
-            assertTrue(
-                "dark=$isDark onSurfaceVariant on track",
-                contrastRatio(merged.onSurfaceVariant, track) >= 4.5f,
-            )
-            assertTrue(
-                "dark=$isDark onSurface on highest (unselected pair half)",
-                contrastRatio(merged.onSurface, merged.surfaceContainerHighest) >= 4.5f,
-            )
-            assertTrue(
-                "dark=$isDark onSecondaryContainer on key (selected pair half)",
-                contrastRatio(merged.onSecondaryContainer, merged.secondaryContainer) >= 4.5f,
-            )
+        val bases = listOf(TachiyomiColorScheme, NordColorScheme, DoomColorScheme, MatrixColorScheme)
+        for (base in bases) {
+            for ((isDark, isAmoled) in listOf(false to false, true to false, true to true)) {
+                val app = base.getColorScheme(isDark = isDark, isAmoled = isAmoled)
+                val cover = CoverThemeColorUtils.buildTokens(
+                    seed = app.surfaceContainer,
+                    isDark = isDark,
+                ).applyTo(app)
+                val merged = entrySheetScheme(app, cover, isDark)
+                val track = filterTrack(merged.surfaceContainer, merged, isDark).color
+                val pairs = listOf(
+                    Triple("primary on sheet", merged.primary, merged.surfaceContainer),
+                    Triple("primary on tab row", merged.primary, merged.surfaceContainerHigh),
+                    Triple("onSurface on sheet", merged.onSurface, merged.surfaceContainer),
+                    Triple("onSurface on unselected half", merged.onSurface, merged.surfaceContainerHighest),
+                    Triple("onSurfaceVariant on sheet", merged.onSurfaceVariant, merged.surfaceContainer),
+                    Triple("onSurfaceVariant on tab row", merged.onSurfaceVariant, merged.surfaceContainerHigh),
+                    Triple("onSurfaceVariant on track", merged.onSurfaceVariant, track),
+                    Triple("text on selected half", merged.onSecondaryContainer, merged.secondaryContainer),
+                )
+                for ((name, text, background) in pairs) {
+                    val ratio = contrastRatio(background, text.compositeOver(background))
+                    assertTrue(
+                        "${base::class.simpleName} dark=$isDark amoled=$isAmoled $name is $ratio",
+                        ratio >= 4.5,
+                    )
+                }
+            }
         }
     }
 

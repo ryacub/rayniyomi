@@ -5,13 +5,14 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import eu.kanade.presentation.components.contrastRatio
+import androidx.compose.ui.graphics.compositeOver
 import eu.kanade.presentation.components.filterTrack
+import eu.kanade.presentation.theme.colorscheme.contrastRatio
 import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
 import eu.kanade.presentation.theme.cover.EntryDynamicCoverTheme
 
 private fun readableOn(candidate: Color, backgrounds: List<Color>): Boolean =
-    backgrounds.all { contrastRatio(candidate, it) >= 4.5f }
+    backgrounds.all { contrastRatio(it, candidate.compositeOver(it)) >= 4.5 }
 
 internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Boolean): ColorScheme {
     val surfaceContainer = CoverThemeColorUtils.blend(app.surfaceContainer, cover.primary, 0.08f)
@@ -31,7 +32,7 @@ internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Bool
             onPrimary = app.onPrimary
         }
         else -> {
-            primary = CoverThemeColorUtils.ensureReadable(app.primary, surfaceContainer)
+            primary = CoverThemeColorUtils.bestOnColor(surfaceContainer)
             onPrimary = CoverThemeColorUtils.bestOnColor(primary)
         }
     }
@@ -41,16 +42,16 @@ internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Bool
             cover.onSurface
         readableOn(app.onSurface, listOf(surfaceContainer, surfaceContainerHigh, surfaceContainerHighest)) ->
             app.onSurface
-        else -> CoverThemeColorUtils.ensureReadable(app.onSurface, surfaceContainer)
+        else -> CoverThemeColorUtils.bestOnColor(surfaceContainer)
     }
 
-    val track = filterTrack(surfaceContainer, app, isDark).color
+    val track = filterTrack(surfaceContainer, app.copy(onSurface = onSurface), isDark).color
     val onSurfaceVariant = when {
         readableOn(cover.onSurfaceVariant, listOf(surfaceContainer, surfaceContainerHigh, track)) ->
             cover.onSurfaceVariant
         readableOn(app.onSurfaceVariant, listOf(surfaceContainer, surfaceContainerHigh, track)) ->
             app.onSurfaceVariant
-        else -> CoverThemeColorUtils.ensureReadable(app.onSurfaceVariant, track)
+        else -> CoverThemeColorUtils.bestOnColor(surfaceContainer)
     }
 
     val onSecondaryContainer =

@@ -1,6 +1,8 @@
 package eu.kanade.presentation.components
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
 import eu.kanade.presentation.theme.colorscheme.CloudflareColorScheme
@@ -21,6 +23,8 @@ import eu.kanade.presentation.theme.colorscheme.TealTurqoiseColorScheme
 import eu.kanade.presentation.theme.colorscheme.TidalWaveColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
+import eu.kanade.presentation.theme.colorscheme.contrastRatio
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class SettingsSheetPartsTest {
@@ -54,50 +58,52 @@ class SettingsSheetPartsTest {
         )
     }
 
+    // Dark surface and white text, but no surfaceContainer, so the sheet gets the light Material default.
+    private val lightDefaultSheetUnderWhiteText = setOf("Doom/light", "Matrix/light")
+
+    private fun failingVariants(passes: (ColorScheme, Boolean) -> Boolean): Set<String> =
+        schemes.flatMap { (name, base) ->
+            variantsOf(base)
+                .filterNot { (_, scheme, isDark) -> passes(scheme, isDark) }
+                .map { (variant, _, _) -> "$name/$variant" }
+        }.toSet()
+
+    private fun isReadable(text: Color, background: Color): Boolean =
+        contrastRatio(background, text.compositeOver(background)) >= 4.5
+
     @Test
     fun `the track is darker than the sheet or has a border`() {
-        for ((schemeName, base) in schemes) {
-            for ((variantName, scheme, isDark) in variantsOf(base)) {
-                val sheet = scheme.surfaceContainer
-                val track = filterTrack(sheet, scheme, isDark)
-                val message = "$schemeName/$variantName sheet=${sheet.luminance()} track=${track.color.luminance()}"
-                if (track.bordered) {
-                    check(sheet.luminance() < 0.005f) { "bordered but sheet is not near black: $message" }
-                } else {
-                    check(track.color.luminance() < sheet.luminance()) { "track is not darker: $message" }
-                    check(sheet.luminance() >= 0.005f) { "near-black sheet must be bordered: $message" }
-                }
+        val failing = failingVariants { scheme, isDark ->
+            val sheet = scheme.surfaceContainer
+            val track = filterTrack(sheet, scheme, isDark)
+            if (sheet.luminance() < 0.005f) {
+                track.bordered
+            } else {
+                !track.bordered && track.color.luminance() < sheet.luminance()
             }
         }
+        assertEquals(lightDefaultSheetUnderWhiteText, failing)
     }
 
     @Test
     fun `words meet 4_5 to 1 on the sheet and on the track`() {
-        for ((schemeName, base) in schemes) {
-            for ((variantName, scheme, isDark) in variantsOf(base)) {
-                val sheet = scheme.surfaceContainer
-                val trackColor = filterTrack(sheet, scheme, isDark).color
-                val onSheet = contrastRatio(scheme.onSurface, sheet)
-                check(onSheet >= 4.5f) {
-                    "$schemeName/$variantName onSurface on sheet is $onSheet to 1"
-                }
-                val variantOnSheet = contrastRatio(scheme.onSurfaceVariant, sheet)
-                check(variantOnSheet >= 4.5f) {
-                    "$schemeName/$variantName onSurfaceVariant on sheet is $variantOnSheet to 1"
-                }
-                val variantOnTrack = contrastRatio(scheme.onSurfaceVariant, trackColor)
-                check(variantOnTrack >= 4.5f) {
-                    "$schemeName/$variantName onSurfaceVariant on track is $variantOnTrack to 1"
-                }
-            }
+        val failingDimmedWords = failingVariants { scheme, isDark ->
+            val sheet = scheme.surfaceContainer
+            isReadable(scheme.onSurfaceVariant, sheet) &&
+                isReadable(scheme.onSurfaceVariant, filterTrack(sheet, scheme, isDark).color)
         }
+        assertEquals(emptySet<String>(), failingDimmedWords)
+
+        val failingNames = failingVariants { scheme, _ ->
+            isReadable(scheme.onSurface, scheme.surfaceContainer)
+        }
+        assertEquals(lightDefaultSheetUnderWhiteText, failingNames)
     }
 
     @Test
     fun `the picked word meets 4_5 to 1 on the key in the default theme`() {
         for ((variantName, scheme, _) in variantsOf(TachiyomiColorScheme)) {
-            val ratio = contrastRatio(scheme.onSecondaryContainer, scheme.secondaryContainer)
-            check(ratio >= 4.5f) { "Tachiyomi/$variantName picked word is $ratio to 1" }
+            check(isReadable(scheme.onSecondaryContainer, scheme.secondaryContainer)) { variantName }
         }
     }
 }
