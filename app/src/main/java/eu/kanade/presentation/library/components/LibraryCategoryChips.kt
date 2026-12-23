@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.pairedColorOrNull
 
 @Immutable
 data class LibraryCategoryChip(val name: String, val count: Int?)
@@ -69,7 +70,11 @@ private fun CategoryChip(chip: LibraryCategoryChip, selected: Boolean, onClick: 
                 Box(
                     modifier = Modifier
                         .size(8.dp)
-                        .background(colors.primary, CircleShape),
+                        .background(
+                            color = pairedColorOrNull(colors.primaryContainer, colors.onPrimaryContainer)
+                                ?: colors.primary,
+                            shape = CircleShape,
+                        ),
                 )
             }
             Text(

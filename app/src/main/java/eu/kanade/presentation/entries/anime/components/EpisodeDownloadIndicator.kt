@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import eu.kanade.presentation.components.ActiveDownloadMark
+import eu.kanade.presentation.components.DownloadIndicatorColors
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.IndicatorSize
 import eu.kanade.presentation.components.UpdatesDownloadMark
@@ -50,6 +51,7 @@ fun EpisodeDownloadIndicator(
     modifier: Modifier = Modifier,
     downloadPaused: Boolean = false,
     useTitleListStyle: Boolean = false,
+    selectedColors: DownloadIndicatorColors? = null,
 ) {
     val downloadState = downloadStateProvider()
     val completionScale = if (useTitleListStyle) {
@@ -60,6 +62,7 @@ fun EpisodeDownloadIndicator(
     when (downloadState) {
         AnimeDownload.State.NOT_DOWNLOADED -> NotDownloadedIndicator(
             enabled = enabled,
+            selectedColors = selectedColors,
             modifier = modifier,
             onClick = onClick,
         )
@@ -70,16 +73,19 @@ fun EpisodeDownloadIndicator(
             paused = downloadPaused,
             useTitleListStyle = useTitleListStyle,
             downloadProgressProvider = downloadProgressProvider,
+            selectedColors = selectedColors,
             onClick = onClick,
         )
         AnimeDownload.State.DOWNLOADED -> DownloadedIndicator(
             enabled = enabled,
             completionScale = { completionScale?.value ?: 1f },
+            selectedColors = selectedColors,
             modifier = modifier,
             onClick = onClick,
         )
         AnimeDownload.State.ERROR -> ErrorIndicator(
             enabled = enabled,
+            selectedColors = selectedColors,
             modifier = modifier,
             onClick = onClick,
         )
@@ -89,6 +95,7 @@ fun EpisodeDownloadIndicator(
 @Composable
 private fun NotDownloadedIndicator(
     enabled: Boolean,
+    selectedColors: DownloadIndicatorColors?,
     modifier: Modifier = Modifier,
     onClick: (EpisodeDownloadAction) -> Unit,
 ) {
@@ -101,14 +108,14 @@ private fun NotDownloadedIndicator(
                 onLongClick = { onClick(EpisodeDownloadAction.SHOW_QUALITIES) },
                 onClick = { onClick(EpisodeDownloadAction.START) },
             )
-            .secondaryItemAlpha(),
+            .then(if (selectedColors == null) Modifier.secondaryItemAlpha() else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_download_item_24dp),
             contentDescription = stringResource(MR.strings.manga_download),
             modifier = Modifier.size(IndicatorSize),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = selectedColors?.content ?: MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -120,6 +127,7 @@ private fun DownloadingIndicator(
     paused: Boolean,
     useTitleListStyle: Boolean,
     downloadProgressProvider: () -> Int,
+    selectedColors: DownloadIndicatorColors?,
     onClick: (EpisodeDownloadAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -139,7 +147,7 @@ private fun DownloadingIndicator(
         if (useTitleListStyle) {
             ActiveDownloadMark(queued, paused, progress)
         } else {
-            UpdatesDownloadMark(queued, progress)
+            UpdatesDownloadMark(queued, progress, selectedColors)
         }
         DropdownMenu(expanded = isMenuExpanded, onDismissRequest = { isMenuExpanded = false }) {
             DropdownMenuItem(
@@ -164,6 +172,7 @@ private fun DownloadingIndicator(
 private fun DownloadedIndicator(
     enabled: Boolean,
     completionScale: () -> Float,
+    selectedColors: DownloadIndicatorColors?,
     modifier: Modifier = Modifier,
     onClick: (EpisodeDownloadAction) -> Unit,
 ) {
@@ -187,7 +196,7 @@ private fun DownloadedIndicator(
                 scaleX = scale
                 scaleY = scale
             },
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = selectedColors?.content ?: MaterialTheme.colorScheme.onSurfaceVariant,
         )
         DropdownMenu(expanded = isMenuExpanded, onDismissRequest = { isMenuExpanded = false }) {
             DropdownMenuItem(
@@ -204,6 +213,7 @@ private fun DownloadedIndicator(
 @Composable
 private fun ErrorIndicator(
     enabled: Boolean,
+    selectedColors: DownloadIndicatorColors?,
     modifier: Modifier = Modifier,
     onClick: (EpisodeDownloadAction) -> Unit,
 ) {
@@ -222,7 +232,7 @@ private fun ErrorIndicator(
             imageVector = Icons.Outlined.ErrorOutline,
             contentDescription = stringResource(AYMR.strings.download_error),
             modifier = Modifier.size(IndicatorSize),
-            tint = MaterialTheme.colorScheme.error,
+            tint = selectedColors?.content ?: MaterialTheme.colorScheme.error,
         )
     }
 }

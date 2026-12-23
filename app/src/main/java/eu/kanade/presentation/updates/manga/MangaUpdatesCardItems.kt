@@ -78,13 +78,14 @@ private fun MangaUpdatesCardRow(
             }
         },
         onClickCover = { onClickCover(updatesItem) }.takeIf { !selectionMode },
-        downloadIndicator = {
+        downloadIndicator = { selectedColors ->
             ChapterDownloadIndicator(
                 enabled = !selectionMode,
                 modifier = Modifier.padding(start = 4.dp),
                 downloadStateProvider = updatesItem.downloadStateProvider,
                 downloadProgressProvider = updatesItem.downloadProgressProvider,
                 onClick = { onDownloadChapter(listOf(updatesItem), it) },
+                selectedColors = selectedColors,
             )
         },
     )

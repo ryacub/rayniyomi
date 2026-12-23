@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.pairedColorOrNull
 import eu.kanade.presentation.util.MEDIUM_WIDTH_BREAKPOINT_DP
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
 import eu.kanade.tachiyomi.ui.recovery.RecoveryOriginal
@@ -410,9 +412,17 @@ private fun RecoveryReviewPanes(
                 }
                 items(state.entries, key = { it.id }) { title ->
                     val selectedTitle = title.id == entry?.id
+                    val colors = MaterialTheme.colorScheme
+                    val paired = if (selectedTitle) {
+                        pairedColorOrNull(colors.secondaryContainer, colors.onSecondaryContainer)
+                    } else {
+                        null
+                    }
                     ListItem(
-                        headlineContent = { Text(state.titleOf(title)) },
-                        supportingContent = { Text(stringResource(title.state.label())) },
+                        headlineContent = { Text(state.titleOf(title), color = paired ?: Color.Unspecified) },
+                        supportingContent = {
+                            Text(stringResource(title.state.label()), color = paired ?: Color.Unspecified)
+                        },
                         colors = ListItemDefaults.colors(
                             containerColor = if (selectedTitle) {
                                 MaterialTheme.colorScheme.secondaryContainer
