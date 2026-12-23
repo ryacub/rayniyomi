@@ -2,6 +2,7 @@ package eu.kanade.presentation.entries.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
@@ -13,11 +14,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.TabbedSettingsSheet
 import eu.kanade.presentation.library.components.LibrarySettingsHint
 import eu.kanade.presentation.library.components.LibraryTriStateRow
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -26,17 +29,23 @@ import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.i18n.stringResource
 
 /**
- * The episode, season and chapter settings sheet. "Set as default" is a chip next to the [title];
- * the footer names the entry the settings apply to, with Reset for sheets that pass [onReset].
+ * The episode, season and chapter settings sheet. By default "Set as default" is a chip next to
+ * the [title], and the footer names the entry the settings apply to, with Reset for sheets that
+ * pass [onReset]. A sheet that passes its own [trailing] and [footer] draws its actions there.
  */
 @Composable
 internal fun EntrySettingsSheet(
     onDismissRequest: () -> Unit,
-    title: String,
+    title: String?,
     appliesTo: String?,
     tabTitles: ImmutableList<String>,
     onSetAsDefaultClick: () -> Unit,
     onReset: (() -> Unit)? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = { SetAsDefaultChip(onClick = onSetAsDefaultClick) },
+    footer: @Composable () -> Unit = { EntrySettingsFooter(appliesTo = appliesTo, onReset = onReset) },
+    tabBadgeCounts: ImmutableList<Int?> = persistentListOf(),
+    unselectedTabColor: Color = Color.Unspecified,
+    fixedHeight: Boolean = false,
     content: @Composable (page: Int) -> Unit,
 ) {
     TabbedSettingsSheet(
@@ -44,8 +53,11 @@ internal fun EntrySettingsSheet(
         tabTitles = tabTitles,
         pagerState = rememberPagerState { tabTitles.size },
         title = title,
-        trailing = { SetAsDefaultChip(onClick = onSetAsDefaultClick) },
-        footer = { EntrySettingsFooter(appliesTo = appliesTo, onReset = onReset) },
+        trailing = trailing,
+        footer = footer,
+        tabBadgeCounts = tabBadgeCounts,
+        unselectedTabColor = unselectedTabColor,
+        fixedHeight = fixedHeight,
         content = content,
     )
 }

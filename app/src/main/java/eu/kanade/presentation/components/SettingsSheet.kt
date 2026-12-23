@@ -30,10 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.TabText
 
@@ -96,6 +99,9 @@ fun TabbedSettingsSheet(
     title: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
+    tabBadgeCounts: ImmutableList<Int?> = persistentListOf(),
+    unselectedTabColor: Color = Color.Unspecified,
+    fixedHeight: Boolean = false,
     content: @Composable (page: Int) -> Unit,
 ) {
     SettingsSheet(
@@ -105,33 +111,64 @@ fun TabbedSettingsSheet(
         trailing = trailing,
         footer = footer,
     ) {
-        val scope = rememberCoroutineScope()
+        TabbedSettingsSheetContent(
+            tabTitles = tabTitles,
+            pagerState = pagerState,
+            hasFooter = footer != null,
+            tabBadgeCounts = tabBadgeCounts,
+            unselectedTabColor = unselectedTabColor,
+            fixedHeight = fixedHeight,
+            content = content,
+        )
+    }
+}
 
-        Column {
-            PrimaryTabRow(
-                selectedTabIndex = pagerState.currentPage,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                divider = {},
-            ) {
-                tabTitles.fastForEachIndexed { index, tab ->
-                    Tab(
-                        selected = pagerState.currentPage == index,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                        text = { TabText(text = tab) },
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+@Composable
+internal fun TabbedSettingsSheetContent(
+    tabTitles: ImmutableList<String>,
+    pagerState: PagerState,
+    hasFooter: Boolean,
+    tabBadgeCounts: ImmutableList<Int?> = persistentListOf(),
+    unselectedTabColor: Color = Color.Unspecified,
+    fixedHeight: Boolean = false,
+    content: @Composable (page: Int) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+
+    Column {
+        PrimaryTabRow(
+            selectedTabIndex = pagerState.currentPage,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            divider = {},
+        ) {
+            tabTitles.fastForEachIndexed { index, tab ->
+                Tab(
+                    selected = pagerState.currentPage == index,
+                    onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                    text = {
+                        TabText(
+                            text = tab,
+                            badgeCount = tabBadgeCounts.getOrNull(index)?.takeIf { it > 0 },
+                            badgeColor = MaterialTheme.colorScheme.primary,
+                            badgeTextColor = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    },
+                    unselectedContentColor = unselectedTabColor.takeOrElse {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
             }
-            HorizontalDivider()
-
-            HorizontalPager(
-                modifier = (if (footer != null) Modifier.weight(1f, fill = false) else Modifier)
-                    .animateContentSize(),
-                state = pagerState,
-                verticalAlignment = Alignment.Top,
-                pageContent = { page -> content(page) },
-            )
         }
+        HorizontalDivider()
+
+        HorizontalPager(
+            modifier = (if (hasFooter) Modifier.weight(1f, fill = false) else Modifier)
+                .then(if (fixedHeight) Modifier else Modifier.animateContentSize()),
+            state = pagerState,
+            verticalAlignment = Alignment.Top,
+            beyondViewportPageCount = if (fixedHeight) tabTitles.size - 1 else 0,
+            pageContent = { page -> content(page) },
+        )
     }
 }
 

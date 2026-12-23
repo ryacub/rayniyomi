@@ -1,7 +1,21 @@
 package eu.kanade.presentation.entries
 
 import android.app.Application
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -9,11 +23,16 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.components.TabbedSettingsSheetContent
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
@@ -23,8 +42,10 @@ import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -417,5 +438,155 @@ class EntrySettingsSheetPreviewTest {
         composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(text(MR.strings.label_more)).performClick()
         composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertExists()
+    }
+
+    private fun bodyHeightDp(): Dp = with(composeRule.density) {
+        composeRule.onNodeWithTag("body", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.height.toDp()
+    }
+
+    private fun assertHeightNear(actual: Dp, expected: Dp) {
+        assertTrue(
+            "expected $expected but was $actual",
+            kotlin.math.abs(actual.value - expected.value) <= 1f,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `fixedHeightKeepsTheTallestTabHeightOnEveryTab`() {
+        val heights = listOf(100.dp, 200.dp, 50.dp)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                val pagerState = rememberPagerState { 3 }
+                Column(Modifier.testTag("body").heightIn(max = 400.dp)) {
+                    TabbedSettingsSheetContent(
+                        tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                        pagerState = pagerState,
+                        hasFooter = false,
+                        fixedHeight = true,
+                    ) { page ->
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Spacer(Modifier.height(heights[page]))
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val firstHeight = bodyHeightDp()
+        val spaceBelowTabs = with(composeRule.density) {
+            val bodyBottom = composeRule.onNodeWithTag("body", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot.bottom
+            val tabBottom = composeRule.onNodeWithText("Filter")
+                .fetchSemanticsNode().boundsInRoot.bottom
+            (bodyBottom - tabBottom).toDp()
+        }
+        assertTrue(
+            "space below tabs was $spaceBelowTabs",
+            spaceBelowTabs >= 200.dp && spaceBelowTabs <= 203.dp,
+        )
+
+        composeRule.onNodeWithText("Sort").performClick()
+        composeRule.waitForIdle()
+        assertHeightNear(bodyHeightDp(), firstHeight)
+
+        composeRule.onNodeWithText("Display").performClick()
+        composeRule.waitForIdle()
+        assertHeightNear(bodyHeightDp(), firstHeight)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `fixedHeightStopsAtTheMaximumHeight`() {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                val pagerState = rememberPagerState { 3 }
+                Column(Modifier.testTag("body").heightIn(max = 400.dp)) {
+                    TabbedSettingsSheetContent(
+                        tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                        pagerState = pagerState,
+                        hasFooter = false,
+                        fixedHeight = true,
+                    ) { page ->
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Spacer(Modifier.height(600.dp))
+                            Text("last$page")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertHeightNear(bodyHeightDp(), 400.dp)
+
+        composeRule.onNodeWithText("Display").performClick()
+        composeRule.waitForIdle()
+        assertHeightNear(bodyHeightDp(), 400.dp)
+
+        composeRule.onNodeWithText("last2").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `fixedHeightFollowsAContentChange`() {
+        var grown by mutableStateOf(false)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                val pagerState = rememberPagerState { 3 }
+                Column(Modifier.testTag("body").heightIn(max = 400.dp)) {
+                    TabbedSettingsSheetContent(
+                        tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                        pagerState = pagerState,
+                        hasFooter = false,
+                        fixedHeight = true,
+                    ) { page ->
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Spacer(Modifier.height(if (page == 0 && grown) 250.dp else 100.dp))
+                            Text("page$page")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val before = bodyHeightDp()
+
+        grown = true
+        composeRule.waitForIdle()
+
+        assertTrue("body did not grow: $before -> ${bodyHeightDp()}", bodyHeightDp() > before)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `tabsWithoutFixedHeightResizePerTab`() {
+        val heights = listOf(100.dp, 200.dp, 50.dp)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                val pagerState = rememberPagerState { 3 }
+                Column(Modifier.testTag("body").heightIn(max = 400.dp)) {
+                    TabbedSettingsSheetContent(
+                        tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                        pagerState = pagerState,
+                        hasFooter = false,
+                        fixedHeight = false,
+                    ) { page ->
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Spacer(Modifier.height(heights[page]))
+                            Text("page$page")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val before = bodyHeightDp()
+
+        composeRule.onNodeWithText("Sort").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue("body did not resize: $before -> ${bodyHeightDp()}", bodyHeightDp() > before)
     }
 }
