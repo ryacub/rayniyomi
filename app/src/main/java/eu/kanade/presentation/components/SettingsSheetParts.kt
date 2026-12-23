@@ -2,8 +2,10 @@ package eu.kanade.presentation.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -175,15 +177,17 @@ internal fun FilterRow3(
                     )
                     words.forEach { (wordState, wordText) ->
                         val isPicked = state == wordState
+                        val interaction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .clip(RoundedCornerShape(50))
                                 .focusRing(RoundedCornerShape(50))
                                 .selectable(
                                     selected = isPicked,
+                                    interactionSource = interaction,
+                                    indication = null,
                                     enabled = onSelect != null,
                                     role = Role.RadioButton,
                                 ) {
@@ -204,6 +208,13 @@ internal fun FilterRow3(
                                         ),
                                 )
                             }
+                            // The clip shapes the ripple only. A clip on the word also removes its corners from touch.
+                            Box(
+                                Modifier
+                                    .matchParentSize()
+                                    .clip(RoundedCornerShape(50))
+                                    .indication(interaction, LocalIndication.current),
+                            )
                             Text(
                                 text = wordText,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

@@ -1664,7 +1664,7 @@ class EntrySettingsSheetPreviewTest {
         }
     }
 
-    /** The pixel in the middle of the top edge, where a 2 dp outline draws. */
+    // The pixel in the middle of the top edge, where a 2 dp outline draws.
     private fun topEdgeColor(node: SemanticsNodeInteraction): Int {
         val pixels = node.captureToImage().toPixelMap()
         return pixels[pixels.width / 2, 0].toArgb()
