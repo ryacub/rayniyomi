@@ -2,6 +2,10 @@ package eu.kanade.presentation.entries
 
 import android.app.Application
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -71,6 +75,9 @@ class EntrySettingsSheetPreviewTest {
     }
 
     private fun text(res: StringResource) = context.stringResource(res)
+
+    private fun word(row: String, word: String) =
+        composeRule.onNode(hasText(word) and hasAnyAncestor(hasContentDescription(row)))
 
     private fun setEpisodeSheet(
         newUi: Boolean = true,
@@ -156,9 +163,10 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiEpisodeSheetShowsItsTitle`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSheetHasNoTitleRow`() {
         setEpisodeSheet()
-        composeRule.onNodeWithText(text(AYMR.strings.episode_settings)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.episode_settings)).assertDoesNotExist()
     }
 
     @Test
@@ -168,13 +176,14 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiChapterSheetShowsItsTitle`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterSheetHasNoTitleRow`() {
         setChapterSheet()
-        composeRule.onNodeWithText(text(MR.strings.chapter_settings)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.chapter_settings)).assertDoesNotExist()
     }
 
     @Test
-    fun `newUiEpisodeSheetSetAsDefaultChipOpensTheDialogAndConfirmSaves`() {
+    fun `newUiEpisodeSheetSetAsDefaultActionOpensTheDialogAndConfirmSaves`() {
         var saved: Boolean? = null
         setEpisodeSheet(onSetAsDefault = { saved = it })
 
@@ -198,7 +207,7 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiChapterSheetSetAsDefaultChipOpensTheDialogAndConfirmSaves`() {
+    fun `newUiChapterSheetSetAsDefaultActionOpensTheDialogAndConfirmSaves`() {
         var saved: Boolean? = null
         setChapterSheet(onSetAsDefault = { saved = it })
 
@@ -210,9 +219,10 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `newUiFootersNameTheEntryTheSettingsApplyTo`() {
         setEpisodeSheet()
-        composeRule.onNodeWithText("Applies to Fixture Anime only").assertExists()
+        composeRule.onNodeWithText("Only for Fixture Anime").assertExists()
     }
 
     @Test
@@ -222,25 +232,28 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `newUiChapterFooterNamesTheManga`() {
         setChapterSheet()
-        composeRule.onNodeWithText("Applies to Fixture Manga only").assertExists()
+        composeRule.onNodeWithText("Only for Fixture Manga").assertExists()
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `newUiChapterFooterResetCallsOnResetToDefault`() {
         var resets = 0
         setChapterSheet(onResetToDefault = { resets++ })
 
-        composeRule.onNodeWithText(text(MR.strings.action_reset)).performClick()
+        composeRule.onNodeWithText("Reset to defaults").performClick()
 
         assertEquals(1, resets)
     }
 
     @Test
-    fun `newUiEpisodeSheetHasNoReset`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSheetOffersToResetItsFilters`() {
         setEpisodeSheet()
-        composeRule.onNodeWithText(text(MR.strings.action_reset)).assertDoesNotExist()
+        composeRule.onNodeWithText("Reset").assertExists()
     }
 
     @Test
@@ -250,23 +263,35 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `newUiFooterStaysOnTheSortTab`() {
         setChapterSheet()
 
         composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Applies to Fixture Manga only").assertExists()
-        composeRule.onNodeWithText(text(MR.strings.action_reset)).assertExists()
+        composeRule.onNodeWithText("Only for Fixture Manga").assertExists()
+        composeRule.onNodeWithText("Set as default").assertExists()
+        composeRule.onNodeWithText("Reset to defaults").assertExists()
     }
 
     @Test
-    fun `newUiEpisodeFilterTabShowsBadgesAndHint`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeFilterTabIsBadgedWithTheActiveFilterCount`() {
         setEpisodeSheet()
 
-        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertExists()
-        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_included)).assertExists()
-        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_excluded)).assertExists()
+        composeRule.onNodeWithText("2").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeFilterTabSelectsOneWordPerRowAndHasNoHint`() {
+        setEpisodeSheet()
+
+        word("Unseen", "Only").assertIsSelected()
+        word("Downloaded", "Hide").assertIsSelected()
+        word("Bookmarked", "Any").assertIsSelected()
+        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
     }
 
     @Test
@@ -279,33 +304,76 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiChapterFilterTabShowsBadgesAndHint`() {
-        setChapterSheet()
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterFilterTabIsBadgedWithTheActiveFilterCount`() {
+        setChapterSheet(scanlatorFilterActive = true)
 
-        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertExists()
-        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_included)).assertExists()
-        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_excluded)).assertExists()
+        composeRule.onNodeWithText("3").assertExists()
     }
 
     @Test
-    fun `newUiEpisodeFilterRowPassesTheNextState`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterFilterTabSelectsOneWordPerRowAndHasNoHint`() {
+        setChapterSheet()
+
+        word("Unread", "Only").assertIsSelected()
+        word("Downloaded", "Hide").assertIsSelected()
+        word("Bookmarked", "Any").assertIsSelected()
+        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeFilterWordSetsThatState`() {
         val changes = mutableListOf<TriState>()
         setEpisodeSheet(onUnseenFilterChanged = { changes += it })
 
-        // Unseen starts included, so the next state is excluded.
-        composeRule.onNodeWithText(text(AYMR.strings.action_filter_unseen)).performClick()
+        word("Unseen", "Hide").performClick()
+        assertEquals(listOf(TriState.ENABLED_NOT), changes)
 
+        word("Unseen", "Only").performClick()
+        composeRule.onNode(hasContentDescription("Unseen")).performClick()
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
     }
 
     @Test
-    fun `newUiChapterFilterRowPassesTheNextState`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterFilterWordSetsThatState`() {
         val changes = mutableListOf<TriState>()
         setChapterSheet(onUnreadFilterChanged = { changes += it })
 
-        composeRule.onNodeWithText(text(MR.strings.action_filter_unread)).performClick()
-
+        word("Unread", "Hide").performClick()
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
+
+        word("Unread", "Only").performClick()
+        composeRule.onNode(hasContentDescription("Unread")).performClick()
+        assertEquals(listOf(TriState.ENABLED_NOT), changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSortTabOffersChipsAndAnOrderPair`() {
+        setEpisodeSheet()
+
+        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Source order").assertExists()
+        composeRule.onNodeWithText("First to last").assertExists()
+        composeRule.onNodeWithText("Last to first").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterSortTabOffersChipsAndAnOrderPair`() {
+        setChapterSheet()
+
+        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Source order").assertExists()
+        composeRule.onNodeWithText("First to last").assertExists()
+        composeRule.onNodeWithText("Last to first").assertExists()
     }
 
     @Test
