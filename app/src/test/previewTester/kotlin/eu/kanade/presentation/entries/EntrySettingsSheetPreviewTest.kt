@@ -583,6 +583,18 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSampleRowHidesAMissingNumberInNameMode`() {
+        val special = episode(1, name = "Special")
+        val unnumbered = special.copy(episode = special.episode.copy(episodeNumber = -1.0))
+        setEpisodeSheet(episodes = listOf(unnumbered))
+        openTab(MR.strings.action_display)
+
+        composeRule.onNodeWithText("Special").assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.display_mode_episode, "-1")).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `newUiEpisodeDisplayChipsSendTheFlagsOfTheOldCheckboxes`() {
         val previews = mutableListOf<Long>()
         val summaries = mutableListOf<Long>()
@@ -994,6 +1006,39 @@ class EntrySettingsSheetPreviewTest {
         composeRule.onNodeWithText("Last to first").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf(false), selections)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `connectedPairTakesATapInItsOuterCorners`() {
+        val selections = mutableListOf<Boolean>()
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                var firstSelected by remember { mutableStateOf(true) }
+                ConnectedPair(
+                    label = "Order",
+                    first = "First to last",
+                    second = "Last to first",
+                    firstSelected = firstSelected,
+                    onSelect = {
+                        firstSelected = it
+                        selections += it
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Last to first").performTouchInput {
+            click(Offset(width - 1.dp.toPx(), 1.dp.toPx()))
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("First to last").performTouchInput {
+            click(Offset(1.dp.toPx(), 1.dp.toPx()))
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(false, true), selections)
     }
 
     @Test
