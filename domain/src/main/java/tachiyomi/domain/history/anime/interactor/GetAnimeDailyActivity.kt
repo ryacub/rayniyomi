@@ -12,8 +12,6 @@ class GetAnimeDailyActivity(
 ) {
 
     fun subscribe(today: LocalDate, zone: ZoneId): Flow<DailyActivity> {
-        return repository.getAnimeHistory("").map { rows ->
-            DailyActivity.from(rows.mapNotNull { it.seenAt }, today, zone)
-        }
+        return repository.getSeenDates().map { dates -> DailyActivity.from(dates, today, zone) }
     }
 }

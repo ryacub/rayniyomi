@@ -32,6 +32,11 @@ ON H.chapter_id = C._id
 WHERE C.url = :chapterUrl AND C.manga_id = :mangaId AND C._id = H.chapter_id
 LIMIT 1;
 
+getReadDates:
+SELECT last_read
+FROM history
+WHERE last_read IS NOT NULL AND last_read > 0;
+
 resetHistoryById:
 UPDATE history
 SET last_read = 0

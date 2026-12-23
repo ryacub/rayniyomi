@@ -8,6 +8,7 @@ import tachiyomi.domain.history.manga.model.MangaHistory
 import tachiyomi.domain.history.manga.model.MangaHistoryUpdate
 import tachiyomi.domain.history.manga.model.MangaHistoryWithRelations
 import tachiyomi.domain.history.manga.repository.MangaHistoryRepository
+import java.util.Date
 
 class MangaHistoryRepositoryImpl(
     private val handler: MangaDatabaseHandler,
@@ -17,6 +18,10 @@ class MangaHistoryRepositoryImpl(
         return handler.subscribeToList {
             historyViewQueries.history(query, MangaHistoryMapper::mapMangaHistoryWithRelations)
         }
+    }
+
+    override fun getReadDates(): Flow<List<Date>> {
+        return handler.subscribeToList { historyQueries.getReadDates() }
     }
 
     override suspend fun getLastMangaHistory(): MangaHistoryWithRelations? {

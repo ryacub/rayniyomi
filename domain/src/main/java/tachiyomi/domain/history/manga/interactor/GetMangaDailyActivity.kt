@@ -12,8 +12,6 @@ class GetMangaDailyActivity(
 ) {
 
     fun subscribe(today: LocalDate, zone: ZoneId): Flow<DailyActivity> {
-        return repository.getMangaHistory("").map { rows ->
-            DailyActivity.from(rows.mapNotNull { it.readAt }, today, zone)
-        }
+        return repository.getReadDates().map { dates -> DailyActivity.from(dates, today, zone) }
     }
 }
