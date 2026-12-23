@@ -8,14 +8,26 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -26,12 +38,19 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.components.ConnectedPair
+import eu.kanade.presentation.components.contrastRatio
+import eu.kanade.presentation.components.filterTrack
+import eu.kanade.presentation.components.FilterRow3
+import eu.kanade.presentation.components.SingleChoiceChips
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
@@ -56,6 +75,9 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
+import eu.kanade.presentation.entries.components.entrySheetScheme
+import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
+import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
@@ -438,6 +460,345 @@ class EntrySettingsSheetPreviewTest {
         composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(text(MR.strings.label_more)).performClick()
         composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertExists()
+    }
+
+    private fun setFilterRow(
+        label: String = "Unseen",
+        initial: TriState = TriState.DISABLED,
+        fontScale: Float = 1f,
+        fontScaleState: MutableState<Float>? = null,
+        onSelect: ((TriState) -> Unit)? = {},
+    ) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                val scale = fontScaleState?.value ?: fontScale
+                CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, scale),
+                ) {
+                    var state by remember { mutableStateOf(initial) }
+                    FilterRow3(
+                        label = label,
+                        icon = Icons.Outlined.Visibility,
+                        state = state,
+                        onSelect = onSelect?.let { handler ->
+                            { newState ->
+                                state = newState
+                                handler(newState)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private data class TestBounds(val left: Dp, val top: Dp, val right: Dp, val bottom: Dp) {
+        val width: Dp get() = right - left
+        val height: Dp get() = bottom - top
+    }
+
+    private fun boundsDp(matcher: SemanticsMatcher): TestBounds {
+        val bounds = composeRule.onNode(matcher).fetchSemanticsNode().boundsInRoot
+        return with(composeRule.density) {
+            TestBounds(bounds.left.toDp(), bounds.top.toDp(), bounds.right.toDp(), bounds.bottom.toDp())
+        }
+    }
+
+    private fun wordBoundsDp(row: String, wordText: String): TestBounds {
+        val bounds = word(row, wordText).fetchSemanticsNode().boundsInRoot
+        return with(composeRule.density) {
+            TestBounds(bounds.left.toDp(), bounds.top.toDp(), bounds.right.toDp(), bounds.bottom.toDp())
+        }
+    }
+
+    private fun groupBoundsDp(row: String): TestBounds = boundsDp(hasContentDescription(row))
+
+    private fun hasRadioRole() = SemanticsMatcher("hasRadioRole") { node ->
+        node.config.contains(SemanticsProperties.Role) &&
+            node.config[SemanticsProperties.Role] == Role.RadioButton
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `filterRowPassesEachPickedStateOnce`() {
+        val changes = mutableListOf<TriState>()
+        setFilterRow(onSelect = { changes += it })
+
+        word("Unseen", "Hide").performClick()
+        word("Unseen", "Only").performClick()
+        word("Unseen", "Any").performClick()
+        word("Unseen", "Any").performClick()
+
+        assertEquals(
+            listOf(TriState.ENABLED_NOT, TriState.ENABLED_IS, TriState.DISABLED),
+            changes,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `filterRowIsOneNamedGroupWithThreeSingleChoiceOptions`() {
+        setFilterRow(initial = TriState.ENABLED_IS)
+
+        composeRule.onNode(hasContentDescription("Unseen")).assertExists()
+        word("Unseen", "Only").assertIsSelected()
+        word("Unseen", "Any").assertIsNotSelected()
+        word("Unseen", "Hide").assertIsNotSelected()
+
+        val radios = composeRule.onAllNodes(
+            hasRadioRole() and hasAnyAncestor(hasContentDescription("Unseen")),
+        ).fetchSemanticsNodes().size
+        assertEquals(3, radios)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `lockedFilterRowKeepsOnlySelectedAndDisablesEveryOption`() {
+        setFilterRow(initial = TriState.ENABLED_IS, onSelect = null)
+
+        word("Unseen", "Only").assertIsSelected().assertIsNotEnabled()
+        word("Unseen", "Any").assertIsNotSelected().assertIsNotEnabled()
+        word("Unseen", "Hide").assertIsNotSelected().assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `filterSwitchSitsBesideTheNameBelowLargeText`() {
+        val scaleState = mutableStateOf(1f)
+        setFilterRow(fontScaleState = scaleState)
+        for (scale in listOf(1f, 1.2f)) {
+            scaleState.value = scale
+            composeRule.waitForIdle()
+            val group = groupBoundsDp("Unseen")
+            for (wordText in listOf("Any", "Only", "Hide")) {
+                val bounds = wordBoundsDp("Unseen", wordText)
+                assertTrue(
+                    "scale $scale word $wordText is ${bounds.width} x ${bounds.height}",
+                    bounds.width >= 48.dp && bounds.height >= 48.dp,
+                )
+                val topOffset = bounds.top - group.top
+                assertTrue(
+                    "scale $scale word $wordText top offset $topOffset is not in the first row",
+                    topOffset >= 0.dp && topOffset < 48.dp,
+                )
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `filterSwitchMovesBelowTheNameFromLargeText`() {
+        val scaleState = mutableStateOf(1.3f)
+        setFilterRow(fontScaleState = scaleState)
+        for (scale in listOf(1.3f, 2f)) {
+            scaleState.value = scale
+            composeRule.waitForIdle()
+            assertSwitchBelowName(scale.toString())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w300dp-h891dp")
+    fun `filterSwitchMovesBelowANarrowName`() {
+        setFilterRow(fontScale = 1f)
+        assertSwitchBelowName("narrow")
+    }
+
+    private fun assertSwitchBelowName(label: String) {
+        val group = groupBoundsDp("Unseen")
+        val allBounds = listOf("Any", "Only", "Hide").map { wordBoundsDp("Unseen", it) }
+        allBounds.forEachIndexed { index, bounds ->
+            assertTrue(
+                "$label word $index is ${bounds.width} x ${bounds.height}",
+                bounds.width >= 48.dp && bounds.height >= 48.dp,
+            )
+            val topOffset = bounds.top - group.top
+            assertTrue(
+                "$label word $index top offset $topOffset is not below the name",
+                topOffset >= 24.dp,
+            )
+        }
+        val firstLeft = allBounds.first().left - group.left - 24.dp
+        assertTrue(
+            "$label first word left from content start $firstLeft is not 40dp",
+            kotlin.math.abs(firstLeft.value - 40f) <= 1f,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `singleChoiceChipsAreRadioButtonsAndIgnoreTheActiveChip`() {
+        val selections = mutableListOf<Int>()
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                var selectedIndex by remember { mutableStateOf(1) }
+                SingleChoiceChips(
+                    label = "Sort by",
+                    options = persistentListOf("Source order", "Episode number", "Name"),
+                    selectedIndex = selectedIndex,
+                    onSelect = {
+                        selectedIndex = it
+                        selections += it
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Episode number").assertIsSelected()
+        composeRule.onNodeWithText("Source order").assertIsNotSelected()
+        val radios = composeRule.onAllNodes(
+            hasRadioRole() and hasAnyAncestor(hasContentDescription("Sort by")),
+        ).fetchSemanticsNodes().size
+        assertEquals(3, radios)
+
+        composeRule.onNodeWithText("Episode number").performClick()
+        composeRule.waitForIdle()
+        assertEquals(emptyList<Int>(), selections)
+
+        composeRule.onNodeWithText("Name").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(2), selections)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `connectedPairIgnoresTheSelectedHalf`() {
+        val selections = mutableListOf<Boolean>()
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                var firstSelected by remember { mutableStateOf(true) }
+                ConnectedPair(
+                    label = "Order",
+                    first = "First to last",
+                    second = "Last to first",
+                    firstSelected = firstSelected,
+                    onSelect = {
+                        firstSelected = it
+                        selections += it
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("First to last").assertIsSelected()
+        composeRule.onNodeWithText("Last to first").assertIsNotSelected()
+
+        composeRule.onNodeWithText("First to last").performClick()
+        composeRule.waitForIdle()
+        assertEquals(emptyList<Boolean>(), selections)
+
+        composeRule.onNodeWithText("Last to first").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(false), selections)
+    }
+
+    @Test
+    fun `coverSheetBlendsTheTwoSheetSurfaces`() {
+        val app = TachiyomiColorScheme.getColorScheme(isDark = false, isAmoled = false)
+        val cover = TachiyomiColorScheme.getColorScheme(isDark = true, isAmoled = false)
+
+        val merged = entrySheetScheme(app, cover, isDark = false)
+
+        assertEquals(
+            CoverThemeColorUtils.blend(app.surfaceContainer, cover.primary, 0.08f),
+            merged.surfaceContainer,
+        )
+        assertEquals(
+            CoverThemeColorUtils.blend(app.surfaceContainerHigh, cover.primary, 0.08f),
+            merged.surfaceContainerHigh,
+        )
+        assertEquals(app.surfaceContainerHighest, merged.surfaceContainerHighest)
+        assertEquals(app.outlineVariant, merged.outlineVariant)
+    }
+
+    @Test
+    fun `coverSheetKeepsAReadableCoverPrimary`() {
+        val app = lightColorScheme(
+            surfaceContainer = Color.White,
+            surfaceContainerHigh = Color.White,
+            primary = Color.Red,
+            onPrimary = Color.White,
+        )
+        val cover = lightColorScheme(primary = Color.Black, onPrimary = Color.White)
+
+        val merged = entrySheetScheme(app, cover, isDark = false)
+
+        assertEquals(Color.Black, merged.primary)
+        assertEquals(Color.White, merged.onPrimary)
+    }
+
+    @Test
+    fun `coverSheetFallsBackToTheAppPrimary`() {
+        val app = lightColorScheme(
+            surfaceContainer = Color.White,
+            surfaceContainerHigh = Color.White,
+            primary = Color.Black,
+            onPrimary = Color.White,
+        )
+        val cover = lightColorScheme(primary = Color.White, onPrimary = Color.Black)
+
+        val merged = entrySheetScheme(app, cover, isDark = false)
+
+        assertEquals(app.primary, merged.primary)
+        assertEquals(app.onPrimary, merged.onPrimary)
+    }
+
+    @Test
+    fun `coverSheetAdjustsThePrimaryWhenTheAppPrimaryFailsToo`() {
+        val app = lightColorScheme(
+            surfaceContainer = Color.White,
+            surfaceContainerHigh = Color.White,
+            primary = Color.White,
+            onPrimary = Color.Black,
+        )
+        val cover = lightColorScheme(primary = Color.White, onPrimary = Color.Black)
+
+        val merged = entrySheetScheme(app, cover, isDark = false)
+
+        val tinted = CoverThemeColorUtils.blend(app.surfaceContainer, cover.primary, 0.08f)
+        assertEquals(CoverThemeColorUtils.ensureReadable(app.primary, tinted), merged.primary)
+        assertEquals(CoverThemeColorUtils.bestOnColor(merged.primary), merged.onPrimary)
+    }
+
+    @Test
+    fun `coverSheetTextStaysReadable`() {
+        for (isDark in listOf(false, true)) {
+            val app = TachiyomiColorScheme.getColorScheme(isDark = isDark, isAmoled = false)
+            val cover = CoverThemeColorUtils.buildTokens(
+                seed = app.surfaceContainer,
+                isDark = isDark,
+            ).applyTo(app)
+            val merged = entrySheetScheme(app, cover, isDark)
+
+            val track = filterTrack(merged.surfaceContainer, merged, isDark).color
+            assertTrue(
+                "dark=$isDark onSurface on sheet",
+                contrastRatio(merged.onSurface, merged.surfaceContainer) >= 4.5f,
+            )
+            assertTrue(
+                "dark=$isDark onSurfaceVariant on sheet",
+                contrastRatio(merged.onSurfaceVariant, merged.surfaceContainer) >= 4.5f,
+            )
+            assertTrue(
+                "dark=$isDark onSurfaceVariant on tab row",
+                contrastRatio(merged.onSurfaceVariant, merged.surfaceContainerHigh) >= 4.5f,
+            )
+            assertTrue(
+                "dark=$isDark onSurfaceVariant on track",
+                contrastRatio(merged.onSurfaceVariant, track) >= 4.5f,
+            )
+            assertTrue(
+                "dark=$isDark onSurface on highest (unselected pair half)",
+                contrastRatio(merged.onSurface, merged.surfaceContainerHighest) >= 4.5f,
+            )
+            assertTrue(
+                "dark=$isDark onSecondaryContainer on key (selected pair half)",
+                contrastRatio(merged.onSecondaryContainer, merged.secondaryContainer) >= 4.5f,
+            )
+        }
     }
 
     private fun bodyHeightDp(): Dp = with(composeRule.density) {

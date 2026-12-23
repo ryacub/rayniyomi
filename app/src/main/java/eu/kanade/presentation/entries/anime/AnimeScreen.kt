@@ -82,6 +82,7 @@ import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.entries.components.ResumeFabText
 import eu.kanade.presentation.theme.cover.EntryDynamicCoverTheme
+import eu.kanade.presentation.theme.cover.animeCoverThemeKey
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.presentation.util.padItemNumber
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
@@ -190,7 +191,7 @@ fun AnimeScreen(
     val uiPreferences = remember { appGraph.uiPreferences }
     val dynamicCoverThemeEnabled by uiPreferences.dynamicEntryCoverTheming().collectAsStateWithLifecycle()
     val coverThemeCacheKey = remember(state.anime) {
-        "anime;${state.anime.id};${state.anime.thumbnailUrl};${state.anime.coverLastModified}"
+        animeCoverThemeKey(state.anime)
     }
 
     EntryDynamicCoverTheme(
