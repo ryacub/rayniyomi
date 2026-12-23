@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,19 +27,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -52,6 +61,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -72,6 +82,7 @@ import eu.kanade.presentation.components.filterTrack
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.EpisodeSheetSortPage
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
+import eu.kanade.presentation.entries.components.EntryOnlyForFooter
 import eu.kanade.presentation.entries.components.EntrySortKind
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.chapterSortKind
@@ -97,6 +108,7 @@ import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -104,6 +116,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
@@ -1582,5 +1595,65 @@ class EntrySettingsSheetPreviewTest {
 
         assertEquals(listOf(Anime.EPISODE_SHOW_PREVIEWS), previews)
         assertEquals(listOf(Anime.EPISODE_SHOW_SUMMARIES), summaries)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiControlsShowAPrimaryOutlineOnKeyboardFocus`() {
+        lateinit var inputModeManager: InputModeManager
+        var primary = Color.Unspecified
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                inputModeManager = LocalInputModeManager.current
+                primary = MaterialTheme.colorScheme.primary
+                Column {
+                    FilterRow3(
+                        label = unseenRow,
+                        icon = Icons.Outlined.Visibility,
+                        state = TriState.DISABLED,
+                        onSelect = {},
+                    )
+                    SingleChoiceChips(
+                        label = "Sort by",
+                        options = persistentListOf("Source order", "Name"),
+                        selectedIndex = 0,
+                        onSelect = {},
+                    )
+                    ConnectedPair(
+                        label = "Order",
+                        first = "First to last",
+                        second = "Last to first",
+                        firstSelected = true,
+                        onSelect = {},
+                    )
+                    EntryOnlyForFooter(title = "Fixture Anime", onSetAsDefault = {})
+                }
+            }
+        }
+        // A clickable control does not take focus in touch mode.
+        composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+
+        val controls = listOf(
+            "filter word" to word(unseenRow, onlyWord),
+            "chip" to composeRule.onNodeWithText("Name"),
+            "pair half" to composeRule.onNodeWithText("Last to first"),
+            "footer button" to composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)),
+        )
+        val unfocused = controls.map { (_, node) -> topEdgeColor(node) }
+        controls.forEachIndexed { index, (name, node) ->
+            node.requestFocus()
+            composeRule.waitForIdle()
+            node.assertIsFocused()
+
+            assertEquals("$name outline when focused", primary.toArgb(), topEdgeColor(node))
+            assertNotEquals("$name outline when not focused", primary.toArgb(), unfocused[index])
+        }
+    }
+
+    /** The pixel in the middle of the top edge, where a 2 dp outline draws. */
+    private fun topEdgeColor(node: SemanticsNodeInteraction): Int {
+        val pixels = node.captureToImage().toPixelMap()
+        return pixels[pixels.width / 2, 0].toArgb()
     }
 }

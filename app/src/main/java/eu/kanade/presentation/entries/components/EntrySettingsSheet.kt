@@ -163,7 +163,7 @@ private fun FooterButton(text: String, onClick: () -> Unit) {
     }
 }
 
-/** The hint under the Filter tab of the entry sheets, drawn with the new sheet only. */
+/** The hint under the Filter tab of the season sheet, drawn with the new look only. */
 @Composable
 internal fun EntryFilterHint(newUi: Boolean) {
     if (newUi) {
@@ -172,7 +172,8 @@ internal fun EntryFilterHint(newUi: Boolean) {
 }
 
 /**
- * A Filter tab row. The entry settings callbacks take the next state, so the new row passes
+ * A Filter tab row for the season sheet, and for the old look of the episode and chapter sheets.
+ * The entry settings callbacks take the next state, so the new-look season row passes
  * `state.next()`. A null [onChange] disables the row, such as Downloaded while "Downloaded only" is on.
  */
 @Composable
