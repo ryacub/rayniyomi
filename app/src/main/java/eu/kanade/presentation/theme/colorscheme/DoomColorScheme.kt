@@ -1,7 +1,6 @@
 package eu.kanade.presentation.theme.colorscheme
 
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -43,7 +42,8 @@ internal object DoomColorScheme : BaseColorScheme() {
         inversePrimary = Color(0xFF6D0D0B),
     )
 
-    override val lightScheme = lightColorScheme(
+    // The page is dark in light mode too, so the roles not set here need Material's dark defaults.
+    override val lightScheme = darkColorScheme(
         primary = Color(0xFFFF0000),
         onPrimary = Color(0xFFFFFFFF),
         primaryContainer = Color(0xFFFF0000),
@@ -62,7 +62,7 @@ internal object DoomColorScheme : BaseColorScheme() {
         surface = Color(0xFF212121),
         onSurface = Color(0xFFFFFFFF),
         surfaceVariant = Color(0xFF4D4D4D),
-        onSurfaceVariant = Color(0xFFD849454E),
+        onSurfaceVariant = Color(0xFFD8FFFFFF),
         surfaceTint = Color(0xFFFF0000), // Assuming 'surfaceTint' maps to 'doom_primary' or similar
         inverseSurface = Color(0xFF424242),
         inverseOnSurface = Color(0xFFFAFAFA),
