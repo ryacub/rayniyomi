@@ -45,8 +45,14 @@ class AccentTextTest {
     }
 
     @Test
+    fun `doom light keeps the 70 percent mix`() {
+        val scheme = scheme(AppTheme.DOOM, isDark = false)
+        assertEquals(scheme.mix(0.7f), scheme.accentTextOn(scheme.fill(), 0.7f))
+    }
+
+    @Test
     fun `themes that miss at 70 percent use the highest readable share`() {
-        val shares = mapOf(AppTheme.CLOUDFLARE to 0.55f, AppTheme.NORD to 0.55f, AppTheme.DOOM to 0.65f)
+        val shares = mapOf(AppTheme.CLOUDFLARE to 0.55f, AppTheme.NORD to 0.55f)
         shares.forEach { (theme, share) ->
             val scheme = scheme(theme, isDark = false)
             assertEquals(scheme.mix(share), scheme.accentTextOn(scheme.fill(), 0.7f), theme.name)
