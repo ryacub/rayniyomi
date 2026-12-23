@@ -34,8 +34,10 @@ import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
 import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.DuplicateEntryDialog
+import eu.kanade.presentation.entries.components.EntrySheetCoverTheme
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
+import eu.kanade.presentation.theme.cover.animeCoverThemeKey
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.formatEpisodeNumber
@@ -300,20 +302,32 @@ class AnimeScreen(
                     },
                 )
             }
-            AnimeScreenModel.Dialog.EpisodeSettingsSheet -> EpisodeSettingsDialog(
-                onDismissRequest = onDismissRequest,
-                anime = successState.anime,
-                onDownloadFilterChanged = screenModel::setDownloadedFilter,
-                onUnseenFilterChanged = screenModel::setUnseenFilter,
-                onBookmarkedFilterChanged = screenModel::setBookmarkedFilter,
-                onFillermarkedFilterChanged = screenModel::setFillermarkedFilter,
-                onSortModeChanged = screenModel::setSorting,
-                onDisplayModeChanged = screenModel::setDisplayMode,
-                onShowPreviewsEnabled = screenModel::showEpisodePreviews,
-                onShowSummariesEnabled = screenModel::showEpisodeSummaries,
-                onSetAsDefault = screenModel::setCurrentSettingsAsDefault,
-                newUi = appGraph.uiPreferences.newUi().get(),
-            )
+            AnimeScreenModel.Dialog.EpisodeSettingsSheet -> {
+                val newUi = appGraph.uiPreferences.newUi().get()
+                EntrySheetCoverTheme(
+                    enabled = newUi && appGraph.uiPreferences.dynamicEntryCoverTheming().get(),
+                    coverData = successState.anime,
+                    cacheKey = animeCoverThemeKey(successState.anime),
+                ) {
+                    EpisodeSettingsDialog(
+                        onDismissRequest = onDismissRequest,
+                        anime = successState.anime,
+                        onDownloadFilterChanged = screenModel::setDownloadedFilter,
+                        onUnseenFilterChanged = screenModel::setUnseenFilter,
+                        onBookmarkedFilterChanged = screenModel::setBookmarkedFilter,
+                        onFillermarkedFilterChanged = screenModel::setFillermarkedFilter,
+                        onSortModeChanged = screenModel::setSorting,
+                        onDisplayModeChanged = screenModel::setDisplayMode,
+                        onShowPreviewsEnabled = screenModel::showEpisodePreviews,
+                        onShowSummariesEnabled = screenModel::showEpisodeSummaries,
+                        onSetAsDefault = screenModel::setCurrentSettingsAsDefault,
+                        episodes = successState.episodes,
+                        visibleEpisodes = successState.processedEpisodes,
+                        onResetFilters = screenModel::resetEpisodeFilters,
+                        newUi = newUi,
+                    )
+                }
+            }
             AnimeScreenModel.Dialog.SeasonSettingsSheet -> SeasonSettingsDialog(
                 onDismissRequest = onDismissRequest,
                 anime = successState.anime,

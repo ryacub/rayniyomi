@@ -1,6 +1,7 @@
 package eu.kanade.presentation.entries.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.SideOrBelowRow
 import eu.kanade.presentation.components.TabbedSettingsSheet
 import eu.kanade.presentation.library.components.LibrarySettingsHint
 import eu.kanade.presentation.library.components.LibraryTriStateRow
@@ -97,6 +101,49 @@ internal fun EntrySettingsFooter(
                 }
             }
         }
+    }
+}
+
+/** The footer of the new episode and chapter sheets. */
+@Composable
+internal fun EntryOnlyForFooter(
+    title: String?,
+    onSetAsDefault: () -> Unit,
+    onResetToDefaults: (() -> Unit)? = null,
+) {
+    Column {
+        HorizontalDivider()
+        SideOrBelowRow(
+            minStartWidth = 120.dp,
+            belowIndent = 0.dp,
+            forceBelow = LocalDensity.current.fontScale >= 1.3f,
+            stretchEndBelow = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = SettingsItemsPaddings.Horizontal, end = 12.dp),
+            start = {
+                Text(
+                    text = stringResource(AYMR.strings.entry_sheet_only_for, title.orEmpty()),
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            end = {
+                FlowRow {
+                    if (onResetToDefaults != null) {
+                        TextButton(onClick = onResetToDefaults) {
+                            Text(stringResource(AYMR.strings.entry_sheet_reset_to_defaults))
+                        }
+                    }
+                    TextButton(onClick = onSetAsDefault) {
+                        Text(stringResource(MR.strings.set_chapter_settings_as_default))
+                    }
+                }
+            },
+        )
     }
 }
 

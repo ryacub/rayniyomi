@@ -438,7 +438,9 @@ private fun PairHalf(
 internal fun SettingsSectionLabel(text: String) {
     Text(
         text = text,
-        modifier = Modifier.clearAndSetSemantics {},
+        modifier = Modifier
+            .padding(horizontal = 24.dp)
+            .clearAndSetSemantics {},
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -470,7 +472,14 @@ internal fun SideOrBelowRow(
             (maxWidth != Constraints.Infinity && maxWidth - endIntrinsicWidth - gapPx < minStartWidth.toPx())
 
         if (!below) {
-            val endPlaceable = endMeasurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            // Weighted children fill the max width, so hold the end at the width it asks for.
+            val endPlaceable = endMeasurable.measure(
+                constraints.copy(
+                    minWidth = 0,
+                    minHeight = 0,
+                    maxWidth = endIntrinsicWidth.coerceAtMost(constraints.maxWidth),
+                ),
+            )
             val remaining = (maxWidth - endPlaceable.width - gapPx).toInt().coerceAtLeast(0)
             val startPlaceable = startMeasurable.measure(
                 constraints.copy(minWidth = 0, minHeight = 0, maxWidth = remaining),
