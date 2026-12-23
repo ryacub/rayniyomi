@@ -503,14 +503,29 @@ private fun BrowseExtensionsContentPreview() {
     fun row(extension: MangaExtension, kind: BrowseExtensionKind) =
         BrowseExtensionRow.Manga(MangaExtensionUiModel.Item(extension, InstallStep.Idle), kind)
 
+    val available = MangaExtension.Available(
+        name = "Available",
+        pkgName = "preview.Available",
+        versionName = "1.4.2",
+        versionCode = 2,
+        libVersion = 1.4,
+        lang = "en",
+        isNsfw = false,
+        sources = emptyList(),
+        apkName = "preview.apk",
+        iconUrl = "",
+        repoUrl = "",
+        signingKeyFingerprint = "hash",
+    )
+
     TachiyomiPreviewTheme {
         BrowseExtensionsContent(
             media = BrowseMedia.MANGA,
             groups = BrowseExtensionGroups(
                 updates = listOf(row(installed("Updatable", hasUpdate = true), BrowseExtensionKind.UPDATE)),
                 needsAction = listOf(row(installed("Obsolete", isObsolete = true), BrowseExtensionKind.ACTION)),
-                installed = listOf(row(installed("Installed"), BrowseExtensionKind.INSTALLED)),
-                available = emptyList(),
+                installed = emptyList(),
+                available = listOf("en" to listOf(row(available, BrowseExtensionKind.AVAILABLE))),
                 isLoading = false,
                 isRefreshing = false,
             ),
