@@ -23,6 +23,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Improved
 
+- With "Use new interface" on, the cards of the Continue row on Library > All fade out at each side where more cards follow. When a card gets keyboard focus, the row shows the whole card without a fade (#1667).
+
 ### Fixed
 
 - Release builds can now install the Light Novel plugin. The plugin details are read from the plugin-stable release, because the old link pointed at the app release and returned a 404 (#1652).
