@@ -421,21 +421,29 @@ private fun PairHalf(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .fillMaxHeight()
             .heightIn(min = 48.dp)
-            .clip(shape)
             .background(
                 if (selected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHighest,
                 shape,
             )
             .focusRing(shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .selectable(
+                selected = selected,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.RadioButton,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (selected) {
                 Icon(
                     imageVector = Icons.Outlined.Check,
@@ -456,6 +464,13 @@ private fun PairHalf(
                 textAlign = TextAlign.Center,
             )
         }
+        // The clip shapes the ripple only, so the whole rectangle takes touch.
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(shape)
+                .indication(interaction, LocalIndication.current),
+        )
     }
 }
 

@@ -282,13 +282,16 @@ private fun SampleRow(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Text(
-                text = if (byNumber) sample.name else numberName,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            // An entry with no number has -1. Only number mode shows it, as the episode list does.
+            if (byNumber || sample.number >= 0.0) {
+                Text(
+                    text = if (byNumber) sample.name else numberName,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
     }
 }
@@ -308,8 +311,6 @@ internal fun EpisodeSheetPreview(
     unseenFilter: TriState = TriState.DISABLED,
     downloadFilter: TriState = TriState.DISABLED,
     downloadLocked: Boolean = false,
-    bookmarkedFilter: TriState = TriState.DISABLED,
-    previewUrl: String? = null,
     fontScale: Float = 1f,
     lowContrastCover: Boolean = false,
 ) {
@@ -317,7 +318,7 @@ internal fun EpisodeSheetPreview(
     EntrySheetPreviewFrame(
         page = page,
         title = title,
-        activeFilters = activeFilterCount(listOf(unseenFilter, downloadFilter, bookmarkedFilter)),
+        activeFilters = activeFilterCount(listOf(unseenFilter, downloadFilter)),
         fontScale = fontScale,
         lowContrastCover = lowContrastCover,
     ) { current ->
@@ -331,7 +332,7 @@ internal fun EpisodeSheetPreview(
                     onUnseenFilterChanged = {},
                     downloadFilter = downloadFilter,
                     onDownloadFilterChanged = if (downloadLocked) null else ({}),
-                    bookmarkedFilter = bookmarkedFilter,
+                    bookmarkedFilter = TriState.DISABLED,
                     onBookmarkedFilterChanged = {},
                     fillermarkedFilter = TriState.DISABLED,
                     onFillermarkedFilterChanged = {},
@@ -346,7 +347,7 @@ internal fun EpisodeSheetPreview(
                     sample = EpisodeSample(
                         name = if (title == PREVIEW_TITLE) "Romance Dawn" else title,
                         number = 1.0,
-                        previewUrl = previewUrl,
+                        previewUrl = null,
                     ).takeIf { total > 0 },
                     displayMode = Anime.EPISODE_DISPLAY_NAME,
                     onDisplayModeChanged = {},
