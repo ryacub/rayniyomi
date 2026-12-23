@@ -306,6 +306,37 @@ class AnimeScreenModelLibraryToggleTest {
             )
     }
 
+    @Test
+    fun `resetting the filters with keepDownloaded leaves the downloaded filter`() = runTest(vt.scheduler) {
+        val updates = mutableListOf<AnimeUpdate>()
+        val repository = mockk<AnimeRepository>(relaxed = true) {
+            coEvery { updateAnime(capture(updates)) } returns true
+        }
+        val title = anime(favorite = true).copy(
+            episodeFlags = Anime.EPISODE_SHOW_SEEN or
+                Anime.EPISODE_SHOW_NOT_DOWNLOADED or
+                Anime.EPISODE_SHOW_NOT_BOOKMARKED or
+                Anime.EPISODE_SHOW_NOT_FILLERMARKED or
+                Anime.EPISODE_SORTING_NUMBER or
+                Anime.EPISODE_SORT_ASC or
+                Anime.EPISODE_DISPLAY_NUMBER or
+                Anime.EPISODE_SHOW_NOT_PREVIEWS,
+        )
+        val model = loadedModel(title, episodeFlags = SetAnimeEpisodeFlags(repository))
+
+        model.resetEpisodeFilters(keepDownloaded = true)
+        advanceUntilIdle()
+
+        updates.size shouldBe 1
+        updates.single().episodeFlags shouldBe (
+            Anime.EPISODE_SHOW_NOT_DOWNLOADED or
+                Anime.EPISODE_SORTING_NUMBER or
+                Anime.EPISODE_SORT_ASC or
+                Anime.EPISODE_DISPLAY_NUMBER or
+                Anime.EPISODE_SHOW_NOT_PREVIEWS
+            )
+    }
+
     private fun AnimeScreenModel.successState() = state.value as AnimeScreenModel.State.Success
 
     private fun AnimeScreenModel.failureSnackbarAction(message: StringResource): String? {

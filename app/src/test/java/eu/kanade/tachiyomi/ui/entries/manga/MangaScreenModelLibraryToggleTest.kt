@@ -313,6 +313,35 @@ class MangaScreenModelLibraryToggleTest {
             )
     }
 
+    @Test
+    fun `resetting the filters with keepDownloaded leaves the downloaded filter`() = runTest(vt.scheduler) {
+        val updates = mutableListOf<MangaUpdate>()
+        val repository = mockk<MangaRepository>(relaxed = true) {
+            coEvery { updateManga(capture(updates)) } returns true
+        }
+        val title = manga(favorite = true).copy(
+            chapterFlags = Manga.CHAPTER_SHOW_READ or
+                Manga.CHAPTER_SHOW_NOT_DOWNLOADED or
+                Manga.CHAPTER_SHOW_NOT_BOOKMARKED or
+                Manga.CHAPTER_SORTING_NUMBER or
+                Manga.CHAPTER_SORT_ASC or
+                Manga.CHAPTER_DISPLAY_NUMBER,
+        )
+        val model = createModel(title, chapterFlags = SetMangaChapterFlags(repository))
+        advanceUntilIdle()
+
+        model.resetChapterFilters(keepDownloaded = true)
+        advanceUntilIdle()
+
+        updates.size shouldBe 1
+        updates.single().chapterFlags shouldBe (
+            Manga.CHAPTER_SHOW_NOT_DOWNLOADED or
+                Manga.CHAPTER_SORTING_NUMBER or
+                Manga.CHAPTER_SORT_ASC or
+                Manga.CHAPTER_DISPLAY_NUMBER
+            )
+    }
+
     private fun MangaScreenModel.successState() = state.value as MangaScreenModel.State.Success
 
     private fun MangaScreenModel.failureSnackbarAction(message: StringResource): String? {
