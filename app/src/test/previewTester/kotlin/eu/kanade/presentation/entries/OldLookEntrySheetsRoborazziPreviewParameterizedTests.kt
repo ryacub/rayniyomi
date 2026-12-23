@@ -1,6 +1,9 @@
 package eu.kanade.presentation.entries
 
 import android.app.Application
+import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -70,77 +73,78 @@ class OldLookEntrySheetsRoborazziPreviewParameterizedTests {
         AppGraphHolder.graphOrNull = previousGraph
     }
 
-    private fun setEpisodeSheetOldLook() {
+    // Ripples run on the platform clock, so waitForIdle does not wait for them.
+    private fun setSheet(content: @Composable () -> Unit) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
-                EpisodeSettingsDialog(
-                    onDismissRequest = {},
-                    anime = anime,
-                    onDownloadFilterChanged = {},
-                    onUnseenFilterChanged = {},
-                    onBookmarkedFilterChanged = {},
-                    onFillermarkedFilterChanged = {},
-                    onSortModeChanged = {},
-                    onDisplayModeChanged = {},
-                    onShowPreviewsEnabled = {},
-                    onShowSummariesEnabled = {},
-                    onSetAsDefault = {},
-                    newUi = false,
-                )
+                CompositionLocalProvider(LocalRippleConfiguration provides null, content = content)
             }
         }
         composeRule.waitForIdle()
+    }
+
+    private fun setEpisodeSheetOldLook() {
+        setSheet {
+            EpisodeSettingsDialog(
+                onDismissRequest = {},
+                anime = anime,
+                onDownloadFilterChanged = {},
+                onUnseenFilterChanged = {},
+                onBookmarkedFilterChanged = {},
+                onFillermarkedFilterChanged = {},
+                onSortModeChanged = {},
+                onDisplayModeChanged = {},
+                onShowPreviewsEnabled = {},
+                onShowSummariesEnabled = {},
+                onSetAsDefault = {},
+                newUi = false,
+            )
+        }
     }
 
     private fun setSeasonSheetOldLook() {
-        composeRule.setContent {
-            TachiyomiPreviewTheme {
-                SeasonSettingsDialog(
-                    onDismissRequest = {},
-                    anime = anime,
-                    onDownloadFilterChanged = {},
-                    onUnseenFilterChanged = {},
-                    onStartedFilterChanged = {},
-                    onCompletedFilterChanged = {},
-                    onBookmarkedFilterChanged = {},
-                    onFillermarkedFilterChanged = {},
-                    onSortModeChanged = {},
-                    onDisplayGridModeChanged = {},
-                    onDisplayGridSizeChanged = {},
-                    onOverlayDownloadedChanged = {},
-                    onOverlayUnseenChanged = {},
-                    onOverlayLocalChanged = {},
-                    onOverlayLangChanged = {},
-                    onOverlayContinueChanged = {},
-                    onDisplayModeChanged = {},
-                    onSetAsDefault = {},
-                    newUi = false,
-                )
-            }
+        setSheet {
+            SeasonSettingsDialog(
+                onDismissRequest = {},
+                anime = anime,
+                onDownloadFilterChanged = {},
+                onUnseenFilterChanged = {},
+                onStartedFilterChanged = {},
+                onCompletedFilterChanged = {},
+                onBookmarkedFilterChanged = {},
+                onFillermarkedFilterChanged = {},
+                onSortModeChanged = {},
+                onDisplayGridModeChanged = {},
+                onDisplayGridSizeChanged = {},
+                onOverlayDownloadedChanged = {},
+                onOverlayUnseenChanged = {},
+                onOverlayLocalChanged = {},
+                onOverlayLangChanged = {},
+                onOverlayContinueChanged = {},
+                onDisplayModeChanged = {},
+                onSetAsDefault = {},
+                newUi = false,
+            )
         }
-        composeRule.waitForIdle()
     }
 
     private fun setChapterSheetOldLook() {
-        composeRule.setContent {
-            TachiyomiPreviewTheme {
-                ChapterSettingsDialog(
-                    onDismissRequest = {},
-                    manga = manga,
-                    onDownloadFilterChanged = {},
-                    onUnreadFilterChanged = {},
-                    onBookmarkedFilterChanged = {},
-                    scanlatorFilterActive = false,
-                    onScanlatorFilterClicked = {},
-                    onSortModeChanged = {},
-                    onDisplayModeChanged = {},
-                    onSetAsDefault = {},
-                    onResetToDefault = {},
-                    newUi = false,
-                )
-            }
+        setSheet {
+            ChapterSettingsDialog(
+                onDismissRequest = {},
+                manga = manga,
+                onDownloadFilterChanged = {},
+                onUnreadFilterChanged = {},
+                onBookmarkedFilterChanged = {},
+                scanlatorFilterActive = false,
+                onScanlatorFilterClicked = {},
+                onSortModeChanged = {},
+                onDisplayModeChanged = {},
+                onSetAsDefault = {},
+                onResetToDefault = {},
+                newUi = false,
+            )
         }
-        composeRule.waitForIdle()
     }
 
     private fun captureTabs(sheet: String, mode: String) {
