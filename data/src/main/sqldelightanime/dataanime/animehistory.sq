@@ -29,6 +29,11 @@ ON H.episode_id = EP._id
 WHERE EP.url = :episodeUrl AND EP.anime_id = :animeId AND EP._id = H.episode_id
 LIMIT 1;
 
+getSeenDates:
+SELECT last_seen
+FROM animehistory
+WHERE last_seen IS NOT NULL AND last_seen > 0;
+
 resetAnimeHistoryById:
 UPDATE animehistory
 SET last_seen = 0
