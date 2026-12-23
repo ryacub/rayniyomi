@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.Locale
 
@@ -21,6 +22,12 @@ class DarkPageLightSchemeContrastTest {
     @Test
     fun `Matrix text is readable on the page and on cards in light mode`() {
         assertEquals(emptyList<String>(), unreadablePairs(MatrixColorScheme))
+    }
+
+    @Test
+    fun `Matrix badge text is readable in light mode`() {
+        val scheme = MatrixColorScheme.getColorScheme(isDark = false, isAmoled = false)
+        assertTrue(contrastRatio(scheme.tertiary, scheme.onTertiary) >= MIN_TEXT_CONTRAST)
     }
 
     private fun unreadablePairs(theme: BaseColorScheme): List<String> {
@@ -44,6 +51,7 @@ class DarkPageLightSchemeContrastTest {
             listOf(
                 TextPair("onSurface on $name", scheme.onSurface, background),
                 TextPair("onSurfaceVariant on $name", scheme.onSurfaceVariant, background),
+                TextPair("tertiary on $name", scheme.tertiary, background),
             )
         }
         val errorText = listOf("surface", "surfaceContainer").map { name ->
