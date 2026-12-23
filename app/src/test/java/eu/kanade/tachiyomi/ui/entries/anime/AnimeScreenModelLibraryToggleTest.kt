@@ -23,7 +23,6 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -31,8 +30,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -281,12 +278,8 @@ class AnimeScreenModelLibraryToggleTest {
     @Test
     fun `resetting the filters writes the flags once`() = runTest(vt.scheduler) {
         val updates = mutableListOf<AnimeUpdate>()
-        val written = CompletableDeferred<Unit>()
         val repository = mockk<AnimeRepository>(relaxed = true) {
-            coEvery { updateAnime(capture(updates)) } coAnswers {
-                written.complete(Unit)
-                true
-            }
+            coEvery { updateAnime(capture(updates)) } returns true
         }
         val title = anime(favorite = true).copy(
             episodeFlags = Anime.EPISODE_SHOW_SEEN or
@@ -301,7 +294,7 @@ class AnimeScreenModelLibraryToggleTest {
         val model = loadedModel(title, episodeFlags = SetAnimeEpisodeFlags(repository))
 
         model.resetEpisodeFilters(keepDownloaded = false)
-        withContext(Dispatchers.Default) { withTimeout(5_000) { written.await() } }
+        advanceUntilIdle()
 
         updates.size shouldBe 1
         updates.single().id shouldBe title.id

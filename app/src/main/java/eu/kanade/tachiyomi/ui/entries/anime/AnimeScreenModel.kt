@@ -69,6 +69,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -1079,8 +1080,10 @@ class AnimeScreenModel(
     fun resetEpisodeFilters(keepDownloaded: Boolean) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
-            setAnimeEpisodeFlags.awaitResetFilters(anime, keepDownloaded)
+        viewModelScope.launch(ioDispatcher) {
+            withContext(NonCancellable) {
+                setAnimeEpisodeFlags.awaitResetFilters(anime, keepDownloaded)
+            }
         }
     }
 

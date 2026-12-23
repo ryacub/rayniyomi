@@ -71,6 +71,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
@@ -1372,8 +1373,10 @@ class MangaScreenModel(
     fun resetChapterFilters(keepDownloaded: Boolean) {
         val manga = successState?.manga ?: return
 
-        viewModelScope.launchNonCancellable {
-            setMangaChapterFlags.awaitResetFilters(manga, keepDownloaded)
+        viewModelScope.launch(ioDispatcher) {
+            withContext(NonCancellable) {
+                setMangaChapterFlags.awaitResetFilters(manga, keepDownloaded)
+            }
         }
     }
 

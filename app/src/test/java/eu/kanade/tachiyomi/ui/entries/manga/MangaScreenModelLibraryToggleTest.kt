@@ -21,15 +21,12 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -290,12 +287,8 @@ class MangaScreenModelLibraryToggleTest {
     @Test
     fun `resetting the filters writes the flags once`() = runTest(vt.scheduler) {
         val updates = mutableListOf<MangaUpdate>()
-        val written = CompletableDeferred<Unit>()
         val repository = mockk<MangaRepository>(relaxed = true) {
-            coEvery { updateManga(capture(updates)) } coAnswers {
-                written.complete(Unit)
-                true
-            }
+            coEvery { updateManga(capture(updates)) } returns true
         }
         val title = manga(favorite = true).copy(
             chapterFlags = Manga.CHAPTER_SHOW_READ or
@@ -309,7 +302,7 @@ class MangaScreenModelLibraryToggleTest {
         advanceUntilIdle()
 
         model.resetChapterFilters(keepDownloaded = false)
-        withContext(Dispatchers.Default) { withTimeout(5_000) { written.await() } }
+        advanceUntilIdle()
 
         updates.size shouldBe 1
         updates.single().id shouldBe title.id
