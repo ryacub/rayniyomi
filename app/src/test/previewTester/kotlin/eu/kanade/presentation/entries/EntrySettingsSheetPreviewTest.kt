@@ -821,6 +821,19 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
+    fun `filterWordTakesATapInItsCorner`() {
+        val changes = mutableListOf<TriState>()
+        setFilterRow(onSelect = { changes += it })
+
+        word(unseenRow, hideWord).performTouchInput {
+            click(Offset(1.dp.toPx(), 1.dp.toPx()))
+        }
+
+        assertEquals(listOf(TriState.ENABLED_NOT), changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `filterRowIsOneNamedGroupWithThreeSingleChoiceOptions`() {
         setFilterRow(initial = TriState.ENABLED_IS)
 
