@@ -154,6 +154,10 @@ class EntrySettingsSheetPreviewTest {
     private val hideWord get() = text(AYMR.strings.entry_sheet_filter_hide)
     private val resetWord get() = text(MR.strings.action_reset)
     private val resetToDefaultsWord get() = text(AYMR.strings.entry_sheet_reset_to_defaults)
+    private val unseenRow get() = text(AYMR.strings.action_filter_unseen)
+    private val unreadRow get() = text(MR.strings.action_filter_unread)
+    private val downloadedRow get() = text(MR.strings.label_downloaded)
+    private val bookmarkedRow get() = text(MR.strings.action_filter_bookmarked)
 
     private fun episode(id: Long, name: String = "Romance Dawn $id") = EpisodeList.Item(
         episode = Episode.create().copy(id = id, name = name, episodeNumber = id.toDouble()),
@@ -393,9 +397,9 @@ class EntrySettingsSheetPreviewTest {
     fun `newUiEpisodeFilterTabSelectsOneWordPerRowAndHasNoHint`() {
         setEpisodeSheet()
 
-        word("Unseen", onlyWord).assertIsSelected()
-        word("Downloaded", hideWord).assertIsSelected()
-        word("Bookmarked", anyWord).assertIsSelected()
+        word(unseenRow, onlyWord).assertIsSelected()
+        word(downloadedRow, hideWord).assertIsSelected()
+        word(bookmarkedRow, anyWord).assertIsSelected()
         composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
     }
 
@@ -421,9 +425,9 @@ class EntrySettingsSheetPreviewTest {
     fun `newUiChapterFilterTabSelectsOneWordPerRowAndHasNoHint`() {
         setChapterSheet()
 
-        word("Unread", onlyWord).assertIsSelected()
-        word("Downloaded", hideWord).assertIsSelected()
-        word("Bookmarked", anyWord).assertIsSelected()
+        word(unreadRow, onlyWord).assertIsSelected()
+        word(downloadedRow, hideWord).assertIsSelected()
+        word(bookmarkedRow, anyWord).assertIsSelected()
         composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
     }
 
@@ -433,11 +437,11 @@ class EntrySettingsSheetPreviewTest {
         val changes = mutableListOf<TriState>()
         setEpisodeSheet(onUnseenFilterChanged = { changes += it })
 
-        word("Unseen", hideWord).performClick()
+        word(unseenRow, hideWord).performClick()
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
 
-        word("Unseen", onlyWord).performClick()
-        tapIconAndName("Unseen")
+        word(unseenRow, onlyWord).performClick()
+        tapIconAndName(unseenRow)
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
     }
 
@@ -447,11 +451,11 @@ class EntrySettingsSheetPreviewTest {
         val changes = mutableListOf<TriState>()
         setChapterSheet(onUnreadFilterChanged = { changes += it })
 
-        word("Unread", hideWord).performClick()
+        word(unreadRow, hideWord).performClick()
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
 
-        word("Unread", onlyWord).performClick()
-        tapIconAndName("Unread")
+        word(unreadRow, onlyWord).performClick()
+        tapIconAndName(unreadRow)
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
     }
 
@@ -674,8 +678,10 @@ class EntrySettingsSheetPreviewTest {
     @Test
     @Config(qualifiers = "w411dp-h891dp")
     fun `newUiLongTitleKeepsSetAsDefaultVisible`() {
-        setEpisodeSheet(anime = { anime.copy(title = "A long title ".repeat(10)) })
+        val title = "A long title ".repeat(10)
+        setEpisodeSheet(anime = { anime.copy(title = title) })
 
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertIsDisplayed()
     }
 
@@ -714,7 +720,7 @@ class EntrySettingsSheetPreviewTest {
     }
 
     private fun setFilterRow(
-        label: String = "Unseen",
+        label: String = unseenRow,
         initial: TriState = TriState.DISABLED,
         fontScale: Float = 1f,
         fontScaleState: MutableState<Float>? = null,
@@ -778,10 +784,10 @@ class EntrySettingsSheetPreviewTest {
         val changes = mutableListOf<TriState>()
         setFilterRow(onSelect = { changes += it })
 
-        word("Unseen", hideWord).performClick()
-        word("Unseen", onlyWord).performClick()
-        word("Unseen", anyWord).performClick()
-        word("Unseen", anyWord).performClick()
+        word(unseenRow, hideWord).performClick()
+        word(unseenRow, onlyWord).performClick()
+        word(unseenRow, anyWord).performClick()
+        word(unseenRow, anyWord).performClick()
 
         assertEquals(
             listOf(TriState.ENABLED_NOT, TriState.ENABLED_IS, TriState.DISABLED),
@@ -794,13 +800,13 @@ class EntrySettingsSheetPreviewTest {
     fun `filterRowIsOneNamedGroupWithThreeSingleChoiceOptions`() {
         setFilterRow(initial = TriState.ENABLED_IS)
 
-        composeRule.onNode(hasContentDescription("Unseen")).assertExists()
-        word("Unseen", onlyWord).assertIsSelected()
-        word("Unseen", anyWord).assertIsNotSelected()
-        word("Unseen", hideWord).assertIsNotSelected()
+        composeRule.onNode(hasContentDescription(unseenRow)).assertExists()
+        word(unseenRow, onlyWord).assertIsSelected()
+        word(unseenRow, anyWord).assertIsNotSelected()
+        word(unseenRow, hideWord).assertIsNotSelected()
 
         val radios = composeRule.onAllNodes(
-            hasRadioRole() and hasAnyAncestor(hasContentDescription("Unseen")),
+            hasRadioRole() and hasAnyAncestor(hasContentDescription(unseenRow)),
         ).fetchSemanticsNodes().size
         assertEquals(3, radios)
     }
@@ -810,9 +816,9 @@ class EntrySettingsSheetPreviewTest {
     fun `lockedFilterRowKeepsOnlySelectedAndDisablesEveryOption`() {
         setFilterRow(initial = TriState.ENABLED_IS, onSelect = null)
 
-        word("Unseen", onlyWord).assertIsSelected().assertIsNotEnabled()
-        word("Unseen", anyWord).assertIsNotSelected().assertIsNotEnabled()
-        word("Unseen", hideWord).assertIsNotSelected().assertIsNotEnabled()
+        word(unseenRow, onlyWord).assertIsSelected().assertIsNotEnabled()
+        word(unseenRow, anyWord).assertIsNotSelected().assertIsNotEnabled()
+        word(unseenRow, hideWord).assertIsNotSelected().assertIsNotEnabled()
     }
 
     @Test
@@ -823,12 +829,12 @@ class EntrySettingsSheetPreviewTest {
         for (scale in listOf(1f, 1.2f)) {
             scaleState.value = scale
             composeRule.waitForIdle()
-            val group = groupBoundsDp("Unseen")
+            val group = groupBoundsDp(unseenRow)
             assertTrue("scale $scale row is ${group.height} high, not one line", group.height < 56.dp)
-            val nameRoom = wordBoundsDp("Unseen", anyWord).left - group.left
+            val nameRoom = wordBoundsDp(unseenRow, anyWord).left - group.left
             assertTrue("scale $scale name room is $nameRoom", nameRoom >= 136.dp)
             for (wordText in listOf(anyWord, onlyWord, hideWord)) {
-                val bounds = wordBoundsDp("Unseen", wordText)
+                val bounds = wordBoundsDp(unseenRow, wordText)
                 assertTrue(
                     "scale $scale word $wordText is ${bounds.width} x ${bounds.height}",
                     bounds.width >= 48.dp && bounds.height >= 48.dp,
@@ -862,8 +868,8 @@ class EntrySettingsSheetPreviewTest {
     }
 
     private fun assertSwitchBelowName(label: String) {
-        val group = groupBoundsDp("Unseen")
-        val allBounds = listOf(anyWord, onlyWord, hideWord).map { wordBoundsDp("Unseen", it) }
+        val group = groupBoundsDp(unseenRow)
+        val allBounds = listOf(anyWord, onlyWord, hideWord).map { wordBoundsDp(unseenRow, it) }
         allBounds.forEachIndexed { index, bounds ->
             assertTrue(
                 "$label word $index is ${bounds.width} x ${bounds.height}",
@@ -1220,8 +1226,8 @@ class EntrySettingsSheetPreviewTest {
     fun `filterSwitchMirrorsInRightToLeftLayouts`() {
         setFilterRow(layoutDirection = LayoutDirection.Rtl)
 
-        val group = groupBoundsDp("Unseen")
-        val words = listOf(anyWord, onlyWord, hideWord).map { wordBoundsDp("Unseen", it) }
+        val group = groupBoundsDp(unseenRow)
+        val words = listOf(anyWord, onlyWord, hideWord).map { wordBoundsDp(unseenRow, it) }
         val nameRoom = group.right - words.maxOf { it.right.value }.dp
         assertTrue("name room right of the switch is $nameRoom", nameRoom >= 136.dp)
     }

@@ -18,12 +18,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.ConnectedPair
 import eu.kanade.presentation.components.FilterRow3
 import eu.kanade.presentation.components.SingleChoiceChips
+import eu.kanade.presentation.components.focusRing
 import eu.kanade.presentation.entries.components.EntryOrderPair
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
@@ -88,6 +90,7 @@ internal fun ColumnScope.ChapterSheetFilterPage(
 private fun ScanlatorValueRow(value: String, active: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
+            .focusRing(RectangleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -107,6 +110,7 @@ private fun ScanlatorValueRow(value: String, active: Boolean, onClick: () -> Uni
         Text(
             text = stringResource(MR.strings.scanlator),
             modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(

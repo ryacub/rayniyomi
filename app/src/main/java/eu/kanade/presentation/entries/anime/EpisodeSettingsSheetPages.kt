@@ -277,6 +277,7 @@ private fun SampleRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = if (byNumber) numberName else sample.name,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,

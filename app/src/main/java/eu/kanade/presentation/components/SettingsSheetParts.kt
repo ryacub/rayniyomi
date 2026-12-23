@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -178,6 +180,7 @@ internal fun FilterRow3(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(50))
                                 .focusRing(RoundedCornerShape(50))
                                 .selectable(
                                     selected = isPicked,
@@ -324,7 +327,7 @@ private fun SettingsFilterChip(
         ),
         // The border follows the chip shape. A ring on the modifier would follow the larger touch target.
         border = if (focused) {
-            BorderStroke(2.dp, colorScheme.primary)
+            focusBorder()
         } else {
             FilterChipDefaults.filterChipBorder(
                 enabled = true,
@@ -411,6 +414,7 @@ private fun PairHalf(
         modifier = modifier
             .fillMaxHeight()
             .heightIn(min = 48.dp)
+            .clip(shape)
             .background(
                 if (selected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHighest,
                 shape,
@@ -532,7 +536,17 @@ internal fun SideOrBelowRow(
 }
 
 @Composable
-private fun Modifier.focusRing(shape: Shape): Modifier {
+private fun focusBorder() = BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+
+/** For buttons that draw their own shape inside a larger touch target. */
+@Composable
+internal fun focusedBorder(interactionSource: InteractionSource): BorderStroke? {
+    val focused by interactionSource.collectIsFocusedAsState()
+    return if (focused) focusBorder() else null
+}
+
+@Composable
+internal fun Modifier.focusRing(shape: Shape): Modifier {
     var focused by remember { mutableStateOf(false) }
     val primary = MaterialTheme.colorScheme.primary
     return this

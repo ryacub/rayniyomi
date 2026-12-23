@@ -1,5 +1,6 @@
 package eu.kanade.presentation.entries.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -24,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.ConnectedPair
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
+import eu.kanade.presentation.components.focusedBorder
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
 import kotlinx.collections.immutable.persistentListOf
@@ -54,9 +57,15 @@ internal fun EntryShownHeader(text: String, onReset: () -> Unit) {
         Text(
             text = text,
             modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium,
         )
-        TextButton(onClick = onReset) {
+        val interactionSource = remember { MutableInteractionSource() }
+        TextButton(
+            onClick = onReset,
+            border = focusedBorder(interactionSource),
+            interactionSource = interactionSource,
+        ) {
             Text(stringResource(MR.strings.action_reset))
         }
     }

@@ -1,5 +1,6 @@
 package eu.kanade.presentation.entries.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.SideOrBelowRow
 import eu.kanade.presentation.components.TabbedSettingsSheet
+import eu.kanade.presentation.components.focusedBorder
 import eu.kanade.presentation.library.components.LibrarySettingsHint
 import eu.kanade.presentation.library.components.LibraryTriStateRow
 import kotlinx.collections.immutable.ImmutableList
@@ -133,16 +136,30 @@ internal fun EntryOnlyForFooter(
             end = {
                 FlowRow {
                     if (onResetToDefaults != null) {
-                        TextButton(onClick = onResetToDefaults) {
-                            Text(stringResource(AYMR.strings.entry_sheet_reset_to_defaults))
-                        }
+                        FooterButton(
+                            text = stringResource(AYMR.strings.entry_sheet_reset_to_defaults),
+                            onClick = onResetToDefaults,
+                        )
                     }
-                    TextButton(onClick = onSetAsDefault) {
-                        Text(stringResource(MR.strings.set_chapter_settings_as_default))
-                    }
+                    FooterButton(
+                        text = stringResource(MR.strings.set_chapter_settings_as_default),
+                        onClick = onSetAsDefault,
+                    )
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun FooterButton(text: String, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    TextButton(
+        onClick = onClick,
+        border = focusedBorder(interactionSource),
+        interactionSource = interactionSource,
+    ) {
+        Text(text)
     }
 }
 
