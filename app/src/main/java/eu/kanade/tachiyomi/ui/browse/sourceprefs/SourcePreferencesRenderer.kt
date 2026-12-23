@@ -159,7 +159,7 @@ private fun LazyListScope.joinedSections(sections: List<PreferenceSection>, onCh
                     modifier = Modifier.padding(start = JOINED_SIDE_PADDING + 4.dp, top = 14.dp, bottom = 8.dp),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

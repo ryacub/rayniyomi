@@ -114,7 +114,7 @@ internal fun BrowseExtensionsContent(
                         Text(
                             text = stringResource(AYMR.strings.browse_extensions_hint),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
                     }
@@ -248,12 +248,16 @@ private fun BrowseExtensionTags(row: BrowseExtensionRow) {
     when {
         row.isUntrusted -> BrowseExtensionTag(stringResource(MR.strings.ext_untrusted).uppercase(), colors.error)
         row.isObsolete -> BrowseExtensionTag(stringResource(MR.strings.ext_obsolete).uppercase(), colors.error)
-        row.isNsfw -> BrowseExtensionTag(stringResource(MR.strings.ext_nsfw_short), colors.outline)
+        row.isNsfw -> BrowseExtensionTag(
+            stringResource(MR.strings.ext_nsfw_short),
+            colors.outline,
+            textColor = colors.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
-private fun BrowseExtensionTag(text: String, color: Color) {
+private fun BrowseExtensionTag(text: String, color: Color, textColor: Color = color) {
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = Color.Transparent,
@@ -262,7 +266,7 @@ private fun BrowseExtensionTag(text: String, color: Color) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = color,
+            color = textColor,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
         )
@@ -446,7 +450,7 @@ private fun BrowseExtensionsEmpty(query: String, noRepos: Boolean, onOpenRepos: 
             Text(
                 text = stringResource(AYMR.strings.browse_no_repos_for_media),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
         }
