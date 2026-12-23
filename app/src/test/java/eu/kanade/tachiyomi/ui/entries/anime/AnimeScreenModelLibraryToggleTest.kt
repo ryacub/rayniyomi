@@ -23,7 +23,10 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -43,7 +46,10 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.anime.interactor.GetAnimeWithEpisodesAndSeasons
 import tachiyomi.domain.entries.anime.interactor.GetDuplicateLibraryAnime
+import tachiyomi.domain.entries.anime.interactor.SetAnimeEpisodeFlags
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
@@ -272,6 +278,41 @@ class AnimeScreenModelLibraryToggleTest {
         coVerify(exactly = 1) { updateAnime.awaitUpdateFavorite(1L, true) }
     }
 
+    @Test
+    fun `resetting the filters writes the flags once`() = runTest(vt.scheduler) {
+        val updates = mutableListOf<AnimeUpdate>()
+        val written = CompletableDeferred<Unit>()
+        val repository = mockk<AnimeRepository>(relaxed = true) {
+            coEvery { updateAnime(capture(updates)) } coAnswers {
+                written.complete(Unit)
+                true
+            }
+        }
+        val title = anime(favorite = true).copy(
+            episodeFlags = Anime.EPISODE_SHOW_SEEN or
+                Anime.EPISODE_SHOW_NOT_DOWNLOADED or
+                Anime.EPISODE_SHOW_NOT_BOOKMARKED or
+                Anime.EPISODE_SHOW_NOT_FILLERMARKED or
+                Anime.EPISODE_SORTING_NUMBER or
+                Anime.EPISODE_SORT_ASC or
+                Anime.EPISODE_DISPLAY_NUMBER or
+                Anime.EPISODE_SHOW_NOT_PREVIEWS,
+        )
+        val model = loadedModel(title, episodeFlags = SetAnimeEpisodeFlags(repository))
+
+        model.resetEpisodeFilters(keepDownloaded = false)
+        withContext(Dispatchers.Default) { withTimeout(5_000) { written.await() } }
+
+        updates.size shouldBe 1
+        updates.single().id shouldBe title.id
+        updates.single().episodeFlags shouldBe (
+            Anime.EPISODE_SORTING_NUMBER or
+                Anime.EPISODE_SORT_ASC or
+                Anime.EPISODE_DISPLAY_NUMBER or
+                Anime.EPISODE_SHOW_NOT_PREVIEWS
+            )
+    }
+
     private fun AnimeScreenModel.successState() = state.value as AnimeScreenModel.State.Success
 
     private fun AnimeScreenModel.failureSnackbarAction(message: StringResource): String? {
@@ -284,8 +325,9 @@ class AnimeScreenModelLibraryToggleTest {
         anime: Anime,
         categories: List<Category> = emptyList(),
         duplicateLookup: GetDuplicateLibraryAnime = findDuplicate,
+        episodeFlags: SetAnimeEpisodeFlags = mockk(relaxed = true),
     ): AnimeScreenModel {
-        val model = viewModelStore.create { createModel(anime, categories, duplicateLookup) }
+        val model = viewModelStore.create { createModel(anime, categories, duplicateLookup, episodeFlags) }
         model.state.first { it is AnimeScreenModel.State.Success }
         advanceUntilIdle()
         return model
@@ -295,6 +337,7 @@ class AnimeScreenModelLibraryToggleTest {
         anime: Anime,
         categories: List<Category> = emptyList(),
         duplicateLookup: GetDuplicateLibraryAnime = findDuplicate,
+        episodeFlags: SetAnimeEpisodeFlags = mockk(relaxed = true),
     ): AnimeScreenModel {
         val getAnimeAndEpisodesAndSeasons = mockk<GetAnimeWithEpisodesAndSeasons> {
             coEvery { subscribe(any()) } returns emptyFlow()
@@ -319,7 +362,7 @@ class AnimeScreenModelLibraryToggleTest {
             downloadCache = mockk(relaxed = true),
             getAnimeAndEpisodesAndSeasons = getAnimeAndEpisodesAndSeasons,
             getDuplicateLibraryAnime = duplicateLookup,
-            setAnimeEpisodeFlags = mockk(relaxed = true),
+            setAnimeEpisodeFlags = episodeFlags,
             setAnimeDefaultEpisodeFlags = mockk(relaxed = true),
             setAnimeSeasonFlags = mockk(relaxed = true),
             setAnimeDefaultSeasonFlags = mockk(relaxed = true),

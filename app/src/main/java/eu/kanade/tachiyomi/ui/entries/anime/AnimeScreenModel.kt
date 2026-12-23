@@ -1073,6 +1073,18 @@ class AnimeScreenModel(
     }
 
     /**
+     * Resets the episode filters in one write, keeping the sort and display modes.
+     * @param keepDownloaded whether to leave the stored downloaded bits in place.
+     */
+    fun resetEpisodeFilters(keepDownloaded: Boolean) {
+        val anime = successState?.anime ?: return
+
+        viewModelScope.launchNonCancellable {
+            setAnimeEpisodeFlags.awaitResetFilters(anime, keepDownloaded)
+        }
+    }
+
+    /**
      * Sets the active display mode.
      * @param mode the mode to set.
      */

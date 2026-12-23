@@ -1366,6 +1366,18 @@ class MangaScreenModel(
     }
 
     /**
+     * Resets the chapter filters in one write, keeping the sort and display modes.
+     * @param keepDownloaded whether to leave the stored downloaded bits in place.
+     */
+    fun resetChapterFilters(keepDownloaded: Boolean) {
+        val manga = successState?.manga ?: return
+
+        viewModelScope.launchNonCancellable {
+            setMangaChapterFlags.awaitResetFilters(manga, keepDownloaded)
+        }
+    }
+
+    /**
      * Sets the active display mode.
      * @param mode the mode to set.
      */

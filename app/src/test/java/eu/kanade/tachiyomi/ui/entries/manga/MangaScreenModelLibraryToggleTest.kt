@@ -21,7 +21,10 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -39,7 +42,10 @@ import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
+import tachiyomi.domain.entries.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.MangaUpdate
+import tachiyomi.domain.entries.manga.repository.MangaRepository
 import tachiyomi.domain.entries.manga.repository.MangaSourceLinkRepository
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.service.MangaSourceManager
@@ -281,6 +287,39 @@ class MangaScreenModelLibraryToggleTest {
         coVerify(exactly = 1) { updateManga.awaitUpdateFavorite(1L, true) }
     }
 
+    @Test
+    fun `resetting the filters writes the flags once`() = runTest(vt.scheduler) {
+        val updates = mutableListOf<MangaUpdate>()
+        val written = CompletableDeferred<Unit>()
+        val repository = mockk<MangaRepository>(relaxed = true) {
+            coEvery { updateManga(capture(updates)) } coAnswers {
+                written.complete(Unit)
+                true
+            }
+        }
+        val title = manga(favorite = true).copy(
+            chapterFlags = Manga.CHAPTER_SHOW_READ or
+                Manga.CHAPTER_SHOW_NOT_DOWNLOADED or
+                Manga.CHAPTER_SHOW_NOT_BOOKMARKED or
+                Manga.CHAPTER_SORTING_NUMBER or
+                Manga.CHAPTER_SORT_ASC or
+                Manga.CHAPTER_DISPLAY_NUMBER,
+        )
+        val model = createModel(title, chapterFlags = SetMangaChapterFlags(repository))
+        advanceUntilIdle()
+
+        model.resetChapterFilters(keepDownloaded = false)
+        withContext(Dispatchers.Default) { withTimeout(5_000) { written.await() } }
+
+        updates.size shouldBe 1
+        updates.single().id shouldBe title.id
+        updates.single().chapterFlags shouldBe (
+            Manga.CHAPTER_SORTING_NUMBER or
+                Manga.CHAPTER_SORT_ASC or
+                Manga.CHAPTER_DISPLAY_NUMBER
+            )
+    }
+
     private fun MangaScreenModel.successState() = state.value as MangaScreenModel.State.Success
 
     private fun MangaScreenModel.failureSnackbarAction(message: StringResource): String? {
@@ -293,6 +332,7 @@ class MangaScreenModelLibraryToggleTest {
         manga: Manga,
         categories: List<Category> = emptyList(),
         duplicateLookup: GetDuplicateLibraryManga = findDuplicate,
+        chapterFlags: SetMangaChapterFlags = mockk(relaxed = true),
     ): MangaScreenModel {
         val getMangaAndChapters = mockk<GetMangaWithChapters> {
             coEvery { subscribe(any(), any()) } returns emptyFlow()
@@ -310,7 +350,7 @@ class MangaScreenModelLibraryToggleTest {
             getAvailableScanlators = mockk(relaxed = true),
             getExcludedScanlators = mockk(relaxed = true),
             setExcludedScanlators = mockk(relaxed = true),
-            setMangaChapterFlags = mockk(relaxed = true),
+            setMangaChapterFlags = chapterFlags,
             setMangaDefaultChapterFlags = mockk(relaxed = true),
             setReadStatus = mockk(relaxed = true),
             updateChapter = testAppGraph.updateChapter,

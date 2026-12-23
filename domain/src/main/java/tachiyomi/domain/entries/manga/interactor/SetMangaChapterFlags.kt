@@ -35,6 +35,14 @@ class SetMangaChapterFlags(
         )
     }
 
+    suspend fun awaitResetFilters(manga: Manga, keepDownloaded: Boolean): Boolean {
+        val filters = Manga.CHAPTER_UNREAD_MASK or Manga.CHAPTER_BOOKMARKED_MASK
+        val mask = if (keepDownloaded) filters else filters or Manga.CHAPTER_DOWNLOADED_MASK
+        return mangaRepository.updateManga(
+            MangaUpdate(id = manga.id, chapterFlags = manga.chapterFlags.setFlag(Manga.SHOW_ALL, mask)),
+        )
+    }
+
     suspend fun awaitSetDisplayMode(manga: Manga, flag: Long): Boolean {
         return mangaRepository.updateManga(
             MangaUpdate(

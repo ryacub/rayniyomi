@@ -44,6 +44,15 @@ class SetAnimeEpisodeFlags(
         )
     }
 
+    suspend fun awaitResetFilters(anime: Anime, keepDownloaded: Boolean): Boolean {
+        val filters = Anime.EPISODE_UNSEEN_MASK or Anime.EPISODE_BOOKMARKED_MASK or
+            Anime.EPISODE_FILLERMARKED_MASK
+        val mask = if (keepDownloaded) filters else filters or Anime.EPISODE_DOWNLOADED_MASK
+        return animeRepository.updateAnime(
+            AnimeUpdate(id = anime.id, episodeFlags = anime.episodeFlags.setFlag(Anime.SHOW_ALL, mask)),
+        )
+    }
+
     suspend fun awaitSetDisplayMode(anime: Anime, flag: Long): Boolean {
         return animeRepository.updateAnime(
             AnimeUpdate(
