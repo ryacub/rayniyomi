@@ -1,9 +1,13 @@
 package eu.kanade.presentation.browse
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,16 +33,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.browse.anime.components.AnimeExtensionIcon
 import eu.kanade.presentation.browse.manga.components.MangaExtensionIcon
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.accentTextOn
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionActions
@@ -337,8 +344,8 @@ private fun BrowseExtensionActionButtons(row: BrowseExtensionRow, actions: Brows
 @Composable
 private fun BrowseExtensionIdleActions(row: BrowseExtensionRow, actions: BrowseExtensionActions) {
     when {
-        row.kind == BrowseExtensionKind.UPDATE -> TextButton(onClick = { actions.onUpdate(row) }) {
-            Text(stringResource(MR.strings.ext_update))
+        row.kind == BrowseExtensionKind.UPDATE -> BrowseExtensionTintedButton(stringResource(MR.strings.ext_update)) {
+            actions.onUpdate(row)
         }
         row.isUntrusted -> FilledTonalButton(onClick = { actions.onTrust(row) }) {
             Text(stringResource(MR.strings.ext_trust))
@@ -355,9 +362,40 @@ private fun BrowseExtensionIdleActions(row: BrowseExtensionRow, actions: BrowseE
                     Icon(Icons.Outlined.Public, stringResource(MR.strings.action_open_in_web_view))
                 }
             }
-            OutlinedButton(onClick = { actions.onInstall(row) }) {
-                Text(stringResource(MR.strings.ext_install))
-            }
+            BrowseExtensionTintedButton(stringResource(MR.strings.ext_install)) { actions.onInstall(row) }
+        }
+    }
+}
+
+private val browseActionButtonShape = RoundedCornerShape(24.dp)
+
+@Composable
+private fun BrowseExtensionTintedButton(text: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val fill = colors.primary.copy(alpha = 0.17f).compositeOver(colors.surface)
+    val textColor = colors.accentTextOn(background = fill, primaryShare = 0.7f)
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .clickable(interactionSource, indication = null, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .heightIn(min = 36.dp)
+                .clip(browseActionButtonShape)
+                .background(fill)
+                .indication(interactionSource, ripple(color = textColor))
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                color = textColor,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -465,14 +503,29 @@ private fun BrowseExtensionsContentPreview() {
     fun row(extension: MangaExtension, kind: BrowseExtensionKind) =
         BrowseExtensionRow.Manga(MangaExtensionUiModel.Item(extension, InstallStep.Idle), kind)
 
+    val available = MangaExtension.Available(
+        name = "Available",
+        pkgName = "preview.Available",
+        versionName = "1.4.2",
+        versionCode = 2,
+        libVersion = 1.4,
+        lang = "en",
+        isNsfw = false,
+        sources = emptyList(),
+        apkName = "preview.apk",
+        iconUrl = "",
+        repoUrl = "",
+        signingKeyFingerprint = "hash",
+    )
+
     TachiyomiPreviewTheme {
         BrowseExtensionsContent(
             media = BrowseMedia.MANGA,
             groups = BrowseExtensionGroups(
                 updates = listOf(row(installed("Updatable", hasUpdate = true), BrowseExtensionKind.UPDATE)),
                 needsAction = listOf(row(installed("Obsolete", isObsolete = true), BrowseExtensionKind.ACTION)),
-                installed = listOf(row(installed("Installed"), BrowseExtensionKind.INSTALLED)),
-                available = emptyList(),
+                installed = emptyList(),
+                available = listOf("en" to listOf(row(available, BrowseExtensionKind.AVAILABLE))),
                 isLoading = false,
                 isRefreshing = false,
             ),

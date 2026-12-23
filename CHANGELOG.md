@@ -19,6 +19,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Changed
 
+- With "Use new interface" on, Update and Install on the Extensions tab are the same soft tinted button. Their text is readable in every built-in theme (#1666).
+
 ### Improved
 
 ### Fixed
