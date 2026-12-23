@@ -11,10 +11,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -50,6 +52,7 @@ class ContinueRowFadeMaskTest {
     val composeRule = createComposeRule()
 
     private lateinit var view: View
+    private lateinit var focusManager: FocusManager
     private val opened = mutableListOf<String>()
 
     @Test
@@ -103,6 +106,10 @@ class ContinueRowFadeMaskTest {
         focus("First card")
 
         assertShade(x = 389, expected = 0f)
+
+        composeRule.runOnIdle { focusManager.clearFocus() }
+
+        assertShade(x = 389, expected = 1f)
     }
 
     @Test
@@ -132,6 +139,7 @@ class ContinueRowFadeMaskTest {
     ) {
         composeRule.setContent {
             view = LocalView.current
+            focusManager = LocalFocusManager.current
             CompositionLocalProvider(
                 LocalInspectionMode provides true,
                 LocalLayoutDirection provides layoutDirection,

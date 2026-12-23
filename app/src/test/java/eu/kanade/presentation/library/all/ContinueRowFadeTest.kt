@@ -41,6 +41,12 @@ class ContinueRowFadeTest {
     }
 
     @Test
+    fun `the fade is at most 12 percent of a narrow row`() {
+        assertFade(start = 0f, end = 38.4f, fade(scroll = 0, rowWidth = 320, cardCount = 2))
+        assertFade(start = 38.4f, end = 0f, fade(scroll = 252, rowWidth = 320, cardCount = 2))
+    }
+
+    @Test
     fun `the fade never covers a lined-up card`() = forEachPosition { scroll, rowWidth, cardCount ->
         val fade = fade(scroll, rowWidth, cardCount)
         repeat(cardCount) { index ->
