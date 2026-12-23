@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.view.View
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +64,10 @@ internal fun ThemeCaseHost(
     ) {
         TachiyomiPreviewTheme(appTheme = case.theme) {
             onColors(MaterialTheme.colorScheme)
-            Surface(modifier = Modifier.fillMaxSize()) { content() }
+            Surface(modifier = Modifier.fillMaxSize()) {
+                // Surface passes its minimum size to the child; the Box lets the child keep its own size.
+                Box { content() }
+            }
         }
     }
 }
