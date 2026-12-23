@@ -45,6 +45,7 @@ import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.DuplicateEntryDialog
 import eu.kanade.presentation.entries.components.EntrySheetCoverTheme
 import eu.kanade.presentation.entries.components.SetIntervalDialog
+import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.chapterShownCount
 import eu.kanade.presentation.entries.components.highestNumber
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
@@ -381,6 +382,7 @@ class MangaScreen(
             MangaScreenModel.Dialog.SettingsSheet -> {
                 val newUi = appGraph.uiPreferences.newUi().get()
                 val shownCount = remember(
+                    newUi,
                     successState.manga,
                     successState.chapters,
                     successState.processedChapters,
@@ -388,16 +390,29 @@ class MangaScreen(
                     successState.linkedChapters,
                     successState.mangaSourceLink,
                 ) {
-                    chapterShownCount(
-                        manga = successState.manga,
-                        sourceName = successState.source.name,
-                        chapters = successState.chapters,
-                        processedChapters = successState.processedChapters,
-                        linkedManga = successState.linkedManga,
-                        linkedSourceName = successState.linkedSourceName,
-                        linkedChapters = successState.linkedChapters,
-                        link = successState.mangaSourceLink,
-                    )
+                    if (newUi) {
+                        chapterShownCount(
+                            manga = successState.manga,
+                            sourceName = successState.source.name,
+                            chapters = successState.chapters,
+                            processedChapters = successState.processedChapters,
+                            linkedManga = successState.linkedManga,
+                            linkedSourceName = successState.linkedSourceName,
+                            linkedChapters = successState.linkedChapters,
+                            link = successState.mangaSourceLink,
+                        )
+                    } else {
+                        ShownCount(0, 0)
+                    }
+                }
+                val highestChapterNumber = remember(newUi, successState.chapters, successState.linkedChapters) {
+                    if (newUi) {
+                        highestNumber(
+                            (successState.chapters + successState.linkedChapters).map { it.chapter.chapterNumber },
+                        )
+                    } else {
+                        0.0
+                    }
                 }
                 EntrySheetCoverTheme(
                     enabled = newUi && appGraph.uiPreferences.dynamicEntryCoverTheming().get(),
@@ -417,9 +432,7 @@ class MangaScreen(
                         scanlatorFilterActive = successState.scanlatorFilterActive,
                         onScanlatorFilterClicked = { showScanlatorsDialog = true },
                         shownCount = shownCount,
-                        highestChapterNumber = highestNumber(
-                            (successState.chapters + successState.linkedChapters).map { it.chapter.chapterNumber },
-                        ),
+                        highestChapterNumber = highestChapterNumber,
                         scanlatorValue = scanlatorFilterValue(
                             successState.availableScanlators,
                             successState.excludedScanlators,

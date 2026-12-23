@@ -1,8 +1,11 @@
 package eu.kanade.presentation.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -289,6 +292,8 @@ private fun SettingsFilterChip(
     singleChoice: Boolean,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -317,15 +322,20 @@ private fun SettingsFilterChip(
             selectedLabelColor = colorScheme.onSecondaryContainer,
             selectedLeadingIconColor = colorScheme.onSecondaryContainer,
         ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = colorScheme.outlineVariant,
-            selectedBorderColor = colorScheme.secondaryContainer,
-        ),
+        // The border follows the chip shape. A ring on the modifier would follow the larger touch target.
+        border = if (focused) {
+            BorderStroke(2.dp, colorScheme.primary)
+        } else {
+            FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = selected,
+                borderColor = colorScheme.outlineVariant,
+                selectedBorderColor = colorScheme.secondaryContainer,
+            )
+        },
+        interactionSource = interactionSource,
         modifier = Modifier
             .heightIn(min = 36.dp)
-            .focusRing(CircleShape)
             .then(
                 if (singleChoice) {
                     Modifier.semantics { role = Role.RadioButton }
@@ -491,8 +501,8 @@ internal fun SideOrBelowRow(
             }
             val height = maxOf(startPlaceable.height, endPlaceable.height)
             layout(width, height) {
-                startPlaceable.place(0, (height - startPlaceable.height) / 2)
-                endPlaceable.place(width - endPlaceable.width, (height - endPlaceable.height) / 2)
+                startPlaceable.placeRelative(0, (height - startPlaceable.height) / 2)
+                endPlaceable.placeRelative(width - endPlaceable.width, (height - endPlaceable.height) / 2)
             }
         } else {
             val startPlaceable = startMeasurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -514,8 +524,8 @@ internal fun SideOrBelowRow(
                 maxWidth
             }
             layout(width, startPlaceable.height + endPlaceable.height) {
-                startPlaceable.place(0, 0)
-                endPlaceable.place(width - endPlaceable.width, startPlaceable.height)
+                startPlaceable.placeRelative(0, 0)
+                endPlaceable.placeRelative(width - endPlaceable.width, startPlaceable.height)
             }
         }
     }

@@ -117,7 +117,6 @@ private fun ScanlatorValueRow(value: String, active: Boolean, onClick: () -> Uni
     }
 }
 
-/** "All", or how many of the available scanlators are hidden. */
 @Composable
 internal fun scanlatorFilterValue(available: Set<String>, excluded: Set<String>): String {
     val hidden = hiddenScanlatorCount(available, excluded)

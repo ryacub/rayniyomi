@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -110,7 +111,6 @@ internal fun ColumnScope.EpisodeSheetFilterPage(
     )
 }
 
-/** One block or tick for each episode, lit when the filters show it. */
 @Composable
 private fun SeasonBar(blocks: ImmutableList<SeasonBlock>) {
     if (blocks.isEmpty()) return
@@ -126,9 +126,11 @@ private fun SeasonBar(blocks: ImmutableList<SeasonBlock>) {
             val pitch = size.width / blocks.size
             val tickWidth = (pitch * 0.6f).coerceAtLeast(1f)
             blocks.forEachIndexed { index, block ->
+                val x = index * pitch
+                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - x - tickWidth else x
                 drawRect(
                     color = if (block.lit) lit else unlit,
-                    topLeft = Offset(index * pitch, 0f),
+                    topLeft = Offset(left, 0f),
                     size = Size(tickWidth, size.height),
                 )
             }
@@ -238,7 +240,6 @@ internal fun ColumnScope.EpisodeSheetDisplayPage(
     )
 }
 
-/** How the first shown episode looks with the current display settings. */
 @Composable
 private fun SampleRow(
     sample: EpisodeSample,

@@ -104,7 +104,6 @@ internal fun EntrySettingsFooter(
     }
 }
 
-/** The footer of the new episode and chapter sheets. */
 @Composable
 internal fun EntryOnlyForFooter(
     title: String?,

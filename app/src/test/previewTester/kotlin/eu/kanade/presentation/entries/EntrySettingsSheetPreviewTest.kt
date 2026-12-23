@@ -1,10 +1,13 @@
 package eu.kanade.presentation.entries
 
 import android.app.Application
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,18 +22,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -42,22 +49,30 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.components.ConnectedPair
 import eu.kanade.presentation.components.FilterRow3
+import eu.kanade.presentation.components.SideOrBelowRow
 import eu.kanade.presentation.components.SingleChoiceChips
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
 import eu.kanade.presentation.components.filterTrack
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
+import eu.kanade.presentation.entries.anime.EpisodeSheetSortPage
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
+import eu.kanade.presentation.entries.components.EntrySortKind
 import eu.kanade.presentation.entries.components.ShownCount
+import eu.kanade.presentation.entries.components.chapterSortKind
 import eu.kanade.presentation.entries.components.entrySheetScheme
+import eu.kanade.presentation.entries.components.episodeSortKind
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
+import eu.kanade.presentation.entries.manga.ChapterSheetSortPage
 import eu.kanade.presentation.entries.manga.scanlatorFilterValue
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.theme.colorscheme.DoomColorScheme
@@ -87,7 +102,10 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.items.chapter.model.Chapter
+import tachiyomi.domain.items.chapter.service.getChapterSort
 import tachiyomi.domain.items.episode.model.Episode
+import tachiyomi.domain.items.episode.service.getEpisodeSort
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
@@ -157,6 +175,7 @@ class EntrySettingsSheetPreviewTest {
         onShowPreviewsEnabled: (Long) -> Unit = {},
         onShowSummariesEnabled: (Long) -> Unit = {},
         onResetFilters: (Boolean) -> Unit = {},
+        onDisplayModeChanged: (Long) -> Unit = {},
     ) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
@@ -168,7 +187,7 @@ class EntrySettingsSheetPreviewTest {
                     onBookmarkedFilterChanged = {},
                     onFillermarkedFilterChanged = {},
                     onSortModeChanged = onSortModeChanged,
-                    onDisplayModeChanged = {},
+                    onDisplayModeChanged = onDisplayModeChanged,
                     onShowPreviewsEnabled = onShowPreviewsEnabled,
                     onShowSummariesEnabled = onShowSummariesEnabled,
                     onSetAsDefault = onSetAsDefault,
@@ -222,6 +241,7 @@ class EntrySettingsSheetPreviewTest {
         shownCount: ShownCount = ShownCount(0, 0),
         scanlatorValue: String = "",
         onResetFilters: (Boolean) -> Unit = {},
+        onDisplayModeChanged: (Long) -> Unit = {},
     ) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
@@ -234,7 +254,7 @@ class EntrySettingsSheetPreviewTest {
                     scanlatorFilterActive = scanlatorFilterActive,
                     onScanlatorFilterClicked = {},
                     onSortModeChanged = onSortModeChanged,
-                    onDisplayModeChanged = {},
+                    onDisplayModeChanged = onDisplayModeChanged,
                     onSetAsDefault = onSetAsDefault,
                     onResetToDefault = onResetToDefault,
                     shownCount = shownCount,
@@ -417,7 +437,7 @@ class EntrySettingsSheetPreviewTest {
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
 
         word("Unseen", onlyWord).performClick()
-        composeRule.onNode(hasContentDescription("Unseen")).performClick()
+        tapIconAndName("Unseen")
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
     }
 
@@ -431,7 +451,7 @@ class EntrySettingsSheetPreviewTest {
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
 
         word("Unread", onlyWord).performClick()
-        composeRule.onNode(hasContentDescription("Unread")).performClick()
+        tapIconAndName("Unread")
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
     }
 
@@ -699,12 +719,14 @@ class EntrySettingsSheetPreviewTest {
         fontScale: Float = 1f,
         fontScaleState: MutableState<Float>? = null,
         onSelect: ((TriState) -> Unit)? = {},
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     ) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 val scale = fontScaleState?.value ?: fontScale
                 CompositionLocalProvider(
                     LocalDensity provides Density(LocalDensity.current.density, scale),
+                    LocalLayoutDirection provides layoutDirection,
                 ) {
                     var state by remember { mutableStateOf(initial) }
                     FilterRow3(
@@ -1178,5 +1200,297 @@ class EntrySettingsSheetPreviewTest {
         composeRule.waitForIdle()
 
         assertTrue("body did not resize: $before -> ${bodyHeightDp()}", bodyHeightDp() > before)
+    }
+
+    private fun tapIconAndName(row: String) {
+        val group = composeRule.onNode(hasContentDescription(row))
+        val groupLeft = group.fetchSemanticsNode().boundsInRoot.left
+        val switchLeft = word(row, anyWord).fetchSemanticsNode().boundsInRoot.left - groupLeft
+        group.performTouchInput {
+            // The icon, then the name. Both sit left of the switch.
+            val points = listOf(36.dp.toPx(), 80.dp.toPx())
+            assertTrue(points.all { it < switchLeft })
+            points.forEach { click(Offset(it, height / 2f)) }
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `filterSwitchMirrorsInRightToLeftLayouts`() {
+        setFilterRow(layoutDirection = LayoutDirection.Rtl)
+
+        val group = groupBoundsDp("Unseen")
+        val words = listOf(anyWord, onlyWord, hideWord).map { wordBoundsDp("Unseen", it) }
+        val nameRoom = group.right - words.maxOf { it.right.value }.dp
+        assertTrue("name room right of the switch is $nameRoom", nameRoom >= 136.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `aWideSwitchMovesBelowTheName`() {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                SideOrBelowRow(
+                    minStartWidth = 96.dp,
+                    belowIndent = 40.dp,
+                    forceBelow = false,
+                    stretchEndBelow = false,
+                    modifier = Modifier.testTag("row"),
+                    start = { Text("Name", Modifier.testTag("start")) },
+                    // As wide as a switch with long translated words.
+                    end = { Box(Modifier.testTag("end").size(width = 360.dp, height = 48.dp)) },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val row = composeRule.onNodeWithTag("row").getUnclippedBoundsInRoot()
+        val start = composeRule.onNodeWithTag("start", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val end = composeRule.onNodeWithTag("end", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("end top ${end.top} is above the name bottom ${start.bottom}", end.top >= start.bottom)
+        assertTrue("end ${end.left}..${end.right} leaves the row", end.left >= row.left && end.right <= row.right)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeNameHalvesSendTheirDisplayMode`() {
+        val modes = mutableListOf<Long>()
+        var current by mutableStateOf(anime)
+        setEpisodeSheet(anime = { current }, onDisplayModeChanged = { modes += it })
+        composeRule.onNodeWithText(text(MR.strings.action_display)).performClick()
+        composeRule.waitForIdle()
+        val group = text(AYMR.strings.entry_sheet_name_episodes_by)
+
+        word(group, text(MR.strings.show_title)).performClick()
+        word(group, text(AYMR.strings.show_episode_number)).performClick()
+        assertEquals(listOf(Anime.EPISODE_DISPLAY_NUMBER), modes)
+
+        current = anime.copy(episodeFlags = Anime.EPISODE_DISPLAY_NUMBER)
+        composeRule.waitForIdle()
+        word(group, text(AYMR.strings.show_episode_number)).performClick()
+        word(group, text(MR.strings.show_title)).performClick()
+        assertEquals(listOf(Anime.EPISODE_DISPLAY_NUMBER, Anime.EPISODE_DISPLAY_NAME), modes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterNameHalvesSendTheirDisplayMode`() {
+        val modes = mutableListOf<Long>()
+        setChapterSheet(onDisplayModeChanged = { modes += it })
+        composeRule.onNodeWithText(text(MR.strings.action_display)).performClick()
+        composeRule.waitForIdle()
+        val group = text(AYMR.strings.entry_sheet_name_chapters_by)
+
+        word(group, text(MR.strings.show_title)).performClick()
+        word(group, text(MR.strings.show_chapter_number)).performClick()
+
+        assertEquals(listOf(Manga.CHAPTER_DISPLAY_NUMBER), modes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterTitleHalfSendsTheNameMode`() {
+        val modes = mutableListOf<Long>()
+        setChapterSheet(
+            manga = manga.copy(chapterFlags = Manga.CHAPTER_DISPLAY_NUMBER),
+            onDisplayModeChanged = { modes += it },
+        )
+        composeRule.onNodeWithText(text(MR.strings.action_display)).performClick()
+        composeRule.waitForIdle()
+        val group = text(AYMR.strings.entry_sheet_name_chapters_by)
+
+        word(group, text(MR.strings.show_chapter_number)).performClick()
+        word(group, text(MR.strings.show_title)).performClick()
+
+        assertEquals(listOf(Manga.CHAPTER_DISPLAY_NAME), modes)
+    }
+
+    /** The label of the order button that describes the list the sorter really returns. */
+    private fun orderLabel(kind: EntrySortKind, firstNumber: Double, firstSourceOrder: Long) = when (kind) {
+        EntrySortKind.SOURCE -> text(
+            if (firstSourceOrder == 0L) {
+                AYMR.strings.entry_sheet_first_to_last
+            } else {
+                AYMR.strings.entry_sheet_last_to_first
+            },
+        )
+        EntrySortKind.NUMBER -> text(
+            if (firstNumber == 1.0) {
+                AYMR.strings.entry_sheet_number_ascending
+            } else {
+                AYMR.strings.entry_sheet_number_descending
+            },
+            "3",
+        )
+        // Number 1 is also the newest upload and the first name in the fixtures.
+        EntrySortKind.DATE -> text(
+            if (firstNumber == 1.0) {
+                AYMR.strings.entry_sheet_newest_first
+            } else {
+                AYMR.strings.entry_sheet_oldest_first
+            },
+        )
+        EntrySortKind.NAME -> text(
+            if (firstNumber == 1.0) AYMR.strings.entry_sheet_a_to_z else AYMR.strings.entry_sheet_z_to_a,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `episodeOrderLabelsDescribeTheSortedList`() {
+        val fixtures = listOf(
+            Episode.create().copy(id = 1L, sourceOrder = 0L, episodeNumber = 3.0, dateUpload = 100L, name = "Charlie"),
+            Episode.create().copy(id = 2L, sourceOrder = 1L, episodeNumber = 1.0, dateUpload = 300L, name = "Alpha"),
+            Episode.create().copy(id = 3L, sourceOrder = 2L, episodeNumber = 2.0, dateUpload = 200L, name = "Bravo"),
+        )
+        var mode by mutableStateOf(Anime.EPISODE_SORTING_SOURCE)
+        var descending by mutableStateOf(true)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Column {
+                    EpisodeSheetSortPage(
+                        sortingMode = mode,
+                        sortDescending = descending,
+                        highestNumber = 3.0,
+                        onSortModeChanged = {},
+                    )
+                }
+            }
+        }
+        val group = text(AYMR.strings.entry_sheet_order)
+
+        for (sortingMode in listOf(
+            Anime.EPISODE_SORTING_SOURCE,
+            Anime.EPISODE_SORTING_NUMBER,
+            Anime.EPISODE_SORTING_UPLOAD_DATE,
+            Anime.EPISODE_SORTING_ALPHABET,
+        )) {
+            for (direction in listOf(true, false)) {
+                mode = sortingMode
+                descending = direction
+                composeRule.waitForIdle()
+                val sorter = getEpisodeSort(Anime.create().copy(episodeFlags = sortingMode), direction)
+                val first = fixtures.sortedWith(sorter).first()
+
+                val label = orderLabel(episodeSortKind(sortingMode), first.episodeNumber, first.sourceOrder)
+                word(group, label).assertIsSelected()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `chapterOrderLabelsDescribeTheSortedList`() {
+        val fixtures = listOf(
+            Chapter.create().copy(id = 1L, sourceOrder = 0L, chapterNumber = 3.0, dateUpload = 100L, name = "Charlie"),
+            Chapter.create().copy(id = 2L, sourceOrder = 1L, chapterNumber = 1.0, dateUpload = 300L, name = "Alpha"),
+            Chapter.create().copy(id = 3L, sourceOrder = 2L, chapterNumber = 2.0, dateUpload = 200L, name = "Bravo"),
+        )
+        var mode by mutableStateOf(Manga.CHAPTER_SORTING_SOURCE)
+        var descending by mutableStateOf(true)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Column {
+                    ChapterSheetSortPage(
+                        sortingMode = mode,
+                        sortDescending = descending,
+                        highestNumber = 3.0,
+                        onSortModeChanged = {},
+                    )
+                }
+            }
+        }
+        val group = text(AYMR.strings.entry_sheet_order)
+
+        for (sortingMode in listOf(
+            Manga.CHAPTER_SORTING_SOURCE,
+            Manga.CHAPTER_SORTING_NUMBER,
+            Manga.CHAPTER_SORTING_UPLOAD_DATE,
+            Manga.CHAPTER_SORTING_ALPHABET,
+        )) {
+            for (direction in listOf(true, false)) {
+                mode = sortingMode
+                descending = direction
+                composeRule.waitForIdle()
+                val sorter = getChapterSort(Manga.create().copy(chapterFlags = sortingMode), direction)
+                val first = fixtures.sortedWith(sorter).first()
+
+                val label = orderLabel(chapterSortKind(sortingMode), first.chapterNumber, first.sourceOrder)
+                word(group, label).assertIsSelected()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeResetPassesFalseWithDownloadedOnlyOff`() {
+        setDownloadedOnly(false)
+        val resets = mutableListOf<Boolean>()
+        setEpisodeSheet(onResetFilters = { resets += it })
+
+        composeRule.onNodeWithText(resetWord).performClick()
+
+        assertEquals(listOf(false), resets)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterResetPassesTrueWithDownloadedOnlyOn`() {
+        setDownloadedOnly(true)
+        val resets = mutableListOf<Boolean>()
+        setChapterSheet(onResetFilters = { resets += it })
+
+        composeRule.onNodeWithText(resetWord).performClick()
+
+        assertEquals(listOf(true), resets)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeFilterTabHasNoBadgeWithNoFilter`() {
+        setEpisodeSheet(anime = { anime.copy(episodeFlags = 0L) })
+
+        composeRule.onAllNodesWithText("0").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterFilterTabHasNoBadgeWithNoFilter`() {
+        setChapterSheet(manga = manga.copy(chapterFlags = 0L))
+
+        composeRule.onAllNodesWithText("0").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterLongTitleKeepsBothFooterActionsVisible`() {
+        val title = "A long title ".repeat(10)
+        setChapterSheet(manga = manga.copy(title = title))
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, title)).assertIsDisplayed()
+        composeRule.onNodeWithText(resetToDefaultsWord).assertIsDisplayed()
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h480dp")
+    fun `newUiSheetTallerThanTheCapKeepsTheTabRowAndFooterInPlace`() {
+        setEpisodeSheet(episodes = (1L..40L).map { episode(it) })
+        val tabTitle = text(MR.strings.action_filter)
+        val lastRow = text(AYMR.strings.action_filter_fillermarked)
+        fun tabTop() = composeRule.onNodeWithText(tabTitle).getUnclippedBoundsInRoot().top
+        val footer = composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default))
+
+        val filterTabTop = tabTop()
+        composeRule.onNodeWithContentDescription(lastRow).assertIsNotDisplayed()
+        footer.assertIsDisplayed()
+
+        for (tab in listOf(MR.strings.action_sort, MR.strings.action_display)) {
+            composeRule.onNodeWithText(text(tab)).performClick()
+            composeRule.waitForIdle()
+            assertEquals(filterTabTop, tabTop())
+            footer.assertIsDisplayed()
+        }
     }
 }

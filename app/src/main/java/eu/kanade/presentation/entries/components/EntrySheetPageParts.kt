@@ -32,7 +32,6 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.i18n.stringResource
 
-/** The scrolling body of one tab of the entry sheets. */
 @Composable
 internal fun EntrySheetPageColumn(content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -63,7 +62,6 @@ internal fun EntryShownHeader(text: String, onReset: () -> Unit) {
     }
 }
 
-/** The two order buttons. A tap on the direction that is not set calls [onFlip]. */
 @Composable
 internal fun EntryOrderPair(
     kind: EntrySortKind,
@@ -98,7 +96,6 @@ internal fun EntryOrderPair(
     )
 }
 
-/** The new sheet without its modal window, for previews. */
 @Composable
 internal fun EntrySheetPreviewFrame(
     page: Int,

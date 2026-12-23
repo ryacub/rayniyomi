@@ -119,7 +119,9 @@ fun EpisodeSettingsDialog(
                     1 -> EpisodeSheetSortPage(
                         sortingMode = anime?.sorting ?: 0,
                         sortDescending = anime?.sortDescending() ?: false,
-                        highestNumber = highestNumber(episodes.map { it.episode.episodeNumber }),
+                        highestNumber = remember(episodes) {
+                            highestNumber(episodes.map { it.episode.episodeNumber })
+                        },
                         onSortModeChanged = onSortModeChanged,
                     )
                     2 -> EpisodeSheetDisplayPage(
