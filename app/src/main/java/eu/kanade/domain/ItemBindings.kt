@@ -42,11 +42,13 @@ import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.GetMangaFavorites
 import tachiyomi.domain.entries.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.entries.manga.repository.MangaRepository
+import tachiyomi.domain.history.anime.interactor.GetAnimeDailyActivity
 import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
 import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.history.anime.interactor.RemoveAnimeHistory
 import tachiyomi.domain.history.anime.interactor.UpsertAnimeHistory
 import tachiyomi.domain.history.anime.repository.AnimeHistoryRepository
+import tachiyomi.domain.history.manga.interactor.GetMangaDailyActivity
 import tachiyomi.domain.history.manga.interactor.GetMangaHistory
 import tachiyomi.domain.history.manga.interactor.GetNextChapters
 import tachiyomi.domain.history.manga.interactor.GetTotalReadDuration
@@ -324,6 +326,10 @@ object ItemBindings {
         GetAnimeHistory(repository = repository)
 
     @Provides
+    fun provideGetAnimeDailyActivity(repository: AnimeHistoryRepository): GetAnimeDailyActivity =
+        GetAnimeDailyActivity(repository = repository)
+
+    @Provides
     fun provideUpsertAnimeHistory(historyRepository: AnimeHistoryRepository): UpsertAnimeHistory =
         UpsertAnimeHistory(historyRepository = historyRepository)
 
@@ -346,6 +352,10 @@ object ItemBindings {
     @Provides
     fun provideGetMangaHistory(repository: MangaHistoryRepository): GetMangaHistory =
         GetMangaHistory(repository = repository)
+
+    @Provides
+    fun provideGetMangaDailyActivity(repository: MangaHistoryRepository): GetMangaDailyActivity =
+        GetMangaDailyActivity(repository = repository)
 
     @Provides
     fun provideUpsertMangaHistory(historyRepository: MangaHistoryRepository): UpsertMangaHistory =

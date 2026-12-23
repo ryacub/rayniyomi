@@ -4,10 +4,13 @@ import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.history.anime.model.AnimeHistory
 import tachiyomi.domain.history.anime.model.AnimeHistoryUpdate
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
+import java.util.Date
 
 interface AnimeHistoryRepository {
 
     fun getAnimeHistory(query: String): Flow<List<AnimeHistoryWithRelations>>
+
+    fun getSeenDates(): Flow<List<Date>>
 
     suspend fun getLastAnimeHistory(): AnimeHistoryWithRelations?
 

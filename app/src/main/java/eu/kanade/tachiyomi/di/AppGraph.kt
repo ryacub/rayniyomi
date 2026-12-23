@@ -150,9 +150,11 @@ import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.interactor.ResetMangaViewerFlags
 import tachiyomi.domain.entries.manga.repository.MangaRepository
 import tachiyomi.domain.entries.manga.repository.MangaSourceLinkRepository
+import tachiyomi.domain.history.anime.interactor.GetAnimeDailyActivity
 import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
 import tachiyomi.domain.history.anime.interactor.UpsertAnimeHistory
 import tachiyomi.domain.history.anime.repository.AnimeHistoryRepository
+import tachiyomi.domain.history.manga.interactor.GetMangaDailyActivity
 import tachiyomi.domain.history.manga.interactor.GetMangaHistory
 import tachiyomi.domain.history.manga.interactor.GetTotalReadDuration
 import tachiyomi.domain.history.manga.repository.MangaHistoryRepository
@@ -362,10 +364,12 @@ interface AppGraph : LocalSourceGraph, WidgetGraph, ViewModelGraph {
     val filterChaptersForDownload: FilterChaptersForDownload
     val animeHistoryRepository: AnimeHistoryRepository
     val getAnimeHistory: GetAnimeHistory
+    val getAnimeDailyActivity: GetAnimeDailyActivity
     val upsertAnimeHistory: UpsertAnimeHistory
     val deleteEpisodeDownload: DeleteEpisodeDownload
     val mangaHistoryRepository: MangaHistoryRepository
     val getMangaHistory: GetMangaHistory
+    val getMangaDailyActivity: GetMangaDailyActivity
     val getTotalReadDuration: GetTotalReadDuration
     val deleteChapterDownload: DeleteChapterDownload
     val animeUpdatesRepository: AnimeUpdatesRepository
