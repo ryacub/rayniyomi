@@ -52,10 +52,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.theme.pairedColorOrNull
@@ -785,6 +787,17 @@ private fun previewEntry(
     error = null, runToken = null,
 )
 
+private val previewReviewState
+    get() = RecoveryScreenModel.State(
+        step = Step.Review,
+        originals = listOf(RecoveryOriginal(1, "Title 1", null, 1, seasons = false)),
+        sources = listOf(RecoverySourceOption(20, "Source A", "en")),
+        entries = listOf(
+            previewEntry(1, RecoveryState.NEEDS_REVIEW, listOf(RecoveryCandidate(20, "/m/1", "Title 1"))),
+            previewEntry(2, RecoveryState.UNSUPPORTED),
+        ),
+    )
+
 @PreviewLightDark
 @Composable
 private fun RecoverySelectPreview() {
@@ -812,18 +825,36 @@ private fun RecoverySelectPreview() {
 private fun RecoveryReviewPreview() {
     TachiyomiPreviewTheme {
         RecoveryScreenContent(
-            state = RecoveryScreenModel.State(
-                step = Step.Review,
-                originals = listOf(RecoveryOriginal(1, "Title 1", null, 1, seasons = false)),
-                sources = listOf(RecoverySourceOption(20, "Source A", "en")),
-                entries = listOf(
-                    previewEntry(1, RecoveryState.NEEDS_REVIEW, listOf(RecoveryCandidate(20, "/m/1", "Title 1"))),
-                    previewEntry(2, RecoveryState.UNSUPPORTED),
-                ),
-            ),
+            state = previewReviewState,
             media = RecoveryMedia.MANGA,
             failedSourceName = null,
             actions = previewActions,
+        )
+    }
+}
+
+@Preview(name = "Light", widthDp = 840, heightDp = 600)
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, widthDp = 840, heightDp = 600)
+@Composable
+private fun RecoveryReviewFoldedDoomPreview() = FoldedReviewPreview(AppTheme.DOOM)
+
+@Preview(name = "Light", widthDp = 840, heightDp = 600)
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, widthDp = 840, heightDp = 600)
+@Composable
+private fun RecoveryReviewFoldedMatrixPreview() = FoldedReviewPreview(AppTheme.MATRIX)
+
+@Composable
+private fun FoldedReviewPreview(appTheme: AppTheme) {
+    TachiyomiPreviewTheme(appTheme = appTheme) {
+        val hingeBounds = with(LocalDensity.current) {
+            Rect(400.dp.roundToPx(), 0, 440.dp.roundToPx(), 600.dp.roundToPx())
+        }
+        RecoveryScreenContent(
+            state = previewReviewState,
+            media = RecoveryMedia.MANGA,
+            failedSourceName = null,
+            actions = previewActions,
+            hingeBounds = hingeBounds,
         )
     }
 }

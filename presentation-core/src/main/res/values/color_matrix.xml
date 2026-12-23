@@ -1,36 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Colors for Doom theme
+  ~ Colors for Matrix theme, light mode
   ~
   ~ Key colors:
-  ~ Primary #FF5722
-  ~ Secondary #FF5722
-  ~ Tertiary #FFECE4
-  ~ Neutral #FFFFFF
+  ~ Primary #00581C
+  ~ Tertiary #1F5068
+  ~ Background #D3DDCF
 -->
 <resources>
-    <color name="matrix_primary">#00FF00</color>
-    <color name="matrix_onPrimary">#000000</color>
-    <color name="matrix_primaryContainer">#00FF00</color>
-    <color name="matrix_onPrimaryContainer">#000000</color>
-    <color name="matrix_secondary">#00FF00</color>
-    <color name="matrix_onSecondary">#000000</color>
-    <color name="matrix_secondaryContainer">#00FF00</color>
-    <color name="matrix_onSecondaryContainer">#000000</color>
-    <color name="matrix_tertiary">#000000</color>
-    <color name="matrix_onTertiary">#00FF00</color>
-    <color name="matrix_tertiaryContainer">#000000</color>
-    <color name="matrix_onTertiaryContainer">#00FF00</color>
-    <color name="matrix_background">#000000</color>
-    <color name="matrix_onBackground">#FFFFFF</color>
-    <color name="matrix_surface">#000000</color>
-    <color name="matrix_onSurface">#FFFFFF</color>
-    <color name="matrix_surfaceVariant">#111111</color>
-    <color name="matrix_onSurfaceVariant">#D849454E</color>
-    <color name="matrix_outline">#00FF00</color>
-    <color name="matrix_inverseOnSurface">#FAFAFA</color>
-    <color name="matrix_inverseSurface">#424242</color>
-    <color name="matrix_primaryInverse">#007700</color>
+    <color name="matrix_primary">#00581C</color>
+    <color name="matrix_onPrimary">#FFFFFF</color>
+    <color name="matrix_primaryContainer">#07140A</color>
+    <color name="matrix_onPrimaryContainer">#00FF41</color>
+    <color name="matrix_secondary">#00581C</color>
+    <color name="matrix_onSecondary">#FFFFFF</color>
+    <color name="matrix_secondaryContainer">#07140A</color>
+    <color name="matrix_onSecondaryContainer">#00FF41</color>
+    <color name="matrix_tertiary">#1F5068</color>
+    <color name="matrix_onTertiary">#FFFFFF</color>
+    <color name="matrix_tertiaryContainer">#B9D0DA</color>
+    <color name="matrix_onTertiaryContainer">#0B2833</color>
+    <color name="matrix_background">#D3DDCF</color>
+    <color name="matrix_onBackground">#0B140C</color>
+    <color name="matrix_surface">#D3DDCF</color>
+    <color name="matrix_onSurface">#0B140C</color>
+    <color name="matrix_surfaceVariant">#E5EDE1</color>
+    <color name="matrix_onSurfaceVariant">#34443A</color>
+    <color name="matrix_outline">#53665A</color>
+    <color name="matrix_inverseOnSurface">#D9F2DC</color>
+    <color name="matrix_inverseSurface">#0E1910</color>
+    <color name="matrix_primaryInverse">#00FF41</color>
+    <color name="matrix_error">#951B12</color>
+    <color name="matrix_onError">#FFFFFF</color>
+    <color name="matrix_errorContainer">#F3C4BB</color>
+    <color name="matrix_onErrorContainer">#410604</color>
+    <color name="matrix_outlineVariant">#A3B5A3</color>
+    <color name="matrix_scrim">#000000</color>
+    <color name="matrix_surfaceDim">#C4D1BF</color>
+    <color name="matrix_surfaceBright">#E5EDE1</color>
+    <color name="matrix_surfaceContainerLowest">#E5EDE1</color>
+    <color name="matrix_surfaceContainerLow">#E5EDE1</color>
+    <color name="matrix_surfaceContainer">#E5EDE1</color>
+    <color name="matrix_surfaceContainerHigh">#D9E3D5</color>
+    <color name="matrix_surfaceContainerHighest">#C4D1BF</color>
     <color name="matrix_elevationOverlay">@color/matrix_primary</color>
-
 </resources>

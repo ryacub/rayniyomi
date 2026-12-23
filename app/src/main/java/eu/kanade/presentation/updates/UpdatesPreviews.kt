@@ -10,6 +10,8 @@ import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.browse.browseCardGap
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.MediaChip
@@ -63,6 +65,67 @@ private fun UpdatesAnimeSelectionPreview() {
 
 @TallBoardWidthPreview
 @Composable
+private fun UpdatesSelectionDoomPreview() = SelectionPreview(AppTheme.DOOM)
+
+@TallBoardWidthPreview
+@Composable
+private fun UpdatesSelectionMatrixPreview() = SelectionPreview(AppTheme.MATRIX)
+
+@Preview(name = "Light", widthDp = 390, heightDp = 800)
+@Composable
+private fun UpdatesDownloadStatesMatrixPreview() {
+    val selectedIds = (1L..6L).toSet()
+    val states = listOf(
+        Triple("Not downloaded", AnimeDownload.State.NOT_DOWNLOADED, 0),
+        Triple("Queued", AnimeDownload.State.QUEUE, 0),
+        Triple("Downloading 25", AnimeDownload.State.DOWNLOADING, 25),
+        Triple("Downloading 75", AnimeDownload.State.DOWNLOADING, 75),
+        Triple("Downloaded", AnimeDownload.State.DOWNLOADED, 0),
+        Triple("Download error", AnimeDownload.State.ERROR, 0),
+    )
+    val items = states.mapIndexed { index, (title, state, progress) ->
+        animeItem(
+            index + 1L,
+            title,
+            "Episode ${index + 1}",
+            today,
+            selectedIds,
+            seen = false,
+            downloadState = state,
+            downloadProgress = progress,
+        )
+    }
+    UpdatesPreviewFrame(media = UpdatesMedia.ANIME, selectedCount = items.size, appTheme = AppTheme.MATRIX) {
+        AnimeList(selectedIds = selectedIds, items = items)
+    }
+}
+
+@Composable
+private fun SelectionPreview(appTheme: AppTheme) {
+    val selectedIds = setOf(1L, 2L)
+    val items = listOf(
+        animeItem(
+            1,
+            "Frieren",
+            "Episode 12",
+            today,
+            selectedIds,
+            seen = false,
+            bookmark = true,
+            fillermark = true,
+            lastSecondSeen = 600_000,
+            totalSeconds = 1_440_000,
+        ),
+        animeItem(2, "Dungeon Meshi", "Episode 4", today, selectedIds, seen = true),
+        animeItem(3, "Blue Lock", "Episode 30", earlier, selectedIds, seen = false),
+    )
+    UpdatesPreviewFrame(media = UpdatesMedia.ANIME, selectedCount = selectedIds.size, appTheme = appTheme) {
+        AnimeList(selectedIds = selectedIds, items = items)
+    }
+}
+
+@TallBoardWidthPreview
+@Composable
 private fun UpdatesEmptyPreview() {
     UpdatesPreviewFrame(media = UpdatesMedia.ANIME, selectedCount = 0) {
         EmptyScreen(stringRes = MR.strings.information_no_recent)
@@ -73,9 +136,10 @@ private fun UpdatesEmptyPreview() {
 private fun UpdatesPreviewFrame(
     media: UpdatesMedia,
     selectedCount: Int,
+    appTheme: AppTheme = AppTheme.DEFAULT,
     content: @Composable () -> Unit,
 ) {
-    TachiyomiPreviewTheme {
+    TachiyomiPreviewTheme(appTheme = appTheme) {
         Surface {
             Column {
                 AppBar(
@@ -99,19 +163,17 @@ private fun UpdatesPreviewFrame(
 }
 
 @Composable
-private fun AnimeList(selectedIds: Set<Long>) {
-    val items = listOf(
+private fun AnimeList(
+    selectedIds: Set<Long>,
+    items: List<AnimeUpdatesItem> = listOf(
         animeItem(1, "Frieren", "Episode 12", today, selectedIds, seen = false),
         animeItem(2, "Dungeon Meshi", "Episode 4", today, selectedIds, seen = true),
         animeItem(3, "Blue Lock", "Episode 30", earlier, selectedIds, seen = false, bookmark = true),
-    )
-    val uiModels = listOf(
-        AnimeUpdatesUiModel.Header(today),
-        AnimeUpdatesUiModel.Item(items[0]),
-        AnimeUpdatesUiModel.Item(items[1]),
-        AnimeUpdatesUiModel.Header(earlier),
-        AnimeUpdatesUiModel.Item(items[2]),
-    )
+    ),
+) {
+    val uiModels = items.groupBy { it.fetchDate }.flatMap { (date, dayItems) ->
+        listOf(AnimeUpdatesUiModel.Header(date)) + dayItems.map { AnimeUpdatesUiModel.Item(it) }
+    }
     LazyColumn(
         contentPadding = updatesCardListPadding(PaddingValues()),
         verticalArrangement = Arrangement.spacedBy(browseCardGap),
@@ -164,6 +226,11 @@ private fun animeItem(
     selectedIds: Set<Long>,
     seen: Boolean,
     bookmark: Boolean = false,
+    fillermark: Boolean = false,
+    lastSecondSeen: Long = 0,
+    totalSeconds: Long = 0,
+    downloadState: AnimeDownload.State = AnimeDownload.State.NOT_DOWNLOADED,
+    downloadProgress: Int = 0,
 ) = AnimeUpdatesItem(
     update = AnimeUpdatesWithRelations(
         animeId = id,
@@ -173,9 +240,9 @@ private fun animeItem(
         scanlator = null,
         seen = seen,
         bookmark = bookmark,
-        fillermark = false,
-        lastSecondSeen = 0,
-        totalSeconds = 0,
+        fillermark = fillermark,
+        lastSecondSeen = lastSecondSeen,
+        totalSeconds = totalSeconds,
         sourceId = 1,
         dateFetch = 0,
         coverData = AnimeCover(
@@ -186,8 +253,8 @@ private fun animeItem(
             lastModified = 0,
         ),
     ),
-    downloadStateProvider = { AnimeDownload.State.NOT_DOWNLOADED },
-    downloadProgressProvider = { 0 },
+    downloadStateProvider = { downloadState },
+    downloadProgressProvider = { downloadProgress },
     selected = id in selectedIds,
     fetchDate = date,
 )

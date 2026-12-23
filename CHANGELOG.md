@@ -19,6 +19,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Changed
 
+- The Doom and Matrix themes have new colors, with a real light mode and a new dark mode (#1665).
+- The loaded part of the player bar uses the main theme color (#1665).
 - With "Use new interface" on, Update and Install on the Extensions tab are the same soft tinted button. Their text is readable in every built-in theme (#1666).
 
 ### Improved
@@ -27,8 +29,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Fixed
 
+- Text and icons on selected library cards, updates and sort options are readable where the theme's colors allow it. Small notes in Browse and list headers have more contrast (#1665).
 - Release builds can now install the Light Novel plugin. The plugin details are read from the plugin-stable release, because the old link pointed at the app release and returned a 404 (#1652).
-- The Doom and Matrix themes are readable in light mode. Gray text, error text and the Matrix manga accent are now light, and cards are now dark like the page (#1665).
 
 ### Changed
 

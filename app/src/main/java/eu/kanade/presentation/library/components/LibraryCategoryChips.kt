@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.theme.pairedColorOrNull
 
@@ -91,8 +92,19 @@ private fun CategoryChip(chip: LibraryCategoryChip, selected: Boolean, onClick: 
 
 @BoardWidthPreview
 @Composable
-private fun LibraryCategoryChipsPreview() {
-    TachiyomiPreviewTheme {
+private fun LibraryCategoryChipsPreview() = CategoryChipsPreview(AppTheme.DEFAULT)
+
+@BoardWidthPreview
+@Composable
+private fun LibraryCategoryChipsDoomPreview() = CategoryChipsPreview(AppTheme.DOOM)
+
+@BoardWidthPreview
+@Composable
+private fun LibraryCategoryChipsMatrixPreview() = CategoryChipsPreview(AppTheme.MATRIX)
+
+@Composable
+private fun CategoryChipsPreview(appTheme: AppTheme) {
+    TachiyomiPreviewTheme(appTheme = appTheme) {
         Surface {
             LibraryCategoryChips(
                 chips = listOf(
