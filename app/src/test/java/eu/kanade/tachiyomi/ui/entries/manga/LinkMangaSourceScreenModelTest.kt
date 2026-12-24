@@ -61,7 +61,14 @@ class LinkMangaSourceScreenModelTest {
             }
         }
         languages.set(setOf("en"))
-        model = LinkMangaSourceScreenModel(original.id, getManga, sourceManager, preferences, mockk())
+        model = LinkMangaSourceScreenModel(
+            mangaId = original.id,
+            getManga = getManga,
+            mangaSourceManager = sourceManager,
+            sourcePreferences = preferences,
+            mangaSourceLinkRepository = mockk(),
+            ioDispatcher = time.io,
+        )
     }
 
     @AfterEach
