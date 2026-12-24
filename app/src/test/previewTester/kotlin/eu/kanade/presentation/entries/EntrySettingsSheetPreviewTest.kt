@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -14,8 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
@@ -36,7 +33,6 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -79,7 +75,6 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
@@ -89,7 +84,6 @@ import coil3.request.ErrorResult
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.components.ConnectedPair
-import eu.kanade.presentation.components.FilterRow3
 import eu.kanade.presentation.components.SettingsSheetBody
 import eu.kanade.presentation.components.SideOrBelowRow
 import eu.kanade.presentation.components.SingleChoiceChips
@@ -191,9 +185,6 @@ class EntrySettingsSheetPreviewTest {
 
     private fun text(res: StringResource, vararg args: Any) = context.stringResource(res, *args)
 
-    private val anyWord get() = text(AYMR.strings.entry_sheet_filter_any)
-    private val onlyWord get() = text(AYMR.strings.entry_sheet_filter_only)
-    private val hideWord get() = text(AYMR.strings.entry_sheet_filter_hide)
     private val seenHalf get() = text(AYMR.strings.entry_sheet_seen)
     private val readHalf get() = text(MR.strings.label_read_chapters)
     private val notDownloadedHalf get() = text(AYMR.strings.entry_sheet_not_downloaded)
@@ -791,39 +782,6 @@ class EntrySettingsSheetPreviewTest {
         composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertExists()
     }
 
-    private fun setFilterRow(
-        label: String = unseenRow,
-        initial: TriState = TriState.DISABLED,
-        fontScale: Float = 1f,
-        fontScaleState: MutableState<Float>? = null,
-        onSelect: ((TriState) -> Unit)? = {},
-        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
-    ) {
-        composeRule.setContent {
-            TachiyomiPreviewTheme {
-                val scale = fontScaleState?.value ?: fontScale
-                CompositionLocalProvider(
-                    LocalDensity provides Density(LocalDensity.current.density, scale),
-                    LocalLayoutDirection provides layoutDirection,
-                ) {
-                    var state by remember { mutableStateOf(initial) }
-                    FilterRow3(
-                        label = label,
-                        icon = Icons.Outlined.Visibility,
-                        state = state,
-                        onSelect = onSelect?.let { handler ->
-                            { newState ->
-                                state = newState
-                                handler(newState)
-                            }
-                        },
-                    )
-                }
-            }
-        }
-        composeRule.waitForIdle()
-    }
-
     private fun setNamePair(widthDp: Int, fontScale: Float, second: () -> String) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
@@ -850,15 +808,6 @@ class EntrySettingsSheetPreviewTest {
             TestBounds(bounds.left.toDp(), bounds.top.toDp(), bounds.right.toDp(), bounds.bottom.toDp())
         }
     }
-
-    private fun wordBoundsDp(row: String, wordText: String): TestBounds {
-        val bounds = word(row, wordText).fetchSemanticsNode().boundsInRoot
-        return with(composeRule.density) {
-            TestBounds(bounds.left.toDp(), bounds.top.toDp(), bounds.right.toDp(), bounds.bottom.toDp())
-        }
-    }
-
-    private fun groupBoundsDp(row: String): TestBounds = boundsDp(hasContentDescription(row))
 
     private fun isSelectableGroup() = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
 
@@ -904,129 +853,6 @@ class EntrySettingsSheetPreviewTest {
         assertEquals(
             boundsDp(hasText("Titel")).top,
             boundsDp(hasText("Kapitelnummer")).top,
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w411dp-h891dp")
-    fun `filterRowPassesEachPickedStateOnce`() {
-        val changes = mutableListOf<TriState>()
-        setFilterRow(onSelect = { changes += it })
-
-        word(unseenRow, hideWord).performClick()
-        word(unseenRow, onlyWord).performClick()
-        word(unseenRow, anyWord).performClick()
-        word(unseenRow, anyWord).performClick()
-
-        assertEquals(
-            listOf(TriState.ENABLED_NOT, TriState.ENABLED_IS, TriState.DISABLED),
-            changes,
-        )
-    }
-
-    @Test
-    @Config(qualifiers = "w411dp-h891dp")
-    fun `filterWordTakesATapInItsCorner`() {
-        val changes = mutableListOf<TriState>()
-        setFilterRow(onSelect = { changes += it })
-
-        word(unseenRow, hideWord).performTouchInput {
-            click(Offset(1.dp.toPx(), 1.dp.toPx()))
-        }
-
-        assertEquals(listOf(TriState.ENABLED_NOT), changes)
-    }
-
-    @Test
-    @Config(qualifiers = "w411dp-h891dp")
-    fun `filterRowIsOneNamedGroupWithThreeSingleChoiceOptions`() {
-        setFilterRow(initial = TriState.ENABLED_IS)
-
-        composeRule.onNode(hasContentDescription(unseenRow)).assert(isSelectableGroup())
-        word(unseenRow, onlyWord).assertIsSelected()
-        word(unseenRow, anyWord).assertIsNotSelected()
-        word(unseenRow, hideWord).assertIsNotSelected()
-
-        val radios = composeRule.onAllNodes(
-            hasRadioRole() and hasAnyAncestor(hasContentDescription(unseenRow)),
-        ).fetchSemanticsNodes().size
-        assertEquals(3, radios)
-    }
-
-    @Test
-    @Config(qualifiers = "w411dp-h891dp")
-    fun `lockedFilterRowKeepsOnlySelectedAndDisablesEveryOption`() {
-        setFilterRow(initial = TriState.ENABLED_IS, onSelect = null)
-
-        word(unseenRow, onlyWord).assertIsSelected().assertIsNotEnabled()
-        word(unseenRow, anyWord).assertIsNotSelected().assertIsNotEnabled()
-        word(unseenRow, hideWord).assertIsNotSelected().assertIsNotEnabled()
-    }
-
-    @Test
-    @Config(qualifiers = "w411dp-h891dp")
-    fun `filterSwitchSitsBesideTheNameBelowLargeText`() {
-        val scaleState = mutableStateOf(1f)
-        setFilterRow(fontScaleState = scaleState)
-        for (scale in listOf(1f, 1.2f)) {
-            scaleState.value = scale
-            composeRule.waitForIdle()
-            val group = groupBoundsDp(unseenRow)
-            assertTrue("scale $scale row is ${group.height} high, not one line", group.height < 56.dp)
-            val nameRoom = wordBoundsDp(unseenRow, anyWord).left - group.left
-            assertTrue("scale $scale name room is $nameRoom", nameRoom >= 136.dp)
-            for (wordText in listOf(anyWord, onlyWord, hideWord)) {
-                val bounds = wordBoundsDp(unseenRow, wordText)
-                assertTrue(
-                    "scale $scale word $wordText is ${bounds.width} x ${bounds.height}",
-                    bounds.width >= 48.dp && bounds.height >= 48.dp,
-                )
-                val topOffset = bounds.top - group.top
-                assertTrue(
-                    "scale $scale word $wordText top offset $topOffset is not in the first row",
-                    topOffset >= 0.dp && topOffset < 48.dp,
-                )
-            }
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w411dp-h891dp")
-    fun `filterSwitchMovesBelowTheNameFromLargeText`() {
-        val scaleState = mutableStateOf(1.3f)
-        setFilterRow(fontScaleState = scaleState)
-        for (scale in listOf(1.3f, 2f)) {
-            scaleState.value = scale
-            composeRule.waitForIdle()
-            assertSwitchBelowName(scale.toString())
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w300dp-h891dp")
-    fun `filterSwitchMovesBelowANarrowName`() {
-        setFilterRow(fontScale = 1f)
-        assertSwitchBelowName("narrow")
-    }
-
-    private fun assertSwitchBelowName(label: String) {
-        val group = groupBoundsDp(unseenRow)
-        val allBounds = listOf(anyWord, onlyWord, hideWord).map { wordBoundsDp(unseenRow, it) }
-        allBounds.forEachIndexed { index, bounds ->
-            assertTrue(
-                "$label word $index is ${bounds.width} x ${bounds.height}",
-                bounds.width >= 48.dp && bounds.height >= 48.dp,
-            )
-            val topOffset = bounds.top - group.top
-            assertTrue(
-                "$label word $index top offset $topOffset is not below the name",
-                topOffset >= 24.dp,
-            )
-        }
-        val firstLeft = allBounds.first().left - group.left - 24.dp
-        assertTrue(
-            "$label first word left from content start $firstLeft is not 40dp",
-            kotlin.math.abs(firstLeft.value - 40f) <= 1f,
         )
     }
 
@@ -1387,17 +1213,6 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun `filterSwitchMirrorsInRightToLeftLayouts`() {
-        setFilterRow(layoutDirection = LayoutDirection.Rtl)
-
-        val group = groupBoundsDp(unseenRow)
-        val words = listOf(anyWord, onlyWord, hideWord).map { wordBoundsDp(unseenRow, it) }
-        val nameRoom = group.right - words.maxOf { it.right.value }.dp
-        assertTrue("name room right of the switch is $nameRoom", nameRoom >= 136.dp)
-    }
-
-    @Test
-    @Config(qualifiers = "w411dp-h891dp")
     fun `aWideSwitchMovesBelowTheName`() {
         // As wide as a switch with long translated words. 411 - 12 gap - 136 for the name leaves 263.
         var endWidth by mutableStateOf(262.dp)
@@ -1405,9 +1220,7 @@ class EntrySettingsSheetPreviewTest {
             TachiyomiPreviewTheme {
                 SideOrBelowRow(
                     minStartWidth = 136.dp,
-                    belowIndent = 40.dp,
                     forceBelow = false,
-                    stretchEndBelow = false,
                     modifier = Modifier.width(411.dp).testTag("row"),
                     start = { Text("Name", Modifier.testTag("start")) },
                     end = { Box(Modifier.testTag("end").size(width = endWidth, height = 48.dp)) },
@@ -1746,12 +1559,6 @@ class EntrySettingsSheetPreviewTest {
                 inputModeManager = LocalInputModeManager.current
                 primary = MaterialTheme.colorScheme.primary
                 Column {
-                    FilterRow3(
-                        label = unseenRow,
-                        icon = Icons.Outlined.Visibility,
-                        state = TriState.DISABLED,
-                        onSelect = {},
-                    )
                     SingleChoiceChips(
                         label = "Sort by",
                         options = persistentListOf("Source order", "Name"),
@@ -1773,7 +1580,6 @@ class EntrySettingsSheetPreviewTest {
         composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
 
         val controls = listOf(
-            "filter word" to word(unseenRow, onlyWord),
             "chip" to composeRule.onNodeWithText("Name"),
             "pair half" to composeRule.onNodeWithText("Last to first"),
             "footer button" to composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)),

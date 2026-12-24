@@ -446,9 +446,6 @@
     <string name="library_sort_hint">Tap the active option to reverse the order</string>
     <string name="settings_applies_to_only">Applies to %s only</string>
     <string name="entry_sheet_only_for">Only for %s</string>
-    <string name="entry_sheet_filter_any">Any</string>
-    <string name="entry_sheet_filter_only">Only</string>
-    <string name="entry_sheet_filter_hide">Hide</string>
     <string name="entry_sheet_sort_by">Sort by</string>
     <string name="entry_sheet_order">Order</string>
     <string name="entry_sheet_show">Show</string>

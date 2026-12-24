@@ -9,7 +9,6 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -33,7 +31,6 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -63,7 +60,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -75,11 +71,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import kotlinx.collections.immutable.ImmutableList
-import tachiyomi.core.common.preference.TriState
-import tachiyomi.i18n.MR
-import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
-import tachiyomi.presentation.core.i18n.stringResource
 
 internal data class FilterTrack(val color: Color, val bordered: Boolean)
 
@@ -92,139 +83,6 @@ internal fun filterTrack(sheet: Color, colorScheme: ColorScheme, isDark: Boolean
         colorScheme.onSurface.copy(alpha = 0.1f).compositeOver(sheet)
     }
     return FilterTrack(color = color, bordered = sheet.luminance() < 0.005f)
-}
-
-@Composable
-internal fun FilterRow3(
-    label: String,
-    icon: ImageVector,
-    state: TriState,
-    onSelect: ((TriState) -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val track = filterTrack(colorScheme.surfaceContainer, colorScheme, isSystemInDarkTheme())
-    val iconTint = if (state == TriState.ENABLED_IS) {
-        colorScheme.primary
-    } else {
-        colorScheme.onSurfaceVariant
-    }
-    val nameColor = if (state == TriState.ENABLED_NOT) {
-        colorScheme.onSurfaceVariant
-    } else {
-        colorScheme.onSurface
-    }
-
-    SideOrBelowRow(
-        minStartWidth = 136.dp,
-        belowIndent = 40.dp,
-        forceBelow = LocalDensity.current.fontScale >= 1.3f,
-        stretchEndBelow = true,
-        modifier = modifier
-            .fillMaxWidth()
-            .selectableGroup()
-            .semantics {
-                contentDescription = label
-                isTraversalGroup = true
-            }
-            .padding(horizontal = 24.dp)
-            .heightIn(min = 48.dp)
-            .then(if (onSelect == null) Modifier.alpha(DISABLED_ALPHA) else Modifier),
-        start = {
-            Row(
-                modifier = Modifier.clearAndSetSemantics {},
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CrossedIcon(icon = icon, crossedOut = state == TriState.ENABLED_NOT, tint = iconTint)
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = nameColor,
-                )
-            }
-        },
-        end = {
-            Box {
-                if (state != TriState.DISABLED) {
-                    Box(
-                        Modifier
-                            .matchParentSize()
-                            .padding(vertical = 6.dp)
-                            .then(
-                                if (track.bordered) {
-                                    Modifier.border(1.dp, colorScheme.outlineVariant, RoundedCornerShape(50))
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .background(track.color, RoundedCornerShape(50)),
-                    )
-                }
-                Row(Modifier.height(IntrinsicSize.Min)) {
-                    val words = listOf(
-                        TriState.DISABLED to stringResource(AYMR.strings.entry_sheet_filter_any),
-                        TriState.ENABLED_IS to stringResource(AYMR.strings.entry_sheet_filter_only),
-                        TriState.ENABLED_NOT to stringResource(AYMR.strings.entry_sheet_filter_hide),
-                    )
-                    words.forEach { (wordState, wordText) ->
-                        val isPicked = state == wordState
-                        val interaction = remember { MutableInteractionSource() }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .focusRing(RoundedCornerShape(50))
-                                .selectable(
-                                    selected = isPicked,
-                                    interactionSource = interaction,
-                                    indication = null,
-                                    enabled = onSelect != null,
-                                    role = Role.RadioButton,
-                                ) {
-                                    if (wordState != state) {
-                                        onSelect?.invoke(wordState)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (isPicked && wordState != TriState.DISABLED) {
-                                Box(
-                                    Modifier
-                                        .matchParentSize()
-                                        .padding(horizontal = 2.dp, vertical = 8.dp)
-                                        .background(
-                                            colorScheme.secondaryContainer,
-                                            RoundedCornerShape(50),
-                                        ),
-                                )
-                            }
-                            // The clip shapes the ripple only. A clip on the word also removes its corners from touch.
-                            Box(
-                                Modifier
-                                    .matchParentSize()
-                                    .clip(RoundedCornerShape(50))
-                                    .indication(interaction, LocalIndication.current),
-                            )
-                            Text(
-                                text = wordText,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = when {
-                                    isPicked && wordState != TriState.DISABLED ->
-                                        colorScheme.onSecondaryContainer
-                                    isPicked -> colorScheme.onSurface
-                                    else -> colorScheme.onSurfaceVariant
-                                },
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-    )
 }
 
 @Composable
@@ -560,9 +418,7 @@ internal fun SettingsSectionLabel(text: String) {
 @Composable
 internal fun SideOrBelowRow(
     minStartWidth: Dp,
-    belowIndent: Dp,
     forceBelow: Boolean,
-    stretchEndBelow: Boolean,
     modifier: Modifier = Modifier,
     start: @Composable () -> Unit,
     end: @Composable () -> Unit,
@@ -607,18 +463,7 @@ internal fun SideOrBelowRow(
             }
         } else {
             val startPlaceable = startMeasurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-            val endMaxWidth = if (maxWidth == Constraints.Infinity) {
-                Constraints.Infinity
-            } else {
-                (maxWidth - belowIndent.toPx()).toInt().coerceAtLeast(0)
-            }
-            val endPlaceable = endMeasurable.measure(
-                if (stretchEndBelow && endMaxWidth != Constraints.Infinity) {
-                    constraints.copy(minWidth = endMaxWidth, maxWidth = endMaxWidth, minHeight = 0)
-                } else {
-                    constraints.copy(minWidth = 0, minHeight = 0, maxWidth = endMaxWidth)
-                },
-            )
+            val endPlaceable = endMeasurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
             val width = if (maxWidth == Constraints.Infinity) {
                 maxOf(startPlaceable.width, endPlaceable.width)
             } else {
@@ -648,24 +493,4 @@ internal fun Modifier.focusRing(shape: Shape): Modifier {
     return this
         .onFocusChanged { focused = it.isFocused }
         .then(if (focused) Modifier.border(2.dp, primary, shape) else Modifier)
-}
-
-@PreviewLightDark
-@Composable
-private fun FilterRow3StatesPreview() {
-    TachiyomiPreviewTheme {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column {
-                val label = stringResource(MR.strings.label_downloaded)
-                listOf(TriState.DISABLED, TriState.ENABLED_IS, TriState.ENABLED_NOT).forEach { state ->
-                    FilterRow3(
-                        label = label,
-                        icon = Icons.Outlined.FileDownload,
-                        state = state,
-                        onSelect = {},
-                    )
-                }
-            }
-        }
-    }
 }

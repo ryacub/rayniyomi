@@ -151,9 +151,7 @@ internal fun EntryOnlyForFooter(
         } else {
             SideOrBelowRow(
                 minStartWidth = 120.dp,
-                belowIndent = 0.dp,
                 forceBelow = LocalDensity.current.fontScale >= 1.3f,
-                stretchEndBelow = false,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = SettingsItemsPaddings.Horizontal, end = 12.dp),

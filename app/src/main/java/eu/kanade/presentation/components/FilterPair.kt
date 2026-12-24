@@ -202,9 +202,7 @@ internal fun PairHalf(
 internal fun FilterHeader(count: String, line: String, onReset: () -> Unit, resetEnabled: Boolean) {
     SideOrBelowRow(
         minStartWidth = 120.dp,
-        belowIndent = 0.dp,
         forceBelow = isLargeTextSheet(),
-        stretchEndBelow = false,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 24.dp, end = 12.dp),
