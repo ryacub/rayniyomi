@@ -44,9 +44,11 @@ import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.StateViewModel
+import eu.kanade.tachiyomi.di.ViewModelIoDispatcher
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -223,6 +225,7 @@ class LinkMangaSourceScreenModel(
     private val mangaSourceManager: MangaSourceManager,
     private val sourcePreferences: SourcePreferences,
     private val mangaSourceLinkRepository: MangaSourceLinkRepository,
+    @ViewModelIoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : StateViewModel<LinkMangaSourceScreenModel.State>(State()) {
 
     @AssistedFactory
@@ -298,7 +301,7 @@ class LinkMangaSourceScreenModel(
         }
         searchJob = viewModelScope.launch {
             try {
-                val candidates = withContext(Dispatchers.IO) {
+                val candidates = withContext(ioDispatcher) {
                     MangaSourceGateway.search(source, 1, query, MangaSourceGateway.filters(source))
                         .mangas.distinctBy { it.url }.map { it.toDomainManga(source.id) }
                 }
