@@ -386,6 +386,37 @@ class MangaScreenModelRangeTest {
     }
 
     @Test
+    fun `linked invert stays in the range`() = runTest(vt.scheduler) {
+        val model = loadedModel(
+            chapters = listOf(chapter(1), chapter(101)),
+            linkedChapters = listOf(linkedChapter(2), linkedChapter(102)),
+        )
+        model.setChapterRange(oneToHundred)
+        model.toggleSelection(model.success().processedChapters.first(), selected = true)
+
+        model.invertSelection()
+
+        val state = model.success()
+        (state.chapters + state.linkedChapters).filter { it.selected }.map { it.id } shouldContainExactlyInAnyOrder
+            listOf(1002L)
+    }
+
+    @Test
+    fun `linked invert drops a selection that the range hides`() = runTest(vt.scheduler) {
+        val model = loadedModel(
+            chapters = listOf(chapter(1), chapter(101)),
+            linkedChapters = listOf(linkedChapter(2), linkedChapter(102)),
+        )
+        model.toggleAllSelection(true)
+        model.setChapterRange(oneToHundred)
+
+        model.invertSelection()
+
+        val state = model.success()
+        (state.chapters + state.linkedChapters).filter { it.selected }.map { it.id } shouldBe emptyList()
+    }
+
+    @Test
     fun `a long press range is right when the list changes at the same moment`() = runTest(vt.scheduler) {
         val first = listOf(chapter(1), chapter(2), chapter(3))
         val model = loadedModel(first)
