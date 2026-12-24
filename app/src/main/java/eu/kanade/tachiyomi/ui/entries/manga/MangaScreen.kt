@@ -41,12 +41,16 @@ import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.entries.EditCoverAction
+import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.DuplicateEntryDialog
 import eu.kanade.presentation.entries.components.EntrySheetCoverTheme
+import eu.kanade.presentation.entries.components.RangeRows
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.components.ShownCount
-import eu.kanade.presentation.entries.components.chapterShownCount
+import eu.kanade.presentation.entries.components.chapterHalfCounts
+import eu.kanade.presentation.entries.components.chapterRowNumbers
+import eu.kanade.presentation.entries.components.hiddenScanlatorCount
 import eu.kanade.presentation.entries.components.highestNumber
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.MangaScreen
@@ -381,29 +385,48 @@ class MangaScreen(
             }
             MangaScreenModel.Dialog.SettingsSheet -> {
                 val newUi = appGraph.uiPreferences.newUi().get()
-                val shownCount = remember(
+                val halfCounts = remember(
                     newUi,
-                    successState.manga,
                     successState.chapters,
-                    successState.processedChapters,
-                    successState.linkedManga,
                     successState.linkedChapters,
-                    successState.mangaSourceLink,
+                    successState.manga.id,
+                    successState.manga.source,
+                    successState.linkedManga,
                 ) {
                     if (newUi) {
-                        chapterShownCount(
+                        chapterHalfCounts(
                             manga = successState.manga,
-                            sourceName = successState.source.name,
                             chapters = successState.chapters,
-                            processedChapters = successState.processedChapters,
                             linkedManga = successState.linkedManga,
-                            linkedSourceName = successState.linkedSourceName,
                             linkedChapters = successState.linkedChapters,
-                            link = successState.mangaSourceLink,
                         )
                     } else {
-                        ShownCount(0, 0)
+                        ChapterHalfCounts()
                     }
+                }
+                val allRows = remember(
+                    newUi,
+                    successState.chapters,
+                    successState.linkedChapters,
+                    successState.manga.id,
+                    successState.manga.source,
+                    successState.linkedManga,
+                ) {
+                    if (newUi) {
+                        chapterRowNumbers(
+                            chapters = successState.chapters,
+                            linkedManga = successState.linkedManga,
+                            linkedChapters = successState.linkedChapters,
+                        )
+                    } else {
+                        emptyList()
+                    }
+                }
+                val rowsBeforeRange = remember(newUi, successState.chaptersBeforeRange) {
+                    if (newUi) successState.chaptersBeforeRange.map { it.chapter.chapterNumber } else emptyList()
+                }
+                val rangeRows = remember(newUi, allRows, rowsBeforeRange) {
+                    if (newUi) RangeRows(allRows, rowsBeforeRange) else RangeRows()
                 }
                 val highestChapterNumber = remember(newUi, successState.chapters, successState.linkedChapters) {
                     if (newUi) {
@@ -431,13 +454,21 @@ class MangaScreen(
                         onResetToDefault = screenModel::resetToDefaultSettings,
                         scanlatorFilterActive = successState.scanlatorFilterActive,
                         onScanlatorFilterClicked = { showScanlatorsDialog = true },
-                        shownCount = shownCount,
+                        shownCount = ShownCount(successState.processedChapters.size, allRows.size),
                         highestChapterNumber = highestChapterNumber,
                         scanlatorValue = scanlatorFilterValue(
                             successState.availableScanlators,
                             successState.excludedScanlators,
                         ),
                         onResetFilters = screenModel::resetChapterFilters,
+                        halfCounts = halfCounts,
+                        rangeRows = rangeRows,
+                        hiddenScanlators = hiddenScanlatorCount(
+                            successState.availableScanlators,
+                            successState.excludedScanlators,
+                        ),
+                        range = successState.chapterRange,
+                        onRangeChanged = screenModel::setChapterRange,
                         newUi = newUi,
                     )
                 }

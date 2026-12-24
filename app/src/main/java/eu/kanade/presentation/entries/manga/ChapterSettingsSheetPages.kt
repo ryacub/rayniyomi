@@ -7,11 +7,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.PeopleAlt
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,18 +26,28 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.ConnectedPair
-import eu.kanade.presentation.components.FilterRow3
+import eu.kanade.presentation.components.FilterHalf
+import eu.kanade.presentation.components.FilterPair
 import eu.kanade.presentation.components.SingleChoiceChips
 import eu.kanade.presentation.components.focusRing
+import eu.kanade.presentation.entries.components.ChapterHalfCounts
+import eu.kanade.presentation.entries.components.EntryFilterHeader
+import eu.kanade.presentation.entries.components.EntryFilterSummary
+import eu.kanade.presentation.entries.components.EntryKind
 import eu.kanade.presentation.entries.components.EntryOrderPair
+import eu.kanade.presentation.entries.components.EntryRangeRow
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
-import eu.kanade.presentation.entries.components.EntryShownHeader
+import eu.kanade.presentation.entries.components.HalfCounts
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
 import eu.kanade.presentation.entries.components.chapterSortKind
+import eu.kanade.presentation.entries.components.chosenWord
+import eu.kanade.presentation.entries.components.entryFilterSummary
 import eu.kanade.presentation.entries.components.hiddenScanlatorCount
+import eu.kanade.presentation.entries.components.rememberCountFormat
 import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.manga.model.Manga
@@ -45,39 +58,71 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 internal fun ColumnScope.ChapterSheetFilterPage(
-    shown: ShownCount,
+    summary: EntryFilterSummary,
+    counts: ChapterHalfCounts,
     onResetFilters: () -> Unit,
-    downloadFilter: TriState,
-    onDownloadFilterChanged: ((TriState) -> Unit)?,
+    onOpenRange: () -> Unit,
+    onClearRange: () -> Unit,
     unreadFilter: TriState,
     onUnreadFilterChanged: (TriState) -> Unit,
+    downloadFilter: TriState,
+    onDownloadFilterChanged: ((TriState) -> Unit)?,
     bookmarkedFilter: TriState,
     onBookmarkedFilterChanged: (TriState) -> Unit,
     scanlatorValue: String,
     scanlatorFilterActive: Boolean,
     onScanlatorFilterClicked: () -> Unit,
 ) {
-    EntryShownHeader(
-        text = stringResource(AYMR.strings.entry_sheet_chapters_shown, shown.shown, shown.total),
-        onReset = onResetFilters,
-    )
-    FilterRow3(
-        label = stringResource(MR.strings.label_downloaded),
-        icon = Icons.Outlined.FileDownload,
-        state = downloadFilter,
-        onSelect = onDownloadFilterChanged,
-    )
-    FilterRow3(
-        label = stringResource(MR.strings.action_filter_unread),
-        icon = Icons.AutoMirrored.Outlined.MenuBook,
+    val format = rememberCountFormat()
+    EntryFilterHeader(kind = EntryKind.CHAPTER, summary = summary, onReset = onResetFilters)
+    EntryRangeRow(kind = EntryKind.CHAPTER, summary = summary, onOpen = onOpenRange, onClear = onClearRange)
+    FilterPair(
+        first = FilterHalf(
+            name = stringResource(MR.strings.action_filter_unread),
+            icon = Icons.Outlined.VisibilityOff,
+            crossedOut = false,
+            count = format.format(counts.unread.first),
+        ),
+        second = FilterHalf(
+            name = stringResource(MR.strings.label_read_chapters),
+            icon = Icons.Outlined.Visibility,
+            crossedOut = false,
+            count = format.format(counts.unread.second),
+        ),
         state = unreadFilter,
-        onSelect = onUnreadFilterChanged,
+        onChange = onUnreadFilterChanged,
     )
-    FilterRow3(
-        label = stringResource(MR.strings.action_filter_bookmarked),
-        icon = Icons.Outlined.BookmarkBorder,
+    FilterPair(
+        first = FilterHalf(
+            name = stringResource(MR.strings.label_downloaded),
+            icon = Icons.Outlined.FileDownload,
+            crossedOut = false,
+            count = format.format(counts.downloaded.first),
+        ),
+        second = FilterHalf(
+            name = stringResource(AYMR.strings.entry_sheet_not_downloaded),
+            icon = Icons.Outlined.FileDownload,
+            crossedOut = true,
+            count = format.format(counts.downloaded.second),
+        ),
+        state = downloadFilter,
+        onChange = onDownloadFilterChanged,
+    )
+    FilterPair(
+        first = FilterHalf(
+            name = stringResource(MR.strings.action_filter_bookmarked),
+            icon = Icons.Outlined.BookmarkBorder,
+            crossedOut = false,
+            count = format.format(counts.bookmarked.first),
+        ),
+        second = FilterHalf(
+            name = stringResource(AYMR.strings.entry_sheet_not_bookmarked),
+            icon = Icons.Outlined.BookmarkBorder,
+            crossedOut = true,
+            count = format.format(counts.bookmarked.second),
+        ),
         state = bookmarkedFilter,
-        onSelect = onBookmarkedFilterChanged,
+        onChange = onBookmarkedFilterChanged,
     )
     ScanlatorValueRow(
         value = scanlatorValue,
@@ -85,6 +130,35 @@ internal fun ColumnScope.ChapterSheetFilterPage(
         onClick = onScanlatorFilterClicked,
     )
 }
+
+/** The chosen words follow the order of the pairs on the screen. */
+internal fun chapterFilterSummary(
+    count: ShownCount,
+    unreadFilter: TriState,
+    downloadFilter: TriState,
+    bookmarkedFilter: TriState,
+    downloadedOnly: Boolean,
+    range: EntryNumberRange?,
+    hiddenScanlators: Int,
+): EntryFilterSummary = entryFilterSummary(
+    count = count,
+    chosenWords = listOfNotNull(
+        chosenWord(unreadFilter, AYMR.strings.entry_sheet_word_unread, AYMR.strings.entry_sheet_word_read),
+        chosenWord(
+            downloadFilter,
+            AYMR.strings.entry_sheet_word_downloaded,
+            AYMR.strings.entry_sheet_word_not_downloaded,
+        ),
+        chosenWord(
+            bookmarkedFilter,
+            AYMR.strings.entry_sheet_word_bookmarked,
+            AYMR.strings.entry_sheet_word_not_bookmarked,
+        ),
+    ),
+    downloadedOnly = downloadedOnly,
+    range = range,
+    hiddenScanlators = hiddenScanlators,
+)
 
 @Composable
 private fun ScanlatorValueRow(value: String, active: Boolean, onClick: () -> Unit) {
@@ -117,6 +191,12 @@ private fun ScanlatorValueRow(value: String, active: Boolean, onClick: () -> Uni
             text = value,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
+        )
+        Icon(
+            imageVector = Icons.Outlined.KeyboardArrowDown,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -191,28 +271,53 @@ internal fun ChapterSheetPreview(
     total: Int = 24,
     unreadFilter: TriState = TriState.DISABLED,
     downloadFilter: TriState = TriState.DISABLED,
+    hiddenScanlators: Int = 0,
+    fontScale: Float = 1f,
     lowContrastCover: Boolean = false,
+    sheetWidthDp: Int = 411,
 ) {
+    val scanlators = (1..hiddenScanlators).map { "Scanlator $it" }.toSet()
+    val filters = listOf(unreadFilter, downloadFilter)
     EntrySheetPreviewFrame(
         page = page,
         title = title,
-        activeFilters = activeFilterCount(listOf(unreadFilter, downloadFilter)),
+        activeFilters = activeFilterCount(filters, scanlatorActive = hiddenScanlators > 0),
         onResetToDefaults = {},
+        fontScale = fontScale,
         lowContrastCover = lowContrastCover,
-    ) { current ->
-        EntrySheetPageColumn {
+        sheetWidthDp = sheetWidthDp,
+    ) { current, footer ->
+        EntrySheetPageColumn(footer) {
             when (current) {
                 0 -> ChapterSheetFilterPage(
-                    shown = ShownCount(shown = total / 2, total = total),
+                    summary = chapterFilterSummary(
+                        count = ShownCount(
+                            shown = if (filters.all { it == TriState.DISABLED }) total else total / 2,
+                            total = total,
+                        ),
+                        unreadFilter = unreadFilter,
+                        downloadFilter = downloadFilter,
+                        bookmarkedFilter = TriState.DISABLED,
+                        downloadedOnly = false,
+                        range = null,
+                        hiddenScanlators = hiddenScanlators,
+                    ),
+                    counts = ChapterHalfCounts(
+                        unread = HalfCounts(first = total / 2, second = total - total / 2),
+                        downloaded = HalfCounts(first = 0, second = total),
+                        bookmarked = HalfCounts(first = 0, second = total),
+                    ),
                     onResetFilters = {},
-                    downloadFilter = downloadFilter,
-                    onDownloadFilterChanged = {},
+                    onOpenRange = {},
+                    onClearRange = {},
                     unreadFilter = unreadFilter,
                     onUnreadFilterChanged = {},
+                    downloadFilter = downloadFilter,
+                    onDownloadFilterChanged = {},
                     bookmarkedFilter = TriState.DISABLED,
                     onBookmarkedFilterChanged = {},
-                    scanlatorValue = scanlatorFilterValue(emptySet(), emptySet()),
-                    scanlatorFilterActive = false,
+                    scanlatorValue = scanlatorFilterValue(scanlators, scanlators),
+                    scanlatorFilterActive = hiddenScanlators > 0,
                     onScanlatorFilterClicked = {},
                 )
                 1 -> ChapterSheetSortPage(
@@ -258,4 +363,16 @@ private fun ChapterSheetDisplayPreview() {
 @Composable
 private fun ChapterSheetLowContrastCoverPreview() {
     ChapterSheetPreview(unreadFilter = TriState.ENABLED_IS, lowContrastCover = true)
+}
+
+@PreviewLightDark
+@Composable
+private fun ChapterSheetHiddenScanlatorPreview() {
+    ChapterSheetPreview(hiddenScanlators = 1)
+}
+
+@PreviewLightDark
+@Composable
+private fun ChapterSheetLongTitleLargeTextPreview() {
+    ChapterSheetPreview(title = previewLongTitle, fontScale = 2f, sheetWidthDp = 320)
 }

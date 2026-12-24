@@ -16,7 +16,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 - With "Use new interface" on, the library Filter, Sort and Display settings open in a new sheet with hints, Included/Excluded badges, wrapping display mode chips and Reset (#1647).
 - With "Use new interface" on, the episode, season and chapter settings open in the same new sheet, with "Set as default" next to the title, a footer that names the entry (and Reset for chapters), and Included/Excluded badges. The Upcoming category filter uses the new sheet too, with a Reset (#1648).
-- With "Use new interface" on, the episode and chapter settings have Any/Only/Hide switches, sort chips with an order pair, a live count with Reset, a season bar and sample row for episodes, and one height on every tab. With cover colors on, the sheet follows the cover (#1656).
+- With "Use new interface" on, the episode and chapter settings have filter pairs with counts, a result count with Reset, and sort chips with an order pair. Titles with more than 100 episodes or chapters also have a number range that is not saved. The sheet keeps one height on every tab, and it follows the cover when cover colors are on (#1656).
 
 ### Changed
 
@@ -32,6 +32,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 - Text and icons on selected library cards, updates and sort options are readable where the theme's colors allow it. Small notes in Browse and list headers have more contrast (#1665).
 - Release builds can now install the Light Novel plugin. The plugin details are read from the plugin-stable release, because the old link pointed at the app release and returned a 404 (#1652).
+- On the anime screen, the Continue button hides while episodes are selected, and Back clears the selection before it leaves the screen (#1656).
 
 ### Changed
 

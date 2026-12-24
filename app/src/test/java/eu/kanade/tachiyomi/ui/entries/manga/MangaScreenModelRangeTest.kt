@@ -1,8 +1,10 @@
 package eu.kanade.tachiyomi.ui.entries.manga
 
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.testing.TestLifecycleOwner
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.manga.interactor.SetExcludedScanlators
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
@@ -64,8 +66,6 @@ class MangaScreenModelRangeTest {
     private val vt = VirtualTime()
     private val viewModelStore = ViewModelStore()
 
-    // The lifecycle holds its owner weakly, so the test must keep the owner.
-    private val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.RESUMED, vt.main)
     private val setReadStatus = mockk<SetReadStatus>(relaxed = true)
     private val chapterFlags = mockk<SetMangaChapterFlags>(relaxed = true)
     private val defaultFlags = mockk<SetMangaDefaultChapterFlags>(relaxed = true)
@@ -403,7 +403,7 @@ class MangaScreenModelRangeTest {
         }
         return MangaScreenModel(
             context = mockk(relaxed = true),
-            lifecycle = lifecycleOwner.lifecycle,
+            lifecycle = ResumedLifecycle(),
             mangaId = manga.id,
             isFromSource = false,
             trackChapter = testAppGraph.trackChapter,
@@ -487,5 +487,19 @@ class MangaScreenModelRangeTest {
             chapterFlags = Manga.CHAPTER_SORTING_NUMBER or Manga.CHAPTER_SORT_ASC,
         )
         val partner = manga.copy(id = 2L, source = 2L, title = "Partner")
+    }
+
+    /** The model adds observers from more than one thread, which LifecycleRegistry does not support. */
+    private class ResumedLifecycle : Lifecycle(), LifecycleOwner {
+        override val lifecycle = this
+        override val currentState = State.RESUMED
+
+        override fun addObserver(observer: LifecycleObserver) {
+            for (event in listOf(Event.ON_CREATE, Event.ON_START, Event.ON_RESUME)) {
+                (observer as LifecycleEventObserver).onStateChanged(this, event)
+            }
+        }
+
+        override fun removeObserver(observer: LifecycleObserver) = Unit
     }
 }

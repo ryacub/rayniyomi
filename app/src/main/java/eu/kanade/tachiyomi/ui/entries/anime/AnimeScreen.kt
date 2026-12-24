@@ -324,6 +324,9 @@ class AnimeScreen(
                         episodes = successState.episodes,
                         visibleEpisodes = successState.processedEpisodes,
                         onResetFilters = screenModel::resetEpisodeFilters,
+                        episodesBeforeRange = successState.episodesBeforeRange,
+                        range = successState.episodeRange,
+                        onRangeChanged = screenModel::setEpisodeRange,
                         newUi = newUi,
                     )
                 }

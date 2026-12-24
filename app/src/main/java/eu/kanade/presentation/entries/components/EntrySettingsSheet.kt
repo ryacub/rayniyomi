@@ -1,6 +1,7 @@
 package eu.kanade.presentation.entries.components
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -123,40 +124,61 @@ internal fun EntryOnlyForFooter(
 ) {
     Column {
         HorizontalDivider()
-        SideOrBelowRow(
-            minStartWidth = 120.dp,
-            belowIndent = 0.dp,
-            forceBelow = LocalDensity.current.fontScale >= 1.3f,
-            stretchEndBelow = false,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = SettingsItemsPaddings.Horizontal, end = 12.dp),
-            start = {
-                Text(
-                    text = stringResource(AYMR.strings.entry_sheet_only_for, title.orEmpty()),
-                    modifier = Modifier.padding(vertical = 12.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,
+        if (onResetToDefaults != null) {
+            OnlyForText(
+                title = title,
+                modifier = Modifier.padding(
+                    start = SettingsItemsPaddings.Horizontal,
+                    top = 12.dp,
+                    end = SettingsItemsPaddings.Horizontal,
+                ),
+            )
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                FooterButton(
+                    text = stringResource(AYMR.strings.entry_sheet_reset_to_defaults),
+                    onClick = onResetToDefaults,
                 )
-            },
-            end = {
-                FlowRow {
-                    if (onResetToDefaults != null) {
-                        FooterButton(
-                            text = stringResource(AYMR.strings.entry_sheet_reset_to_defaults),
-                            onClick = onResetToDefaults,
-                        )
-                    }
+                FooterButton(
+                    text = stringResource(MR.strings.set_chapter_settings_as_default),
+                    onClick = onSetAsDefault,
+                )
+            }
+        } else {
+            SideOrBelowRow(
+                minStartWidth = 120.dp,
+                belowIndent = 0.dp,
+                forceBelow = LocalDensity.current.fontScale >= 1.3f,
+                stretchEndBelow = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = SettingsItemsPaddings.Horizontal, end = 12.dp),
+                start = { OnlyForText(title = title, modifier = Modifier.padding(vertical = 12.dp)) },
+                end = {
                     FooterButton(
                         text = stringResource(MR.strings.set_chapter_settings_as_default),
                         onClick = onSetAsDefault,
                     )
-                }
-            },
-        )
+                },
+            )
+        }
     }
+}
+
+@Composable
+private fun OnlyForText(title: String?, modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(AYMR.strings.entry_sheet_only_for, title.orEmpty()),
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable

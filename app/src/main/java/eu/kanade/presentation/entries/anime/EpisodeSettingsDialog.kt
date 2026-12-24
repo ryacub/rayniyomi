@@ -17,17 +17,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.entries.anime.model.downloadedFilter
+import eu.kanade.presentation.components.RangeDraft
+import eu.kanade.presentation.components.RangeDraftSaver
 import eu.kanade.presentation.components.TabbedDialog
+import eu.kanade.presentation.components.isLargeTextSheet
+import eu.kanade.presentation.components.toDraft
 import eu.kanade.presentation.entries.components.EntryFilterRow
+import eu.kanade.presentation.entries.components.EntryKind
 import eu.kanade.presentation.entries.components.EntryOnlyForFooter
+import eu.kanade.presentation.entries.components.EntryRangePage
 import eu.kanade.presentation.entries.components.EntrySettingsSheet
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
+import eu.kanade.presentation.entries.components.RangeRows
 import eu.kanade.presentation.entries.components.activeFilterCount
+import eu.kanade.presentation.entries.components.episodeHalfCounts
 import eu.kanade.presentation.entries.components.episodeShownCount
 import eu.kanade.presentation.entries.components.highestNumber
-import eu.kanade.presentation.entries.components.seasonBlocks
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
@@ -55,6 +63,9 @@ fun EpisodeSettingsDialog(
     episodes: List<EpisodeList.Item> = emptyList(),
     visibleEpisodes: List<EpisodeList.Item> = emptyList(),
     onResetFilters: (keepDownloaded: Boolean) -> Unit = {},
+    episodesBeforeRange: List<EpisodeList.Item> = visibleEpisodes,
+    range: EntryNumberRange? = null,
+    onRangeChanged: (EntryNumberRange?) -> Unit = {},
     newUi: Boolean = false,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
@@ -78,10 +89,19 @@ fun EpisodeSettingsDialog(
     val fillermarkedFilter = anime?.fillermarkedFilter ?: TriState.DISABLED
 
     if (newUi) {
+        var draft by rememberSaveable(stateSaver = RangeDraftSaver) { mutableStateOf<RangeDraft?>(null) }
         val shown = remember(episodes, visibleEpisodes) { episodeShownCount(visibleEpisodes, episodes) }
-        val blocks = remember(episodes, visibleEpisodes) { seasonBlocks(visibleEpisodes, episodes) }
+        val halfCounts = remember(episodes, anime?.source) { episodeHalfCounts(anime, episodes) }
+        val allNumbers = remember(episodes) { episodes.map { it.episode.episodeNumber } }
+        val numbersBeforeRange = remember(episodesBeforeRange) {
+            episodesBeforeRange.map { it.episode.episodeNumber }
+        }
+        val rangeRows = remember(allNumbers, numbersBeforeRange) { RangeRows(allNumbers, numbersBeforeRange) }
         val sample = visibleEpisodes.firstOrNull()?.episode?.let {
             EpisodeSample(name = it.name, number = it.episodeNumber, previewUrl = it.previewUrl)
+        }
+        val footer: @Composable () -> Unit = {
+            EntryOnlyForFooter(title = anime?.title, onSetAsDefault = { showSetAsDefaultDialog = true })
         }
         EntrySettingsSheet(
             onDismissRequest = onDismissRequest,
@@ -90,23 +110,49 @@ fun EpisodeSettingsDialog(
             tabTitles = tabTitles,
             onSetAsDefaultClick = { showSetAsDefaultDialog = true },
             trailing = null,
-            footer = {
-                EntryOnlyForFooter(title = anime?.title, onSetAsDefault = { showSetAsDefaultDialog = true })
-            },
+            footer = footer,
             tabBadgeCounts = persistentListOf(
-                activeFilterCount(listOf(downloadFilter, unseenFilter, bookmarkedFilter, fillermarkedFilter)),
+                activeFilterCount(
+                    listOf(downloadFilter, unseenFilter, bookmarkedFilter, fillermarkedFilter),
+                    rangeActive = range != null,
+                ),
                 null,
                 null,
             ),
             unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
             fixedHeight = true,
+            coverPage = {
+                draft?.let { current ->
+                    EntryRangePage(
+                        kind = EntryKind.EPISODE,
+                        rows = rangeRows,
+                        draft = current,
+                        onDraftChange = { draft = it },
+                        onClose = { draft = null },
+                        onRangeChanged = onRangeChanged,
+                    )
+                }
+            },
+            coverPageVisible = draft != null,
+            onBack = { (draft != null).also { draft = null } },
+            largeTextLayout = true,
         ) { page ->
-            EntrySheetPageColumn {
+            EntrySheetPageColumn(footer.takeIf { isLargeTextSheet() }) {
                 when (page) {
                     0 -> EpisodeSheetFilterPage(
-                        shown = shown,
-                        blocks = blocks,
+                        summary = episodeFilterSummary(
+                            count = shown,
+                            unseenFilter = unseenFilter,
+                            downloadFilter = downloadFilter,
+                            bookmarkedFilter = bookmarkedFilter,
+                            fillermarkedFilter = fillermarkedFilter,
+                            downloadedOnly = downloadedOnly,
+                            range = range,
+                        ),
+                        counts = halfCounts,
                         onResetFilters = { onResetFilters(downloadedOnly) },
+                        onOpenRange = { draft = range.toDraft() },
+                        onClearRange = { onRangeChanged(null) },
                         unseenFilter = unseenFilter,
                         onUnseenFilterChanged = onUnseenFilterChanged,
                         downloadFilter = downloadFilter,

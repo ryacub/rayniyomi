@@ -2,8 +2,10 @@ package eu.kanade.tachiyomi.ui.entries.anime
 
 import android.content.Context
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.testing.TestLifecycleOwner
 import aniyomi.domain.anime.SeasonAnime
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
@@ -57,8 +59,6 @@ class AnimeScreenModelRangeTest {
     private val vt = VirtualTime()
     private val viewModelStore = ViewModelStore()
 
-    // The lifecycle holds its owner weakly, so the test must keep the owner.
-    private val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.RESUMED, vt.main)
     private val context = mockk<Context>(relaxed = true)
     private val setSeenStatus = mockk<SetSeenStatus>(relaxed = true)
     private val episodeFlags = mockk<SetAnimeEpisodeFlags>(relaxed = true)
@@ -271,7 +271,7 @@ class AnimeScreenModelRangeTest {
         }
         return AnimeScreenModel(
             context = context,
-            lifecycle = lifecycleOwner.lifecycle,
+            lifecycle = ResumedLifecycle(),
             animeId = anime.id,
             isFromSource = false,
             downloadPreferences = DownloadPreferences(InMemoryPreferenceStore()),
@@ -336,5 +336,19 @@ class AnimeScreenModelRangeTest {
             favorite = true,
             episodeFlags = Anime.EPISODE_SORTING_NUMBER or Anime.EPISODE_SORT_ASC,
         )
+    }
+
+    /** The model adds observers from more than one thread, which LifecycleRegistry does not support. */
+    private class ResumedLifecycle : Lifecycle(), LifecycleOwner {
+        override val lifecycle = this
+        override val currentState = State.RESUMED
+
+        override fun addObserver(observer: LifecycleObserver) {
+            for (event in listOf(Event.ON_CREATE, Event.ON_START, Event.ON_RESUME)) {
+                (observer as LifecycleEventObserver).onStateChanged(this, event)
+            }
+        }
+
+        override fun removeObserver(observer: LifecycleObserver) = Unit
     }
 }

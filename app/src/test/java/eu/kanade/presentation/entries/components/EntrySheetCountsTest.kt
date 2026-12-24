@@ -18,7 +18,6 @@ import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
-import tachiyomi.domain.entries.manga.model.MangaSourceLink
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.service.getChapterSort
 import tachiyomi.domain.items.episode.model.Episode
@@ -283,77 +282,6 @@ class EntrySheetCountsTest {
 
         episodeShownCount(all.take(5), all) shouldBe ShownCount(5, 12)
         episodeShownCount(emptyList(), all) shouldBe ShownCount(0, 12)
-    }
-
-    @Test
-    fun `chapter count without a link uses the chapter lists`() {
-        val manga = Manga.create().copy(id = 1L)
-        val chapters = (1..10).map { chapterItem(it.toLong(), it.toDouble(), it.toLong()) }
-
-        val count = chapterShownCount(
-            manga,
-            "Source",
-            chapters,
-            chapters.take(4),
-            null,
-            null,
-            emptyList(),
-            null,
-        )
-
-        count shouldBe ShownCount(4, 10)
-    }
-
-    @Test
-    fun `linked chapters count merged rows`() {
-        val manga = Manga.create().copy(id = 1L)
-        val linked = Manga.create().copy(id = 2L)
-        val chapters = listOf(1.0, 2.0, 3.0).mapIndexed { i, n -> chapterItem((i + 1).toLong(), n, i.toLong()) }
-        val linkedChapters =
-            listOf(2.0, 3.0, 4.0).mapIndexed { i, n -> chapterItem((i + 11).toLong(), n, i.toLong()) }
-
-        val count = chapterShownCount(
-            manga,
-            "First",
-            chapters,
-            chapters.take(2),
-            linked,
-            "Second",
-            linkedChapters,
-            null,
-        )
-
-        count shouldBe ShownCount(2, 4)
-        chapterShownCount(
-            manga,
-            "First",
-            chapters,
-            chapters.take(2),
-            linked,
-            "Second",
-            linkedChapters,
-            MangaSourceLink(1L, 2L),
-        ) shouldBe ShownCount(2, 4)
-    }
-
-    @Test
-    fun `a block is lit exactly when its episode is visible`() {
-        val all = (12 downTo 1).map { episodeItem(it.toLong(), it.toDouble(), (12 - it).toLong()) }
-        val visible = all.filter { it.id == 1L || it.id == 3L || it.id == 12L }
-
-        val blocks = seasonBlocks(visible, all)
-
-        blocks.size shouldBe 12
-        seasonBlocks(emptyList(), all).none { it.lit } shouldBe true
-        blocks.map { it.label } shouldBe (1..12).map { it.toString() }
-        blocks.map { it.lit } shouldBe (1..12).map { it == 1 || it == 3 || it == 12 }
-
-        val forty = (40 downTo 1).map { episodeItem(it.toLong(), it.toDouble(), (40 - it).toLong()) }
-        val fortyBlocks = seasonBlocks(forty.take(10), forty)
-
-        fortyBlocks.size shouldBe 40
-        fortyBlocks.map { it.label } shouldBe (1..40).map { it.toString() }
-        fortyBlocks.count { it.lit } shouldBe 10
     }
 
     @Test

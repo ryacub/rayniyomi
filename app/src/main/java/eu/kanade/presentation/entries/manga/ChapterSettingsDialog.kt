@@ -27,15 +27,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.entries.manga.model.downloadedFilter
+import eu.kanade.presentation.components.RangeDraft
+import eu.kanade.presentation.components.RangeDraftSaver
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.presentation.components.isLargeTextSheet
+import eu.kanade.presentation.components.toDraft
+import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.EntryFilterRow
+import eu.kanade.presentation.entries.components.EntryKind
 import eu.kanade.presentation.entries.components.EntryOnlyForFooter
+import eu.kanade.presentation.entries.components.EntryRangePage
 import eu.kanade.presentation.entries.components.EntrySettingsSheet
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
+import eu.kanade.presentation.entries.components.RangeRows
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
 import eu.kanade.tachiyomi.di.appGraph
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.manga.model.Manga
@@ -64,6 +73,11 @@ fun ChapterSettingsDialog(
     highestChapterNumber: Double = 1.0,
     scanlatorValue: String = "",
     onResetFilters: (keepDownloaded: Boolean) -> Unit = {},
+    halfCounts: ChapterHalfCounts = ChapterHalfCounts(),
+    rangeRows: RangeRows = RangeRows(),
+    hiddenScanlators: Int = 0,
+    range: EntryNumberRange? = null,
+    onRangeChanged: (EntryNumberRange?) -> Unit = {},
     newUi: Boolean = false,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
@@ -86,6 +100,14 @@ fun ChapterSettingsDialog(
     val bookmarkedFilter = manga?.bookmarkedFilter ?: TriState.DISABLED
 
     if (newUi) {
+        var draft by rememberSaveable(stateSaver = RangeDraftSaver) { mutableStateOf<RangeDraft?>(null) }
+        val footer: @Composable () -> Unit = {
+            EntryOnlyForFooter(
+                title = manga?.title,
+                onSetAsDefault = { showSetAsDefaultDialog = true },
+                onResetToDefaults = onResetToDefault,
+            )
+        }
         EntrySettingsSheet(
             onDismissRequest = onDismissRequest,
             title = null,
@@ -93,26 +115,50 @@ fun ChapterSettingsDialog(
             tabTitles = tabTitles,
             onSetAsDefaultClick = { showSetAsDefaultDialog = true },
             trailing = null,
-            footer = {
-                EntryOnlyForFooter(
-                    title = manga?.title,
-                    onSetAsDefault = { showSetAsDefaultDialog = true },
-                    onResetToDefaults = onResetToDefault,
-                )
-            },
+            footer = footer,
             tabBadgeCounts = persistentListOf(
-                activeFilterCount(listOf(downloadFilter, unreadFilter, bookmarkedFilter), scanlatorFilterActive),
+                activeFilterCount(
+                    listOf(downloadFilter, unreadFilter, bookmarkedFilter),
+                    scanlatorActive = scanlatorFilterActive,
+                    rangeActive = range != null,
+                ),
                 null,
                 null,
             ),
             unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
             fixedHeight = true,
+            coverPage = {
+                draft?.let { current ->
+                    EntryRangePage(
+                        kind = EntryKind.CHAPTER,
+                        rows = rangeRows,
+                        draft = current,
+                        onDraftChange = { draft = it },
+                        onClose = { draft = null },
+                        onRangeChanged = onRangeChanged,
+                    )
+                }
+            },
+            coverPageVisible = draft != null,
+            onBack = { (draft != null).also { draft = null } },
+            largeTextLayout = true,
         ) { page ->
-            EntrySheetPageColumn {
+            EntrySheetPageColumn(footer.takeIf { isLargeTextSheet() }) {
                 when (page) {
                     0 -> ChapterSheetFilterPage(
-                        shown = shownCount,
+                        summary = chapterFilterSummary(
+                            count = shownCount,
+                            unreadFilter = unreadFilter,
+                            downloadFilter = downloadFilter,
+                            bookmarkedFilter = bookmarkedFilter,
+                            downloadedOnly = downloadedOnly,
+                            range = range,
+                            hiddenScanlators = hiddenScanlators,
+                        ),
+                        counts = halfCounts,
                         onResetFilters = { onResetFilters(downloadedOnly) },
+                        onOpenRange = { draft = range.toDraft() },
+                        onClearRange = { onRangeChanged(null) },
                         downloadFilter = downloadFilter,
                         onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
                         unreadFilter = unreadFilter,
