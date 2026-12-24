@@ -3,6 +3,7 @@ package mihon.core.migration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 interface MigrationStrategy {
@@ -30,10 +31,18 @@ class DefaultMigrationStrategy(
     }
 }
 
-class InitialMigrationStrategy(private val strategy: DefaultMigrationStrategy) : MigrationStrategy {
+class InitialMigrationStrategy(
+    private val strategy: DefaultMigrationStrategy,
+    private val scope: CoroutineScope,
+) : MigrationStrategy {
 
     override operator fun invoke(migrations: List<Migration>): Deferred<Boolean> {
-        return strategy(migrations.filter { it.isAlways })
+        val alwaysMigrations = strategy(migrations.filter { it.isAlways })
+        // A new install is not an update, so the result is false also when the migrations succeed.
+        return scope.async {
+            alwaysMigrations.await()
+            false
+        }
     }
 }
 

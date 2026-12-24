@@ -33,6 +33,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Text and icons on selected library cards, updates and sort options are readable where the theme's colors allow it. Small notes in Browse and list headers have more contrast (#1665).
 - Release builds can now install the Light Novel plugin. The plugin details are read from the plugin-stable release, because the old link pointed at the app release and returned a 404 (#1652).
 - Settings > Light novels shows the plugin status: not installed, ready, not trusted, not compatible, or the reason why an install failed (#1709).
+- The first start after a new install no longer shows "Updated to" on top of the Welcome screen (#1709).
 - On the anime screen, the Continue button hides while episodes are selected, and Back clears the selection before it leaves the screen (#1656).
 - Quick taps on filters, sort, display and Reset in the episode and chapter settings are all saved (#1656).
 - Select and Invert on the anime and manga screens stay right when the list updates at the same moment (#1656).
