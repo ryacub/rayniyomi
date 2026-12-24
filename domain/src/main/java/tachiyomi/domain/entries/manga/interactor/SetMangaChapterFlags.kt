@@ -9,72 +9,38 @@ class SetMangaChapterFlags(
 ) {
 
     suspend fun awaitSetDownloadedFilter(manga: Manga, flag: Long): Boolean {
-        return mangaRepository.updateManga(
-            MangaUpdate(
-                id = manga.id,
-                chapterFlags = manga.chapterFlags.setFlag(flag, Manga.CHAPTER_DOWNLOADED_MASK),
-            ),
-        )
+        return updateFlags(manga, flag, Manga.CHAPTER_DOWNLOADED_MASK)
     }
 
     suspend fun awaitSetUnreadFilter(manga: Manga, flag: Long): Boolean {
-        return mangaRepository.updateManga(
-            MangaUpdate(
-                id = manga.id,
-                chapterFlags = manga.chapterFlags.setFlag(flag, Manga.CHAPTER_UNREAD_MASK),
-            ),
-        )
+        return updateFlags(manga, flag, Manga.CHAPTER_UNREAD_MASK)
     }
 
     suspend fun awaitSetBookmarkFilter(manga: Manga, flag: Long): Boolean {
-        return mangaRepository.updateManga(
-            MangaUpdate(
-                id = manga.id,
-                chapterFlags = manga.chapterFlags.setFlag(flag, Manga.CHAPTER_BOOKMARKED_MASK),
-            ),
-        )
+        return updateFlags(manga, flag, Manga.CHAPTER_BOOKMARKED_MASK)
     }
 
     suspend fun awaitResetFilters(manga: Manga, keepDownloaded: Boolean): Boolean {
         val filters = Manga.CHAPTER_UNREAD_MASK or Manga.CHAPTER_BOOKMARKED_MASK
         val mask = if (keepDownloaded) filters else filters or Manga.CHAPTER_DOWNLOADED_MASK
-        return mangaRepository.updateManga(
-            MangaUpdate(id = manga.id, chapterFlags = manga.chapterFlags.setFlag(Manga.SHOW_ALL, mask)),
-        )
+        return updateFlags(manga, Manga.SHOW_ALL, mask)
     }
 
     suspend fun awaitSetDisplayMode(manga: Manga, flag: Long): Boolean {
-        return mangaRepository.updateManga(
-            MangaUpdate(
-                id = manga.id,
-                chapterFlags = manga.chapterFlags.setFlag(flag, Manga.CHAPTER_DISPLAY_MASK),
-            ),
-        )
+        return updateFlags(manga, flag, Manga.CHAPTER_DISPLAY_MASK)
     }
 
     suspend fun awaitSetSortingModeOrFlipOrder(manga: Manga, flag: Long): Boolean {
-        val newFlags = manga.chapterFlags.let {
-            if (manga.sorting == flag) {
-                // Just flip the order
-                val orderFlag = if (manga.sortDescending()) {
-                    Manga.CHAPTER_SORT_ASC
-                } else {
-                    Manga.CHAPTER_SORT_DESC
-                }
-                it.setFlag(orderFlag, Manga.CHAPTER_SORT_DIR_MASK)
-            } else {
-                // Set new flag with ascending order
-                it
-                    .setFlag(flag, Manga.CHAPTER_SORTING_MASK)
-                    .setFlag(Manga.CHAPTER_SORT_ASC, Manga.CHAPTER_SORT_DIR_MASK)
-            }
+        if (manga.sorting != flag) {
+            return updateFlags(
+                manga,
+                flag or Manga.CHAPTER_SORT_ASC,
+                Manga.CHAPTER_SORTING_MASK or Manga.CHAPTER_SORT_DIR_MASK,
+            )
         }
-        return mangaRepository.updateManga(
-            MangaUpdate(
-                id = manga.id,
-                chapterFlags = newFlags,
-            ),
-        )
+        // The title shows the order that the user tapped on.
+        val order = if (manga.sortDescending()) Manga.CHAPTER_SORT_ASC else Manga.CHAPTER_SORT_DESC
+        return updateFlags(manga, order, Manga.CHAPTER_SORT_DIR_MASK)
     }
 
     suspend fun awaitSetAllFlags(
@@ -94,6 +60,13 @@ class SetMangaChapterFlags(
             .setFlag(sortingDirection, Manga.CHAPTER_SORT_DIR_MASK)
             .setFlag(displayMode, Manga.CHAPTER_DISPLAY_MASK)
         return mangaRepository.updateAllManga(mangaIds.map { MangaUpdate(id = it, chapterFlags = chapterFlags) })
+    }
+
+    private suspend fun updateFlags(manga: Manga, flag: Long, mask: Long): Boolean {
+        val stored = mangaRepository.getMangaById(manga.id).chapterFlags
+        return mangaRepository.updateManga(
+            MangaUpdate(id = manga.id, chapterFlags = stored.setFlag(flag, mask)),
+        )
     }
 
     private fun Long.setFlag(flag: Long, mask: Long): Long {

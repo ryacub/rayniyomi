@@ -9,100 +9,51 @@ class SetAnimeEpisodeFlags(
 ) {
 
     suspend fun awaitSetDownloadedFilter(anime: Anime, flag: Long): Boolean {
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                episodeFlags = anime.episodeFlags.setFlag(flag, Anime.EPISODE_DOWNLOADED_MASK),
-            ),
-        )
+        return updateFlags(anime, flag, Anime.EPISODE_DOWNLOADED_MASK)
     }
 
     suspend fun awaitSetUnseenFilter(anime: Anime, flag: Long): Boolean {
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                episodeFlags = anime.episodeFlags.setFlag(flag, Anime.EPISODE_UNSEEN_MASK),
-            ),
-        )
+        return updateFlags(anime, flag, Anime.EPISODE_UNSEEN_MASK)
     }
 
     suspend fun awaitSetBookmarkFilter(anime: Anime, flag: Long): Boolean {
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                episodeFlags = anime.episodeFlags.setFlag(flag, Anime.EPISODE_BOOKMARKED_MASK),
-            ),
-        )
+        return updateFlags(anime, flag, Anime.EPISODE_BOOKMARKED_MASK)
     }
 
     suspend fun awaitSetFillermarkFilter(anime: Anime, flag: Long): Boolean {
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                episodeFlags = anime.episodeFlags.setFlag(flag, Anime.EPISODE_FILLERMARKED_MASK),
-            ),
-        )
+        return updateFlags(anime, flag, Anime.EPISODE_FILLERMARKED_MASK)
     }
 
     suspend fun awaitResetFilters(anime: Anime, keepDownloaded: Boolean): Boolean {
         val filters = Anime.EPISODE_UNSEEN_MASK or Anime.EPISODE_BOOKMARKED_MASK or
             Anime.EPISODE_FILLERMARKED_MASK
         val mask = if (keepDownloaded) filters else filters or Anime.EPISODE_DOWNLOADED_MASK
-        return animeRepository.updateAnime(
-            AnimeUpdate(id = anime.id, episodeFlags = anime.episodeFlags.setFlag(Anime.SHOW_ALL, mask)),
-        )
+        return updateFlags(anime, Anime.SHOW_ALL, mask)
     }
 
     suspend fun awaitSetDisplayMode(anime: Anime, flag: Long): Boolean {
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                episodeFlags = anime.episodeFlags.setFlag(flag, Anime.EPISODE_DISPLAY_MASK),
-            ),
-        )
+        return updateFlags(anime, flag, Anime.EPISODE_DISPLAY_MASK)
     }
 
     suspend fun awaitSetSortingModeOrFlipOrder(anime: Anime, flag: Long): Boolean {
-        val newFlags = anime.episodeFlags.let {
-            if (anime.sorting == flag) {
-                // Just flip the order
-                val orderFlag = if (anime.sortDescending()) {
-                    Anime.EPISODE_SORT_ASC
-                } else {
-                    Anime.EPISODE_SORT_DESC
-                }
-                it.setFlag(orderFlag, Anime.EPISODE_SORT_DIR_MASK)
-            } else {
-                // Set new flag with ascending order
-                it
-                    .setFlag(flag, Anime.EPISODE_SORTING_MASK)
-                    .setFlag(Anime.EPISODE_SORT_ASC, Anime.EPISODE_SORT_DIR_MASK)
-            }
+        if (anime.sorting != flag) {
+            return updateFlags(
+                anime,
+                flag or Anime.EPISODE_SORT_ASC,
+                Anime.EPISODE_SORTING_MASK or Anime.EPISODE_SORT_DIR_MASK,
+            )
         }
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                episodeFlags = newFlags,
-            ),
-        )
+        // The title shows the order that the user tapped on.
+        val order = if (anime.sortDescending()) Anime.EPISODE_SORT_ASC else Anime.EPISODE_SORT_DESC
+        return updateFlags(anime, order, Anime.EPISODE_SORT_DIR_MASK)
     }
 
     suspend fun awaitShowEpisodePreviews(anime: Anime, flag: Long): Boolean {
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                episodeFlags = anime.episodeFlags.setFlag(flag, Anime.EPISODE_PREVIEWS_MASK),
-            ),
-        )
+        return updateFlags(anime, flag, Anime.EPISODE_PREVIEWS_MASK)
     }
 
     suspend fun awaitShowEpisodeSummaries(anime: Anime, flag: Long): Boolean {
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                episodeFlags = anime.episodeFlags.setFlag(flag, Anime.EPISODE_SUMMARIES_MASK),
-            ),
-        )
+        return updateFlags(anime, flag, Anime.EPISODE_SUMMARIES_MASK)
     }
 
     suspend fun awaitSetAllFlags(
@@ -128,6 +79,13 @@ class SetAnimeEpisodeFlags(
             .setFlag(showPreviews, Anime.EPISODE_PREVIEWS_MASK)
             .setFlag(showSummaries, Anime.EPISODE_SUMMARIES_MASK)
         return animeRepository.updateAllAnime(animeIds.map { AnimeUpdate(id = it, episodeFlags = episodeFlags) })
+    }
+
+    private suspend fun updateFlags(anime: Anime, flag: Long, mask: Long): Boolean {
+        val stored = animeRepository.getAnimeById(anime.id).episodeFlags
+        return animeRepository.updateAnime(
+            AnimeUpdate(id = anime.id, episodeFlags = stored.setFlag(flag, mask)),
+        )
     }
 
     private fun Long.setFlag(flag: Long, mask: Long): Long {

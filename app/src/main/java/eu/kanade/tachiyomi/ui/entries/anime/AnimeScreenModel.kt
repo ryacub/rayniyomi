@@ -89,6 +89,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
@@ -215,6 +216,8 @@ class AnimeScreenModel(
     val useExternalDownloader = downloadPreferences.useExternalDownloader().get()
 
     private val selectionController = EntrySelectionController(mutableSetOf())
+    private val flagWriteDispatcher = ioDispatcher.limitedParallelism(1)
+    private val flagWriteLock = Mutex()
 
     internal var isFromChangeCategory: Boolean = false
 
@@ -1014,9 +1017,12 @@ class AnimeScreenModel(
         }
     }
 
+    /** Runs in tap order, one read and write at a time. */
     private fun launchFlagWrite(write: suspend () -> Unit) {
-        viewModelScope.launch(ioDispatcher) {
-            withContext(NonCancellable) { write() }
+        viewModelScope.launch(flagWriteDispatcher) {
+            withContext(NonCancellable) {
+                flagWriteLock.withLock { write() }
+            }
         }
     }
 
