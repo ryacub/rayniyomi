@@ -5,6 +5,9 @@ internal interface SelectableEntryItem {
     val selected: Boolean
 }
 
+internal fun List<SelectableEntryItem>.selectedIds(): Set<Long> =
+    filter { it.selected }.mapTo(HashSet()) { it.id }
+
 internal class EntrySelectionController(
     private val selectedIds: MutableSet<Long>,
 ) {
@@ -14,6 +17,17 @@ internal class EntrySelectionController(
     )
 
     private val rangeState = SelectionRangeState()
+
+    val rangeAnchors: Pair<Int, Int>
+        get() = rangeState.first to rangeState.last
+
+    /** Undoes an earlier try of a state update that runs again. */
+    fun restart(anchors: Pair<Int, Int>, items: List<SelectableEntryItem>) {
+        rangeState.first = anchors.first
+        rangeState.last = anchors.second
+        selectedIds.clear()
+        selectedIds.addAll(items.selectedIds())
+    }
 
     fun <T : SelectableEntryItem> toggleSelection(
         visibleItems: List<T>,

@@ -205,6 +205,21 @@ class EntryCommonHelpersTest {
     }
 
     @Test
+    fun `restart takes the ids from the list and the anchors from the caller`() {
+        val ids = mutableSetOf(9L)
+        val controller = EntrySelectionController(ids)
+        val items = listOf(
+            TestSelectableItem(id = 1L, selected = true),
+            TestSelectableItem(id = 2L, selected = false),
+        )
+
+        controller.restart(2 to 4, items)
+
+        assertEquals(setOf(1L), ids)
+        assertEquals(2 to 4, controller.rangeAnchors)
+    }
+
+    @Test
     fun `gap separator inserts missing count for ascending list`() {
         val items = listOf(
             NumberedItem(1L, 1.0),

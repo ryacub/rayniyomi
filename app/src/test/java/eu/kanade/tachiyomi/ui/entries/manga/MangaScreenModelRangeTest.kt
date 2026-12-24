@@ -382,6 +382,47 @@ class MangaScreenModelRangeTest {
         model.selectedIds() shouldContainExactlyInAnyOrder listOf(2L, 3L, 101L)
     }
 
+    @Test
+    fun `a long press range is right when the list changes at the same moment`() = runTest(vt.scheduler) {
+        val first = listOf(chapter(1), chapter(2), chapter(3))
+        val model = loadedModel(first)
+        model.toggleSelection(
+            model.success().processedChapters.first(),
+            selected = true,
+            userSelected = true,
+            fromLongPress = true,
+        )
+        whenTheStateIsNextBuilt {
+            updates.value = manga to (first + chapter(101))
+            testScheduler.runCurrent()
+        }
+
+        model.toggleSelection(
+            model.success().processedChapters[2],
+            selected = true,
+            userSelected = true,
+            fromLongPress = true,
+        )
+
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(1L, 2L, 3L)
+    }
+
+    @Test
+    fun `a refresh keeps the linked selection`() = runTest(vt.scheduler) {
+        val first = listOf(chapter(1))
+        val linked = linkedChapter(2)
+        val model = loadedModel(chapters = first, linkedChapters = listOf(linked))
+        model.toggleAllSelection(true)
+
+        updates.value = manga to (first + chapter(3))
+        advanceUntilIdle()
+
+        val state = model.success()
+        state.chapters.size shouldBe 2
+        (state.chapters + state.linkedChapters).filter { it.selected }.map { it.id } shouldContainExactlyInAnyOrder
+            listOf(1L, linked.id)
+    }
+
     private fun whenTheStateIsNextBuilt(action: () -> Unit) {
         val preferences = testAppGraph.basePreferences
         var armed = true

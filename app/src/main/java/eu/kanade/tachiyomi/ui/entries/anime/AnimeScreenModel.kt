@@ -60,6 +60,7 @@ import eu.kanade.tachiyomi.ui.entries.common.EntryTrackingSummaryObserver
 import eu.kanade.tachiyomi.ui.entries.common.SelectableEntryItem
 import eu.kanade.tachiyomi.ui.entries.common.entryUpdateContextFlow
 import eu.kanade.tachiyomi.ui.entries.common.fetchWindowFlow
+import eu.kanade.tachiyomi.ui.entries.common.selectedIds
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
@@ -213,8 +214,7 @@ class AnimeScreenModel(
     val alwaysUseExternalPlayer = playerPreferences.alwaysUseExternalPlayer().get()
     val useExternalDownloader = downloadPreferences.useExternalDownloader().get()
 
-    private val selectedEpisodeIds: HashSet<Long> = HashSet()
-    private val selectionController = EntrySelectionController(selectedEpisodeIds)
+    private val selectionController = EntrySelectionController(mutableSetOf())
 
     internal var isFromChangeCategory: Boolean = false
 
@@ -235,6 +235,14 @@ class AnimeScreenModel(
         }
     }
 
+    private inline fun updateSelection(func: (State.Success) -> State.Success) {
+        val anchors = selectionController.rangeAnchors
+        updateSuccessState {
+            selectionController.restart(anchors, it.episodes)
+            func(it)
+        }
+    }
+
     val relatedAnime = getRelatedAnime.subscribe(animeId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -252,7 +260,7 @@ class AnimeScreenModel(
                     updateSuccessState {
                         it.copy(
                             anime = anime,
-                            episodes = episodes.toEpisodeListItems(anime),
+                            episodes = episodes.toEpisodeListItems(anime, it.episodes.selectedIds()),
                             seasons = seasons.toAnimeSeasonItems(),
                         )
                     }
@@ -646,7 +654,7 @@ class AnimeScreenModel(
         }
     }
 
-    private fun List<Episode>.toEpisodeListItems(anime: Anime): List<EpisodeList.Item> {
+    private fun List<Episode>.toEpisodeListItems(anime: Anime, selectedIds: Set<Long> = emptySet()): List<EpisodeList.Item> {
         val isLocal = anime.isLocal()
         val queuedDownloadsById = if (isLocal || isEmpty()) {
             emptyMap()
@@ -679,7 +687,7 @@ class AnimeScreenModel(
                 downloadProgressSource = activeDownload?.let {
                     EntryDownloadProgress(it.titleProgressFlow) { it.titleProgressFlow.value }
                 },
-                selected = episode.id in selectedEpisodeIds,
+                selected = episode.id in selectedIds,
             )
         }
     }
@@ -1397,7 +1405,7 @@ class AnimeScreenModel(
         userSelected: Boolean = false,
         fromLongPress: Boolean = false,
     ) {
-        updateSuccessState { successState ->
+        updateSelection { successState ->
             val newEpisodes = selectionController.toggleSelection(
                 visibleItems = successState.processedEpisodes,
                 allItems = successState.episodes,
@@ -1407,13 +1415,13 @@ class AnimeScreenModel(
                 fromLongPress = fromLongPress,
                 updateSelection = { value, selectedValue -> value.copy(selected = selectedValue) },
             )
-            if (newEpisodes === successState.episodes) return@updateSuccessState successState
+            if (newEpisodes === successState.episodes) return@updateSelection successState
             successState.copy(episodes = newEpisodes)
         }
     }
 
     fun toggleAllSelection(selected: Boolean) {
-        updateSuccessState { successState ->
+        updateSelection { successState ->
             val newEpisodes = selectionController.toggleAllSelection(
                 items = successState.episodes,
                 selected = selected,
@@ -1424,7 +1432,7 @@ class AnimeScreenModel(
     }
 
     fun invertSelection() {
-        updateSuccessState { successState ->
+        updateSelection { successState ->
             val newEpisodes = selectionController.invertSelection(
                 items = successState.episodes,
                 updateSelection = { value, selectedValue -> value.copy(selected = selectedValue) },

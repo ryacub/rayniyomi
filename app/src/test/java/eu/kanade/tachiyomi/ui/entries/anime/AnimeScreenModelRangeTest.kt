@@ -285,6 +285,31 @@ class AnimeScreenModelRangeTest {
         model.selectedIds() shouldContainExactlyInAnyOrder listOf(2L, 3L, 101L)
     }
 
+    @Test
+    fun `a long press range is right when the list changes at the same moment`() = runTest(vt.scheduler) {
+        val first = listOf(episode(1), episode(2), episode(3))
+        val model = loadedModel(first)
+        model.toggleSelection(
+            model.success().processedEpisodes.first(),
+            selected = true,
+            userSelected = true,
+            fromLongPress = true,
+        )
+        whenTheStateIsNextBuilt {
+            updates.value = Triple(anime, first + episode(101), emptyList())
+            testScheduler.runCurrent()
+        }
+
+        model.toggleSelection(
+            model.success().processedEpisodes[2],
+            selected = true,
+            userSelected = true,
+            fromLongPress = true,
+        )
+
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(1L, 2L, 3L)
+    }
+
     private fun whenTheStateIsNextBuilt(action: () -> Unit) {
         val preferences = testAppGraph.basePreferences
         var armed = true

@@ -61,6 +61,7 @@ import eu.kanade.tachiyomi.ui.entries.common.EntryTrackingSummaryObserver
 import eu.kanade.tachiyomi.ui.entries.common.SelectableEntryItem
 import eu.kanade.tachiyomi.ui.entries.common.entryUpdateContextFlow
 import eu.kanade.tachiyomi.ui.entries.common.fetchWindowFlow
+import eu.kanade.tachiyomi.ui.entries.common.selectedIds
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.chapter.StartAction
 import eu.kanade.tachiyomi.util.chapter.startAction
@@ -225,8 +226,7 @@ class MangaScreenModel(
 
     private val skipFiltered by readerPreferences.skipFiltered().asState(viewModelScope)
 
-    private val selectedChapterIds: HashSet<Long> = HashSet()
-    private val selectionController = EntrySelectionController(selectedChapterIds)
+    private val selectionController = EntrySelectionController(mutableSetOf())
     private val linkedAutoRefreshAttemptedIds: MutableSet<Long> = mutableSetOf()
 
     internal var isFromChangeCategory: Boolean = false
@@ -248,6 +248,14 @@ class MangaScreenModel(
         }
     }
 
+    private inline fun updateSelection(func: (State.Success) -> State.Success) {
+        val anchors = selectionController.rangeAnchors
+        updateSuccessState {
+            selectionController.restart(anchors, it.chapters + it.linkedChapters)
+            func(it)
+        }
+    }
+
     init {
         viewModelScope.launch(ioDispatcher) {
             combine(
@@ -265,7 +273,7 @@ class MangaScreenModel(
                             chapters = chapterListItemMapper.map(
                                 chapters = chapters,
                                 manga = manga,
-                                selectedChapterIds = selectedChapterIds,
+                                selectedChapterIds = it.chapters.selectedIds(),
                                 translationStates = translationStates,
                             ),
                             translationSummary = translationSummaryFrom(translationStates, chapters),
@@ -273,7 +281,7 @@ class MangaScreenModel(
                                 chapterListItemMapper.map(
                                     chapters = it.linkedChapters.map { chapterItem -> chapterItem.chapter },
                                     manga = linkedManga,
-                                    selectedChapterIds = selectedChapterIds,
+                                    selectedChapterIds = it.linkedChapters.selectedIds(),
                                     translationStates = translationStates,
                                 )
                             }.orEmpty(),
@@ -382,7 +390,7 @@ class MangaScreenModel(
                     chapters = chapterListItemMapper.map(
                         chapters = chapters,
                         manga = manga,
-                        selectedChapterIds = selectedChapterIds,
+                        selectedChapterIds = emptySet(),
                         translationStates = translationStates,
                     ),
                     mangaSourceLink = mangaSourceLink,
@@ -475,7 +483,7 @@ class MangaScreenModel(
                                     linkedChapters = chapterListItemMapper.map(
                                         chapters = chapters,
                                         manga = manga,
-                                        selectedChapterIds = selectedChapterIds,
+                                        selectedChapterIds = it.linkedChapters.selectedIds(),
                                         translationStates = translationStates,
                                     ),
                                 )
@@ -1442,7 +1450,7 @@ class MangaScreenModel(
         userSelected: Boolean = false,
         fromLongPress: Boolean = false,
     ) {
-        updateSuccessState { state ->
+        updateSelection { state ->
             val allItems = state.chapters + state.linkedChapters
             val newItems = selectionController.toggleSelection(
                 visibleItems = state.processedChapters,
@@ -1453,13 +1461,13 @@ class MangaScreenModel(
                 fromLongPress = fromLongPress,
                 updateSelection = { value, selectedValue -> value.copy(selected = selectedValue) },
             )
-            if (newItems === allItems) return@updateSuccessState state
+            if (newItems === allItems) return@updateSelection state
             state.withChapterSelection(newItems)
         }
     }
 
     fun toggleAllSelection(selected: Boolean) {
-        updateSuccessState { state ->
+        updateSelection { state ->
             val visibleItems = if (state.linkedManga == null) state.chapters else state.processedChapters
             val newItems = selectionController.toggleAllSelection(
                 items = visibleItems,
@@ -1471,7 +1479,7 @@ class MangaScreenModel(
     }
 
     fun invertSelection() {
-        updateSuccessState { state ->
+        updateSelection { state ->
             val visibleItems = if (state.linkedManga == null) state.chapters else state.processedChapters
             val newItems = selectionController.invertSelection(
                 items = visibleItems,
@@ -1482,9 +1490,7 @@ class MangaScreenModel(
     }
 
     private fun State.Success.withChapterSelection(visibleItems: List<ChapterList.Item>): State.Success {
-        val selectedIds = visibleItems.asSequence().filter { it.selected }.mapTo(HashSet()) { it.id }
-        selectedChapterIds.clear()
-        selectedChapterIds.addAll(selectedIds)
+        val selectedIds = visibleItems.selectedIds()
         return copy(
             chapters = chapters.map { it.copy(selected = it.id in selectedIds) },
             linkedChapters = linkedChapters.map { it.copy(selected = it.id in selectedIds) },
