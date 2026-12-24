@@ -32,11 +32,13 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,11 +65,14 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import kotlinx.collections.immutable.ImmutableList
 import tachiyomi.core.common.preference.TriState
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.i18n.stringResource
@@ -126,24 +131,7 @@ internal fun FilterRow3(
                 modifier = Modifier.clearAndSetSemantics {},
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    if (state == TriState.ENABLED_NOT) {
-                        Canvas(Modifier.size(24.dp)) {
-                            drawLine(
-                                color = iconTint,
-                                start = Offset(size.width * 0.18f, size.height * 0.82f),
-                                end = Offset(size.width * 0.82f, size.height * 0.18f),
-                                strokeWidth = 2.dp.toPx(),
-                            )
-                        }
-                    }
-                }
+                CrossedIcon(icon = icon, crossedOut = state == TriState.ENABLED_NOT, tint = iconTint)
                 Spacer(Modifier.width(16.dp))
                 Text(
                     text = label,
@@ -233,6 +221,28 @@ internal fun FilterRow3(
             }
         },
     )
+}
+
+@Composable
+internal fun CrossedIcon(icon: ImageVector, crossedOut: Boolean, tint: Color, size: Dp = 24.dp) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(size),
+        )
+        if (crossedOut) {
+            Canvas(Modifier.size(size)) {
+                drawLine(
+                    color = tint,
+                    start = Offset(this.size.width * 0.18f, this.size.height * 0.82f),
+                    end = Offset(this.size.width * 0.82f, this.size.height * 0.18f),
+                    strokeWidth = 2.dp.toPx(),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -577,4 +587,24 @@ internal fun Modifier.focusRing(shape: Shape): Modifier {
     return this
         .onFocusChanged { focused = it.isFocused }
         .then(if (focused) Modifier.border(2.dp, primary, shape) else Modifier)
+}
+
+@PreviewLightDark
+@Composable
+private fun FilterRow3StatesPreview() {
+    TachiyomiPreviewTheme {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column {
+                val label = stringResource(MR.strings.label_downloaded)
+                listOf(TriState.DISABLED, TriState.ENABLED_IS, TriState.ENABLED_NOT).forEach { state ->
+                    FilterRow3(
+                        label = label,
+                        icon = Icons.Outlined.FileDownload,
+                        state = state,
+                        onSelect = {},
+                    )
+                }
+            }
+        }
+    }
 }

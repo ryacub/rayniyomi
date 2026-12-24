@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -51,7 +52,10 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -75,6 +79,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.components.ConnectedPair
 import eu.kanade.presentation.components.FilterRow3
+import eu.kanade.presentation.components.SettingsSheetBody
 import eu.kanade.presentation.components.SideOrBelowRow
 import eu.kanade.presentation.components.SingleChoiceChips
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
@@ -1812,6 +1817,62 @@ class EntrySettingsSheetPreviewTest {
     }
 
     // The pixel in the middle of the top edge, where a 2 dp outline draws.
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    fun `theCoverPageHasTheHeightOfTheBody`() {
+        var visible by mutableStateOf(false)
+        composeRule.setContent {
+            Column(Modifier.heightIn(max = 500.dp).testTag("sheet")) {
+                SettingsSheetBody(
+                    footer = { Text("footer", Modifier.height(40.dp)) },
+                    coverPage = { Box(Modifier.fillMaxSize().testTag("cover")) },
+                    coverPageVisible = visible,
+                ) {
+                    Text("body", Modifier.height(300.dp))
+                }
+            }
+        }
+        composeRule.onNodeWithTag("cover").assertDoesNotExist()
+        val body = boundsDp(hasTestTag("sheet"))
+        assertEquals(340.dp, body.height)
+
+        visible = true
+        composeRule.waitForIdle()
+
+        assertEquals(body, boundsDp(hasTestTag("sheet")))
+        assertEquals(body, boundsDp(hasTestTag("cover")))
+        composeRule.onNodeWithText("body").assertDoesNotExist()
+        composeRule.onNodeWithText("footer").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `tabsScrollSidewaysFromLargeText`() {
+        var fontScale by mutableStateOf(1.5f)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                ) {
+                    TabbedSettingsSheetContent(
+                        tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                        pagerState = rememberPagerState { 3 },
+                        hasFooter = false,
+                        largeTextLayout = true,
+                    ) { Text("page") }
+                }
+            }
+        }
+        fun scrollingTabRows() = composeRule
+            .onAllNodes(hasScrollAction() and hasAnyDescendant(hasText("Filter")))
+
+        scrollingTabRows().assertCountEquals(1)
+
+        fontScale = 1.4f
+        composeRule.waitForIdle()
+        scrollingTabRows().assertCountEquals(0)
+    }
+
     private fun topEdgeColor(node: SemanticsNodeInteraction): Int {
         val pixels = node.captureToImage().toPixelMap()
         return pixels[pixels.width / 2, 0].toArgb()

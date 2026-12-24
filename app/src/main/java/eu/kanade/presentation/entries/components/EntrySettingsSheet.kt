@@ -53,6 +53,10 @@ internal fun EntrySettingsSheet(
     tabBadgeCounts: ImmutableList<Int?> = persistentListOf(),
     unselectedTabColor: Color = Color.Unspecified,
     fixedHeight: Boolean = false,
+    coverPage: (@Composable () -> Unit)? = null,
+    coverPageVisible: Boolean = false,
+    onBack: (() -> Boolean)? = null,
+    largeTextLayout: Boolean = false,
     content: @Composable (page: Int) -> Unit,
 ) {
     TabbedSettingsSheet(
@@ -65,6 +69,10 @@ internal fun EntrySettingsSheet(
         tabBadgeCounts = tabBadgeCounts,
         unselectedTabColor = unselectedTabColor,
         fixedHeight = fixedHeight,
+        coverPage = coverPage,
+        coverPageVisible = coverPageVisible,
+        onBack = onBack,
+        largeTextLayout = largeTextLayout,
         content = content,
     )
 }

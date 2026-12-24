@@ -1,5 +1,6 @@
 package eu.kanade.presentation.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetDefaults
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -32,7 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import kotlinx.collections.immutable.ImmutableList
@@ -40,9 +48,20 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.TabText
 
+private const val LARGE_TEXT_SCALE = 1.5f
+
+@OptIn(ExperimentalMaterial3Api::class)
+private val NoBackDismissProperties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)
+
+/** Large text moves the footer into the page and lets the tabs scroll sideways. */
+@Composable
+internal fun isLargeTextSheet(): Boolean = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+
 /**
  * The title row's [trailing] slot is for actions that sit next to the title, such as "Set as default".
  * The [footer] is drawn below [content], outside of any scrolling, so it stays visible.
+ * The [coverPage] draws over the body at the size of the body while [coverPageVisible] is true.
+ * An [onBack] that returns false closes the sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,17 +71,33 @@ fun SettingsSheet(
     title: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
+    coverPage: (@Composable () -> Unit)? = null,
+    coverPageVisible: Boolean = false,
+    onBack: (() -> Boolean)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = { WindowInsets(0) },
         dragHandle = null,
+        properties = if (onBack == null) ModalBottomSheetDefaults.properties else NoBackDismissProperties,
     ) {
+        if (onBack != null) {
+            val scope = rememberCoroutineScope()
+            BackHandler {
+                if (!onBack()) {
+                    scope.launch {
+                        sheetState.hide()
+                        onDismissRequest()
+                    }
+                }
+            }
+        }
         // The cap sits on this column: a heightIn on the sheet itself leaves the sheet pinned to the top.
         Column(
             Modifier
@@ -79,14 +114,57 @@ fun SettingsSheet(
             if (title != null || trailing != null) {
                 SettingsSheetTitleRow(title = title, trailing = trailing)
             }
-            if (footer != null) {
-                // The content shrinks to leave room for the footer.
-                Column(Modifier.weight(1f, fill = false)) { content() }
-                footer()
-            } else {
-                content()
-            }
+            SettingsSheetBody(
+                footer = footer,
+                coverPage = coverPage,
+                coverPageVisible = coverPageVisible,
+                content = content,
+            )
         }
+    }
+}
+
+@Composable
+internal fun ColumnScope.SettingsSheetBody(
+    footer: (@Composable () -> Unit)?,
+    coverPage: (@Composable () -> Unit)?,
+    coverPageVisible: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (coverPage == null) {
+        FooterBelowContent(footer = footer, content = content)
+        return
+    }
+    Layout(
+        content = {
+            Column(if (coverPageVisible) Modifier.clearAndSetSemantics {} else Modifier) {
+                FooterBelowContent(footer = footer, content = content)
+            }
+            if (coverPageVisible) {
+                Box { coverPage() }
+            }
+        },
+    ) { measurables, constraints ->
+        // The body is always measured, so the page takes its height and the tabs keep their state.
+        val body = measurables[0].measure(constraints)
+        val page = measurables.getOrNull(1)?.measure(Constraints.fixed(body.width, body.height))
+        layout(body.width, body.height) {
+            (page ?: body).placeRelative(0, 0)
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.FooterBelowContent(
+    footer: (@Composable () -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (footer != null) {
+        // The content shrinks to leave room for the footer.
+        Column(Modifier.weight(1f, fill = false)) { content() }
+        footer()
+    } else {
+        content()
     }
 }
 
@@ -102,22 +180,31 @@ fun TabbedSettingsSheet(
     tabBadgeCounts: ImmutableList<Int?> = persistentListOf(),
     unselectedTabColor: Color = Color.Unspecified,
     fixedHeight: Boolean = false,
+    coverPage: (@Composable () -> Unit)? = null,
+    coverPageVisible: Boolean = false,
+    onBack: (() -> Boolean)? = null,
+    largeTextLayout: Boolean = false,
     content: @Composable (page: Int) -> Unit,
 ) {
+    val fixedFooter = footer.takeUnless { largeTextLayout && isLargeTextSheet() }
     SettingsSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         title = title,
         trailing = trailing,
-        footer = footer,
+        footer = fixedFooter,
+        coverPage = coverPage,
+        coverPageVisible = coverPageVisible,
+        onBack = onBack,
     ) {
         TabbedSettingsSheetContent(
             tabTitles = tabTitles,
             pagerState = pagerState,
-            hasFooter = footer != null,
+            hasFooter = fixedFooter != null,
             tabBadgeCounts = tabBadgeCounts,
             unselectedTabColor = unselectedTabColor,
             fixedHeight = fixedHeight,
+            largeTextLayout = largeTextLayout,
             content = content,
         )
     }
@@ -131,16 +218,13 @@ internal fun TabbedSettingsSheetContent(
     tabBadgeCounts: ImmutableList<Int?> = persistentListOf(),
     unselectedTabColor: Color = Color.Unspecified,
     fixedHeight: Boolean = false,
+    largeTextLayout: Boolean = false,
     content: @Composable (page: Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
 
     Column {
-        PrimaryTabRow(
-            selectedTabIndex = pagerState.currentPage,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            divider = {},
-        ) {
+        val tabs: @Composable () -> Unit = {
             tabTitles.fastForEachIndexed { index, tab ->
                 Tab(
                     selected = pagerState.currentPage == index,
@@ -158,6 +242,22 @@ internal fun TabbedSettingsSheetContent(
                     },
                 )
             }
+        }
+        if (largeTextLayout && isLargeTextSheet()) {
+            PrimaryScrollableTabRow(
+                selectedTabIndex = pagerState.currentPage,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                edgePadding = 0.dp,
+                divider = {},
+                tabs = tabs,
+            )
+        } else {
+            PrimaryTabRow(
+                selectedTabIndex = pagerState.currentPage,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                divider = {},
+                tabs = tabs,
+            )
         }
         HorizontalDivider()
 
