@@ -1,38 +1,152 @@
 package eu.kanade.presentation.entries
 
 import android.app.Application
+import androidx.activity.ComponentDialog
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.intercept.Interceptor
+import coil3.request.ErrorResult
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.components.ConnectedPair
+import eu.kanade.presentation.components.SettingsSheetBody
+import eu.kanade.presentation.components.SideOrBelowRow
+import eu.kanade.presentation.components.SingleChoiceChips
+import eu.kanade.presentation.components.TabbedSettingsSheetContent
+import eu.kanade.presentation.components.filterTrack
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
+import eu.kanade.presentation.entries.anime.EpisodeSheetSortPage
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
+import eu.kanade.presentation.entries.components.EntryOnlyForFooter
+import eu.kanade.presentation.entries.components.EntrySortKind
+import eu.kanade.presentation.entries.components.RangeRows
+import eu.kanade.presentation.entries.components.ShownCount
+import eu.kanade.presentation.entries.components.chapterSortKind
+import eu.kanade.presentation.entries.components.entrySheetScheme
+import eu.kanade.presentation.entries.components.episodeSortKind
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
+import eu.kanade.presentation.entries.manga.ChapterSheetSortPage
+import eu.kanade.presentation.entries.manga.scanlatorFilterValue
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.colorscheme.DoomColorScheme
+import eu.kanade.presentation.theme.colorscheme.MatrixColorScheme
+import eu.kanade.presentation.theme.colorscheme.NordColorScheme
+import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
+import eu.kanade.presentation.theme.colorscheme.contrastRatio
+import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
+import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
+import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.items.chapter.model.Chapter
+import tachiyomi.domain.items.chapter.service.getChapterSort
+import tachiyomi.domain.items.episode.model.Episode
+import tachiyomi.domain.items.episode.service.getEpisodeSort
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -67,30 +181,76 @@ class EntrySettingsSheetPreviewTest {
 
     @After
     fun tearDown() {
+        SingletonImageLoader.reset()
         AppGraphHolder.graphOrNull = previousGraph
     }
 
     private fun text(res: StringResource) = context.stringResource(res)
 
+    private fun text(res: StringResource, vararg args: Any) = context.stringResource(res, *args)
+
+    private val seenHalf get() = text(AYMR.strings.entry_sheet_seen)
+    private val readHalf get() = text(MR.strings.label_read_chapters)
+    private val notDownloadedHalf get() = text(AYMR.strings.entry_sheet_not_downloaded)
+    private val notBookmarkedHalf get() = text(AYMR.strings.entry_sheet_not_bookmarked)
+    private val setAsDefaultWord get() = text(MR.strings.set_chapter_settings_as_default)
+    private val resetWord get() = text(MR.strings.action_reset)
+    private val resetToDefaultsWord get() = text(AYMR.strings.entry_sheet_reset_to_defaults)
+    private val unseenRow get() = text(AYMR.strings.action_filter_unseen)
+    private val unreadRow get() = text(MR.strings.action_filter_unread)
+    private val downloadedRow get() = text(MR.strings.label_downloaded)
+    private val bookmarkedRow get() = text(MR.strings.action_filter_bookmarked)
+
+    private fun episode(id: Long, name: String = "Romance Dawn $id") = EpisodeList.Item(
+        episode = Episode.create().copy(id = id, name = name, episodeNumber = id.toDouble()),
+        downloadState = AnimeDownload.State.NOT_DOWNLOADED,
+        downloadProgress = 0,
+    )
+
+    private fun word(row: String, word: String) =
+        composeRule.onNode(hasText(word) and hasAnyAncestor(hasContentDescription(row)))
+
     private fun setEpisodeSheet(
         newUi: Boolean = true,
+        onDismissRequest: () -> Unit = {},
+        onDownloadFilterChanged: (TriState) -> Unit = {},
         onUnseenFilterChanged: (TriState) -> Unit = {},
+        onBookmarkedFilterChanged: (TriState) -> Unit = {},
+        onFillermarkedFilterChanged: (TriState) -> Unit = {},
         onSetAsDefault: (Boolean) -> Unit = {},
+        anime: () -> Anime = { this.anime },
+        episodes: List<EpisodeList.Item> = emptyList(),
+        visibleEpisodes: List<EpisodeList.Item> = episodes,
+        onSortModeChanged: (Long) -> Unit = {},
+        onShowPreviewsEnabled: (Long) -> Unit = {},
+        onShowSummariesEnabled: (Long) -> Unit = {},
+        onResetFilters: (Boolean) -> Unit = {},
+        onDisplayModeChanged: (Long) -> Unit = {},
+        range: EntryNumberRange? = null,
+        onRangeChanged: (EntryNumberRange?) -> Unit = {},
+        onFontScale: (Float) -> Unit = {},
+        setContent: (@Composable () -> Unit) -> Unit = composeRule::setContent,
     ) {
-        composeRule.setContent {
+        setContent {
+            onFontScale(LocalDensity.current.fontScale)
             TachiyomiPreviewTheme {
                 EpisodeSettingsDialog(
-                    onDismissRequest = {},
-                    anime = anime,
-                    onDownloadFilterChanged = {},
+                    onDismissRequest = onDismissRequest,
+                    anime = anime(),
+                    onDownloadFilterChanged = onDownloadFilterChanged,
                     onUnseenFilterChanged = onUnseenFilterChanged,
-                    onBookmarkedFilterChanged = {},
-                    onFillermarkedFilterChanged = {},
-                    onSortModeChanged = {},
-                    onDisplayModeChanged = {},
-                    onShowPreviewsEnabled = {},
-                    onShowSummariesEnabled = {},
+                    onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                    onFillermarkedFilterChanged = onFillermarkedFilterChanged,
+                    onSortModeChanged = onSortModeChanged,
+                    onDisplayModeChanged = onDisplayModeChanged,
+                    onShowPreviewsEnabled = onShowPreviewsEnabled,
+                    onShowSummariesEnabled = onShowSummariesEnabled,
                     onSetAsDefault = onSetAsDefault,
+                    episodes = episodes,
+                    visibleEpisodes = visibleEpisodes,
+                    onResetFilters = onResetFilters,
+                    range = range,
+                    onRangeChanged = onRangeChanged,
                     newUi = newUi,
                 )
             }
@@ -130,24 +290,44 @@ class EntrySettingsSheetPreviewTest {
     private fun setChapterSheet(
         newUi: Boolean = true,
         scanlatorFilterActive: Boolean = false,
+        onDismissRequest: () -> Unit = {},
+        onDownloadFilterChanged: (TriState) -> Unit = {},
         onUnreadFilterChanged: (TriState) -> Unit = {},
+        onBookmarkedFilterChanged: (TriState) -> Unit = {},
         onSetAsDefault: (Boolean) -> Unit = {},
         onResetToDefault: () -> Unit = {},
+        manga: Manga = this.manga,
+        onSortModeChanged: (Long) -> Unit = {},
+        shownCount: ShownCount = ShownCount(0, 0),
+        scanlatorValue: String = "",
+        onResetFilters: (Boolean) -> Unit = {},
+        onDisplayModeChanged: (Long) -> Unit = {},
+        rangeRows: RangeRows = RangeRows(),
+        range: EntryNumberRange? = null,
+        onRangeChanged: (EntryNumberRange?) -> Unit = {},
+        onFontScale: (Float) -> Unit = {},
     ) {
         composeRule.setContent {
+            onFontScale(LocalDensity.current.fontScale)
             TachiyomiPreviewTheme {
                 ChapterSettingsDialog(
-                    onDismissRequest = {},
+                    onDismissRequest = onDismissRequest,
                     manga = manga,
-                    onDownloadFilterChanged = {},
+                    onDownloadFilterChanged = onDownloadFilterChanged,
                     onUnreadFilterChanged = onUnreadFilterChanged,
-                    onBookmarkedFilterChanged = {},
+                    onBookmarkedFilterChanged = onBookmarkedFilterChanged,
                     scanlatorFilterActive = scanlatorFilterActive,
                     onScanlatorFilterClicked = {},
-                    onSortModeChanged = {},
-                    onDisplayModeChanged = {},
+                    onSortModeChanged = onSortModeChanged,
+                    onDisplayModeChanged = onDisplayModeChanged,
                     onSetAsDefault = onSetAsDefault,
                     onResetToDefault = onResetToDefault,
+                    shownCount = shownCount,
+                    scanlatorValue = scanlatorValue,
+                    onResetFilters = onResetFilters,
+                    rangeRows = rangeRows,
+                    range = range,
+                    onRangeChanged = onRangeChanged,
                     newUi = newUi,
                 )
             }
@@ -156,9 +336,10 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiEpisodeSheetShowsItsTitle`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSheetHasNoTitleRow`() {
         setEpisodeSheet()
-        composeRule.onNodeWithText(text(AYMR.strings.episode_settings)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.episode_settings)).assertDoesNotExist()
     }
 
     @Test
@@ -168,13 +349,14 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiChapterSheetShowsItsTitle`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterSheetHasNoTitleRow`() {
         setChapterSheet()
-        composeRule.onNodeWithText(text(MR.strings.chapter_settings)).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.chapter_settings)).assertDoesNotExist()
     }
 
     @Test
-    fun `newUiEpisodeSheetSetAsDefaultChipOpensTheDialogAndConfirmSaves`() {
+    fun `newUiEpisodeSheetSetAsDefaultActionOpensTheDialogAndConfirmSaves`() {
         var saved: Boolean? = null
         setEpisodeSheet(onSetAsDefault = { saved = it })
 
@@ -198,7 +380,7 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiChapterSheetSetAsDefaultChipOpensTheDialogAndConfirmSaves`() {
+    fun `newUiChapterSheetSetAsDefaultActionOpensTheDialogAndConfirmSaves`() {
         var saved: Boolean? = null
         setChapterSheet(onSetAsDefault = { saved = it })
 
@@ -210,9 +392,10 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `newUiFootersNameTheEntryTheSettingsApplyTo`() {
         setEpisodeSheet()
-        composeRule.onNodeWithText("Applies to Fixture Anime only").assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, "Fixture Anime")).assertExists()
     }
 
     @Test
@@ -222,25 +405,28 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `newUiChapterFooterNamesTheManga`() {
         setChapterSheet()
-        composeRule.onNodeWithText("Applies to Fixture Manga only").assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, "Fixture Manga")).assertExists()
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `newUiChapterFooterResetCallsOnResetToDefault`() {
         var resets = 0
         setChapterSheet(onResetToDefault = { resets++ })
 
-        composeRule.onNodeWithText(text(MR.strings.action_reset)).performClick()
+        composeRule.onNodeWithText(resetToDefaultsWord).performClick()
 
         assertEquals(1, resets)
     }
 
     @Test
-    fun `newUiEpisodeSheetHasNoReset`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSheetOffersToResetItsFilters`() {
         setEpisodeSheet()
-        composeRule.onNodeWithText(text(MR.strings.action_reset)).assertDoesNotExist()
+        composeRule.onNodeWithText(resetWord).assertExists()
     }
 
     @Test
@@ -250,23 +436,37 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `newUiFooterStaysOnTheSortTab`() {
         setChapterSheet()
 
         composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Applies to Fixture Manga only").assertExists()
-        composeRule.onNodeWithText(text(MR.strings.action_reset)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, "Fixture Manga")).assertExists()
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertExists()
+        composeRule.onNodeWithText(resetToDefaultsWord).assertExists()
     }
 
     @Test
-    fun `newUiEpisodeFilterTabShowsBadgesAndHint`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeFilterTabIsBadgedWithTheActiveFilterCount`() {
         setEpisodeSheet()
 
-        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertExists()
-        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_included)).assertExists()
-        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_excluded)).assertExists()
+        composeRule.onNodeWithText("2").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeFilterTabSelectsOneHalfPerPairAndHasNoHint`() {
+        setEpisodeSheet()
+
+        half(unseenRow, unseenRow).assertIsSelected()
+        half(downloadedRow, notDownloadedHalf).assertIsSelected()
+        half(downloadedRow, downloadedRow).assertIsNotSelected()
+        half(bookmarkedRow, bookmarkedRow).assertIsNotSelected()
+        half(bookmarkedRow, notBookmarkedHalf).assertIsNotSelected()
+        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
     }
 
     @Test
@@ -279,42 +479,286 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiChapterFilterTabShowsBadgesAndHint`() {
-        setChapterSheet()
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterFilterTabIsBadgedWithTheActiveFilterCount`() {
+        setChapterSheet(scanlatorFilterActive = true)
 
-        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertExists()
-        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_included)).assertExists()
-        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_excluded)).assertExists()
+        composeRule.onNodeWithText("3").assertExists()
     }
 
     @Test
-    fun `newUiEpisodeFilterRowPassesTheNextState`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterFilterTabSelectsOneHalfPerPairAndHasNoHint`() {
+        setChapterSheet()
+
+        half(unreadRow, unreadRow).assertIsSelected()
+        half(downloadedRow, notDownloadedHalf).assertIsSelected()
+        half(downloadedRow, downloadedRow).assertIsNotSelected()
+        half(bookmarkedRow, bookmarkedRow).assertIsNotSelected()
+        half(bookmarkedRow, notBookmarkedHalf).assertIsNotSelected()
+        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeFilterHalfSetsThatState`() {
         val changes = mutableListOf<TriState>()
         setEpisodeSheet(onUnseenFilterChanged = { changes += it })
 
-        // Unseen starts included, so the next state is excluded.
-        composeRule.onNodeWithText(text(AYMR.strings.action_filter_unseen)).performClick()
+        half(unseenRow, seenHalf).performClick()
 
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
     }
 
     @Test
-    fun `newUiChapterFilterRowPassesTheNextState`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterFilterHalfSetsThatState`() {
         val changes = mutableListOf<TriState>()
         setChapterSheet(onUnreadFilterChanged = { changes += it })
 
-        composeRule.onNodeWithText(text(MR.strings.action_filter_unread)).performClick()
+        half(unreadRow, readHalf).performClick()
 
         assertEquals(listOf(TriState.ENABLED_NOT), changes)
     }
 
     @Test
-    fun `newUiScanlatorRowHasNoBadge`() {
-        setChapterSheet(scanlatorFilterActive = true)
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSortTabOffersChipsAndAnOrderPair`() {
+        setEpisodeSheet()
+
+        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_sort_source)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_first_to_last)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_last_to_first)).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterSortTabOffersChipsAndAnOrderPair`() {
+        setChapterSheet()
+
+        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_sort_source)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_first_to_last)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_last_to_first)).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiScanlatorRowShowsItsValueAndNoSwitch`() {
+        val value = context.pluralStringResource(AYMR.plurals.entry_sheet_scanlators_hidden, 2, 2)
+        setChapterSheet(scanlatorFilterActive = true, scanlatorValue = value)
 
         composeRule.onNodeWithText(text(MR.strings.scanlator)).assertExists()
-        composeRule.onAllNodesWithText(text(MR.strings.updates_filter_state_included)).assertCountEquals(1)
-        composeRule.onAllNodesWithText(text(MR.strings.updates_filter_state_excluded)).assertCountEquals(1)
+        composeRule.onNodeWithText(value).assertExists()
+        composeRule.onNode(hasContentDescription(text(MR.strings.scanlator))).assertDoesNotExist()
+    }
+
+    @Test
+    fun `scanlatorValueIsAllWhenNothingIsHidden`() {
+        composeRule.setContent {
+            Column {
+                Text(scanlatorFilterValue(available = setOf("A", "B"), excluded = setOf("C")))
+                Text(scanlatorFilterValue(available = setOf("A", "B"), excluded = setOf("A", "C")))
+            }
+        }
+
+        composeRule.onNodeWithText(text(MR.strings.all)).assertExists()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.entry_sheet_scanlators_hidden, 1, 1),
+        ).assertExists()
+    }
+
+    private fun openTab(res: StringResource) {
+        composeRule.onNodeWithText(text(res)).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun top(textValue: String) = composeRule.onNodeWithText(textValue).getUnclippedBoundsInRoot().top
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeHeaderCountsTheVisibleEpisodes`() {
+        val episodes = listOf(episode(1), episode(2), episode(3))
+        setEpisodeSheet(episodes = episodes, visibleEpisodes = episodes.take(1))
+
+        composeRule.onNodeWithText("of 3 episodes").assert(hasText("1"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterHeaderCountsTheShownChapters`() {
+        setChapterSheet(shownCount = ShownCount(shown = 1, total = 3))
+
+        composeRule.onNodeWithText("of 3 chapters").assert(hasText("1"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSheetWithNoVisibleEpisodeHidesTheSampleRow`() {
+        setEpisodeSheet(episodes = listOf(episode(1)), visibleEpisodes = emptyList())
+
+        composeRule.onNodeWithText("None is unseen and not downloaded").assert(hasText("0"))
+        openTab(MR.strings.action_display)
+        composeRule.onNodeWithText("Romance Dawn 1").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSampleRowFollowsTheNameMode`() {
+        var shown by mutableStateOf(anime)
+        setEpisodeSheet(anime = { shown }, episodes = listOf(episode(1)))
+        openTab(MR.strings.action_display)
+        val number = text(AYMR.strings.display_mode_episode, "1")
+
+        assertTrue("name mode puts the name first", top("Romance Dawn 1") < top(number))
+
+        shown = anime.copy(episodeFlags = Anime.EPISODE_DISPLAY_NUMBER)
+        composeRule.waitForIdle()
+
+        assertTrue("number mode puts the number first", top(number) < top("Romance Dawn 1"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSampleRowHidesAMissingNumberInNameMode`() {
+        val special = episode(1, name = "Special")
+        val unnumbered = special.copy(episode = special.episode.copy(episodeNumber = -1.0))
+        setEpisodeSheet(episodes = listOf(unnumbered))
+        openTab(MR.strings.action_display)
+
+        composeRule.onNodeWithText("Special").assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.display_mode_episode, "-1")).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeDisplayChipsSendTheFlagsOfTheOldCheckboxes`() {
+        val previews = mutableListOf<Long>()
+        val summaries = mutableListOf<Long>()
+        setEpisodeSheet(onShowPreviewsEnabled = { previews += it }, onShowSummariesEnabled = { summaries += it })
+        openTab(MR.strings.action_display)
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_thumbnails)).performClick()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_summaries)).performClick()
+
+        assertEquals(listOf(Anime.EPISODE_SHOW_NOT_PREVIEWS), previews)
+        assertEquals(listOf(Anime.EPISODE_SHOW_NOT_SUMMARIES), summaries)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeOrderButtonFlipsOnlyWhenTheDirectionDiffers`() {
+        val modes = mutableListOf<Long>()
+        setEpisodeSheet(onSortModeChanged = { modes += it })
+        openTab(MR.strings.action_sort)
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_first_to_last)).performClick()
+        assertEquals(emptyList<Long>(), modes)
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_last_to_first)).performClick()
+        assertEquals(listOf(Anime.EPISODE_SORTING_SOURCE), modes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterOrderButtonFlipsOnlyWhenTheDirectionDiffers`() {
+        val modes = mutableListOf<Long>()
+        setChapterSheet(onSortModeChanged = { modes += it })
+        openTab(MR.strings.action_sort)
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_first_to_last)).performClick()
+        assertEquals(emptyList<Long>(), modes)
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_last_to_first)).performClick()
+        assertEquals(listOf(Manga.CHAPTER_SORTING_SOURCE), modes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeSortChipSetsItsMode`() {
+        val modes = mutableListOf<Long>()
+        setEpisodeSheet(onSortModeChanged = { modes += it })
+        openTab(MR.strings.action_sort)
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_sort_source)).performClick()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_sort_name)).performClick()
+
+        assertEquals(listOf(Anime.EPISODE_SORTING_ALPHABET), modes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterSortChipSetsItsMode`() {
+        val modes = mutableListOf<Long>()
+        setChapterSheet(onSortModeChanged = { modes += it })
+        openTab(MR.strings.action_sort)
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_sort_source)).performClick()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_sort_name)).performClick()
+
+        assertEquals(listOf(Manga.CHAPTER_SORTING_ALPHABET), modes)
+    }
+
+    private fun setDownloadedOnly(value: Boolean) {
+        AppGraphHolder.graph.basePreferences.downloadedOnly().set(value)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeBadgeCountsTheLockedDownloadedRow`() {
+        setDownloadedOnly(true)
+        setEpisodeSheet(anime = { anime.copy(episodeFlags = Anime.EPISODE_SHOW_UNSEEN) })
+
+        composeRule.onNodeWithText("2").assertExists()
+        half(downloadedRow, downloadedRow).assertIsSelected().assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterBadgeCountsTheLockedDownloadedRow`() {
+        setDownloadedOnly(true)
+        setChapterSheet(manga = manga.copy(chapterFlags = Manga.CHAPTER_SHOW_UNREAD))
+
+        composeRule.onNodeWithText("2").assertExists()
+        half(downloadedRow, downloadedRow).assertIsSelected().assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeResetPassesTheDownloadedOnlySetting`() {
+        setDownloadedOnly(true)
+        val resets = mutableListOf<Boolean>()
+        setEpisodeSheet(onResetFilters = { resets += it })
+
+        composeRule.onNodeWithText(resetWord).performClick()
+
+        assertEquals(listOf(true), resets)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterResetPassesTheDownloadedOnlySetting`() {
+        val resets = mutableListOf<Boolean>()
+        setChapterSheet(onResetFilters = { resets += it })
+
+        composeRule.onNodeWithText(resetWord).performClick()
+
+        assertEquals(listOf(false), resets)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiLongTitleKeepsSetAsDefaultVisible`() {
+        val title = "A long title ".repeat(10)
+        setEpisodeSheet(anime = { anime.copy(title = title) })
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertIsDisplayed()
     }
 
     @Test
@@ -349,5 +793,1542 @@ class EntrySettingsSheetPreviewTest {
         composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(text(MR.strings.label_more)).performClick()
         composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertExists()
+    }
+
+    private fun setNamePair(widthDp: Int, fontScale: Float, second: () -> String) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                ) {
+                    Box(Modifier.width(widthDp.dp)) {
+                        ConnectedPair("Anzeige", "Titel", second(), firstSelected = true, onSelect = {})
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private data class TestBounds(val left: Dp, val top: Dp, val right: Dp, val bottom: Dp) {
+        val width: Dp get() = right - left
+        val height: Dp get() = bottom - top
+    }
+
+    private fun boundsDp(matcher: SemanticsMatcher): TestBounds {
+        val bounds = composeRule.onNode(matcher).fetchSemanticsNode().boundsInRoot
+        return with(composeRule.density) {
+            TestBounds(bounds.left.toDp(), bounds.top.toDp(), bounds.right.toDp(), bounds.bottom.toDp())
+        }
+    }
+
+    private fun isSelectableGroup() = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+
+    private fun hasRadioRole() = SemanticsMatcher("hasRadioRole") { node ->
+        node.config.contains(SemanticsProperties.Role) &&
+            node.config[SemanticsProperties.Role] == Role.RadioButton
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `germanNamePairsStackAtLargeText`() {
+        val secondWord = mutableStateOf("Kapitelnummer")
+        setNamePair(320, 2f) { secondWord.value }
+
+        listOf("Kapitelnummer", "Folgennummer").forEach { word ->
+            secondWord.value = word
+            composeRule.waitForIdle()
+
+            assertTrue(
+                "Titel is not above $word",
+                boundsDp(hasText(word)).top >= boundsDp(hasText("Titel")).bottom,
+            )
+            val results = mutableListOf<TextLayoutResult>()
+            composeRule.onNode(hasText(word), useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action
+                ?.invoke(results)
+            val layout = results.single()
+            (0 until layout.lineCount - 1).forEach { line ->
+                assertEquals("$word line $line", ' ', word[layout.getLineEnd(line) - 1])
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `stacked name pair buttons fill the width and keep the layout after a tap`() {
+        val firstSelected = mutableStateOf(true)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                    Box(Modifier.width(320.dp)) {
+                        ConnectedPair(
+                            label = "Anzeige",
+                            first = "Titel",
+                            second = "Kapitelnummer",
+                            firstSelected = firstSelected.value,
+                            onSelect = { firstSelected.value = it },
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        fun halfBounds(text: String): TestBounds = boundsDp(hasText(text) and hasClickAction())
+        fun assertStackedFullWidth() {
+            val first = halfBounds("Titel")
+            val second = halfBounds("Kapitelnummer")
+            assertEquals(272.dp, first.width)
+            assertEquals(272.dp, second.width)
+            assertEquals(first.left, second.left)
+            assertEquals(first.right, second.right)
+            assertTrue("Titel is not above Kapitelnummer", second.top >= first.bottom)
+        }
+
+        val firstBefore = halfBounds("Titel")
+        val secondBefore = halfBounds("Kapitelnummer")
+        assertStackedFullWidth()
+
+        composeRule.onNode(hasText("Kapitelnummer") and hasClickAction()).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(false, firstSelected.value)
+        assertEquals(firstBefore, halfBounds("Titel"))
+        assertEquals(secondBefore, halfBounds("Kapitelnummer"))
+        assertStackedFullWidth()
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.onNode(hasText("Kapitelnummer"), useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+        assertEquals(1, results.single().lineCount)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `namePairsStaySideBySideAtNormalSize`() {
+        setNamePair(411, 1f) { "Kapitelnummer" }
+
+        assertEquals(
+            boundsDp(hasText("Titel")).top,
+            boundsDp(hasText("Kapitelnummer")).top,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `singleChoiceChipsAreRadioButtonsAndIgnoreTheActiveChip`() {
+        val selections = mutableListOf<Int>()
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                var selectedIndex by remember { mutableStateOf(1) }
+                SingleChoiceChips(
+                    label = "Sort by",
+                    options = persistentListOf("Source order", "Episode number", "Name"),
+                    selectedIndex = selectedIndex,
+                    onSelect = {
+                        selectedIndex = it
+                        selections += it
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasContentDescription("Sort by")).assert(isSelectableGroup())
+        composeRule.onNodeWithText("Episode number").assertIsSelected()
+        composeRule.onNodeWithText("Source order").assertIsNotSelected()
+        val radios = composeRule.onAllNodes(
+            hasRadioRole() and hasAnyAncestor(hasContentDescription("Sort by")),
+        ).fetchSemanticsNodes().size
+        assertEquals(3, radios)
+
+        composeRule.onNodeWithText("Episode number").performClick()
+        composeRule.waitForIdle()
+        assertEquals(emptyList<Int>(), selections)
+
+        composeRule.onNodeWithText("Name").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(2), selections)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `connectedPairIgnoresTheSelectedHalf`() {
+        val selections = mutableListOf<Boolean>()
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                var firstSelected by remember { mutableStateOf(true) }
+                ConnectedPair(
+                    label = "Order",
+                    first = "First to last",
+                    second = "Last to first",
+                    firstSelected = firstSelected,
+                    onSelect = {
+                        firstSelected = it
+                        selections += it
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasContentDescription("Order")).assert(isSelectableGroup())
+        composeRule.onNodeWithText("First to last").assertIsSelected()
+        composeRule.onNodeWithText("Last to first").assertIsNotSelected()
+
+        composeRule.onNodeWithText("First to last").performClick()
+        composeRule.waitForIdle()
+        assertEquals(emptyList<Boolean>(), selections)
+
+        composeRule.onNodeWithText("Last to first").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(false), selections)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `connectedPairTakesATapInItsOuterCorners`() {
+        val selections = mutableListOf<Boolean>()
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                var firstSelected by remember { mutableStateOf(true) }
+                ConnectedPair(
+                    label = "Order",
+                    first = "First to last",
+                    second = "Last to first",
+                    firstSelected = firstSelected,
+                    onSelect = {
+                        firstSelected = it
+                        selections += it
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Last to first").performTouchInput {
+            click(Offset(width - 1.dp.toPx(), 1.dp.toPx()))
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("First to last").performTouchInput {
+            click(Offset(1.dp.toPx(), 1.dp.toPx()))
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(false, true), selections)
+    }
+
+    @Test
+    fun `coverSheetBlendsTheTwoSheetSurfaces`() {
+        val app = TachiyomiColorScheme.getColorScheme(isDark = false, isAmoled = false)
+        val cover = TachiyomiColorScheme.getColorScheme(isDark = true, isAmoled = false)
+
+        val merged = entrySheetScheme(app, cover, isDark = false)
+
+        assertEquals(
+            CoverThemeColorUtils.blend(app.surfaceContainer, cover.primary, 0.08f),
+            merged.surfaceContainer,
+        )
+        assertEquals(
+            CoverThemeColorUtils.blend(app.surfaceContainerHigh, cover.primary, 0.08f),
+            merged.surfaceContainerHigh,
+        )
+        assertEquals(app.surfaceContainerHighest, merged.surfaceContainerHighest)
+        assertEquals(app.outlineVariant, merged.outlineVariant)
+    }
+
+    @Test
+    fun `coverSheetKeepsAReadableCoverPrimary`() {
+        val app = lightColorScheme(
+            surfaceContainer = Color.White,
+            surfaceContainerHigh = Color.White,
+            primary = Color.Red,
+            onPrimary = Color.White,
+        )
+        val cover = lightColorScheme(primary = Color.Black, onPrimary = Color.White)
+
+        val merged = entrySheetScheme(app, cover, isDark = false)
+
+        assertEquals(Color.Black, merged.primary)
+        assertEquals(Color.White, merged.onPrimary)
+    }
+
+    @Test
+    fun `coverSheetFallsBackToTheAppPrimary`() {
+        val app = lightColorScheme(
+            surfaceContainer = Color.White,
+            surfaceContainerHigh = Color.White,
+            primary = Color.Black,
+            onPrimary = Color.White,
+        )
+        val cover = lightColorScheme(primary = Color.White, onPrimary = Color.Black)
+
+        val merged = entrySheetScheme(app, cover, isDark = false)
+
+        assertEquals(app.primary, merged.primary)
+        assertEquals(app.onPrimary, merged.onPrimary)
+    }
+
+    @Test
+    fun `coverSheetAdjustsThePrimaryWhenTheAppPrimaryFailsToo`() {
+        val app = lightColorScheme(
+            surfaceContainer = Color.White,
+            surfaceContainerHigh = Color.White,
+            primary = Color.White,
+            onPrimary = Color.Black,
+        )
+        val cover = lightColorScheme(primary = Color.White, onPrimary = Color.Black)
+
+        val merged = entrySheetScheme(app, cover, isDark = false)
+
+        val tinted = CoverThemeColorUtils.blend(app.surfaceContainer, cover.primary, 0.08f)
+        assertEquals(CoverThemeColorUtils.ensureReadable(app.primary, tinted), merged.primary)
+        assertEquals(CoverThemeColorUtils.bestOnColor(merged.primary), merged.onPrimary)
+    }
+
+    @Test
+    fun `coverSheetTextStaysReadable`() {
+        val bases = listOf(TachiyomiColorScheme, NordColorScheme, DoomColorScheme, MatrixColorScheme)
+        for (base in bases) {
+            for ((isDark, isAmoled) in listOf(false to false, true to false, true to true)) {
+                val app = base.getColorScheme(isDark = isDark, isAmoled = isAmoled)
+                val cover = CoverThemeColorUtils.buildTokens(
+                    seed = app.surfaceContainer,
+                    isDark = isDark,
+                ).applyTo(app)
+                val merged = entrySheetScheme(app, cover, isDark)
+                val track = filterTrack(merged.surfaceContainer, merged, isDark).color
+                val pairs = listOf(
+                    Triple("primary on sheet", merged.primary, merged.surfaceContainer),
+                    Triple("primary on tab row", merged.primary, merged.surfaceContainerHigh),
+                    Triple("onSurface on sheet", merged.onSurface, merged.surfaceContainer),
+                    Triple("onSurface on unselected half", merged.onSurface, merged.surfaceContainerHighest),
+                    Triple("onSurfaceVariant on sheet", merged.onSurfaceVariant, merged.surfaceContainer),
+                    Triple("onSurfaceVariant on tab row", merged.onSurfaceVariant, merged.surfaceContainerHigh),
+                    Triple("onSurfaceVariant on track", merged.onSurfaceVariant, track),
+                    Triple("text on selected half", merged.onSecondaryContainer, merged.secondaryContainer),
+                )
+                for ((name, text, background) in pairs) {
+                    val ratio = contrastRatio(background, text.compositeOver(background))
+                    assertTrue(
+                        "${base::class.simpleName} dark=$isDark amoled=$isAmoled $name is $ratio",
+                        ratio >= 4.5,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun bodyHeightDp(): Dp = with(composeRule.density) {
+        composeRule.onNodeWithTag("body", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.height.toDp()
+    }
+
+    private fun assertHeightNear(actual: Dp, expected: Dp) {
+        assertTrue(
+            "expected $expected but was $actual",
+            kotlin.math.abs(actual.value - expected.value) <= 1f,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `fixedHeightKeepsTheTallestTabHeightOnEveryTab`() {
+        val heights = listOf(100.dp, 200.dp, 50.dp)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                val pagerState = rememberPagerState { 3 }
+                Column(Modifier.testTag("body").heightIn(max = 400.dp)) {
+                    TabbedSettingsSheetContent(
+                        tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                        pagerState = pagerState,
+                        hasFooter = false,
+                        fixedHeight = true,
+                    ) { page ->
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Spacer(Modifier.height(heights[page]))
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val firstHeight = bodyHeightDp()
+        val spaceBelowTabs = with(composeRule.density) {
+            val bodyBottom = composeRule.onNodeWithTag("body", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot.bottom
+            val tabBottom = composeRule.onNodeWithText("Filter")
+                .fetchSemanticsNode().boundsInRoot.bottom
+            (bodyBottom - tabBottom).toDp()
+        }
+        assertTrue(
+            "space below tabs was $spaceBelowTabs",
+            spaceBelowTabs >= 200.dp && spaceBelowTabs <= 203.dp,
+        )
+
+        composeRule.onNodeWithText("Sort").performClick()
+        composeRule.waitForIdle()
+        assertHeightNear(bodyHeightDp(), firstHeight)
+
+        composeRule.onNodeWithText("Display").performClick()
+        composeRule.waitForIdle()
+        assertHeightNear(bodyHeightDp(), firstHeight)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `fixedHeightStopsAtTheMaximumHeight`() {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                val pagerState = rememberPagerState { 3 }
+                Column(Modifier.testTag("body").heightIn(max = 400.dp)) {
+                    TabbedSettingsSheetContent(
+                        tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                        pagerState = pagerState,
+                        hasFooter = false,
+                        fixedHeight = true,
+                    ) { page ->
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Spacer(Modifier.height(600.dp))
+                            Text("last$page")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertHeightNear(bodyHeightDp(), 400.dp)
+
+        composeRule.onNodeWithText("Display").performClick()
+        composeRule.waitForIdle()
+        assertHeightNear(bodyHeightDp(), 400.dp)
+
+        composeRule.onNodeWithText("last2").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `fixedHeightFollowsAContentChange`() {
+        var grown by mutableStateOf(false)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                val pagerState = rememberPagerState { 3 }
+                Column(Modifier.testTag("body").heightIn(max = 400.dp)) {
+                    TabbedSettingsSheetContent(
+                        tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                        pagerState = pagerState,
+                        hasFooter = false,
+                        fixedHeight = true,
+                    ) { page ->
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Spacer(Modifier.height(if (page == 0 && grown) 250.dp else 100.dp))
+                            Text("page$page")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val before = bodyHeightDp()
+
+        grown = true
+        composeRule.waitForIdle()
+
+        assertTrue("body did not grow: $before -> ${bodyHeightDp()}", bodyHeightDp() > before)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `tabsWithoutFixedHeightResizePerTab`() {
+        val heights = listOf(100.dp, 200.dp, 50.dp)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                val pagerState = rememberPagerState { 3 }
+                Column(Modifier.testTag("body").heightIn(max = 400.dp)) {
+                    TabbedSettingsSheetContent(
+                        tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                        pagerState = pagerState,
+                        hasFooter = false,
+                        fixedHeight = false,
+                    ) { page ->
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Spacer(Modifier.height(heights[page]))
+                            Text("page$page")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val before = bodyHeightDp()
+
+        composeRule.onNodeWithText("Sort").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue("body did not resize: $before -> ${bodyHeightDp()}", bodyHeightDp() > before)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `aWideSwitchMovesBelowTheName`() {
+        // As wide as a switch with long translated words. 411 - 12 gap - 136 for the name leaves 263.
+        var endWidth by mutableStateOf(262.dp)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                SideOrBelowRow(
+                    minStartWidth = 136.dp,
+                    forceBelow = false,
+                    modifier = Modifier.width(411.dp).testTag("row"),
+                    start = { Text("Name", Modifier.testTag("start")) },
+                    end = { Box(Modifier.testTag("end").size(width = endWidth, height = 48.dp)) },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        fun bounds(tag: String) = composeRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+        assertTrue("a 262 dp end is not beside the name", bounds("end").top < bounds("start").bottom)
+
+        endWidth = 264.dp
+        composeRule.waitForIdle()
+        val row = bounds("row")
+        val end = bounds("end")
+        assertTrue("a 264 dp end is not below the name", end.top >= bounds("start").bottom)
+        assertTrue("end ${end.left}..${end.right} leaves the row", end.left >= row.left && end.right <= row.right)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeNameHalvesSendTheirDisplayMode`() {
+        val modes = mutableListOf<Long>()
+        var current by mutableStateOf(anime)
+        setEpisodeSheet(anime = { current }, onDisplayModeChanged = { modes += it })
+        composeRule.onNodeWithText(text(MR.strings.action_display)).performClick()
+        composeRule.waitForIdle()
+        val group = text(AYMR.strings.entry_sheet_name_episodes_by)
+
+        word(group, text(MR.strings.show_title)).performClick()
+        word(group, text(AYMR.strings.show_episode_number)).performClick()
+        assertEquals(listOf(Anime.EPISODE_DISPLAY_NUMBER), modes)
+
+        current = anime.copy(episodeFlags = Anime.EPISODE_DISPLAY_NUMBER)
+        composeRule.waitForIdle()
+        word(group, text(AYMR.strings.show_episode_number)).performClick()
+        word(group, text(MR.strings.show_title)).performClick()
+        assertEquals(listOf(Anime.EPISODE_DISPLAY_NUMBER, Anime.EPISODE_DISPLAY_NAME), modes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterNameHalvesSendTheirDisplayMode`() {
+        val modes = mutableListOf<Long>()
+        setChapterSheet(onDisplayModeChanged = { modes += it })
+        composeRule.onNodeWithText(text(MR.strings.action_display)).performClick()
+        composeRule.waitForIdle()
+        val group = text(AYMR.strings.entry_sheet_name_chapters_by)
+
+        word(group, text(MR.strings.show_title)).performClick()
+        word(group, text(MR.strings.show_chapter_number)).performClick()
+
+        assertEquals(listOf(Manga.CHAPTER_DISPLAY_NUMBER), modes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterTitleHalfSendsTheNameMode`() {
+        val modes = mutableListOf<Long>()
+        setChapterSheet(
+            manga = manga.copy(chapterFlags = Manga.CHAPTER_DISPLAY_NUMBER),
+            onDisplayModeChanged = { modes += it },
+        )
+        composeRule.onNodeWithText(text(MR.strings.action_display)).performClick()
+        composeRule.waitForIdle()
+        val group = text(AYMR.strings.entry_sheet_name_chapters_by)
+
+        word(group, text(MR.strings.show_chapter_number)).performClick()
+        word(group, text(MR.strings.show_title)).performClick()
+
+        assertEquals(listOf(Manga.CHAPTER_DISPLAY_NAME), modes)
+    }
+
+    private fun orderLabel(kind: EntrySortKind, firstNumber: Double, firstSourceOrder: Long) = when (kind) {
+        EntrySortKind.SOURCE -> text(
+            if (firstSourceOrder == 0L) {
+                AYMR.strings.entry_sheet_first_to_last
+            } else {
+                AYMR.strings.entry_sheet_last_to_first
+            },
+        )
+        EntrySortKind.NUMBER -> text(
+            if (firstNumber == 1.0) {
+                AYMR.strings.entry_sheet_number_ascending
+            } else {
+                AYMR.strings.entry_sheet_number_descending
+            },
+            "3",
+        )
+        // Number 1 is also the newest upload and the first name in the fixtures.
+        EntrySortKind.DATE -> text(
+            if (firstNumber == 1.0) {
+                AYMR.strings.entry_sheet_newest_first
+            } else {
+                AYMR.strings.entry_sheet_oldest_first
+            },
+        )
+        EntrySortKind.NAME -> text(
+            if (firstNumber == 1.0) AYMR.strings.entry_sheet_a_to_z else AYMR.strings.entry_sheet_z_to_a,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `episodeOrderLabelsDescribeTheSortedList`() {
+        val fixtures = listOf(
+            Episode.create().copy(id = 1L, sourceOrder = 0L, episodeNumber = 3.0, dateUpload = 100L, name = "Charlie"),
+            Episode.create().copy(id = 2L, sourceOrder = 1L, episodeNumber = 1.0, dateUpload = 300L, name = "Alpha"),
+            Episode.create().copy(id = 3L, sourceOrder = 2L, episodeNumber = 2.0, dateUpload = 200L, name = "Bravo"),
+        )
+        var mode by mutableStateOf(Anime.EPISODE_SORTING_SOURCE)
+        var descending by mutableStateOf(true)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Column {
+                    EpisodeSheetSortPage(
+                        sortingMode = mode,
+                        sortDescending = descending,
+                        highestNumber = 3.0,
+                        onSortModeChanged = {},
+                    )
+                }
+            }
+        }
+        val group = text(AYMR.strings.entry_sheet_order)
+
+        for (sortingMode in listOf(
+            Anime.EPISODE_SORTING_SOURCE,
+            Anime.EPISODE_SORTING_NUMBER,
+            Anime.EPISODE_SORTING_UPLOAD_DATE,
+            Anime.EPISODE_SORTING_ALPHABET,
+        )) {
+            for (direction in listOf(true, false)) {
+                mode = sortingMode
+                descending = direction
+                composeRule.waitForIdle()
+                val sorter = getEpisodeSort(Anime.create().copy(episodeFlags = sortingMode), direction)
+                val first = fixtures.sortedWith(sorter).first()
+
+                val label = orderLabel(episodeSortKind(sortingMode), first.episodeNumber, first.sourceOrder)
+                word(group, label).assertIsSelected()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `chapterOrderLabelsDescribeTheSortedList`() {
+        val fixtures = listOf(
+            Chapter.create().copy(id = 1L, sourceOrder = 0L, chapterNumber = 3.0, dateUpload = 100L, name = "Charlie"),
+            Chapter.create().copy(id = 2L, sourceOrder = 1L, chapterNumber = 1.0, dateUpload = 300L, name = "Alpha"),
+            Chapter.create().copy(id = 3L, sourceOrder = 2L, chapterNumber = 2.0, dateUpload = 200L, name = "Bravo"),
+        )
+        var mode by mutableStateOf(Manga.CHAPTER_SORTING_SOURCE)
+        var descending by mutableStateOf(true)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Column {
+                    ChapterSheetSortPage(
+                        sortingMode = mode,
+                        sortDescending = descending,
+                        highestNumber = 3.0,
+                        onSortModeChanged = {},
+                    )
+                }
+            }
+        }
+        val group = text(AYMR.strings.entry_sheet_order)
+
+        for (sortingMode in listOf(
+            Manga.CHAPTER_SORTING_SOURCE,
+            Manga.CHAPTER_SORTING_NUMBER,
+            Manga.CHAPTER_SORTING_UPLOAD_DATE,
+            Manga.CHAPTER_SORTING_ALPHABET,
+        )) {
+            for (direction in listOf(true, false)) {
+                mode = sortingMode
+                descending = direction
+                composeRule.waitForIdle()
+                val sorter = getChapterSort(Manga.create().copy(chapterFlags = sortingMode), direction)
+                val first = fixtures.sortedWith(sorter).first()
+
+                val label = orderLabel(chapterSortKind(sortingMode), first.chapterNumber, first.sourceOrder)
+                word(group, label).assertIsSelected()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeResetPassesFalseWithDownloadedOnlyOff`() {
+        setDownloadedOnly(false)
+        val resets = mutableListOf<Boolean>()
+        setEpisodeSheet(onResetFilters = { resets += it })
+
+        composeRule.onNodeWithText(resetWord).performClick()
+
+        assertEquals(listOf(false), resets)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterResetPassesTrueWithDownloadedOnlyOn`() {
+        setDownloadedOnly(true)
+        val resets = mutableListOf<Boolean>()
+        setChapterSheet(onResetFilters = { resets += it })
+
+        composeRule.onNodeWithText(resetWord).performClick()
+
+        assertEquals(listOf(true), resets)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeFilterTabHasNoBadgeWithNoFilter`() {
+        setEpisodeSheet(anime = { anime.copy(episodeFlags = 0L) })
+
+        composeRule.onNodeWithText(text(MR.strings.action_filter)).assertTextEquals(text(MR.strings.action_filter))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterFilterTabHasNoBadgeWithNoFilter`() {
+        setChapterSheet(manga = manga.copy(chapterFlags = 0L))
+
+        composeRule.onNodeWithText(text(MR.strings.action_filter)).assertTextEquals(text(MR.strings.action_filter))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterLongTitleKeepsBothFooterActionsVisible`() {
+        val title = "A long title ".repeat(10)
+        setChapterSheet(manga = manga.copy(title = title))
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, title)).assertIsDisplayed()
+        composeRule.onNodeWithText(resetToDefaultsWord).assertIsDisplayed()
+        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h420dp")
+    fun `newUiSheetTallerThanTheCapKeepsTheTabRowAndFooterInPlace`() {
+        setEpisodeSheet(episodes = (1L..40L).map { episode(it) })
+        val tabTitle = text(MR.strings.action_filter)
+        val lastRow = text(AYMR.strings.filler)
+        fun tabTop() = composeRule.onNodeWithText(tabTitle).getUnclippedBoundsInRoot().top
+        val footer = composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default))
+
+        val filterTabTop = tabTop()
+        composeRule.onNodeWithContentDescription(lastRow).assertIsNotDisplayed()
+        footer.assertIsDisplayed()
+
+        for (tab in listOf(MR.strings.action_sort, MR.strings.action_display)) {
+            composeRule.onNodeWithText(text(tab)).performClick()
+            composeRule.waitForIdle()
+            assertEquals(filterTabTop, tabTop())
+            footer.assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiChapterSheetKeepsTheTabRowInPlaceOnEveryTab`() {
+        setChapterSheet()
+        val tabTitle = text(MR.strings.action_filter)
+        fun tabTop() = composeRule.onNodeWithText(tabTitle).getUnclippedBoundsInRoot().top
+        val footer = composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default))
+        val filterTabTop = tabTop()
+
+        for (tab in listOf(MR.strings.action_sort, MR.strings.action_display)) {
+            openTab(tab)
+            assertEquals(filterTabTop, tabTop())
+            footer.assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSampleThumbnailLoadsOnlyWhenThumbnailsAreOn`() {
+        val url = "https://example.org/1.jpg"
+        val requests = CopyOnWriteArrayList<Any>()
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(context)
+                .components {
+                    add(
+                        Interceptor { chain ->
+                            requests += chain.request.data
+                            ErrorResult(null, chain.request, IOException("recorded"))
+                        },
+                    )
+                }
+                .build(),
+        )
+        val withPicture = episode(1).let { it.copy(episode = it.episode.copy(previewUrl = url)) }
+        var shown by mutableStateOf(anime.copy(episodeFlags = Anime.EPISODE_SHOW_NOT_PREVIEWS))
+        setEpisodeSheet(anime = { shown }, episodes = listOf(withPicture))
+        openTab(MR.strings.action_display)
+
+        assertEquals(emptyList<Any>(), requests.toList())
+
+        shown = anime.copy(episodeFlags = Anime.EPISODE_SHOW_PREVIEWS)
+        composeRule.waitForIdle()
+        composeRule.waitUntil { requests.isNotEmpty() }
+
+        assertEquals(listOf<Any>(url), requests.toList())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeDisplayChipsTurnBothSettingsBackOn`() {
+        val previews = mutableListOf<Long>()
+        val summaries = mutableListOf<Long>()
+        val off = anime.copy(episodeFlags = Anime.EPISODE_SHOW_NOT_PREVIEWS or Anime.EPISODE_SHOW_NOT_SUMMARIES)
+        setEpisodeSheet(
+            anime = { off },
+            onShowPreviewsEnabled = { previews += it },
+            onShowSummariesEnabled = { summaries += it },
+        )
+        openTab(MR.strings.action_display)
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_thumbnails)).performClick()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_summaries)).performClick()
+
+        assertEquals(listOf(Anime.EPISODE_SHOW_PREVIEWS), previews)
+        assertEquals(listOf(Anime.EPISODE_SHOW_SUMMARIES), summaries)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiControlsShowAPrimaryOutlineOnKeyboardFocus`() {
+        lateinit var inputModeManager: InputModeManager
+        var primary = Color.Unspecified
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                inputModeManager = LocalInputModeManager.current
+                primary = MaterialTheme.colorScheme.primary
+                Column {
+                    SingleChoiceChips(
+                        label = "Sort by",
+                        options = persistentListOf("Source order", "Name"),
+                        selectedIndex = 0,
+                        onSelect = {},
+                    )
+                    ConnectedPair(
+                        label = "Order",
+                        first = "First to last",
+                        second = "Last to first",
+                        firstSelected = true,
+                        onSelect = {},
+                    )
+                    EntryOnlyForFooter(title = "Fixture Anime", onSetAsDefault = {})
+                }
+            }
+        }
+        // A clickable control does not take focus in touch mode.
+        composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+
+        val controls = listOf(
+            "chip" to composeRule.onNodeWithText("Name"),
+            "pair half" to composeRule.onNodeWithText("Last to first"),
+            "footer button" to composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)),
+        )
+        val unfocused = controls.map { (_, node) -> topEdgeColor(node) }
+        controls.forEachIndexed { index, (name, node) ->
+            node.requestFocus()
+            composeRule.waitForIdle()
+            node.assertIsFocused()
+
+            assertEquals("$name outline when focused", primary.toArgb(), topEdgeColor(node))
+            assertNotEquals("$name outline when not focused", primary.toArgb(), unfocused[index])
+        }
+    }
+
+    private fun half(group: String, name: String) = word(group, name)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `episodePairChoosesSwapsAndReleases`() {
+        val changes = mutableListOf<TriState>()
+        var shown by mutableStateOf(anime.copy(episodeFlags = 0L))
+        setEpisodeSheet(
+            anime = { shown },
+            onUnseenFilterChanged = { state ->
+                changes += state
+                val flag = when (state) {
+                    TriState.DISABLED -> 0L
+                    TriState.ENABLED_IS -> Anime.EPISODE_SHOW_UNSEEN
+                    TriState.ENABLED_NOT -> Anime.EPISODE_SHOW_SEEN
+                }
+                shown = shown.copy(episodeFlags = shown.episodeFlags and Anime.EPISODE_UNSEEN_MASK.inv() or flag)
+            },
+        )
+
+        for (name in listOf("Unseen", "Seen", "Seen")) {
+            half("Unseen", name).performClick()
+            composeRule.waitForIdle()
+        }
+
+        assertEquals(listOf(TriState.ENABLED_IS, TriState.ENABLED_NOT, TriState.DISABLED), changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `chapterPairChoosesAndReleases`() {
+        val changes = mutableListOf<TriState>()
+        setChapterSheet(
+            manga = manga.copy(chapterFlags = Manga.CHAPTER_SHOW_UNREAD),
+            onUnreadFilterChanged = { changes += it },
+        )
+
+        half("Unread", "Unread").performClick()
+
+        assertEquals(listOf(TriState.DISABLED), changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `eachEpisodePairCallsItsOwnFilter`() {
+        val changes = mutableListOf<Pair<String, TriState>>()
+        setEpisodeSheet(
+            anime = { anime.copy(episodeFlags = 0L) },
+            onUnseenFilterChanged = { changes += "unseen" to it },
+            onDownloadFilterChanged = { changes += "download" to it },
+            onBookmarkedFilterChanged = { changes += "bookmark" to it },
+            onFillermarkedFilterChanged = { changes += "filler" to it },
+        )
+
+        half(unseenRow, seenHalf).performClick()
+        half(downloadedRow, notDownloadedHalf).performClick()
+        half(bookmarkedRow, notBookmarkedHalf).performClick()
+        half(text(AYMR.strings.filler), text(AYMR.strings.entry_sheet_no_filler)).performClick()
+
+        assertEquals(listOf("unseen", "download", "bookmark", "filler").map { it to TriState.ENABLED_NOT }, changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `eachChapterPairCallsItsOwnFilter`() {
+        val changes = mutableListOf<Pair<String, TriState>>()
+        setChapterSheet(
+            manga = manga.copy(chapterFlags = 0L),
+            onUnreadFilterChanged = { changes += "unread" to it },
+            onDownloadFilterChanged = { changes += "download" to it },
+            onBookmarkedFilterChanged = { changes += "bookmark" to it },
+        )
+
+        half(unreadRow, readHalf).performClick()
+        half(downloadedRow, notDownloadedHalf).performClick()
+        half(bookmarkedRow, notBookmarkedHalf).performClick()
+
+        assertEquals(listOf("unread", "download", "bookmark").map { it to TriState.ENABLED_NOT }, changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `episodeHeaderShowsTheCountLine`() {
+        val episodes = listOf(episode(1), episode(2), episode(3))
+        setEpisodeSheet(
+            anime = { anime.copy(episodeFlags = 0L) },
+            episodes = episodes,
+            visibleEpisodes = episodes.take(1),
+        )
+
+        composeRule.onNodeWithText("of 3 episodes").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `episodeHeaderNamesTheTwoFiltersThatHideAll`() {
+        setEpisodeSheet(episodes = listOf(episode(1), episode(2), episode(3)), visibleEpisodes = emptyList())
+
+        composeRule.onNodeWithText("None is unseen and not downloaded").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `resetIsDisabledWithNoActiveFilter`() {
+        setEpisodeSheet(anime = { anime.copy(episodeFlags = 0L) }, episodes = listOf(episode(1)))
+
+        composeRule.onNodeWithText(resetWord).assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `lockedDownloadedPairDisablesBothHalves`() {
+        setDownloadedOnly(true)
+        setEpisodeSheet(anime = { anime.copy(episodeFlags = 0L) })
+
+        half("Downloaded", "Not downloaded").assertIsNotEnabled()
+        half("Downloaded", "Downloaded").assertIsSelected().assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `rangeRowShowsAbove100Episodes`() {
+        setEpisodeSheet(episodes = (1L..101L).map { episode(it) })
+
+        composeRule.onNodeWithContentDescription("Episodes").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `chapterFooterPutsItsActionsAtBothEnds`() {
+        setChapterSheet()
+
+        fun bounds(label: String) =
+            composeRule.onNodeWithText(label, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val gap = bounds("Set as default").left - bounds("Reset to defaults").right
+
+        assertTrue("the actions are $gap apart", gap > 60.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    fun `theCoverPageHasTheHeightOfTheBody`() {
+        var visible by mutableStateOf(false)
+        composeRule.setContent {
+            Column(Modifier.heightIn(max = 500.dp).testTag("sheet")) {
+                SettingsSheetBody(
+                    footer = { Text("footer", Modifier.height(40.dp)) },
+                    coverPage = { Box(Modifier.fillMaxSize().testTag("cover")) },
+                    coverPageVisible = visible,
+                ) {
+                    Text("body", Modifier.height(300.dp))
+                }
+            }
+        }
+        composeRule.onNodeWithTag("cover").assertDoesNotExist()
+        val body = boundsDp(hasTestTag("sheet"))
+        assertEquals(340.dp, body.height)
+
+        visible = true
+        composeRule.waitForIdle()
+
+        assertEquals(body, boundsDp(hasTestTag("sheet")))
+        assertEquals(body, boundsDp(hasTestTag("cover")))
+        composeRule.onNodeWithText("body").assertDoesNotExist()
+        composeRule.onNodeWithText("footer").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `tabsScrollSidewaysFromLargeText`() {
+        var fontScale by mutableStateOf(1.5f)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                ) {
+                    TabbedSettingsSheetContent(
+                        tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                        pagerState = rememberPagerState { 3 },
+                        hasFooter = false,
+                        largeTextLayout = true,
+                    ) { Text("page") }
+                }
+            }
+        }
+        fun scrollingTabRows() = composeRule
+            .onAllNodes(hasScrollAction() and hasAnyDescendant(hasText("Filter")))
+
+        scrollingTabRows().assertCountEquals(1)
+
+        fontScale = 1.4f
+        composeRule.waitForIdle()
+        scrollingTabRows().assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    fun `aTapOnTheCoverPageReachesNothingBelow`() {
+        var visible by mutableStateOf(true)
+        var footerTaps = 0
+        composeRule.setContent {
+            Column(Modifier.heightIn(max = 500.dp).testTag("sheet")) {
+                SettingsSheetBody(
+                    footer = { Box(Modifier.fillMaxWidth().height(40.dp).clickable { footerTaps++ }) },
+                    coverPage = { Box(Modifier.fillMaxSize()) },
+                    coverPageVisible = visible,
+                ) {
+                    Text("body", Modifier.height(300.dp))
+                }
+            }
+        }
+        fun tapTheFooterPlace() {
+            composeRule.onNodeWithTag("sheet").performTouchInput {
+                click(Offset(centerX, height - 20.dp.toPx()))
+            }
+            composeRule.waitForIdle()
+        }
+
+        tapTheFooterPlace()
+        assertEquals(0, footerTaps)
+
+        visible = false
+        composeRule.waitForIdle()
+        tapTheFooterPlace()
+        assertEquals(1, footerTaps)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theRangeRowShowsFromAlone`() {
+        setEpisodeSheet(episodes = manyEpisodes, range = EntryNumberRange(801, null))
+
+        composeRule.onNodeWithContentDescription(rangeRow)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "From 801"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theRangeRowShowsUpToAlone`() {
+        setEpisodeSheet(episodes = manyEpisodes, range = EntryNumberRange(null, 900))
+
+        composeRule.onNodeWithContentDescription(rangeRow)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Up to 900"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `episodeRangePageUsesEpisodeTexts`() {
+        setEpisodeSheet(episodes = (1L..101L).map { episode(it) })
+
+        openRange()
+        composeRule.onNodeWithText("Show 101 episodes").assertIsEnabled()
+
+        composeRule.onNodeWithContentDescription(text(AYMR.strings.entry_sheet_range_from_label))
+            .performTextInput("500")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_no_episodes_in_range)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_no_episodes_to_show)).assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `chapterFooterResetLeavesTheHeaderResetUncalled`() {
+        var footer = 0
+        var header = 0
+        setChapterSheet(onResetToDefault = { footer++ }, onResetFilters = { header++ })
+
+        composeRule.onNodeWithText(resetToDefaultsWord).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, footer)
+        assertEquals(0, header)
+    }
+
+    private val rangeRow get() = text(AYMR.strings.episodes)
+    private val rangeBack get() = text(MR.strings.action_bar_up_description)
+    private val manyEpisodes get() = (1L..1_100L).map { episode(it) }
+
+    private fun openRange(name: String = rangeRow) {
+        composeRule.onNodeWithContentDescription(name).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun assertRangePageOpen(open: Boolean) =
+        composeRule.onAllNodesWithContentDescription(rangeBack).assertCountEquals(if (open) 1 else 0)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `noRangeRowAt100Episodes`() {
+        setEpisodeSheet(episodes = (1L..100L).map { episode(it) })
+
+        composeRule.onNodeWithContentDescription(rangeRow).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `anEmptyTitleReadsOfZeroEpisodes`() {
+        setEpisodeSheet(anime = { anime.copy(episodeFlags = 0L) })
+
+        composeRule.onNodeWithText("of 0 episodes").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theBlockAppliesOnlyWithTheButton`() {
+        val ranges = mutableListOf<EntryNumberRange?>()
+        setEpisodeSheet(episodes = manyEpisodes, onRangeChanged = { ranges += it })
+
+        openRange()
+        composeRule.onNodeWithText("Show 1,100 episodes").assertIsDisplayed()
+        composeRule.onNodeWithText("801–900").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription(rangeBack).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertRangePageOpen(false)
+        assertEquals(emptyList<EntryNumberRange?>(), ranges)
+
+        openRange()
+        composeRule.onNodeWithText("801–900").performScrollTo().performClick()
+        composeRule.onNodeWithText("Show 100 episodes").performClick()
+        composeRule.waitForIdle()
+        assertRangePageOpen(false)
+        assertEquals(listOf<EntryNumberRange?>(EntryNumberRange(801, 900)), ranges)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `clearAndTheCrossSetAll`() {
+        val ranges = mutableListOf<EntryNumberRange?>()
+        setEpisodeSheet(
+            episodes = manyEpisodes,
+            range = EntryNumberRange(801, 900),
+            onRangeChanged = { ranges += it },
+        )
+
+        composeRule.onNodeWithContentDescription(text(AYMR.strings.entry_sheet_range_clear)).performClick()
+        assertEquals(listOf<EntryNumberRange?>(null), ranges)
+
+        openRange()
+        composeRule.onNodeWithText(text(AYMR.strings.browse_recent_searches_clear)).performClick()
+        composeRule.waitForIdle()
+        assertRangePageOpen(false)
+        assertEquals(listOf<EntryNumberRange?>(null, null), ranges)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `chapterRangePageUsesChapterTexts`() {
+        val numbers = (1..101).map { it.toDouble() }
+        setChapterSheet(shownCount = ShownCount(101, 101), rangeRows = RangeRows(numbers, numbers))
+
+        openRange(text(MR.strings.chapters))
+        composeRule.onNodeWithText("Show 101 chapters").assertIsEnabled()
+
+        composeRule.onNodeWithContentDescription(text(AYMR.strings.entry_sheet_range_from_label))
+            .performTextInput("500")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_no_chapters_in_range)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_no_chapters_to_show)).assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theDraftSurvivesStateRestoration`() {
+        val restoration = StateRestorationTester(composeRule)
+        setEpisodeSheet(episodes = manyEpisodes, setContent = restoration::setContent)
+        openRange()
+        composeRule.onNodeWithText("801–900").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertRangePageOpen(true)
+        composeRule.onNodeWithText("801–900").assertIsSelected()
+        composeRule.onNodeWithText("Show 100 episodes").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `systemBackClosesOnlyTheRangePage`() {
+        val ranges = mutableListOf<EntryNumberRange?>()
+        setEpisodeSheet(episodes = manyEpisodes, onRangeChanged = { ranges += it })
+        openRange()
+        val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
+
+        composeRule.runOnIdle { dialog.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+
+        assertRangePageOpen(false)
+        assertEquals(emptyList<EntryNumberRange?>(), ranges)
+        composeRule.onNodeWithText(setAsDefaultWord).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theSecondSystemBackClosesTheEpisodeSheet`() {
+        var dismissals = 0
+        setEpisodeSheet(episodes = manyEpisodes, onDismissRequest = { dismissals++ })
+        openRange()
+
+        assertTheSecondBackDismisses { dismissals }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theSecondSystemBackClosesTheChapterSheet`() {
+        var dismissals = 0
+        val numbers = (1..101).map { it.toDouble() }
+        setChapterSheet(
+            shownCount = ShownCount(101, 101),
+            rangeRows = RangeRows(numbers, numbers),
+            onDismissRequest = { dismissals++ },
+        )
+        openRange(text(MR.strings.chapters))
+
+        assertTheSecondBackDismisses { dismissals }
+    }
+
+    private fun assertTheSecondBackDismisses(dismissals: () -> Int) {
+        val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
+        for (expected in 0..1) {
+            composeRule.runOnIdle { dialog.onBackPressedDispatcher.onBackPressed() }
+            composeRule.waitForIdle()
+
+            assertRangePageOpen(false)
+            assertEquals("dismissals after Back ${expected + 1}", expected, dismissals())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theRangeRowIsFourDpFromTheFirstPair`() {
+        setEpisodeSheet(episodes = manyEpisodes)
+
+        val range = composeRule.onNodeWithContentDescription(rangeRow).getUnclippedBoundsInRoot()
+        val pair = half(unseenRow, unseenRow).getUnclippedBoundsInRoot()
+
+        assertEquals(4f, (pair.top - range.bottom).value, 0.01f)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theChapterTitleHasItsOwnFooterLine`() {
+        setChapterSheet()
+        val title = composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, "Fixture Manga"))
+            .getUnclippedBoundsInRoot()
+
+        for (action in listOf(resetToDefaultsWord, setAsDefaultWord)) {
+            val bounds = composeRule.onNodeWithText(action).getUnclippedBoundsInRoot()
+            assertTrue("$action is below the title", bounds.top >= title.bottom)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `aLongChapterTitleKeepsOnlyForVisible`() {
+        val title = "A long title ".repeat(10)
+        setChapterSheet(manga = manga.copy(title = title))
+        val shown = text(AYMR.strings.entry_sheet_only_for, title)
+
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(shown)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+
+        val layout = results.single()
+        assertEquals(1, layout.lineCount)
+        assertTrue("the end of the title is cut", layout.isLineEllipsized(0))
+        assertTrue(layout.getLineEnd(0, visibleEnd = true) > "Only for".length)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `cancellingSetAsDefaultSavesNothing`() {
+        val saves = mutableListOf<Boolean>()
+        var isEpisode by mutableStateOf(true)
+        setBothSheets({ isEpisode }, saves)
+
+        for (label in setAsDefaultLabels()) {
+            openSetAsDefault()
+            assertDefaultBox(label, checked = false)
+            composeRule.onNodeWithText(label).performClick()
+            composeRule.waitForIdle()
+            assertDefaultBox(label, checked = true)
+            composeRule.onNodeWithText(text(MR.strings.action_cancel)).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(label).assertDoesNotExist()
+            isEpisode = false
+            composeRule.waitForIdle()
+        }
+
+        assertEquals(emptyList<Boolean>(), saves)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `confirmingSetAsDefaultPassesTheCheckbox`() {
+        val saves = mutableListOf<Boolean>()
+        var isEpisode by mutableStateOf(true)
+        setBothSheets({ isEpisode }, saves)
+
+        for (label in setAsDefaultLabels()) {
+            for (checked in listOf(false, true)) {
+                openSetAsDefault()
+                if (checked) composeRule.onNodeWithText(label).performClick()
+                composeRule.onNodeWithText(text(MR.strings.action_ok)).performClick()
+                composeRule.waitForIdle()
+
+                assertEquals("save on $label", listOf(checked), saves)
+                saves.clear()
+            }
+            isEpisode = false
+            composeRule.waitForIdle()
+        }
+    }
+
+    private var primaryColor = 0
+
+    private fun setAsDefaultLabels() = listOf(
+        text(AYMR.strings.also_set_episode_settings_for_library),
+        text(AYMR.strings.also_set_chapter_settings_for_library),
+    )
+
+    private fun openSetAsDefault() {
+        composeRule.onNodeWithText(setAsDefaultWord).performClick()
+        composeRule.waitForIdle()
+    }
+
+    /** The box has no semantics for its state, but only a checked box has the primary fill. */
+    private fun assertDefaultBox(label: String, checked: Boolean) {
+        val pixels = composeRule.onNodeWithText(label).captureToImage().toPixelMap()
+        val filled = (0 until pixels.width).any { x -> pixels[x, pixels.height / 2].toArgb() == primaryColor }
+        assertEquals("the box of $label is checked", checked, filled)
+    }
+
+    private fun setBothSheets(isEpisode: () -> Boolean, saves: MutableList<Boolean>) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                primaryColor = MaterialTheme.colorScheme.primary.toArgb()
+                if (isEpisode()) {
+                    EpisodeSettingsDialog(
+                        onDismissRequest = {},
+                        anime = anime,
+                        onDownloadFilterChanged = {},
+                        onUnseenFilterChanged = {},
+                        onBookmarkedFilterChanged = {},
+                        onFillermarkedFilterChanged = {},
+                        onSortModeChanged = {},
+                        onDisplayModeChanged = {},
+                        onShowPreviewsEnabled = {},
+                        onShowSummariesEnabled = {},
+                        onSetAsDefault = { saves += it },
+                        newUi = true,
+                    )
+                } else {
+                    ChapterSettingsDialog(
+                        onDismissRequest = {},
+                        manga = manga,
+                        onDownloadFilterChanged = {},
+                        onUnreadFilterChanged = {},
+                        onBookmarkedFilterChanged = {},
+                        scanlatorFilterActive = false,
+                        onScanlatorFilterClicked = {},
+                        onSortModeChanged = {},
+                        onDisplayModeChanged = {},
+                        onSetAsDefault = { saves += it },
+                        onResetToDefault = {},
+                        newUi = true,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun inVerticalScroll() =
+        hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+
+    private fun assertFixedFooter(headerLine: String, lastRow: String) {
+        val tabTitle = text(MR.strings.action_filter)
+        for (tab in listOf(MR.strings.action_filter, MR.strings.action_sort, MR.strings.action_display)) {
+            openTab(tab)
+            composeRule.onNodeWithText(setAsDefaultWord).assertIsDisplayed().assert(inVerticalScroll().not())
+        }
+        openTab(MR.strings.action_filter)
+        val before = listOf(tabTitle, setAsDefaultWord).map { top(it) }
+        val header = top(headerLine)
+
+        composeRule.onNodeWithContentDescription(lastRow).performScrollTo()
+        composeRule.waitForIdle()
+
+        assertTrue("the page scrolled", top(headerLine) < header)
+        assertEquals(before, listOf(tabTitle, setAsDefaultWord).map { top(it) })
+    }
+
+    private fun assertScrollingFooter(headerLine: String) {
+        for (tab in listOf(MR.strings.action_filter, MR.strings.action_sort, MR.strings.action_display)) {
+            openTab(tab)
+            val footers = composeRule.onAllNodesWithText(setAsDefaultWord)
+            assertTrue(footers.fetchSemanticsNodes().isNotEmpty())
+            footers.assertAll(inVerticalScroll())
+        }
+        openTab(MR.strings.action_filter)
+        val tabTop = top(text(MR.strings.action_filter))
+        val header = top(headerLine)
+
+        composeRule.onAllNodesWithText(setAsDefaultWord).onFirst().performScrollTo().assertIsDisplayed()
+        composeRule.waitForIdle()
+
+        assertTrue("the header scrolled away", top(headerLine) < header)
+        assertEquals(tabTop, top(text(MR.strings.action_filter)))
+    }
+
+    private fun setEpisodeSheetAt(fontScale: Float) {
+        RuntimeEnvironment.setFontScale(fontScale)
+        var actual = 0f
+        setEpisodeSheet(
+            anime = { anime.copy(episodeFlags = 0L) },
+            onFontScale = { actual = it },
+        )
+        assertEquals(fontScale, actual, 0.001f)
+    }
+
+    private fun setChapterSheetAt(fontScale: Float) {
+        RuntimeEnvironment.setFontScale(fontScale)
+        var actual = 0f
+        setChapterSheet(
+            manga = manga.copy(chapterFlags = 0L),
+            onFontScale = { actual = it },
+        )
+        assertEquals(fontScale, actual, 0.001f)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h500dp")
+    fun `episodeFooterIsFixedBelowLargeText`() {
+        setEpisodeSheetAt(1.4f)
+        assertFixedFooter("of 0 episodes", lastRow = text(AYMR.strings.filler))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h500dp")
+    fun `chapterFooterIsFixedBelowLargeText`() {
+        setChapterSheetAt(1.4f)
+        assertFixedFooter("of 0 chapters", lastRow = bookmarkedRow)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h500dp")
+    fun `episodeFooterScrollsWithEachPageFromLargeText`() {
+        setEpisodeSheetAt(1.5f)
+        assertScrollingFooter("of 0 episodes")
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h500dp")
+    fun `chapterFooterScrollsWithEachPageFromLargeText`() {
+        setChapterSheetAt(1.5f)
+        assertScrollingFooter("of 0 chapters")
+    }
+
+    // The pixel in the middle of the top edge, where a 2 dp outline draws.
+    private fun topEdgeColor(node: SemanticsNodeInteraction): Int {
+        val pixels = node.captureToImage().toPixelMap()
+        return pixels[pixels.width / 2, 0].toArgb()
     }
 }

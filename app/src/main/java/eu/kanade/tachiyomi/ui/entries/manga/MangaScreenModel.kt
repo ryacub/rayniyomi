@@ -55,11 +55,13 @@ import eu.kanade.tachiyomi.ui.entries.common.EntryCategoryActions
 import eu.kanade.tachiyomi.ui.entries.common.EntryDownloadProgress
 import eu.kanade.tachiyomi.ui.entries.common.EntryDownloadStateUpdater
 import eu.kanade.tachiyomi.ui.entries.common.EntryListGapSeparator
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.entries.common.EntrySelectionController
 import eu.kanade.tachiyomi.ui.entries.common.EntryTrackingSummaryObserver
 import eu.kanade.tachiyomi.ui.entries.common.SelectableEntryItem
 import eu.kanade.tachiyomi.ui.entries.common.entryUpdateContextFlow
 import eu.kanade.tachiyomi.ui.entries.common.fetchWindowFlow
+import eu.kanade.tachiyomi.ui.entries.common.selectedIds
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.chapter.StartAction
 import eu.kanade.tachiyomi.util.chapter.startAction
@@ -71,6 +73,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
@@ -88,6 +91,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
@@ -223,8 +228,9 @@ class MangaScreenModel(
 
     private val skipFiltered by readerPreferences.skipFiltered().asState(viewModelScope)
 
-    private val selectedChapterIds: HashSet<Long> = HashSet()
-    private val selectionController = EntrySelectionController(selectedChapterIds)
+    private val selectionController = EntrySelectionController(mutableSetOf())
+    private val flagWriteDispatcher = ioDispatcher.limitedParallelism(1)
+    private val flagWriteLock = Mutex()
     private val linkedAutoRefreshAttemptedIds: MutableSet<Long> = mutableSetOf()
 
     internal var isFromChangeCategory: Boolean = false
@@ -246,6 +252,13 @@ class MangaScreenModel(
         }
     }
 
+    private inline fun updateSelection(func: (State.Success) -> State.Success) {
+        updateSuccessState {
+            selectionController.restart(it.chapters + it.linkedChapters)
+            func(it)
+        }
+    }
+
     init {
         viewModelScope.launch(ioDispatcher) {
             combine(
@@ -263,7 +276,7 @@ class MangaScreenModel(
                             chapters = chapterListItemMapper.map(
                                 chapters = chapters,
                                 manga = manga,
-                                selectedChapterIds = selectedChapterIds,
+                                selectedChapterIds = it.chapters.selectedIds(),
                                 translationStates = translationStates,
                             ),
                             translationSummary = translationSummaryFrom(translationStates, chapters),
@@ -271,7 +284,7 @@ class MangaScreenModel(
                                 chapterListItemMapper.map(
                                     chapters = it.linkedChapters.map { chapterItem -> chapterItem.chapter },
                                     manga = linkedManga,
-                                    selectedChapterIds = selectedChapterIds,
+                                    selectedChapterIds = it.linkedChapters.selectedIds(),
                                     translationStates = translationStates,
                                 )
                             }.orEmpty(),
@@ -380,7 +393,7 @@ class MangaScreenModel(
                     chapters = chapterListItemMapper.map(
                         chapters = chapters,
                         manga = manga,
-                        selectedChapterIds = selectedChapterIds,
+                        selectedChapterIds = emptySet(),
                         translationStates = translationStates,
                     ),
                     mangaSourceLink = mangaSourceLink,
@@ -473,7 +486,7 @@ class MangaScreenModel(
                                     linkedChapters = chapterListItemMapper.map(
                                         chapters = chapters,
                                         manga = manga,
-                                        selectedChapterIds = selectedChapterIds,
+                                        selectedChapterIds = it.linkedChapters.selectedIds(),
                                         translationStates = translationStates,
                                     ),
                                 )
@@ -536,7 +549,7 @@ class MangaScreenModel(
             (mangaSourceLink?.firstMangaId ?: manga.id) to 0,
             (mangaSourceLink?.secondMangaId ?: linkedManga?.id ?: manga.id) to 1,
         )
-        val firstReadable = processedChapters
+        val firstReadable = chaptersBeforeRange
             .sortedWith(
                 compareBy<ChapterList.Item>(
                     { if (it.chapter.isRecognizedNumber) 0 else 1 },
@@ -619,7 +632,7 @@ class MangaScreenModel(
             return ContinueReadingDecision.Launch(StartAction.Resume(latestItem.chapter))
         }
 
-        val versions = current.processedChapters.flatMap { item ->
+        val versions = current.chaptersBeforeRange.flatMap { item ->
             if (item.versions.isNotEmpty()) {
                 item.versions
             } else {
@@ -959,7 +972,7 @@ class MangaScreenModel(
     }
 
     private fun moveMangaToCategory(categoryIds: List<Long>) {
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             setMangaCategories.await(mangaId, categoryIds)
         }
     }
@@ -1081,25 +1094,27 @@ class MangaScreenModel(
     ) {
         val successState = successState ?: return
 
-        viewModelScope.launchNonCancellable {
-            if (startNow) {
-                val chapterId = chapters.singleOrNull()?.id ?: return@launchNonCancellable
-                downloadManager.startDownloadNow(chapterId)
-            } else {
-                downloadChapters(chapters)
-            }
-
-            if (!isFavorited && !successState.hasPromptedToAddBefore) {
-                updateSuccessState { state ->
-                    state.copy(hasPromptedToAddBefore = true)
+        viewModelScope.launch(ioDispatcher) {
+            withContext(NonCancellable) {
+                if (startNow) {
+                    val chapterId = chapters.singleOrNull()?.id ?: return@withContext
+                    downloadManager.startDownloadNow(chapterId)
+                } else {
+                    downloadChapters(chapters)
                 }
-                val result = snackbarHostState.showSnackbar(
-                    message = context.stringResource(AYMR.strings.snack_add_to_manga_library),
-                    actionLabel = context.stringResource(MR.strings.action_add),
-                    withDismissAction = true,
-                )
-                if (result == SnackbarResult.ActionPerformed && !isFavorited) {
-                    withUIContext { toggleFavorite() }
+
+                if (!isFavorited && !successState.hasPromptedToAddBefore) {
+                    updateSuccessState { state ->
+                        state.copy(hasPromptedToAddBefore = true)
+                    }
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.stringResource(AYMR.strings.snack_add_to_manga_library),
+                        actionLabel = context.stringResource(MR.strings.action_add),
+                        withDismissAction = true,
+                    )
+                    if (result == SnackbarResult.ActionPerformed && !isFavorited) {
+                        withUIContext { toggleFavorite() }
+                    }
                 }
             }
         }
@@ -1189,17 +1204,17 @@ class MangaScreenModel(
     fun markChaptersRead(chapters: List<Chapter>, read: Boolean) {
         toggleAllSelection(false)
         if (chapters.isEmpty()) return
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             setReadStatus.await(
                 read = read,
                 chapters = chapters.toTypedArray(),
             )
 
             if (!read || successState?.hasLoggedInTrackers == false || autoTrackState == AutoTrackState.NEVER) {
-                return@launchIO
+                return@launch
             }
 
-            val state = successState ?: return@launchIO
+            val state = successState ?: return@launch
             chapters
                 .mapNotNull { chapter -> state.originalMangaForChapter(chapter)?.let { it to chapter } }
                 .groupBy({ it.first }, { it.second })
@@ -1312,6 +1327,15 @@ class MangaScreenModel(
         }
     }
 
+    /** Runs in tap order, one read and write at a time. */
+    private fun launchFlagWrite(write: suspend () -> Unit) {
+        viewModelScope.launch(flagWriteDispatcher) {
+            withContext(NonCancellable) {
+                flagWriteLock.withLock { write() }
+            }
+        }
+    }
+
     /**
      * Sets the read filter and requests an UI update.
      * @param state whether to display only unread chapters or all chapters.
@@ -1324,7 +1348,7 @@ class MangaScreenModel(
             TriState.ENABLED_IS -> Manga.CHAPTER_SHOW_UNREAD
             TriState.ENABLED_NOT -> Manga.CHAPTER_SHOW_READ
         }
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaChapterFlags.awaitSetUnreadFilter(manga, flag)
         }
     }
@@ -1342,7 +1366,7 @@ class MangaScreenModel(
             TriState.ENABLED_NOT -> Manga.CHAPTER_SHOW_NOT_DOWNLOADED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaChapterFlags.awaitSetDownloadedFilter(manga, flag)
         }
     }
@@ -1360,8 +1384,23 @@ class MangaScreenModel(
             TriState.ENABLED_NOT -> Manga.CHAPTER_SHOW_NOT_BOOKMARKED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaChapterFlags.awaitSetBookmarkFilter(manga, flag)
+        }
+    }
+
+    fun setChapterRange(range: EntryNumberRange?) = updateSuccessState { it.copy(chapterRange = range) }
+
+    /**
+     * Resets the chapter filters in one write, keeping the sort and display modes.
+     * @param keepDownloaded whether to leave the stored downloaded bits in place.
+     */
+    fun resetChapterFilters(keepDownloaded: Boolean) {
+        val manga = successState?.manga ?: return
+        setChapterRange(null)
+
+        launchFlagWrite {
+            setMangaChapterFlags.awaitResetFilters(manga, keepDownloaded)
         }
     }
 
@@ -1372,7 +1411,7 @@ class MangaScreenModel(
     fun setDisplayMode(mode: Long) {
         val manga = successState?.manga ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaChapterFlags.awaitSetDisplayMode(manga, mode)
         }
     }
@@ -1384,27 +1423,29 @@ class MangaScreenModel(
     fun setSorting(sort: Long) {
         val manga = successState?.manga ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaChapterFlags.awaitSetSortingModeOrFlipOrder(manga, sort)
         }
     }
 
     fun setCurrentSettingsAsDefault(applyToExisting: Boolean) {
         val manga = successState?.manga ?: return
-        viewModelScope.launchNonCancellable {
-            libraryPreferences.setChapterSettingsDefault(manga)
-            if (applyToExisting) {
-                setMangaDefaultChapterFlags.awaitAll()
+        viewModelScope.launch(ioDispatcher) {
+            withContext(NonCancellable) {
+                libraryPreferences.setChapterSettingsDefault(manga)
+                if (applyToExisting) {
+                    setMangaDefaultChapterFlags.awaitAll()
+                }
+                snackbarHostState.showSnackbar(
+                    message = context.stringResource(MR.strings.chapter_settings_updated),
+                )
             }
-            snackbarHostState.showSnackbar(
-                message = context.stringResource(MR.strings.chapter_settings_updated),
-            )
         }
     }
 
     fun resetToDefaultSettings() {
         val manga = successState?.manga ?: return
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaDefaultChapterFlags.await(manga)
         }
     }
@@ -1415,7 +1456,7 @@ class MangaScreenModel(
         userSelected: Boolean = false,
         fromLongPress: Boolean = false,
     ) {
-        updateSuccessState { state ->
+        updateSelection { state ->
             val allItems = state.chapters + state.linkedChapters
             val newItems = selectionController.toggleSelection(
                 visibleItems = state.processedChapters,
@@ -1426,13 +1467,13 @@ class MangaScreenModel(
                 fromLongPress = fromLongPress,
                 updateSelection = { value, selectedValue -> value.copy(selected = selectedValue) },
             )
-            if (newItems === allItems) return@updateSuccessState state
+            if (newItems === allItems) return@updateSelection state
             state.withChapterSelection(newItems)
         }
     }
 
     fun toggleAllSelection(selected: Boolean) {
-        updateSuccessState { state ->
+        updateSelection { state ->
             val visibleItems = if (state.linkedManga == null) state.chapters else state.processedChapters
             val newItems = selectionController.toggleAllSelection(
                 items = visibleItems,
@@ -1444,7 +1485,7 @@ class MangaScreenModel(
     }
 
     fun invertSelection() {
-        updateSuccessState { state ->
+        updateSelection { state ->
             val visibleItems = if (state.linkedManga == null) state.chapters else state.processedChapters
             val newItems = selectionController.invertSelection(
                 items = visibleItems,
@@ -1455,9 +1496,7 @@ class MangaScreenModel(
     }
 
     private fun State.Success.withChapterSelection(visibleItems: List<ChapterList.Item>): State.Success {
-        val selectedIds = visibleItems.asSequence().filter { it.selected }.mapTo(HashSet()) { it.id }
-        selectedChapterIds.clear()
-        selectedChapterIds.addAll(selectedIds)
+        val selectedIds = visibleItems.selectedIds()
         return copy(
             chapters = chapters.map { it.copy(selected = it.id in selectedIds) },
             linkedChapters = linkedChapters.map { it.copy(selected = it.id in selectedIds) },
@@ -1579,13 +1618,14 @@ class MangaScreenModel(
             val linkedSourceName: String? = null,
             val sourceStatus: MangaSourceStatus = MangaSourceStatus(),
             val linkedChapters: List<ChapterList.Item> = emptyList(),
+            val chapterRange: EntryNumberRange? = null,
         ) : State {
             val sourceUnavailable: Boolean get() = sourceStatus.primary.unavailable
             val sourceRefreshFailed: Boolean get() = sourceStatus.primary.refreshFailed
             val linkedSourceUnavailable: Boolean get() = sourceStatus.linked.unavailable
             val linkedSourceRefreshFailed: Boolean get() = sourceStatus.linked.refreshFailed
 
-            val processedChapters: List<ChapterList.Item> = if (linkedManga == null) {
+            val chaptersBeforeRange: List<ChapterList.Item> = if (linkedManga == null) {
                 chapters.applyFilters(manga).toList()
             } else {
                 val first = chapters.applyFilters(manga).toList()
@@ -1610,6 +1650,10 @@ class MangaScreenModel(
                     )
                 }
             }
+
+            val processedChapters = chapterRange?.let { range ->
+                chaptersBeforeRange.filter { it.chapter.chapterNumber in range }
+            } ?: chaptersBeforeRange
 
             val isAnySelected by lazy {
                 (chapters + linkedChapters).fastAny { it.selected }
@@ -1643,7 +1687,7 @@ class MangaScreenModel(
                 get() = excludedScanlators.intersect(availableScanlators).isNotEmpty()
 
             val filterActive: Boolean
-                get() = scanlatorFilterActive || manga.chaptersFiltered()
+                get() = chapterRange != null || scanlatorFilterActive || manga.chaptersFiltered()
 
             val trackingAvailable: Boolean
                 get() = trackingCount > 0

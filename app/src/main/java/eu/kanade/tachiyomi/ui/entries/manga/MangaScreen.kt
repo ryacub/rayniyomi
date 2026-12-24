@@ -41,15 +41,25 @@ import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.entries.EditCoverAction
+import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.DuplicateEntryDialog
+import eu.kanade.presentation.entries.components.EntrySheetCoverTheme
+import eu.kanade.presentation.entries.components.RangeRows
 import eu.kanade.presentation.entries.components.SetIntervalDialog
+import eu.kanade.presentation.entries.components.ShownCount
+import eu.kanade.presentation.entries.components.chapterHalfCounts
+import eu.kanade.presentation.entries.components.chapterRowNumbers
+import eu.kanade.presentation.entries.components.hiddenScanlatorCount
+import eu.kanade.presentation.entries.components.highestNumber
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.MangaScreen
 import eu.kanade.presentation.entries.manga.components.ChapterTranslationAction
 import eu.kanade.presentation.entries.manga.components.MangaCoverDialog
 import eu.kanade.presentation.entries.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.entries.manga.linkedMangaVersionLabel
+import eu.kanade.presentation.entries.manga.scanlatorFilterValue
+import eu.kanade.presentation.theme.cover.mangaCoverThemeKey
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
@@ -373,20 +383,96 @@ class MangaScreen(
                     },
                 )
             }
-            MangaScreenModel.Dialog.SettingsSheet -> ChapterSettingsDialog(
-                onDismissRequest = onDismissRequest,
-                manga = successState.manga,
-                onDownloadFilterChanged = screenModel::setDownloadedFilter,
-                onUnreadFilterChanged = screenModel::setUnreadFilter,
-                onBookmarkedFilterChanged = screenModel::setBookmarkedFilter,
-                onSortModeChanged = screenModel::setSorting,
-                onDisplayModeChanged = screenModel::setDisplayMode,
-                onSetAsDefault = screenModel::setCurrentSettingsAsDefault,
-                onResetToDefault = screenModel::resetToDefaultSettings,
-                scanlatorFilterActive = successState.scanlatorFilterActive,
-                onScanlatorFilterClicked = { showScanlatorsDialog = true },
-                newUi = appGraph.uiPreferences.newUi().get(),
-            )
+            MangaScreenModel.Dialog.SettingsSheet -> {
+                val newUi = appGraph.uiPreferences.newUi().get()
+                val halfCounts = remember(
+                    newUi,
+                    successState.chapters,
+                    successState.linkedChapters,
+                    successState.manga.id,
+                    successState.manga.source,
+                    successState.linkedManga,
+                ) {
+                    if (newUi) {
+                        chapterHalfCounts(
+                            manga = successState.manga,
+                            chapters = successState.chapters,
+                            linkedManga = successState.linkedManga,
+                            linkedChapters = successState.linkedChapters,
+                        )
+                    } else {
+                        ChapterHalfCounts()
+                    }
+                }
+                val allRows = remember(
+                    newUi,
+                    successState.chapters,
+                    successState.linkedChapters,
+                    successState.manga.id,
+                    successState.manga.source,
+                    successState.linkedManga,
+                ) {
+                    if (newUi) {
+                        chapterRowNumbers(
+                            chapters = successState.chapters,
+                            linkedManga = successState.linkedManga,
+                            linkedChapters = successState.linkedChapters,
+                        )
+                    } else {
+                        emptyList()
+                    }
+                }
+                val rowsBeforeRange = remember(newUi, successState.chaptersBeforeRange) {
+                    if (newUi) successState.chaptersBeforeRange.map { it.chapter.chapterNumber } else emptyList()
+                }
+                val rangeRows = remember(newUi, allRows, rowsBeforeRange) {
+                    if (newUi) RangeRows(allRows, rowsBeforeRange) else RangeRows()
+                }
+                val highestChapterNumber = remember(newUi, successState.chapters, successState.linkedChapters) {
+                    if (newUi) {
+                        highestNumber(
+                            (successState.chapters + successState.linkedChapters).map { it.chapter.chapterNumber },
+                        )
+                    } else {
+                        0.0
+                    }
+                }
+                EntrySheetCoverTheme(
+                    enabled = newUi && appGraph.uiPreferences.dynamicEntryCoverTheming().get(),
+                    coverData = successState.manga,
+                    cacheKey = mangaCoverThemeKey(successState.manga),
+                ) {
+                    ChapterSettingsDialog(
+                        onDismissRequest = onDismissRequest,
+                        manga = successState.manga,
+                        onDownloadFilterChanged = screenModel::setDownloadedFilter,
+                        onUnreadFilterChanged = screenModel::setUnreadFilter,
+                        onBookmarkedFilterChanged = screenModel::setBookmarkedFilter,
+                        onSortModeChanged = screenModel::setSorting,
+                        onDisplayModeChanged = screenModel::setDisplayMode,
+                        onSetAsDefault = screenModel::setCurrentSettingsAsDefault,
+                        onResetToDefault = screenModel::resetToDefaultSettings,
+                        scanlatorFilterActive = successState.scanlatorFilterActive,
+                        onScanlatorFilterClicked = { showScanlatorsDialog = true },
+                        shownCount = ShownCount(successState.processedChapters.size, allRows.size),
+                        highestChapterNumber = highestChapterNumber,
+                        scanlatorValue = scanlatorFilterValue(
+                            successState.availableScanlators,
+                            successState.excludedScanlators,
+                        ),
+                        onResetFilters = screenModel::resetChapterFilters,
+                        halfCounts = halfCounts,
+                        rangeRows = rangeRows,
+                        hiddenScanlators = hiddenScanlatorCount(
+                            successState.availableScanlators,
+                            successState.excludedScanlators,
+                        ),
+                        range = successState.chapterRange,
+                        onRangeChanged = screenModel::setChapterRange,
+                        newUi = newUi,
+                    )
+                }
+            }
             MangaScreenModel.Dialog.TrackSheet -> {
                 NavigatorAdaptiveSheet(
                     screen = TrackInfoDialogHomeScreen(

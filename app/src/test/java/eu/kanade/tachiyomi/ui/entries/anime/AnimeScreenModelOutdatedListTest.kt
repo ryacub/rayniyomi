@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.library.EntryUpdateContext
 import eu.kanade.tachiyomi.data.library.FetchWindow
 import eu.kanade.tachiyomi.di.testAppGraph
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -44,6 +45,12 @@ class AnimeScreenModelOutdatedListTest {
         state.processedEpisodes.map { it.id } shouldBe listOf(10L)
         state.episodeListItems.filterIsInstance<EpisodeList.Item>().map { it.id } shouldBe listOf(10L)
         reads shouldBe readsBeforeDisplay
+        val ranged = state.copy(episodeRange = EntryNumberRange(1, 100))
+        val readsBeforeRangedDisplay = reads
+        ranged.episodesBeforeRange.map { it.id } shouldBe listOf(10L)
+        ranged.processedEpisodes shouldBe emptyList()
+        ranged.episodeListItems shouldBe emptyList()
+        reads shouldBe readsBeforeRangedDisplay
         val copied = state.copy(episodes = emptyList())
         copied.processedEpisodes shouldBe emptyList()
         copied.episodeListItems shouldBe emptyList()

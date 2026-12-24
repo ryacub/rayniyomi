@@ -6,28 +6,9 @@ DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/manga/extension/Manga
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/manga/extension/MangaExtensionsScreenModel.kt	viewModelScope.launchIO {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/manga/extension/MangaExtensionsScreenModel.kt	viewModelScope.launchIO {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/manga/extension/MangaExtensionsScreenModel.kt	viewModelScope.launchIO { findAvailableExtensions() }
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	.flowOn(Dispatchers.IO)
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchNonCancellable {
@@ -48,16 +29,6 @@ DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenMod
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchIO {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchIO {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchNonCancellable {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchNonCancellable {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/manga/MangaScreenModel.kt	viewModelScope.launchNonCancellable {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/library/anime/AnimeLibraryScreenModel.kt	return withIOContext {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/library/anime/AnimeLibraryScreenModel.kt	viewModelScope.launchIO {

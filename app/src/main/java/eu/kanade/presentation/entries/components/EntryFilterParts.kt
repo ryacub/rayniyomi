@@ -1,0 +1,159 @@
+package eu.kanade.presentation.entries.components
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.text.BidiFormatter
+import androidx.core.text.TextDirectionHeuristicsCompat
+import eu.kanade.presentation.components.FilterHeader
+import eu.kanade.presentation.components.NumberRangePage
+import eu.kanade.presentation.components.NumberRangeRow
+import eu.kanade.presentation.components.RangeBlock
+import eu.kanade.presentation.components.RangeDraft
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
+import kotlinx.collections.immutable.toImmutableList
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.i18n.pluralStringResource
+import tachiyomi.presentation.core.i18n.stringResource
+import java.text.NumberFormat
+
+internal enum class EntryKind { EPISODE, CHAPTER }
+
+@Composable
+internal fun rememberCountFormat(): NumberFormat {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(locale) { NumberFormat.getIntegerInstance(locale) }
+}
+
+@Composable
+internal fun rangeText(range: EntryNumberRange?): String {
+    val format = rememberCountFormat()
+    val from = range?.from?.let { format.format(it) }
+    val to = range?.to?.let { format.format(it) }
+    return when {
+        from != null && to != null -> {
+            // Without this, a right-to-left layout can show the two numbers in reverse order.
+            val text = stringResource(AYMR.strings.entry_sheet_range_between, from, to)
+            BidiFormatter.getInstance(LocalConfiguration.current.locales[0])
+                .unicodeWrap(text, TextDirectionHeuristicsCompat.LTR)
+        }
+        from != null -> stringResource(AYMR.strings.entry_sheet_range_from, from)
+        to != null -> stringResource(AYMR.strings.entry_sheet_range_up_to, to)
+        else -> stringResource(MR.strings.all)
+    }
+}
+
+@Composable
+internal fun EntryFilterHeader(kind: EntryKind, summary: EntryFilterSummary, onReset: () -> Unit) {
+    val format = rememberCountFormat()
+    val isEpisode = kind == EntryKind.EPISODE
+    FilterHeader(
+        count = format.format(summary.shown),
+        line = when (val line = summary.line) {
+            is FilterHeaderLine.NoneMatches -> stringResource(
+                AYMR.strings.entry_sheet_none_match,
+                stringResource(line.first),
+                stringResource(line.second),
+            )
+            FilterHeaderLine.DownloadedOnly -> stringResource(AYMR.strings.entry_sheet_downloaded_only)
+            is FilterHeaderLine.ScanlatorsHidden -> pluralStringResource(
+                AYMR.plurals.entry_sheet_chapters_scanlators_hidden,
+                line.count,
+                format.format(line.count),
+            )
+            FilterHeaderLine.AllShown -> pluralStringResource(
+                if (isEpisode) {
+                    AYMR.plurals.entry_sheet_episodes_all_shown
+                } else {
+                    AYMR.plurals.entry_sheet_chapters_all_shown
+                },
+                summary.shown,
+            )
+            FilterHeaderLine.OfTotal -> pluralStringResource(
+                if (isEpisode) AYMR.plurals.entry_sheet_of_episodes else AYMR.plurals.entry_sheet_of_chapters,
+                summary.total,
+                format.format(summary.total),
+            )
+        },
+        onReset = onReset,
+        resetEnabled = summary.resetEnabled,
+    )
+}
+
+@Composable
+internal fun EntryRangeRow(
+    kind: EntryKind,
+    summary: EntryFilterSummary,
+    onOpen: () -> Unit,
+    onClear: () -> Unit,
+) {
+    if (!summary.showRangeRow) return
+    NumberRangeRow(
+        name = rangeName(kind),
+        value = rangeText(summary.range),
+        active = summary.range != null,
+        onOpen = onOpen,
+        onClear = onClear,
+    )
+}
+
+@Composable
+internal fun EntryRangePage(
+    kind: EntryKind,
+    rows: RangeRows,
+    draft: RangeDraft,
+    onDraftChange: (RangeDraft) -> Unit,
+    onClose: () -> Unit,
+    onRangeChanged: (EntryNumberRange?) -> Unit,
+) {
+    val isEpisode = kind == EntryKind.EPISODE
+    val preview = remember(rows, draft) { rangePreview(rows, draft.toRange()) }
+    val blocks = remember(rows) { rangeBlocks(rows.all) }
+    fun close(range: EntryNumberRange?) {
+        onRangeChanged(range)
+        onClose()
+    }
+    NumberRangePage(
+        title = rangeName(kind),
+        draft = draft,
+        onDraftChange = onDraftChange,
+        blocks = blocks.map { RangeBlock(label = rangeText(it), range = it) }.toImmutableList(),
+        partLabel = stringResource(
+            when (preview.label) {
+                RangePartLabel.NONE_IN_RANGE -> if (isEpisode) {
+                    AYMR.strings.entry_sheet_no_episodes_in_range
+                } else {
+                    AYMR.strings.entry_sheet_no_chapters_in_range
+                }
+                RangePartLabel.HIDDEN_BY_FILTERS -> AYMR.strings.entry_sheet_range_hidden
+                RangePartLabel.PICK_A_PART -> AYMR.strings.entry_sheet_range_or_part
+            },
+        ),
+        buttonText = if (preview.count == 0) {
+            stringResource(
+                if (isEpisode) {
+                    AYMR.strings.entry_sheet_no_episodes_to_show
+                } else {
+                    AYMR.strings.entry_sheet_no_chapters_to_show
+                },
+            )
+        } else {
+            pluralStringResource(
+                if (isEpisode) AYMR.plurals.entry_sheet_show_episodes else AYMR.plurals.entry_sheet_show_chapters,
+                preview.count,
+                rememberCountFormat().format(preview.count),
+            )
+        },
+        buttonEnabled = preview.count > 0,
+        onBack = onClose,
+        onClear = { close(null) },
+        onApply = { close(draft.toRange()) },
+    )
+}
+
+@Composable
+private fun rangeName(kind: EntryKind): String = when (kind) {
+    EntryKind.EPISODE -> stringResource(AYMR.strings.episodes)
+    EntryKind.CHAPTER -> stringResource(MR.strings.chapters)
+}

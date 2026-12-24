@@ -5,15 +5,17 @@ internal interface SelectableEntryItem {
     val selected: Boolean
 }
 
+internal fun List<SelectableEntryItem>.selectedIds(): Set<Long> =
+    filter { it.selected }.mapTo(HashSet()) { it.id }
+
 internal class EntrySelectionController(
     private val selectedIds: MutableSet<Long>,
 ) {
-    private class SelectionRangeState(
-        var first: Int = -1,
-        var last: Int = -1,
-    )
-
-    private val rangeState = SelectionRangeState()
+    /** Undoes an earlier try of a state update that runs again. */
+    fun restart(items: List<SelectableEntryItem>) {
+        selectedIds.clear()
+        selectedIds.addAll(items.selectedIds())
+    }
 
     fun <T : SelectableEntryItem> toggleSelection(
         visibleItems: List<T>,
@@ -34,62 +36,25 @@ internal class EntrySelectionController(
         val selectedItem = newItems[selectedCanonicalIndex]
         if ((selectedItem.selected && selected) || (!selectedItem.selected && !selected)) return allItems
 
-        val firstSelection = selectedIds.isEmpty()
+        val firstSelected = visibleItems.indexOfFirst { it.id in selectedIds }
+        val lastSelected = visibleItems.indexOfLast { it.id in selectedIds }
         newItems[selectedCanonicalIndex] = updateSelection(selectedItem, selected)
         addOrRemoveSelection(itemId, selected)
 
-        if (selected && userSelected && fromLongPress) {
-            if (firstSelection) {
-                rangeState.first = selectedIndex
-                rangeState.last = selectedIndex
-            } else {
-                val range: IntRange = when {
-                    selectedIndex < rangeState.first -> {
-                        val computed = selectedIndex + 1..<rangeState.first
-                        rangeState.first = selectedIndex
-                        computed
-                    }
-                    selectedIndex > rangeState.last -> {
-                        val computed = (rangeState.last + 1)..<selectedIndex
-                        rangeState.last = selectedIndex
-                        computed
-                    }
-                    else -> IntRange.EMPTY
-                }
-
-                range.forEach { index ->
-                    val inbetweenId = visibleItems[index].id
-                    val inbetweenCanonicalIndex = allIndexById[inbetweenId] ?: return@forEach
-                    val inbetweenItem = newItems[inbetweenCanonicalIndex]
-                    if (!inbetweenItem.selected) {
-                        addOrRemoveSelection(inbetweenItem.id, true)
-                        newItems[inbetweenCanonicalIndex] = updateSelection(inbetweenItem, true)
-                    }
-                }
+        if (selected && userSelected && fromLongPress && firstSelected != -1) {
+            val range = when {
+                selectedIndex < firstSelected -> selectedIndex + 1..<firstSelected
+                selectedIndex > lastSelected -> lastSelected + 1..<selectedIndex
+                else -> IntRange.EMPTY
             }
-        } else if (userSelected && !fromLongPress) {
-            if (!selected) {
-                if (selectedIndex == rangeState.first) {
-                    val reanchoredFirst = visibleItems.indexOfFirst { it.id in selectedIds }
-                    if (reanchoredFirst == -1) {
-                        resetRange()
-                    } else {
-                        rangeState.first = reanchoredFirst
-                    }
-                } else if (selectedIndex == rangeState.last) {
-                    val reanchoredLast = visibleItems.indexOfLast { it.id in selectedIds }
-                    if (reanchoredLast == -1) {
-                        resetRange()
-                    } else {
-                        rangeState.last = reanchoredLast
-                    }
-                }
-            } else {
-                if (rangeState.first == -1 || selectedIndex < rangeState.first) {
-                    rangeState.first = selectedIndex
-                }
-                if (rangeState.last == -1 || selectedIndex > rangeState.last) {
-                    rangeState.last = selectedIndex
+
+            range.forEach { index ->
+                val inbetweenId = visibleItems[index].id
+                val inbetweenCanonicalIndex = allIndexById[inbetweenId] ?: return@forEach
+                val inbetweenItem = newItems[inbetweenCanonicalIndex]
+                if (!inbetweenItem.selected) {
+                    addOrRemoveSelection(inbetweenItem.id, true)
+                    newItems[inbetweenCanonicalIndex] = updateSelection(inbetweenItem, true)
                 }
             }
         }
@@ -101,26 +66,18 @@ internal class EntrySelectionController(
         items: List<T>,
         selected: Boolean,
         updateSelection: (T, Boolean) -> T,
-    ): List<T> {
-        val newItems = items.map {
-            addOrRemoveSelection(it.id, selected)
-            updateSelection(it, selected)
-        }
-        resetRange()
-        return newItems
+    ): List<T> = items.map {
+        addOrRemoveSelection(it.id, selected)
+        updateSelection(it, selected)
     }
 
     fun <T : SelectableEntryItem> invertSelection(
         items: List<T>,
         updateSelection: (T, Boolean) -> T,
-    ): List<T> {
-        val newItems = items.map {
-            val newSelected = !it.selected
-            addOrRemoveSelection(it.id, newSelected)
-            updateSelection(it, newSelected)
-        }
-        resetRange()
-        return newItems
+    ): List<T> = items.map {
+        val newSelected = !it.selected
+        addOrRemoveSelection(it.id, newSelected)
+        updateSelection(it, newSelected)
     }
 
     private fun addOrRemoveSelection(id: Long, selected: Boolean) {
@@ -129,10 +86,5 @@ internal class EntrySelectionController(
         } else {
             selectedIds.remove(id)
         }
-    }
-
-    private fun resetRange() {
-        rangeState.first = -1
-        rangeState.last = -1
     }
 }

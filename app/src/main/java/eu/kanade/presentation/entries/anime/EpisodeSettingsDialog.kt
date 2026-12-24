@@ -3,14 +3,9 @@ package eu.kanade.presentation.entries.anime
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,21 +14,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.entries.anime.model.downloadedFilter
-import eu.kanade.presentation.components.SettingsSheetTitleRow
+import eu.kanade.presentation.components.RangeDraft
+import eu.kanade.presentation.components.RangeDraftSaver
 import eu.kanade.presentation.components.TabbedDialog
-import eu.kanade.presentation.components.TabbedDialogPaddings
-import eu.kanade.presentation.entries.components.EntryFilterHint
+import eu.kanade.presentation.components.isLargeTextSheet
+import eu.kanade.presentation.components.toDraft
 import eu.kanade.presentation.entries.components.EntryFilterRow
-import eu.kanade.presentation.entries.components.EntrySettingsFooter
+import eu.kanade.presentation.entries.components.EntryKind
+import eu.kanade.presentation.entries.components.EntryOnlyForFooter
+import eu.kanade.presentation.entries.components.EntryRangePage
 import eu.kanade.presentation.entries.components.EntrySettingsSheet
-import eu.kanade.presentation.entries.components.SetAsDefaultChip
-import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.entries.components.EntrySheetPageColumn
+import eu.kanade.presentation.entries.components.RangeRows
+import eu.kanade.presentation.entries.components.activeFilterCount
+import eu.kanade.presentation.entries.components.episodeHalfCounts
+import eu.kanade.presentation.entries.components.episodeShownCount
+import eu.kanade.presentation.entries.components.highestNumber
 import eu.kanade.tachiyomi.di.appGraph
+import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
@@ -58,6 +60,12 @@ fun EpisodeSettingsDialog(
     onShowPreviewsEnabled: (Long) -> Unit,
     onShowSummariesEnabled: (Long) -> Unit,
     onSetAsDefault: (applyToExistingAnime: Boolean) -> Unit,
+    episodes: List<EpisodeList.Item> = emptyList(),
+    visibleEpisodes: List<EpisodeList.Item> = emptyList(),
+    onResetFilters: (keepDownloaded: Boolean) -> Unit = {},
+    episodesBeforeRange: List<EpisodeList.Item> = visibleEpisodes,
+    range: EntryNumberRange? = null,
+    onRangeChanged: (EntryNumberRange?) -> Unit = {},
     newUi: Boolean = false,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
@@ -75,36 +83,95 @@ fun EpisodeSettingsDialog(
         stringResource(MR.strings.action_sort),
         stringResource(MR.strings.action_display),
     )
-    val pageContent: @Composable (Int) -> Unit = { page ->
-        Column(
-            modifier = Modifier
-                .padding(vertical = TabbedDialogPaddings.Vertical)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            when (page) {
-                0 -> {
-                    FilterPage(
-                        newUi = newUi,
-                        downloadFilter = anime?.downloadedFilter ?: TriState.DISABLED,
-                        onDownloadFilterChanged = onDownloadFilterChanged
-                            .takeUnless { downloadedOnly },
-                        unseenFilter = anime?.unseenFilter ?: TriState.DISABLED,
+    val downloadFilter = anime?.downloadedFilter ?: TriState.DISABLED
+    val unseenFilter = anime?.unseenFilter ?: TriState.DISABLED
+    val bookmarkedFilter = anime?.bookmarkedFilter ?: TriState.DISABLED
+    val fillermarkedFilter = anime?.fillermarkedFilter ?: TriState.DISABLED
+
+    if (newUi) {
+        var draft by rememberSaveable(stateSaver = RangeDraftSaver) { mutableStateOf<RangeDraft?>(null) }
+        val shown = remember(episodes, visibleEpisodes) { episodeShownCount(visibleEpisodes, episodes) }
+        val halfCounts = remember(episodes, anime?.source) { episodeHalfCounts(anime, episodes) }
+        val allNumbers = remember(episodes) { episodes.map { it.episode.episodeNumber } }
+        val numbersBeforeRange = remember(episodesBeforeRange) {
+            episodesBeforeRange.map { it.episode.episodeNumber }
+        }
+        val rangeRows = remember(allNumbers, numbersBeforeRange) { RangeRows(allNumbers, numbersBeforeRange) }
+        val sample = visibleEpisodes.firstOrNull()?.episode?.let {
+            EpisodeSample(name = it.name, number = it.episodeNumber, previewUrl = it.previewUrl)
+        }
+        val footer: @Composable () -> Unit = {
+            EntryOnlyForFooter(title = anime?.title, onSetAsDefault = { showSetAsDefaultDialog = true })
+        }
+        EntrySettingsSheet(
+            onDismissRequest = onDismissRequest,
+            title = null,
+            appliesTo = anime?.title,
+            tabTitles = tabTitles,
+            onSetAsDefaultClick = { showSetAsDefaultDialog = true },
+            trailing = null,
+            footer = footer,
+            tabBadgeCounts = persistentListOf(
+                activeFilterCount(
+                    listOf(downloadFilter, unseenFilter, bookmarkedFilter, fillermarkedFilter),
+                    rangeActive = range != null,
+                ),
+                null,
+                null,
+            ),
+            unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            fixedHeight = true,
+            coverPage = {
+                draft?.let { current ->
+                    EntryRangePage(
+                        kind = EntryKind.EPISODE,
+                        rows = rangeRows,
+                        draft = current,
+                        onDraftChange = { draft = it },
+                        onClose = { draft = null },
+                        onRangeChanged = onRangeChanged,
+                    )
+                }
+            },
+            coverPageVisible = draft != null,
+            onBack = { (draft != null).also { draft = null } },
+            largeTextLayout = true,
+        ) { page ->
+            EntrySheetPageColumn(footer.takeIf { isLargeTextSheet() }) {
+                when (page) {
+                    0 -> EpisodeSheetFilterPage(
+                        summary = episodeFilterSummary(
+                            count = shown,
+                            unseenFilter = unseenFilter,
+                            downloadFilter = downloadFilter,
+                            bookmarkedFilter = bookmarkedFilter,
+                            fillermarkedFilter = fillermarkedFilter,
+                            downloadedOnly = downloadedOnly,
+                            range = range,
+                        ),
+                        counts = halfCounts,
+                        onResetFilters = { onResetFilters(downloadedOnly) },
+                        onOpenRange = { draft = range.toDraft() },
+                        onClearRange = { onRangeChanged(null) },
+                        unseenFilter = unseenFilter,
                         onUnseenFilterChanged = onUnseenFilterChanged,
-                        bookmarkedFilter = anime?.bookmarkedFilter ?: TriState.DISABLED,
+                        downloadFilter = downloadFilter,
+                        onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
+                        bookmarkedFilter = bookmarkedFilter,
                         onBookmarkedFilterChanged = onBookmarkedFilterChanged,
-                        fillermarkedFilter = anime?.fillermarkedFilter ?: TriState.DISABLED,
+                        fillermarkedFilter = fillermarkedFilter,
                         onFillermarkedFilterChanged = onFillermarkedFilterChanged,
                     )
-                }
-                1 -> {
-                    SortPage(
+                    1 -> EpisodeSheetSortPage(
                         sortingMode = anime?.sorting ?: 0,
                         sortDescending = anime?.sortDescending() ?: false,
-                        onItemSelected = onSortModeChanged,
+                        highestNumber = remember(episodes) {
+                            highestNumber(episodes.map { it.episode.episodeNumber })
+                        },
+                        onSortModeChanged = onSortModeChanged,
                     )
-                }
-                2 -> {
-                    DisplayPage(
+                    2 -> EpisodeSheetDisplayPage(
+                        sample = sample,
                         displayMode = anime?.displayMode ?: 0,
                         onDisplayModeChanged = onDisplayModeChanged,
                         showPreviews = anime?.showPreviews() ?: true,
@@ -115,16 +182,6 @@ fun EpisodeSettingsDialog(
                 }
             }
         }
-    }
-    if (newUi) {
-        EntrySettingsSheet(
-            onDismissRequest = onDismissRequest,
-            title = stringResource(AYMR.strings.episode_settings),
-            appliesTo = anime?.title,
-            tabTitles = tabTitles,
-            onSetAsDefaultClick = { showSetAsDefaultDialog = true },
-            content = pageContent,
-        )
     } else {
         TabbedDialog(
             onDismissRequest = onDismissRequest,
@@ -138,14 +195,40 @@ fun EpisodeSettingsDialog(
                     },
                 )
             },
-            content = pageContent,
-        )
+        ) { page ->
+            EntrySheetPageColumn {
+                when (page) {
+                    0 -> FilterPage(
+                        downloadFilter = downloadFilter,
+                        onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
+                        unseenFilter = unseenFilter,
+                        onUnseenFilterChanged = onUnseenFilterChanged,
+                        bookmarkedFilter = bookmarkedFilter,
+                        onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                        fillermarkedFilter = fillermarkedFilter,
+                        onFillermarkedFilterChanged = onFillermarkedFilterChanged,
+                    )
+                    1 -> SortPage(
+                        sortingMode = anime?.sorting ?: 0,
+                        sortDescending = anime?.sortDescending() ?: false,
+                        onItemSelected = onSortModeChanged,
+                    )
+                    2 -> DisplayPage(
+                        displayMode = anime?.displayMode ?: 0,
+                        onDisplayModeChanged = onDisplayModeChanged,
+                        showPreviews = anime?.showPreviews() ?: true,
+                        onShowPreviewsEnabled = onShowPreviewsEnabled,
+                        showSummaries = anime?.showSummaries() ?: true,
+                        onShowSummariesEnabled = onShowSummariesEnabled,
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun ColumnScope.FilterPage(
-    newUi: Boolean,
     downloadFilter: TriState,
     onDownloadFilterChanged: ((TriState) -> Unit)?,
     unseenFilter: TriState,
@@ -155,27 +238,26 @@ private fun ColumnScope.FilterPage(
     fillermarkedFilter: TriState,
     onFillermarkedFilterChanged: (TriState) -> Unit,
 ) {
-    EntryFilterHint(newUi)
     EntryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.label_downloaded),
         state = downloadFilter,
         onChange = onDownloadFilterChanged,
     )
     EntryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(AYMR.strings.action_filter_unseen),
         state = unseenFilter,
         onChange = onUnseenFilterChanged,
     )
     EntryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.action_filter_bookmarked),
         state = bookmarkedFilter,
         onChange = onBookmarkedFilterChanged,
     )
     EntryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(AYMR.strings.action_filter_fillermarked),
         state = fillermarkedFilter,
         onChange = onFillermarkedFilterChanged,
@@ -289,23 +371,5 @@ internal fun SetAsDefaultDialog(
 @PreviewLightDark
 @Composable
 private fun EpisodeSettingsSheetPreview() {
-    TachiyomiPreviewTheme {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column {
-                SettingsSheetTitleRow(title = "Episode settings", trailing = { SetAsDefaultChip(onClick = {}) })
-                FilterPage(
-                    newUi = true,
-                    downloadFilter = TriState.ENABLED_NOT,
-                    onDownloadFilterChanged = {},
-                    unseenFilter = TriState.ENABLED_IS,
-                    onUnseenFilterChanged = {},
-                    bookmarkedFilter = TriState.DISABLED,
-                    onBookmarkedFilterChanged = {},
-                    fillermarkedFilter = TriState.DISABLED,
-                    onFillermarkedFilterChanged = {},
-                )
-                EntrySettingsFooter(appliesTo = "One Piece", onReset = null)
-            }
-        }
-    }
+    EpisodeSheetPreview(unseenFilter = TriState.ENABLED_IS, downloadFilter = TriState.ENABLED_NOT)
 }

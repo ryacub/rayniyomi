@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PeopleAlt
 import androidx.compose.material3.AlertDialog
@@ -16,7 +14,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,16 +27,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.entries.manga.model.downloadedFilter
-import eu.kanade.presentation.components.SettingsSheetTitleRow
+import eu.kanade.presentation.components.RangeDraft
+import eu.kanade.presentation.components.RangeDraftSaver
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
-import eu.kanade.presentation.entries.components.EntryFilterHint
+import eu.kanade.presentation.components.isLargeTextSheet
+import eu.kanade.presentation.components.toDraft
+import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.EntryFilterRow
-import eu.kanade.presentation.entries.components.EntrySettingsFooter
+import eu.kanade.presentation.entries.components.EntryKind
+import eu.kanade.presentation.entries.components.EntryOnlyForFooter
+import eu.kanade.presentation.entries.components.EntryRangePage
 import eu.kanade.presentation.entries.components.EntrySettingsSheet
-import eu.kanade.presentation.entries.components.SetAsDefaultChip
-import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.entries.components.EntrySheetPageColumn
+import eu.kanade.presentation.entries.components.RangeRows
+import eu.kanade.presentation.entries.components.ShownCount
+import eu.kanade.presentation.entries.components.activeFilterCount
 import eu.kanade.tachiyomi.di.appGraph
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.manga.model.Manga
@@ -64,6 +69,15 @@ fun ChapterSettingsDialog(
     onDisplayModeChanged: (Long) -> Unit,
     onSetAsDefault: (applyToExistingManga: Boolean) -> Unit,
     onResetToDefault: () -> Unit,
+    shownCount: ShownCount = ShownCount(0, 0),
+    highestChapterNumber: Double = 1.0,
+    scanlatorValue: String = "",
+    onResetFilters: (keepDownloaded: Boolean) -> Unit = {},
+    halfCounts: ChapterHalfCounts = ChapterHalfCounts(),
+    rangeRows: RangeRows = RangeRows(),
+    hiddenScanlators: Int = 0,
+    range: EntryNumberRange? = null,
+    onRangeChanged: (EntryNumberRange?) -> Unit = {},
     newUi: Boolean = false,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
@@ -81,53 +95,93 @@ fun ChapterSettingsDialog(
         stringResource(MR.strings.action_sort),
         stringResource(MR.strings.action_display),
     )
-    val pageContent: @Composable (Int) -> Unit = { page ->
-        Column(
-            modifier = Modifier
-                .padding(vertical = TabbedDialogPaddings.Vertical)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            when (page) {
-                0 -> {
-                    FilterPage(
-                        newUi = newUi,
-                        downloadFilter = manga?.downloadedFilter ?: TriState.DISABLED,
-                        onDownloadFilterChanged = onDownloadFilterChanged
-                            .takeUnless { downloadedOnly },
-                        unreadFilter = manga?.unreadFilter ?: TriState.DISABLED,
+    val downloadFilter = manga?.downloadedFilter ?: TriState.DISABLED
+    val unreadFilter = manga?.unreadFilter ?: TriState.DISABLED
+    val bookmarkedFilter = manga?.bookmarkedFilter ?: TriState.DISABLED
+
+    if (newUi) {
+        var draft by rememberSaveable(stateSaver = RangeDraftSaver) { mutableStateOf<RangeDraft?>(null) }
+        val footer: @Composable () -> Unit = {
+            EntryOnlyForFooter(
+                title = manga?.title,
+                onSetAsDefault = { showSetAsDefaultDialog = true },
+                onResetToDefaults = onResetToDefault,
+            )
+        }
+        EntrySettingsSheet(
+            onDismissRequest = onDismissRequest,
+            title = null,
+            appliesTo = manga?.title,
+            tabTitles = tabTitles,
+            onSetAsDefaultClick = { showSetAsDefaultDialog = true },
+            trailing = null,
+            footer = footer,
+            tabBadgeCounts = persistentListOf(
+                activeFilterCount(
+                    listOf(downloadFilter, unreadFilter, bookmarkedFilter),
+                    scanlatorActive = scanlatorFilterActive,
+                    rangeActive = range != null,
+                ),
+                null,
+                null,
+            ),
+            unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            fixedHeight = true,
+            coverPage = {
+                draft?.let { current ->
+                    EntryRangePage(
+                        kind = EntryKind.CHAPTER,
+                        rows = rangeRows,
+                        draft = current,
+                        onDraftChange = { draft = it },
+                        onClose = { draft = null },
+                        onRangeChanged = onRangeChanged,
+                    )
+                }
+            },
+            coverPageVisible = draft != null,
+            onBack = { (draft != null).also { draft = null } },
+            largeTextLayout = true,
+        ) { page ->
+            EntrySheetPageColumn(footer.takeIf { isLargeTextSheet() }) {
+                when (page) {
+                    0 -> ChapterSheetFilterPage(
+                        summary = chapterFilterSummary(
+                            count = shownCount,
+                            unreadFilter = unreadFilter,
+                            downloadFilter = downloadFilter,
+                            bookmarkedFilter = bookmarkedFilter,
+                            downloadedOnly = downloadedOnly,
+                            range = range,
+                            hiddenScanlators = hiddenScanlators,
+                        ),
+                        counts = halfCounts,
+                        onResetFilters = { onResetFilters(downloadedOnly) },
+                        onOpenRange = { draft = range.toDraft() },
+                        onClearRange = { onRangeChanged(null) },
+                        downloadFilter = downloadFilter,
+                        onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
+                        unreadFilter = unreadFilter,
                         onUnreadFilterChanged = onUnreadFilterChanged,
-                        bookmarkedFilter = manga?.bookmarkedFilter ?: TriState.DISABLED,
+                        bookmarkedFilter = bookmarkedFilter,
                         onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                        scanlatorValue = scanlatorValue,
                         scanlatorFilterActive = scanlatorFilterActive,
                         onScanlatorFilterClicked = onScanlatorFilterClicked,
                     )
-                }
-                1 -> {
-                    SortPage(
+                    1 -> ChapterSheetSortPage(
                         sortingMode = manga?.sorting ?: 0,
                         sortDescending = manga?.sortDescending() ?: false,
-                        onItemSelected = onSortModeChanged,
+                        highestNumber = highestChapterNumber,
+                        onSortModeChanged = onSortModeChanged,
                     )
-                }
-                2 -> {
-                    DisplayPage(
+                    2 -> ChapterSheetDisplayPage(
                         displayMode = manga?.displayMode ?: 0,
-                        onItemSelected = onDisplayModeChanged,
+                        onDisplayModeChanged = onDisplayModeChanged,
                     )
                 }
             }
         }
-    }
-    if (newUi) {
-        EntrySettingsSheet(
-            onDismissRequest = onDismissRequest,
-            title = stringResource(MR.strings.chapter_settings),
-            appliesTo = manga?.title,
-            tabTitles = tabTitles,
-            onSetAsDefaultClick = { showSetAsDefaultDialog = true },
-            onReset = onResetToDefault,
-            content = pageContent,
-        )
     } else {
         TabbedDialog(
             onDismissRequest = onDismissRequest,
@@ -148,14 +202,36 @@ fun ChapterSettingsDialog(
                     },
                 )
             },
-            content = pageContent,
-        )
+        ) { page ->
+            EntrySheetPageColumn {
+                when (page) {
+                    0 -> FilterPage(
+                        downloadFilter = downloadFilter,
+                        onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
+                        unreadFilter = unreadFilter,
+                        onUnreadFilterChanged = onUnreadFilterChanged,
+                        bookmarkedFilter = bookmarkedFilter,
+                        onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                        scanlatorFilterActive = scanlatorFilterActive,
+                        onScanlatorFilterClicked = onScanlatorFilterClicked,
+                    )
+                    1 -> SortPage(
+                        sortingMode = manga?.sorting ?: 0,
+                        sortDescending = manga?.sortDescending() ?: false,
+                        onItemSelected = onSortModeChanged,
+                    )
+                    2 -> DisplayPage(
+                        displayMode = manga?.displayMode ?: 0,
+                        onItemSelected = onDisplayModeChanged,
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun ColumnScope.FilterPage(
-    newUi: Boolean,
     downloadFilter: TriState,
     onDownloadFilterChanged: ((TriState) -> Unit)?,
     unreadFilter: TriState,
@@ -165,21 +241,20 @@ private fun ColumnScope.FilterPage(
     scanlatorFilterActive: Boolean,
     onScanlatorFilterClicked: (() -> Unit),
 ) {
-    EntryFilterHint(newUi)
     EntryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.label_downloaded),
         state = downloadFilter,
         onChange = onDownloadFilterChanged,
     )
     EntryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.action_filter_unread),
         state = unreadFilter,
         onChange = onUnreadFilterChanged,
     )
     EntryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.action_filter_bookmarked),
         state = bookmarkedFilter,
         onChange = onBookmarkedFilterChanged,
@@ -299,23 +374,5 @@ private fun SetAsDefaultDialog(
 @PreviewLightDark
 @Composable
 private fun ChapterSettingsSheetPreview() {
-    TachiyomiPreviewTheme {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column {
-                SettingsSheetTitleRow(title = "Chapter settings", trailing = { SetAsDefaultChip(onClick = {}) })
-                FilterPage(
-                    newUi = true,
-                    downloadFilter = TriState.ENABLED_NOT,
-                    onDownloadFilterChanged = {},
-                    unreadFilter = TriState.ENABLED_IS,
-                    onUnreadFilterChanged = {},
-                    bookmarkedFilter = TriState.DISABLED,
-                    onBookmarkedFilterChanged = {},
-                    scanlatorFilterActive = false,
-                    onScanlatorFilterClicked = {},
-                )
-                EntrySettingsFooter(appliesTo = "One Piece", onReset = {})
-            }
-        }
-    }
+    ChapterSheetPreview(unreadFilter = TriState.ENABLED_IS, downloadFilter = TriState.ENABLED_NOT)
 }

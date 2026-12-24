@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -95,6 +96,12 @@ class MangaScreenModelOutdatedListTest {
         state.processedChapters.map { it.id } shouldBe listOf(10L)
         state.chapterListItems.filterIsInstance<ChapterList.Item>().map { it.id } shouldBe listOf(10L)
         reads shouldBe readsBeforeDisplay
+        val ranged = state.copy(chapterRange = EntryNumberRange(1, 100))
+        val readsBeforeRangedDisplay = reads
+        ranged.chaptersBeforeRange.map { it.id } shouldBe listOf(10L)
+        ranged.processedChapters shouldBe emptyList()
+        ranged.chapterListItems shouldBe emptyList()
+        reads shouldBe readsBeforeRangedDisplay
         val copied = state.copy(chapters = emptyList())
         copied.processedChapters shouldBe emptyList()
         copied.chapterListItems shouldBe emptyList()
