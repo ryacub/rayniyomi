@@ -77,7 +77,7 @@ internal fun BrowseSectionHeader(
             modifier = Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.outline,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (count != null) {
             Surface(

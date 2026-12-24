@@ -34,14 +34,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.DownloadIndicatorColors
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.theme.pairedColorOrNull
 import eu.kanade.presentation.util.relativeTimeSpanString
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -85,11 +88,13 @@ internal fun UpdatesCardRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onClickCover: (() -> Unit)?,
-    downloadIndicator: @Composable () -> Unit,
+    downloadIndicator: @Composable (DownloadIndicatorColors?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val textColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (read) DISABLED_ALPHA else 1f)
+    val colors = MaterialTheme.colorScheme
+    val paired = if (selected) pairedColorOrNull(colors.secondaryContainer, colors.onSecondaryContainer) else null
+    val textColor = paired ?: colors.onSurface.copy(alpha = if (read) DISABLED_ALPHA else 1f)
 
     Row(
         modifier = modifier
@@ -128,7 +133,7 @@ internal fun UpdatesCardRow(
                         modifier = Modifier
                             .height(8.dp)
                             .padding(end = 4.dp),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = paired ?: MaterialTheme.colorScheme.primary,
                     )
                 }
                 if (bookmark) {
@@ -136,7 +141,7 @@ internal fun UpdatesCardRow(
                         imageVector = Icons.Filled.Bookmark,
                         contentDescription = stringResource(MR.strings.action_filter_bookmarked),
                         modifier = Modifier.sizeIn(maxHeight = markerMaxHeight),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = paired ?: MaterialTheme.colorScheme.primary,
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                 }
@@ -145,7 +150,7 @@ internal fun UpdatesCardRow(
                         imageVector = Icons.AutoMirrored.Filled.Label,
                         contentDescription = stringResource(AYMR.strings.action_filter_fillermarked),
                         modifier = Modifier.sizeIn(maxHeight = markerMaxHeight),
-                        tint = MaterialTheme.colorScheme.tertiary,
+                        tint = paired ?: MaterialTheme.colorScheme.tertiary,
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                 }
@@ -159,17 +164,17 @@ internal fun UpdatesCardRow(
                     modifier = Modifier.weight(weight = 1f, fill = false),
                 )
                 if (progress != null) {
-                    DotSeparatorText()
+                    DotSeparatorText(color = paired ?: Color.Unspecified)
                     Text(
                         text = progress,
                         maxLines = 1,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA),
+                        color = paired ?: MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA),
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
-        downloadIndicator()
+        downloadIndicator(paired?.let { DownloadIndicatorColors(content = it, fill = colors.secondaryContainer) })
     }
 }
 

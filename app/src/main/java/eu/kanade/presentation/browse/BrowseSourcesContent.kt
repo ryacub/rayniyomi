@@ -153,7 +153,7 @@ internal fun BrowseSourcesContent(
                 Text(
                     text = stringResource(AYMR.strings.browse_source_actions_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }

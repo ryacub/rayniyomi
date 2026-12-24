@@ -35,7 +35,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.pairedColorOrNull
 import eu.kanade.presentation.updates.stateLabel
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -154,7 +156,10 @@ internal fun LibrarySortRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = pairedColorOrNull(
+                    fill = MaterialTheme.colorScheme.secondaryContainer,
+                    paired = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) ?: MaterialTheme.colorScheme.primary,
             )
         } else {
             Spacer(modifier = Modifier.size(24.dp))
@@ -288,3 +293,21 @@ private fun LibrarySettingsSheetRowsPreview() {
         }
     }
 }
+
+@Composable
+private fun SortRowsPreview(appTheme: AppTheme) {
+    TachiyomiPreviewTheme(appTheme = appTheme) {
+        Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+            LibrarySortRow(label = "Alphabetically", sortDescending = false, onClick = {})
+            LibrarySortRow(label = "Date added", sortDescending = null, onClick = {})
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun LibrarySortRowDoomPreview() = SortRowsPreview(AppTheme.DOOM)
+
+@PreviewLightDark
+@Composable
+private fun LibrarySortRowMatrixPreview() = SortRowsPreview(AppTheme.MATRIX)

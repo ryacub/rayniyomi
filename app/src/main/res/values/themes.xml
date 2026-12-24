@@ -509,6 +509,20 @@
         <item name="colorOnSurfaceInverse">@color/doom_inverseOnSurface</item>
         <item name="colorSurfaceInverse">@color/doom_inverseSurface</item>
         <item name="colorPrimaryInverse">@color/doom_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/doom_elevationOverlay</item>
+        <item name="colorError">@color/doom_error</item>
+        <item name="colorOnError">@color/doom_onError</item>
+        <item name="colorErrorContainer">@color/doom_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/doom_onErrorContainer</item>
+        <item name="colorOutlineVariant">@color/doom_outlineVariant</item>
+        <item name="scrimBackground">@color/doom_scrim</item>
+        <item name="colorSurfaceBright">@color/doom_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/doom_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/doom_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/doom_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/doom_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/doom_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/doom_surfaceContainerLowest</item>
     </style>
 
     <!--== Matrix Theme ==-->
@@ -536,6 +550,20 @@
         <item name="colorOnSurfaceInverse">@color/matrix_inverseOnSurface</item>
         <item name="colorSurfaceInverse">@color/matrix_inverseSurface</item>
         <item name="colorPrimaryInverse">@color/matrix_primaryInverse</item>
+        <item name="elevationOverlayColor">@color/matrix_elevationOverlay</item>
+        <item name="colorError">@color/matrix_error</item>
+        <item name="colorOnError">@color/matrix_onError</item>
+        <item name="colorErrorContainer">@color/matrix_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/matrix_onErrorContainer</item>
+        <item name="colorOutlineVariant">@color/matrix_outlineVariant</item>
+        <item name="scrimBackground">@color/matrix_scrim</item>
+        <item name="colorSurfaceBright">@color/matrix_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/matrix_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/matrix_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/matrix_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/matrix_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/matrix_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/matrix_surfaceContainerLowest</item>
     </style>
 
     <!--== Tidal Wave Theme ==-->

@@ -19,6 +19,7 @@ import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -94,9 +95,13 @@ internal fun ActiveDownloadMark(queued: Boolean, paused: Boolean, progress: Int)
     }
 }
 
+/** Colors of a download indicator on a selected row. */
+@Immutable
+data class DownloadIndicatorColors(val content: Color, val fill: Color)
+
 @Composable
-internal fun UpdatesDownloadMark(queued: Boolean, progress: Int) {
-    val strokeColor = MaterialTheme.colorScheme.onSurfaceVariant
+internal fun UpdatesDownloadMark(queued: Boolean, progress: Int, selectedColors: DownloadIndicatorColors? = null) {
+    val strokeColor = selectedColors?.content ?: MaterialTheme.colorScheme.onSurfaceVariant
     val arrowColor = if (queued || progress == 0) {
         CircularProgressIndicator(
             modifier = IndicatorModifier,
@@ -121,7 +126,7 @@ internal fun UpdatesDownloadMark(queued: Boolean, progress: Int) {
             strokeCap = StrokeCap.Butt,
             gapSize = 0.dp,
         )
-        if (animatedProgress < 0.5f) strokeColor else MaterialTheme.colorScheme.background
+        if (animatedProgress < 0.5f) strokeColor else selectedColors?.fill ?: MaterialTheme.colorScheme.background
     }
     Icon(
         imageVector = Icons.Outlined.ArrowDownward,

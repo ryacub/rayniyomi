@@ -24,7 +24,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.pairedColorOrNull
 
 @Immutable
 data class LibraryCategoryChip(val name: String, val count: Int?)
@@ -69,7 +71,11 @@ private fun CategoryChip(chip: LibraryCategoryChip, selected: Boolean, onClick: 
                 Box(
                     modifier = Modifier
                         .size(8.dp)
-                        .background(colors.primary, CircleShape),
+                        .background(
+                            color = pairedColorOrNull(colors.primaryContainer, colors.onPrimaryContainer)
+                                ?: colors.primary,
+                            shape = CircleShape,
+                        ),
                 )
             }
             Text(
@@ -86,8 +92,19 @@ private fun CategoryChip(chip: LibraryCategoryChip, selected: Boolean, onClick: 
 
 @BoardWidthPreview
 @Composable
-private fun LibraryCategoryChipsPreview() {
-    TachiyomiPreviewTheme {
+private fun LibraryCategoryChipsPreview() = CategoryChipsPreview(AppTheme.DEFAULT)
+
+@BoardWidthPreview
+@Composable
+private fun LibraryCategoryChipsDoomPreview() = CategoryChipsPreview(AppTheme.DOOM)
+
+@BoardWidthPreview
+@Composable
+private fun LibraryCategoryChipsMatrixPreview() = CategoryChipsPreview(AppTheme.MATRIX)
+
+@Composable
+private fun CategoryChipsPreview(appTheme: AppTheme) {
+    TachiyomiPreviewTheme(appTheme = appTheme) {
         Surface {
             LibraryCategoryChips(
                 chips = listOf(
