@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -125,13 +126,15 @@ class AnimeScreenModelRangeTest {
     @Test
     fun `reset clears the range and writes once`() = runTest(vt.scheduler) {
         val writes = mutableListOf<AnimeUpdate>()
+        val kept = Anime.EPISODE_SORTING_NUMBER or Anime.EPISODE_SORT_ASC or Anime.EPISODE_DISPLAY_NUMBER
+        val title = anime.copy(episodeFlags = kept or Anime.EPISODE_SHOW_UNSEEN)
         val repository = mockk<AnimeRepository>(relaxed = true) {
+            coEvery { getAnimeById(any()) } returns title
             coEvery { updateAnime(capture(writes)) } returns true
         }
-        val kept = Anime.EPISODE_SORTING_NUMBER or Anime.EPISODE_SORT_ASC or Anime.EPISODE_DISPLAY_NUMBER
         val model = loadedModel(
             episodes = listOf(episode(1), episode(101)),
-            anime = anime.copy(episodeFlags = kept or Anime.EPISODE_SHOW_UNSEEN),
+            anime = title,
             episodeFlags = SetAnimeEpisodeFlags(repository),
         )
         model.setEpisodeRange(oneToHundred)
@@ -322,6 +325,34 @@ class AnimeScreenModelRangeTest {
         }
     }
 
+    @Test
+    fun `a display tap and a reset both stay`() = runTest(vt.scheduler) {
+        val kept = Anime.EPISODE_SORTING_NUMBER or Anime.EPISODE_SORT_ASC
+        val title = anime.copy(episodeFlags = kept or Anime.EPISODE_SHOW_UNSEEN)
+        val store = StoredTitle(title)
+        val model = loadedModel(listOf(episode(1)), title, SetAnimeEpisodeFlags(store.repository))
+
+        model.setDisplayMode(Anime.EPISODE_DISPLAY_NUMBER)
+        model.resetEpisodeFilters(keepDownloaded = false)
+        advanceUntilIdle()
+
+        store.title.episodeFlags shouldBe (kept or Anime.EPISODE_DISPLAY_NUMBER)
+    }
+
+    @Test
+    fun `a filter tap after a reset stays alone`() = runTest(vt.scheduler) {
+        val kept = Anime.EPISODE_SORTING_NUMBER or Anime.EPISODE_SORT_ASC
+        val title = anime.copy(episodeFlags = kept or Anime.EPISODE_SHOW_UNSEEN)
+        val store = StoredTitle(title)
+        val model = loadedModel(listOf(episode(1)), title, SetAnimeEpisodeFlags(store.repository))
+
+        model.resetEpisodeFilters(keepDownloaded = false)
+        model.setBookmarkedFilter(TriState.ENABLED_IS)
+        advanceUntilIdle()
+
+        store.title.episodeFlags shouldBe (kept or Anime.EPISODE_SHOW_BOOKMARKED)
+    }
+
     private fun AnimeScreenModel.success() = state.value as AnimeScreenModel.State.Success
 
     private fun AnimeScreenModel.selectedIds() = success().episodes.filter { it.selected }.map { it.id }
@@ -404,6 +435,18 @@ class AnimeScreenModelRangeTest {
         episodeNumber = number,
         sourceOrder = nextSourceOrder++,
     )
+
+    /** Suspends between the read and the write, as a database does. */
+    private class StoredTitle(var title: Anime) {
+        val repository = mockk<AnimeRepository>(relaxed = true) {
+            coEvery { getAnimeById(any()) } answers { title }
+            coEvery { updateAnime(any()) } coAnswers {
+                yield()
+                title = title.copy(episodeFlags = firstArg<AnimeUpdate>().episodeFlags!!)
+                true
+            }
+        }
+    }
 
     private companion object {
 

@@ -287,9 +287,6 @@ class MangaScreenModelLibraryToggleTest {
     @Test
     fun `resetting the filters writes the flags once`() = runTest(vt.scheduler) {
         val updates = mutableListOf<MangaUpdate>()
-        val repository = mockk<MangaRepository>(relaxed = true) {
-            coEvery { updateManga(capture(updates)) } returns true
-        }
         val title = manga(favorite = true).copy(
             chapterFlags = Manga.CHAPTER_SHOW_READ or
                 Manga.CHAPTER_SHOW_NOT_DOWNLOADED or
@@ -298,6 +295,10 @@ class MangaScreenModelLibraryToggleTest {
                 Manga.CHAPTER_SORT_ASC or
                 Manga.CHAPTER_DISPLAY_NUMBER,
         )
+        val repository = mockk<MangaRepository>(relaxed = true) {
+            coEvery { getMangaById(any()) } returns title
+            coEvery { updateManga(capture(updates)) } returns true
+        }
         val model = createModel(title, chapterFlags = SetMangaChapterFlags(repository))
         advanceUntilIdle()
 
@@ -316,9 +317,6 @@ class MangaScreenModelLibraryToggleTest {
     @Test
     fun `resetting the filters with keepDownloaded leaves the downloaded filter`() = runTest(vt.scheduler) {
         val updates = mutableListOf<MangaUpdate>()
-        val repository = mockk<MangaRepository>(relaxed = true) {
-            coEvery { updateManga(capture(updates)) } returns true
-        }
         val title = manga(favorite = true).copy(
             chapterFlags = Manga.CHAPTER_SHOW_READ or
                 Manga.CHAPTER_SHOW_NOT_DOWNLOADED or
@@ -327,6 +325,10 @@ class MangaScreenModelLibraryToggleTest {
                 Manga.CHAPTER_SORT_ASC or
                 Manga.CHAPTER_DISPLAY_NUMBER,
         )
+        val repository = mockk<MangaRepository>(relaxed = true) {
+            coEvery { getMangaById(any()) } returns title
+            coEvery { updateManga(capture(updates)) } returns true
+        }
         val model = createModel(title, chapterFlags = SetMangaChapterFlags(repository))
         advanceUntilIdle()
 

@@ -278,9 +278,6 @@ class AnimeScreenModelLibraryToggleTest {
     @Test
     fun `resetting the filters writes the flags once`() = runTest(vt.scheduler) {
         val updates = mutableListOf<AnimeUpdate>()
-        val repository = mockk<AnimeRepository>(relaxed = true) {
-            coEvery { updateAnime(capture(updates)) } returns true
-        }
         val title = anime(favorite = true).copy(
             episodeFlags = Anime.EPISODE_SHOW_SEEN or
                 Anime.EPISODE_SHOW_NOT_DOWNLOADED or
@@ -291,6 +288,10 @@ class AnimeScreenModelLibraryToggleTest {
                 Anime.EPISODE_DISPLAY_NUMBER or
                 Anime.EPISODE_SHOW_NOT_PREVIEWS,
         )
+        val repository = mockk<AnimeRepository>(relaxed = true) {
+            coEvery { getAnimeById(any()) } returns title
+            coEvery { updateAnime(capture(updates)) } returns true
+        }
         val model = loadedModel(title, episodeFlags = SetAnimeEpisodeFlags(repository))
 
         model.resetEpisodeFilters(keepDownloaded = false)
@@ -309,9 +310,6 @@ class AnimeScreenModelLibraryToggleTest {
     @Test
     fun `resetting the filters with keepDownloaded leaves the downloaded filter`() = runTest(vt.scheduler) {
         val updates = mutableListOf<AnimeUpdate>()
-        val repository = mockk<AnimeRepository>(relaxed = true) {
-            coEvery { updateAnime(capture(updates)) } returns true
-        }
         val title = anime(favorite = true).copy(
             episodeFlags = Anime.EPISODE_SHOW_SEEN or
                 Anime.EPISODE_SHOW_NOT_DOWNLOADED or
@@ -322,6 +320,10 @@ class AnimeScreenModelLibraryToggleTest {
                 Anime.EPISODE_DISPLAY_NUMBER or
                 Anime.EPISODE_SHOW_NOT_PREVIEWS,
         )
+        val repository = mockk<AnimeRepository>(relaxed = true) {
+            coEvery { getAnimeById(any()) } returns title
+            coEvery { updateAnime(capture(updates)) } returns true
+        }
         val model = loadedModel(title, episodeFlags = SetAnimeEpisodeFlags(repository))
 
         model.resetEpisodeFilters(keepDownloaded = true)

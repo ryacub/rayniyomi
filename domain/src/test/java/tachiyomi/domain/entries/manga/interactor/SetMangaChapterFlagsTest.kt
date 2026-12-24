@@ -48,8 +48,48 @@ class SetMangaChapterFlagsTest {
         updates.single().chapterFlags shouldBe (sortAndDisplayFlags or Manga.CHAPTER_SHOW_NOT_DOWNLOADED)
     }
 
+    private var stored = manga
+    private val storedRepository = mockk<MangaRepository>(relaxed = true) {
+        coEvery { getMangaById(any()) } answers { stored }
+        coEvery { updateManga(any()) } answers {
+            stored = stored.copy(chapterFlags = firstArg<MangaUpdate>().chapterFlags!!)
+            true
+        }
+    }
+
+    @Test
+    fun `reset keeps a sort that was saved after the title was read`() = runTest {
+        val flags = SetMangaChapterFlags(storedRepository)
+
+        flags.awaitSetSortingModeOrFlipOrder(manga, Manga.CHAPTER_SORTING_SOURCE)
+        flags.awaitResetFilters(manga, keepDownloaded = false)
+
+        (stored.chapterFlags and Manga.CHAPTER_SORTING_MASK) shouldBe Manga.CHAPTER_SORTING_SOURCE
+    }
+
+    @Test
+    fun `reset keeps a display mode that was saved after the title was read`() = runTest {
+        val flags = SetMangaChapterFlags(storedRepository)
+
+        flags.awaitSetDisplayMode(manga, Manga.CHAPTER_DISPLAY_NAME)
+        flags.awaitResetFilters(manga, keepDownloaded = false)
+
+        (stored.chapterFlags and Manga.CHAPTER_DISPLAY_MASK) shouldBe Manga.CHAPTER_DISPLAY_NAME
+    }
+
+    @Test
+    fun `a filter tap after reset does not bring the old filters back`() = runTest {
+        val flags = SetMangaChapterFlags(storedRepository)
+
+        flags.awaitResetFilters(manga, keepDownloaded = false)
+        flags.awaitSetBookmarkFilter(manga, Manga.CHAPTER_SHOW_BOOKMARKED)
+
+        stored.chapterFlags shouldBe (sortAndDisplayFlags or Manga.CHAPTER_SHOW_BOOKMARKED)
+    }
+
     private fun capturingRepository(updates: MutableList<MangaUpdate>) =
         mockk<MangaRepository>(relaxed = true) {
+            coEvery { getMangaById(any()) } returns manga
             coEvery { updateManga(capture(updates)) } returns true
         }
 }

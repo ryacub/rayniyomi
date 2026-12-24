@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -146,13 +147,15 @@ class MangaScreenModelRangeTest {
     @Test
     fun `reset clears the range and writes once`() = runTest(vt.scheduler) {
         val writes = mutableListOf<MangaUpdate>()
+        val kept = Manga.CHAPTER_SORTING_NUMBER or Manga.CHAPTER_SORT_ASC or Manga.CHAPTER_DISPLAY_NUMBER
+        val title = manga.copy(chapterFlags = kept or Manga.CHAPTER_SHOW_UNREAD)
         val repository = mockk<MangaRepository>(relaxed = true) {
+            coEvery { getMangaById(any()) } returns title
             coEvery { updateManga(capture(writes)) } returns true
         }
-        val kept = Manga.CHAPTER_SORTING_NUMBER or Manga.CHAPTER_SORT_ASC or Manga.CHAPTER_DISPLAY_NUMBER
         val model = loadedModel(
             chapters = listOf(chapter(1), chapter(101)),
-            manga = manga.copy(chapterFlags = kept or Manga.CHAPTER_SHOW_UNREAD),
+            manga = title,
             chapterFlags = SetMangaChapterFlags(repository),
         )
         model.setChapterRange(oneToHundred)
@@ -435,6 +438,34 @@ class MangaScreenModelRangeTest {
         }
     }
 
+    @Test
+    fun `a display tap and a reset both stay`() = runTest(vt.scheduler) {
+        val kept = Manga.CHAPTER_SORTING_NUMBER or Manga.CHAPTER_SORT_ASC
+        val title = manga.copy(chapterFlags = kept or Manga.CHAPTER_SHOW_UNREAD)
+        val store = StoredTitle(title)
+        val model = loadedModel(listOf(chapter(1)), title, SetMangaChapterFlags(store.repository))
+
+        model.setDisplayMode(Manga.CHAPTER_DISPLAY_NAME)
+        model.resetChapterFilters(keepDownloaded = false)
+        advanceUntilIdle()
+
+        store.title.chapterFlags shouldBe (kept or Manga.CHAPTER_DISPLAY_NAME)
+    }
+
+    @Test
+    fun `a filter tap after a reset stays alone`() = runTest(vt.scheduler) {
+        val kept = Manga.CHAPTER_SORTING_NUMBER or Manga.CHAPTER_SORT_ASC
+        val title = manga.copy(chapterFlags = kept or Manga.CHAPTER_SHOW_UNREAD)
+        val store = StoredTitle(title)
+        val model = loadedModel(listOf(chapter(1)), title, SetMangaChapterFlags(store.repository))
+
+        model.resetChapterFilters(keepDownloaded = false)
+        model.setBookmarkedFilter(TriState.ENABLED_IS)
+        advanceUntilIdle()
+
+        store.title.chapterFlags shouldBe (kept or Manga.CHAPTER_SHOW_BOOKMARKED)
+    }
+
     private fun MangaScreenModel.success() = state.value as MangaScreenModel.State.Success
 
     private fun MangaScreenModel.selectedIds() = success().chapters.filter { it.selected }.map { it.id }
@@ -556,6 +587,18 @@ class MangaScreenModelRangeTest {
 
     private fun linkedChapter(number: Int) =
         chapter(id = 1_000L + number, number = number.toDouble(), mangaId = partner.id)
+
+    /** Suspends between the read and the write, as a database does. */
+    private class StoredTitle(var title: Manga) {
+        val repository = mockk<MangaRepository>(relaxed = true) {
+            coEvery { getMangaById(any()) } answers { title }
+            coEvery { updateManga(any()) } coAnswers {
+                yield()
+                title = title.copy(chapterFlags = firstArg<MangaUpdate>().chapterFlags!!)
+                true
+            }
+        }
+    }
 
     private companion object {
         const val HIDDEN_SCANLATOR = "Hidden group"
