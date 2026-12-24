@@ -141,6 +141,17 @@ class ContinueButtonTest {
         composeRule.waitForIdle()
     }
 
+    private fun selectAnEpisodeThatTheRangeHides() {
+        continueButton().assertExists()
+        val state = animeState.value
+        animeState.value = state.copy(
+            episodes = state.episodes.map { it.copy(selected = it.id == 3L) },
+            episodeRange = EntryNumberRange(1, 2),
+        )
+        assertEquals(2, animeState.value.processedEpisodes.size)
+        composeRule.waitForIdle()
+    }
+
     private fun selectFirstChapter() {
         continueButton().assertExists()
         val state = mangaState.value
@@ -200,6 +211,38 @@ class ContinueButtonTest {
     fun tabletAnimeBackClearsTheSelection() {
         setAnimeScreen(isTabletUi = true)
         selectFirstEpisode()
+        pressBack()
+        assertEquals("Back left the screen", 0, navigateUpCalls)
+        assertEquals(listOf(false), allSelectedCalls)
+    }
+
+    @Test
+    fun phoneAnimeContinueHidesWhenTheRangeHidesTheSelection() {
+        setAnimeScreen(isTabletUi = false)
+        selectAnEpisodeThatTheRangeHides()
+        continueButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun tabletAnimeContinueHidesWhenTheRangeHidesTheSelection() {
+        setAnimeScreen(isTabletUi = true)
+        selectAnEpisodeThatTheRangeHides()
+        continueButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun phoneAnimeBackClearsASelectionThatTheRangeHides() {
+        setAnimeScreen(isTabletUi = false)
+        selectAnEpisodeThatTheRangeHides()
+        pressBack()
+        assertEquals("Back left the screen", 0, navigateUpCalls)
+        assertEquals(listOf(false), allSelectedCalls)
+    }
+
+    @Test
+    fun tabletAnimeBackClearsASelectionThatTheRangeHides() {
+        setAnimeScreen(isTabletUi = true)
+        selectAnEpisodeThatTheRangeHides()
         pressBack()
         assertEquals("Back left the screen", 0, navigateUpCalls)
         assertEquals(listOf(false), allSelectedCalls)
