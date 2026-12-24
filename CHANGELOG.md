@@ -23,6 +23,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - The Doom and Matrix themes have new colors, with a real light mode and a new dark mode (#1665).
 - The loaded part of the player bar uses the main theme color (#1665).
 - With "Use new interface" on, Update and Install on the Extensions tab are the same soft tinted button. Their text is readable in every built-in theme (#1666).
+- Show the Sort and Display tabs of the episode and chapter sheets as calm rows, reverse the order with a tap on the chosen sort, and add a sort Reset (new UI only).
 
 ### Improved
 
