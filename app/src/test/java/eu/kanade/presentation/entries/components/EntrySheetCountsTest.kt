@@ -1,5 +1,6 @@
 package eu.kanade.presentation.entries.components
 
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
@@ -9,7 +10,6 @@ import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
-import dev.icerock.moko.resources.StringResource
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk

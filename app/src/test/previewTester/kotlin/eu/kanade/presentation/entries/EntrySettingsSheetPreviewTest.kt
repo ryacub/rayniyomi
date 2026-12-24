@@ -47,8 +47,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertAll
@@ -87,8 +87,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
@@ -151,8 +151,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
@@ -161,11 +161,11 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
-import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.service.getChapterSort
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.service.getEpisodeSort
+import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import java.io.IOException
@@ -2708,16 +2708,25 @@ class EntrySettingsSheetPreviewTest {
         current = listOf(blank)
         composeRule.waitForIdle()
         word(displayPage, text(AYMR.strings.display_mode_episode, "2")).assertExists()
-        assertEquals(1, word(displayPage, text(MR.strings.show_title)).fetchSemanticsNode()
-            .config.getOrNull(SemanticsProperties.Text)?.size)
+        assertEquals(
+            1,
+            word(displayPage, text(MR.strings.show_title)).fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.Text)?.size,
+        )
 
         current = emptyList()
         composeRule.waitForIdle()
         word(displayPage, "Romance Dawn 1").assertDoesNotExist()
-        assertEquals(1, word(displayPage, text(MR.strings.show_title)).fetchSemanticsNode()
-            .config.getOrNull(SemanticsProperties.Text)?.size)
-        assertEquals(1, word(displayPage, text(AYMR.strings.show_episode_number)).fetchSemanticsNode()
-            .config.getOrNull(SemanticsProperties.Text)?.size)
+        assertEquals(
+            1,
+            word(displayPage, text(MR.strings.show_title)).fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.Text)?.size,
+        )
+        assertEquals(
+            1,
+            word(displayPage, text(AYMR.strings.show_episode_number)).fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.Text)?.size,
+        )
     }
 
     @Test
@@ -2739,16 +2748,25 @@ class EntrySettingsSheetPreviewTest {
         current = ChapterSample("", 2.0, 0L)
         composeRule.waitForIdle()
         word(displayPage, text(MR.strings.display_mode_chapter, "2")).assertExists()
-        assertEquals(1, word(displayPage, text(MR.strings.show_title)).fetchSemanticsNode()
-            .config.getOrNull(SemanticsProperties.Text)?.size)
+        assertEquals(
+            1,
+            word(displayPage, text(MR.strings.show_title)).fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.Text)?.size,
+        )
 
         current = null
         composeRule.waitForIdle()
         word(displayPage, "Night camp").assertDoesNotExist()
-        assertEquals(1, word(displayPage, text(MR.strings.show_title)).fetchSemanticsNode()
-            .config.getOrNull(SemanticsProperties.Text)?.size)
-        assertEquals(1, word(displayPage, text(MR.strings.show_chapter_number)).fetchSemanticsNode()
-            .config.getOrNull(SemanticsProperties.Text)?.size)
+        assertEquals(
+            1,
+            word(displayPage, text(MR.strings.show_title)).fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.Text)?.size,
+        )
+        assertEquals(
+            1,
+            word(displayPage, text(MR.strings.show_chapter_number)).fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.Text)?.size,
+        )
     }
 
     @Test
@@ -2762,8 +2780,12 @@ class EntrySettingsSheetPreviewTest {
         )
         openTab(MR.strings.action_display)
         val displayPage = text(AYMR.strings.entry_sheet_name_episodes_by)
-        val thumbnails = composeRule.onNode(hasText(text(AYMR.strings.entry_sheet_thumbnails)) and inPageWith(displayPage))
-        val summariesRow = composeRule.onNode(hasText(text(AYMR.strings.entry_sheet_summaries)) and inPageWith(displayPage))
+        val thumbnails = composeRule.onNode(
+            hasText(text(AYMR.strings.entry_sheet_thumbnails)) and inPageWith(displayPage),
+        )
+        val summariesRow = composeRule.onNode(
+            hasText(text(AYMR.strings.entry_sheet_summaries)) and inPageWith(displayPage),
+        )
 
         thumbnails.performTouchInput { click(Offset(20.dp.toPx(), height / 2f)) }
         composeRule.waitForIdle()

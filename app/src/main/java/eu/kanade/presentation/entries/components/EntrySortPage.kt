@@ -45,9 +45,12 @@ internal fun ColumnScope.EntrySortPage(
     val line: String
     if (firstName == null || firstNumber == null) {
         count = rememberCountFormat().format(0)
-        line = stringResource(
-            if (isEpisode) AYMR.strings.entry_sheet_no_episodes_to_show else AYMR.strings.entry_sheet_no_chapters_to_show,
-        )
+        val emptyLine = if (isEpisode) {
+            AYMR.strings.entry_sheet_no_episodes_to_show
+        } else {
+            AYMR.strings.entry_sheet_no_chapters_to_show
+        }
+        line = stringResource(emptyLine)
     } else if (firstNumber >= 0) {
         count = stringResource(
             if (isEpisode) AYMR.strings.display_mode_episode else MR.strings.display_mode_chapter,
