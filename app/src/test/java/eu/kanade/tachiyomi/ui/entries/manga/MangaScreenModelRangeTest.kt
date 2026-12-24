@@ -367,6 +367,33 @@ class MangaScreenModelRangeTest {
         written.await() shouldBe Thread.currentThread()
     }
 
+    @Test
+    fun `invert is right when the list changes at the same moment`() = runTest(vt.scheduler) {
+        val first = listOf(chapter(1), chapter(2), chapter(101))
+        val model = loadedModel(first)
+        model.toggleSelection(model.success().processedChapters.first(), selected = true)
+        whenTheStateIsNextBuilt {
+            updates.value = manga to (first + chapter(3))
+            testScheduler.runCurrent()
+        }
+
+        model.invertSelection()
+
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(2L, 3L, 101L)
+    }
+
+    private fun whenTheStateIsNextBuilt(action: () -> Unit) {
+        val preferences = testAppGraph.basePreferences
+        var armed = true
+        every { testAppGraph.basePreferences } answers {
+            if (armed) {
+                armed = false
+                action()
+            }
+            preferences
+        }
+    }
+
     private fun MangaScreenModel.success() = state.value as MangaScreenModel.State.Success
 
     private fun MangaScreenModel.selectedIds() = success().chapters.filter { it.selected }.map { it.id }

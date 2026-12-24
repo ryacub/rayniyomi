@@ -270,6 +270,33 @@ class AnimeScreenModelRangeTest {
         written.await() shouldBe Thread.currentThread()
     }
 
+    @Test
+    fun `invert is right when the list changes at the same moment`() = runTest(vt.scheduler) {
+        val first = listOf(episode(1), episode(2), episode(101))
+        val model = loadedModel(first)
+        model.toggleSelection(model.success().processedEpisodes.first(), selected = true)
+        whenTheStateIsNextBuilt {
+            updates.value = Triple(anime, first + episode(3), emptyList())
+            testScheduler.runCurrent()
+        }
+
+        model.invertSelection()
+
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(2L, 3L, 101L)
+    }
+
+    private fun whenTheStateIsNextBuilt(action: () -> Unit) {
+        val preferences = testAppGraph.basePreferences
+        var armed = true
+        every { testAppGraph.basePreferences } answers {
+            if (armed) {
+                armed = false
+                action()
+            }
+            preferences
+        }
+    }
+
     private fun AnimeScreenModel.success() = state.value as AnimeScreenModel.State.Success
 
     private fun AnimeScreenModel.selectedIds() = success().episodes.filter { it.selected }.map { it.id }
