@@ -8,6 +8,7 @@ import tachiyomi.domain.history.anime.model.AnimeHistory
 import tachiyomi.domain.history.anime.model.AnimeHistoryUpdate
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
 import tachiyomi.domain.history.anime.repository.AnimeHistoryRepository
+import java.util.Date
 
 class AnimeHistoryRepositoryImpl(
     private val handler: AnimeDatabaseHandler,
@@ -17,6 +18,10 @@ class AnimeHistoryRepositoryImpl(
         return handler.subscribeToList {
             animehistoryViewQueries.animehistory(query, AnimeHistoryMapper::mapAnimeHistoryWithRelations)
         }
+    }
+
+    override fun getSeenDates(): Flow<List<Date>> {
+        return handler.subscribeToList { animehistoryQueries.getSeenDates() }
     }
 
     override suspend fun getLastAnimeHistory(): AnimeHistoryWithRelations? {
