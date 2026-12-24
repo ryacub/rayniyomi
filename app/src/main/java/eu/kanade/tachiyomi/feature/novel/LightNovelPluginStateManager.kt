@@ -122,6 +122,10 @@ class LightNovelPluginStateManager(
                 intent ?: return
                 val packageName = intent.data?.schemeSpecificPart
                 if (isLightNovelPluginPackageChange(intent.action, packageName)) {
+                    // An update also removes the old package first. Only an uninstall turns the feature off.
+                    val isUninstall = intent.action == Intent.ACTION_PACKAGE_REMOVED &&
+                        !intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+                    if (isUninstall) preferences.enableLightNovels().set(false)
                     refreshPluginStatus()
                 }
             }
