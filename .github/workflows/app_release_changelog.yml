@@ -1,0 +1,66 @@
+name: App Release Changelog
+
+# Moves the entries of a published app release from Unreleased into its version section on
+# main. It runs only after the owner publishes a v* release, so a rejected draft changes
+# nothing on main. build_push.yml has the release steps.
+
+permissions:
+  contents: read
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  update_changelog:
+    name: Update the changelog on main
+    runs-on: ubuntu-latest
+    if: >-
+      github.repository == 'ryacub/rayniyomi' &&
+      startsWith(github.event.release.tag_name, 'v') &&
+      !github.event.release.prerelease
+    # The group is on the job, so a skipped plugin release run cannot replace a waiting run.
+    concurrency:
+      group: app-release-changelog
+      cancel-in-progress: false
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      PUBLISHED_AT: ${{ github.event.release.published_at }}
+
+    steps:
+      - name: Check the release tag
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error::Unexpected release tag: $RELEASE_TAG"
+            exit 1
+          fi
+
+      - name: Checkout main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+          token: ${{ secrets.VERSION_BUMP_TOKEN }}
+
+      - name: Move the released entries on main
+        run: |
+          set -euxo pipefail
+          version="${RELEASE_TAG#v}"
+          release_date=$(date -u -d "$PUBLISHED_AT" +%F)
+          released_changelog="$RUNNER_TEMP/released-changelog.md"
+
+          git fetch --depth 1 origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+          git show "refs/tags/${RELEASE_TAG}:CHANGELOG.md" > "$released_changelog"
+          python3 scripts/finalize_changelog_release.py "$version" --date "$release_date" \
+            --released-changelog "$released_changelog"
+
+          if git diff --quiet -- CHANGELOG.md; then
+            echo "No changelog update needed."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "chore: finalize changelog for v${version}"
+          git push origin main
