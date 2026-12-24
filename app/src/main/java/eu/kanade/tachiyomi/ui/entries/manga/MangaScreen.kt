@@ -50,8 +50,10 @@ import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.chapterHalfCounts
 import eu.kanade.presentation.entries.components.chapterRowNumbers
+import eu.kanade.presentation.entries.components.chapterSortIsDefault
 import eu.kanade.presentation.entries.components.hiddenScanlatorCount
 import eu.kanade.presentation.entries.components.highestNumber
+import eu.kanade.presentation.entries.manga.ChapterSample
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.MangaScreen
 import eu.kanade.presentation.entries.manga.components.ChapterTranslationAction
@@ -428,6 +430,7 @@ class MangaScreen(
                 val rangeRows = remember(newUi, allRows, rowsBeforeRange) {
                     if (newUi) RangeRows(allRows, rowsBeforeRange) else RangeRows()
                 }
+                val libraryPreferences = remember { appGraph.libraryPreferences }
                 val highestChapterNumber = remember(newUi, successState.chapters, successState.linkedChapters) {
                     if (newUi) {
                         highestNumber(
@@ -469,6 +472,11 @@ class MangaScreen(
                         ),
                         range = successState.chapterRange,
                         onRangeChanged = screenModel::setChapterRange,
+                        firstChapter = successState.processedChapters.firstOrNull()?.chapter?.let {
+                            ChapterSample(it.name, it.chapterNumber, it.dateUpload)
+                        },
+                        sortIsDefault = chapterSortIsDefault(successState.manga, libraryPreferences),
+                        onResetSort = screenModel::resetChapterSort,
                         newUi = newUi,
                     )
                 }

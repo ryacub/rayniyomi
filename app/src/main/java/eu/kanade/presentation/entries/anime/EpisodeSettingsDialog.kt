@@ -66,6 +66,8 @@ fun EpisodeSettingsDialog(
     episodesBeforeRange: List<EpisodeList.Item> = visibleEpisodes,
     range: EntryNumberRange? = null,
     onRangeChanged: (EntryNumberRange?) -> Unit = {},
+    sortIsDefault: Boolean = true,
+    onResetSort: () -> Unit = {},
     newUi: Boolean = false,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
@@ -168,6 +170,9 @@ fun EpisodeSettingsDialog(
                         highestNumber = remember(episodes) {
                             highestNumber(episodes.map { it.episode.episodeNumber })
                         },
+                        first = sample,
+                        sortIsDefault = sortIsDefault,
+                        onResetSort = onResetSort,
                         onSortModeChanged = onSortModeChanged,
                     )
                     2 -> EpisodeSheetDisplayPage(

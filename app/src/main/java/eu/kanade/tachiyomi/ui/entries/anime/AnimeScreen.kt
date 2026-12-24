@@ -36,6 +36,7 @@ import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.DuplicateEntryDialog
 import eu.kanade.presentation.entries.components.EntrySheetCoverTheme
 import eu.kanade.presentation.entries.components.SetIntervalDialog
+import eu.kanade.presentation.entries.components.episodeSortIsDefault
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
 import eu.kanade.presentation.theme.cover.animeCoverThemeKey
 import eu.kanade.presentation.util.AssistContentScreen
@@ -304,6 +305,7 @@ class AnimeScreen(
             }
             AnimeScreenModel.Dialog.EpisodeSettingsSheet -> {
                 val newUi = appGraph.uiPreferences.newUi().get()
+                val libraryPreferences = remember { appGraph.libraryPreferences }
                 EntrySheetCoverTheme(
                     enabled = newUi && appGraph.uiPreferences.dynamicEntryCoverTheming().get(),
                     coverData = successState.anime,
@@ -327,6 +329,8 @@ class AnimeScreen(
                         episodesBeforeRange = successState.episodesBeforeRange,
                         range = successState.episodeRange,
                         onRangeChanged = screenModel::setEpisodeRange,
+                        sortIsDefault = episodeSortIsDefault(successState.anime, libraryPreferences),
+                        onResetSort = screenModel::resetEpisodeSort,
                         newUi = newUi,
                     )
                 }

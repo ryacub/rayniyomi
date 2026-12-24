@@ -352,6 +352,15 @@ internal fun EpisodeSheetPreview(
     fontScale: Float = 1f,
     lowContrastCover: Boolean = false,
     sheetWidthDp: Int = 411,
+    sortingMode: Long = Anime.EPISODE_SORTING_NUMBER,
+    sortDescending: Boolean = false,
+    sample: EpisodeSample? = EpisodeSample(
+        name = if (title == PREVIEW_TITLE) "Romance Dawn" else title,
+        number = 1.0,
+        previewUrl = null,
+    ).takeIf { total > 0 },
+    displayMode: Long = Anime.EPISODE_DISPLAY_NAME,
+    showSummaries: Boolean = false,
 ) {
     val episodes = (1..total).associateWith { PreviewEpisode(it) }
     val rows = RangeRows(
@@ -415,22 +424,21 @@ internal fun EpisodeSheetPreview(
                     onFillermarkedFilterChanged = {},
                 )
                 1 -> EpisodeSheetSortPage(
-                    sortingMode = Anime.EPISODE_SORTING_NUMBER,
-                    sortDescending = false,
-                    highestNumber = total.toDouble(),
+                    sortingMode = sortingMode,
+                    sortDescending = sortDescending,
+                    highestNumber = total.coerceAtLeast(1).toDouble(),
+                    first = sample,
+                    sortIsDefault = false,
+                    onResetSort = {},
                     onSortModeChanged = {},
                 )
                 2 -> EpisodeSheetDisplayPage(
-                    sample = EpisodeSample(
-                        name = if (title == PREVIEW_TITLE) "Romance Dawn" else title,
-                        number = 1.0,
-                        previewUrl = null,
-                    ).takeIf { total > 0 },
-                    displayMode = Anime.EPISODE_DISPLAY_NAME,
+                    sample = sample,
+                    displayMode = displayMode,
                     onDisplayModeChanged = {},
                     showPreviews = true,
                     onShowPreviewsEnabled = {},
-                    showSummaries = false,
+                    showSummaries = showSummaries,
                     onShowSummariesEnabled = {},
                 )
             }

@@ -2,6 +2,7 @@ package eu.kanade.presentation.entries.manga
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -328,6 +329,7 @@ internal fun ChapterSheetPreview(
     fontScale: Float = 1f,
     lowContrastCover: Boolean = false,
     sheetWidthDp: Int = 411,
+    sample: ChapterSample? = if (total > 0) ChapterSample("Romance Dawn", 1.0, 1_704_542_400_000L) else null,
 ) {
     val scanlators = (1..hiddenScanlators).map { "Scanlator $it" }.toSet()
     val filters = listOf(unreadFilter, downloadFilter)
@@ -376,10 +378,14 @@ internal fun ChapterSheetPreview(
                 1 -> ChapterSheetSortPage(
                     sortingMode = Manga.CHAPTER_SORTING_NUMBER,
                     sortDescending = false,
-                    highestNumber = total.toDouble(),
+                    highestNumber = total.coerceAtLeast(1).toDouble(),
+                    first = sample,
+                    sortIsDefault = false,
+                    onResetSort = {},
                     onSortModeChanged = {},
                 )
                 2 -> ChapterSheetDisplayPage(
+                    sample = sample,
                     displayMode = Manga.CHAPTER_DISPLAY_NAME,
                     onDisplayModeChanged = {},
                 )
