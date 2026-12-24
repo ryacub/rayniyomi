@@ -36,6 +36,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Quick taps on filters, sort, display and Reset in the episode and chapter settings are all saved (#1656).
 - Select and Invert on the anime and manga screens stay right when the list updates at the same moment (#1656).
 - On the anime and manga screens, a long press no longer selects rows outside the range from the nearest selected row in the list, and no longer crashes after the list changes (#1656).
+- The Light Novel plugin installs from Settings > Light novels again. Android no longer shows "There was a problem parsing the package" (#1708).
 
 ### Changed
 
