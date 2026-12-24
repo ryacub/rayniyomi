@@ -658,7 +658,10 @@ class AnimeScreenModel(
         }
     }
 
-    private fun List<Episode>.toEpisodeListItems(anime: Anime, selectedIds: Set<Long> = emptySet()): List<EpisodeList.Item> {
+    private fun List<Episode>.toEpisodeListItems(
+        anime: Anime,
+        selectedIds: Set<Long> = emptySet(),
+    ): List<EpisodeList.Item> {
         val isLocal = anime.isLocal()
         val queuedDownloadsById = if (isLocal || isEmpty()) {
             emptyMap()
