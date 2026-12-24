@@ -373,7 +373,7 @@ private fun AnimeScreenSmallImpl(
 
     var toolbarHeight by remember { mutableIntStateOf(0) }
 
-    val isAnySelected by remember {
+    val isAnySelected by remember(episodes) {
         derivedStateOf {
             episodes.fastAny { it.selected }
         }
@@ -714,7 +714,7 @@ fun AnimeScreenLargeImpl(
     val resumeEpisode = remember(state.episodes, state.anime) { state.episodes.resumeEpisode(state.anime) }
     val listItem = remember(state) { state.episodeListItems }
 
-    val isAnySelected by remember {
+    val isAnySelected by remember(key1 = episodes) {
         derivedStateOf {
             episodes.fastAny { it.selected }
         }
