@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
+import dev.icerock.moko.resources.StringResource
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -23,6 +24,7 @@ import tachiyomi.domain.items.chapter.service.getChapterSort
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.service.getEpisodeSort
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import tachiyomi.source.local.entries.manga.LocalMangaSource
 
@@ -327,14 +329,8 @@ class EntrySheetCountsTest {
     }
 
     @Test
-    fun `each episode order label matches the displayed list`() {
+    fun `episode order text names the order of the sorted list`() {
         val fixtures = episodeOrderFixtures()
-        val expectedFirst = mapOf(
-            EntrySortKind.SOURCE to (1L to 3L),
-            EntrySortKind.NUMBER to (2L to 1L),
-            EntrySortKind.DATE to (2L to 1L),
-            EntrySortKind.NAME to (2L to 1L),
-        )
         val modes = mapOf(
             EntrySortKind.SOURCE to Anime.EPISODE_SORTING_SOURCE,
             EntrySortKind.NUMBER to Anime.EPISODE_SORTING_NUMBER,
@@ -345,24 +341,38 @@ class EntrySheetCountsTest {
             episodeSortKind(mode) shouldBe kind
             val anime = Anime.create().copy(id = 99L, episodeFlags = mode)
             for (descending in listOf(true, false)) {
-                val sorted = fixtures.sortedWith(getEpisodeSort(anime, descending))
-                val (firstExpected, secondExpected) = expectedFirst.getValue(kind)
-                val expected = if (isFirstOrderSelected(kind, descending)) firstExpected else secondExpected
-                sorted.first().id shouldBe expected
+                val first = fixtures.sortedWith(getEpisodeSort(anime, descending)).first()
+                val expected: StringResource = when (kind) {
+                    EntrySortKind.NUMBER -> if (first.episodeNumber == fixtures.minOf { it.episodeNumber }) {
+                        AYMR.strings.entry_sheet_number_ascending
+                    } else {
+                        AYMR.strings.entry_sheet_number_descending
+                    }
+                    EntrySortKind.DATE -> if (first.dateUpload == fixtures.minOf { it.dateUpload }) {
+                        AYMR.strings.entry_sheet_oldest_first
+                    } else {
+                        AYMR.strings.entry_sheet_newest_first
+                    }
+                    EntrySortKind.SOURCE -> if (first.sourceOrder == fixtures.minOf { it.sourceOrder }) {
+                        AYMR.strings.entry_sheet_first_to_last
+                    } else {
+                        AYMR.strings.entry_sheet_last_to_first
+                    }
+                    EntrySortKind.NAME -> if (first.name == fixtures.minOf { it.name }) {
+                        AYMR.strings.entry_sheet_a_to_z
+                    } else {
+                        AYMR.strings.entry_sheet_z_to_a
+                    }
+                }
+                sortOrderText(kind, descending) shouldBe expected
             }
         }
         episodeSortKind(999L) shouldBe EntrySortKind.SOURCE
     }
 
     @Test
-    fun `each chapter order label matches the displayed list`() {
+    fun `chapter order text names the order of the sorted list`() {
         val fixtures = chapterOrderFixtures()
-        val expectedFirst = mapOf(
-            EntrySortKind.SOURCE to (1L to 3L),
-            EntrySortKind.NUMBER to (2L to 1L),
-            EntrySortKind.DATE to (2L to 1L),
-            EntrySortKind.NAME to (2L to 1L),
-        )
         val modes = mapOf(
             EntrySortKind.SOURCE to Manga.CHAPTER_SORTING_SOURCE,
             EntrySortKind.NUMBER to Manga.CHAPTER_SORTING_NUMBER,
@@ -373,10 +383,30 @@ class EntrySheetCountsTest {
             chapterSortKind(mode) shouldBe kind
             val manga = Manga.create().copy(id = 99L, chapterFlags = mode)
             for (descending in listOf(true, false)) {
-                val sorted = fixtures.sortedWith(getChapterSort(manga, descending))
-                val (firstExpected, secondExpected) = expectedFirst.getValue(kind)
-                val expected = if (isFirstOrderSelected(kind, descending)) firstExpected else secondExpected
-                sorted.first().id shouldBe expected
+                val first = fixtures.sortedWith(getChapterSort(manga, descending)).first()
+                val expected: StringResource = when (kind) {
+                    EntrySortKind.NUMBER -> if (first.chapterNumber == fixtures.minOf { it.chapterNumber }) {
+                        AYMR.strings.entry_sheet_number_ascending
+                    } else {
+                        AYMR.strings.entry_sheet_number_descending
+                    }
+                    EntrySortKind.DATE -> if (first.dateUpload == fixtures.minOf { it.dateUpload }) {
+                        AYMR.strings.entry_sheet_oldest_first
+                    } else {
+                        AYMR.strings.entry_sheet_newest_first
+                    }
+                    EntrySortKind.SOURCE -> if (first.sourceOrder == fixtures.minOf { it.sourceOrder }) {
+                        AYMR.strings.entry_sheet_first_to_last
+                    } else {
+                        AYMR.strings.entry_sheet_last_to_first
+                    }
+                    EntrySortKind.NAME -> if (first.name == fixtures.minOf { it.name }) {
+                        AYMR.strings.entry_sheet_a_to_z
+                    } else {
+                        AYMR.strings.entry_sheet_z_to_a
+                    }
+                }
+                sortOrderText(kind, descending) shouldBe expected
             }
         }
         chapterSortKind(999L) shouldBe EntrySortKind.SOURCE

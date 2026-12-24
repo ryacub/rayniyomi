@@ -493,6 +493,8 @@
     <string name="entry_sheet_no_chapters_in_range">No chapters in this range</string>
     <string name="entry_sheet_no_episodes_to_show">No episodes to show</string>
     <string name="entry_sheet_no_chapters_to_show">No chapters to show</string>
+    <string name="entry_sheet_first_in_list">is first in the list</string>
+    <string name="entry_sheet_reverse_order">reverse the order</string>
     <string name="library_anime_collection">Anime Collection</string>
     <string name="library_manga_collection">Manga Collection</string>
     <string name="library_hero_continue_playback">Continue playback</string>

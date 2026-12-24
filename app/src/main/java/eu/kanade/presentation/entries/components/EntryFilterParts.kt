@@ -27,6 +27,12 @@ internal fun rememberCountFormat(): NumberFormat {
 }
 
 @Composable
+internal fun rememberItemNumberFormat(): NumberFormat {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(locale) { NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 3 } }
+}
+
+@Composable
 internal fun rangeText(range: EntryNumberRange?): String {
     val format = rememberCountFormat()
     val from = range?.from?.let { format.format(it) }
