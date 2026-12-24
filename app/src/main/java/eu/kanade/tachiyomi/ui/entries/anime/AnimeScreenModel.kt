@@ -1139,6 +1139,17 @@ class AnimeScreenModel(
         }
     }
 
+    fun resetEpisodeSort() {
+        val anime = successState?.anime ?: return
+        launchFlagWrite {
+            setAnimeEpisodeFlags.awaitSetSortingModeAndOrder(
+                anime = anime,
+                sortingMode = libraryPreferences.sortEpisodeBySourceOrNumber().get(),
+                sortingDirection = libraryPreferences.sortEpisodeByAscendingOrDescending().get(),
+            )
+        }
+    }
+
     /**
      * Sets whether previews are to be shown or not.
      * @param flag to show previews.
