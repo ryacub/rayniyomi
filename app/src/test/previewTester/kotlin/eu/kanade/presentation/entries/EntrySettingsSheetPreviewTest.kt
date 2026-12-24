@@ -58,6 +58,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -844,6 +845,59 @@ class EntrySettingsSheetPreviewTest {
                 assertEquals("$word line $line", ' ', word[layout.getLineEnd(line) - 1])
             }
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `stacked name pair buttons fill the width and keep the layout after a tap`() {
+        val firstSelected = mutableStateOf(true)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                    Box(Modifier.width(320.dp)) {
+                        ConnectedPair(
+                            label = "Anzeige",
+                            first = "Titel",
+                            second = "Kapitelnummer",
+                            firstSelected = firstSelected.value,
+                            onSelect = { firstSelected.value = it },
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        fun halfBounds(text: String): TestBounds = boundsDp(hasText(text) and hasClickAction())
+        fun assertStackedFullWidth() {
+            val first = halfBounds("Titel")
+            val second = halfBounds("Kapitelnummer")
+            assertEquals(272.dp, first.width)
+            assertEquals(272.dp, second.width)
+            assertEquals(first.left, second.left)
+            assertEquals(first.right, second.right)
+            assertTrue("Titel is not above Kapitelnummer", second.top >= first.bottom)
+        }
+
+        val firstBefore = halfBounds("Titel")
+        val secondBefore = halfBounds("Kapitelnummer")
+        assertStackedFullWidth()
+
+        composeRule.onNode(hasText("Kapitelnummer") and hasClickAction()).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(false, firstSelected.value)
+        assertEquals(firstBefore, halfBounds("Titel"))
+        assertEquals(secondBefore, halfBounds("Kapitelnummer"))
+        assertStackedFullWidth()
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.onNode(hasText("Kapitelnummer"), useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+        assertEquals(1, results.single().lineCount)
     }
 
     @Test

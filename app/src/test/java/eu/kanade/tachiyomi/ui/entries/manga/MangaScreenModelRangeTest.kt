@@ -497,6 +497,21 @@ class MangaScreenModelRangeTest {
         store.title.chapterFlags shouldBe (kept or Manga.CHAPTER_SHOW_BOOKMARKED)
     }
 
+    @Test
+    fun `invert selects only items outside the range`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(chapter(1), chapter(2), chapter(101)))
+        model.setChapterRange(oneToHundred)
+        model.success().processedChapters.forEach { row ->
+            model.toggleSelection(row, selected = true)
+        }
+
+        model.invertSelection()
+
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(101L)
+        model.success().processedChapters.none { it.selected } shouldBe true
+        model.success().isAnySelected shouldBe true
+    }
+
     private fun MangaScreenModel.success() = state.value as MangaScreenModel.State.Success
 
     private fun MangaScreenModel.selectedIds() = success().chapters.filter { it.selected }.map { it.id }

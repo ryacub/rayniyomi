@@ -353,6 +353,21 @@ class AnimeScreenModelRangeTest {
         store.title.episodeFlags shouldBe (kept or Anime.EPISODE_SHOW_BOOKMARKED)
     }
 
+    @Test
+    fun `invert selects only items outside the range`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(episode(1), episode(2), episode(101)))
+        model.setEpisodeRange(oneToHundred)
+        model.success().processedEpisodes.forEach { row ->
+            model.toggleSelection(row, selected = true)
+        }
+
+        model.invertSelection()
+
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(101L)
+        model.success().processedEpisodes.none { it.selected } shouldBe true
+        model.success().isAnySelected shouldBe true
+    }
+
     private fun AnimeScreenModel.success() = state.value as AnimeScreenModel.State.Success
 
     private fun AnimeScreenModel.selectedIds() = success().episodes.filter { it.selected }.map { it.id }

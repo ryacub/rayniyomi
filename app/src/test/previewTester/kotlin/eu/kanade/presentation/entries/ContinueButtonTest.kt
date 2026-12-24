@@ -55,6 +55,7 @@ class ContinueButtonTest {
 
     private var navigateUpCalls = 0
     private val allSelectedCalls = mutableListOf<Boolean>()
+    private val mangaAllSelectedCalls = mutableListOf<Boolean>()
 
     private lateinit var animeState: MutableState<AnimeScreenModel.State.Success>
     private lateinit var mangaState: MutableState<MangaScreenModel.State.Success>
@@ -152,6 +153,17 @@ class ContinueButtonTest {
         composeRule.waitForIdle()
     }
 
+    private fun selectAChapterThatTheRangeHides() {
+        continueButton().assertExists()
+        val state = mangaState.value
+        mangaState.value = state.copy(
+            chapters = state.chapters.map { it.copy(selected = it.id == 3L) },
+            chapterRange = EntryNumberRange(1, 2),
+        )
+        assertEquals(2, mangaState.value.processedChapters.size)
+        composeRule.waitForIdle()
+    }
+
     private fun selectFirstChapter() {
         continueButton().assertExists()
         val state = mangaState.value
@@ -205,6 +217,8 @@ class ContinueButtonTest {
         pressBack()
         assertEquals("Back left the screen", 0, navigateUpCalls)
         assertEquals(listOf(false), allSelectedCalls)
+        pressBack()
+        assertEquals("A second Back did not leave the screen", 1, navigateUpCalls)
     }
 
     @Test
@@ -214,6 +228,8 @@ class ContinueButtonTest {
         pressBack()
         assertEquals("Back left the screen", 0, navigateUpCalls)
         assertEquals(listOf(false), allSelectedCalls)
+        pressBack()
+        assertEquals("A second Back did not leave the screen", 1, navigateUpCalls)
     }
 
     @Test
@@ -237,6 +253,8 @@ class ContinueButtonTest {
         pressBack()
         assertEquals("Back left the screen", 0, navigateUpCalls)
         assertEquals(listOf(false), allSelectedCalls)
+        pressBack()
+        assertEquals("A second Back did not leave the screen", 1, navigateUpCalls)
     }
 
     @Test
@@ -246,6 +264,8 @@ class ContinueButtonTest {
         pressBack()
         assertEquals("Back left the screen", 0, navigateUpCalls)
         assertEquals(listOf(false), allSelectedCalls)
+        pressBack()
+        assertEquals("A second Back did not leave the screen", 1, navigateUpCalls)
     }
 
     @Test
@@ -290,6 +310,42 @@ class ContinueButtonTest {
         continueButton().assertDoesNotExist()
     }
 
+    @Test
+    fun phoneMangaContinueHidesWhenTheRangeHidesTheSelection() {
+        setMangaScreen(isTabletUi = false)
+        selectAChapterThatTheRangeHides()
+        continueButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun tabletMangaContinueHidesWhenTheRangeHidesTheSelection() {
+        setMangaScreen(isTabletUi = true)
+        selectAChapterThatTheRangeHides()
+        continueButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun phoneMangaBackClearsASelectionThatTheRangeHides() {
+        setMangaScreen(isTabletUi = false)
+        selectAChapterThatTheRangeHides()
+        pressBack()
+        assertEquals("Back left the screen", 0, navigateUpCalls)
+        assertEquals(listOf(false), mangaAllSelectedCalls)
+        pressBack()
+        assertEquals("A second Back did not leave the screen", 1, navigateUpCalls)
+    }
+
+    @Test
+    fun tabletMangaBackClearsASelectionThatTheRangeHides() {
+        setMangaScreen(isTabletUi = true)
+        selectAChapterThatTheRangeHides()
+        pressBack()
+        assertEquals("Back left the screen", 0, navigateUpCalls)
+        assertEquals(listOf(false), mangaAllSelectedCalls)
+        pressBack()
+        assertEquals("A second Back did not leave the screen", 1, navigateUpCalls)
+    }
+
     @Composable
     private fun MangaHost(isTabletUi: Boolean) {
         MangaScreen(
@@ -299,7 +355,7 @@ class ContinueButtonTest {
             isTabletUi = isTabletUi,
             chapterSwipeStartAction = LibraryPreferences.ChapterSwipeAction.Disabled,
             chapterSwipeEndAction = LibraryPreferences.ChapterSwipeAction.Disabled,
-            navigateUp = {},
+            navigateUp = { navigateUpCalls++ },
             onChapterClicked = { _, _ -> },
             onDownloadChapter = null,
             onAddToLibraryClicked = {},
@@ -324,7 +380,15 @@ class ContinueButtonTest {
             onChapterSwipe = { _, _ -> },
             onTranslationChapter = null,
             onChapterSelected = { _, _, _, _ -> },
-            onAllChapterSelected = {},
+            onAllChapterSelected = { selected ->
+                mangaAllSelectedCalls += selected
+                if (!selected) {
+                    val state = mangaState.value
+                    mangaState.value = state.copy(
+                        chapters = state.chapters.map { it.copy(selected = false) },
+                    )
+                }
+            },
             onInvertSelection = {},
         )
     }
@@ -369,7 +433,15 @@ class ContinueButtonTest {
             onMultiDeleteClicked = {},
             onEpisodeSwipe = { _, _ -> },
             onEpisodeSelected = { _, _, _, _ -> },
-            onAllEpisodeSelected = { allSelectedCalls += it },
+            onAllEpisodeSelected = { selected ->
+                allSelectedCalls += selected
+                if (!selected) {
+                    val state = animeState.value
+                    animeState.value = state.copy(
+                        episodes = state.episodes.map { it.copy(selected = false) },
+                    )
+                }
+            },
             onInvertSelection = {},
             onSeasonClicked = {},
             onContinueWatchingClicked = null,
