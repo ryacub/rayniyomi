@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -41,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,9 +66,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -370,6 +374,37 @@ private fun SettingsFilterChip(
     )
 }
 
+// Side padding, tick and gap. The tick always counts, so a choice does not change the layout.
+private val PairHalfExtraWidth = 50.dp
+
+private val StartHalfShape = RoundedCornerShape(
+    topStart = CornerSize(50),
+    bottomStart = CornerSize(50),
+    topEnd = CornerSize(8.dp),
+    bottomEnd = CornerSize(8.dp),
+)
+
+private val EndHalfShape = RoundedCornerShape(
+    topStart = CornerSize(8.dp),
+    bottomStart = CornerSize(8.dp),
+    topEnd = CornerSize(50),
+    bottomEnd = CornerSize(50),
+)
+
+private val TopHalfShape = RoundedCornerShape(
+    topStart = 24.dp,
+    topEnd = 24.dp,
+    bottomEnd = 8.dp,
+    bottomStart = 8.dp,
+)
+
+private val BottomHalfShape = RoundedCornerShape(
+    topStart = 8.dp,
+    topEnd = 8.dp,
+    bottomEnd = 24.dp,
+    bottomStart = 24.dp,
+)
+
 @Composable
 internal fun ConnectedPair(
     label: String,
@@ -378,46 +413,73 @@ internal fun ConnectedPair(
     firstSelected: Boolean,
     onSelect: (first: Boolean) -> Unit,
 ) {
-    val firstShape = RoundedCornerShape(
-        topStart = CornerSize(50),
-        bottomStart = CornerSize(50),
-        topEnd = CornerSize(8.dp),
-        bottomEnd = CornerSize(8.dp),
-    )
-    val secondShape = RoundedCornerShape(
-        topStart = CornerSize(8.dp),
-        bottomStart = CornerSize(8.dp),
-        topEnd = CornerSize(50),
-        bottomEnd = CornerSize(50),
-    )
-    Column(
-        modifier = Modifier
-            .fillMaxWidth(),
-    ) {
+    val style = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val widestWord = with(LocalDensity.current) {
+        maxOf(
+            measurer.measure(first, style).multiParagraph.minIntrinsicWidth,
+            measurer.measure(second, style).multiParagraph.minIntrinsicWidth,
+        ).toDp()
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
         SettingsSectionLabel(label)
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .height(IntrinsicSize.Min)
-                .selectableGroup()
-                .semantics { contentDescription = label },
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .padding(horizontal = 24.dp),
         ) {
-            PairHalf(
-                text = first,
-                selected = firstSelected,
-                shape = firstShape,
-                onClick = { if (!firstSelected) onSelect(true) },
-                modifier = Modifier.weight(1f),
-            )
-            PairHalf(
-                text = second,
-                selected = !firstSelected,
-                shape = secondShape,
-                onClick = { if (firstSelected) onSelect(false) },
-                modifier = Modifier.weight(1f),
-            )
+            val halfWidth = (maxWidth - 2.dp) / 2
+            val stacked = widestWord + PairHalfExtraWidth > halfWidth
+            val group = Modifier
+                .fillMaxWidth()
+                .selectableGroup()
+                .semantics { contentDescription = label }
+            val halves: @Composable (Modifier) -> Unit = { half ->
+                PairHalf(
+                    text = first,
+                    selected = firstSelected,
+                    shape = if (stacked) TopHalfShape else StartHalfShape,
+                    onClick = { if (!firstSelected) onSelect(true) },
+                    modifier = half,
+                )
+                PairHalf(
+                    text = second,
+                    selected = !firstSelected,
+                    shape = if (stacked) BottomHalfShape else EndHalfShape,
+                    onClick = { if (firstSelected) onSelect(false) },
+                    modifier = half,
+                )
+            }
+            if (stacked) {
+                Column(modifier = group, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    halves(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    modifier = group.height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    halves(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun ConnectedPairGermanLargeTextPreview() {
+    TachiyomiPreviewTheme {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(
+                    modifier = Modifier.width(320.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    ConnectedPair("Anzeige", "Titel", "Kapitelnummer", firstSelected = true, onSelect = {})
+                    ConnectedPair("Anzeige", "Titel", "Folgennummer", firstSelected = false, onSelect = {})
+                }
+            }
         }
     }
 }
@@ -434,7 +496,6 @@ private fun PairHalf(
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .fillMaxHeight()
             .heightIn(min = 48.dp)
             .background(
                 if (selected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHighest,
