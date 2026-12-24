@@ -824,6 +824,21 @@ class EntrySettingsSheetPreviewTest {
         composeRule.waitForIdle()
     }
 
+    private fun setNamePair(widthDp: Int, fontScale: Float, second: () -> String) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                ) {
+                    Box(Modifier.width(widthDp.dp)) {
+                        ConnectedPair("Anzeige", "Titel", second(), firstSelected = true, onSelect = {})
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
     private data class TestBounds(val left: Dp, val top: Dp, val right: Dp, val bottom: Dp) {
         val width: Dp get() = right - left
         val height: Dp get() = bottom - top
@@ -850,6 +865,46 @@ class EntrySettingsSheetPreviewTest {
     private fun hasRadioRole() = SemanticsMatcher("hasRadioRole") { node ->
         node.config.contains(SemanticsProperties.Role) &&
             node.config[SemanticsProperties.Role] == Role.RadioButton
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `germanNamePairsStackAtLargeText`() {
+        val secondWord = mutableStateOf("Kapitelnummer")
+        setNamePair(320, 2f) { secondWord.value }
+
+        listOf("Kapitelnummer", "Folgennummer").forEach { word ->
+            secondWord.value = word
+            composeRule.waitForIdle()
+
+            assertTrue(
+                "Titel is not above $word",
+                boundsDp(hasText(word)).top >= boundsDp(hasText("Titel")).bottom,
+            )
+            val results = mutableListOf<TextLayoutResult>()
+            composeRule.onNode(hasText(word), useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action
+                ?.invoke(results)
+            val layout = results.single()
+            (0 until layout.lineCount - 1).forEach { line ->
+                assertEquals("$word line $line", ' ', word[layout.getLineEnd(line) - 1])
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `namePairsStaySideBySideAtNormalSize`() {
+        setNamePair(411, 1f) { "Kapitelnummer" }
+
+        assertEquals(
+            boundsDp(hasText("Titel")).top,
+            boundsDp(hasText("Kapitelnummer")).top,
+        )
     }
 
     @Test
