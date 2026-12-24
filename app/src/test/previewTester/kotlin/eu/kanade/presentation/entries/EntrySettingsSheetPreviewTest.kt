@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertAll
@@ -680,28 +681,39 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun `newUiEpisodeSortChipSetsItsMode`() {
+    fun `newUiEpisodeSortRowSendsItsModeAlsoWhenChosen`() {
         val modes = mutableListOf<Long>()
         setEpisodeSheet(onSortModeChanged = { modes += it })
         openTab(MR.strings.action_sort)
 
-        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_sort_source)).performClick()
-        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_sort_name)).performClick()
+        word("Sort by", "Source order").performClick()
+        word("Sort by", "Name").performClick()
 
-        assertEquals(listOf(Anime.EPISODE_SORTING_ALPHABET), modes)
+        assertEquals(listOf(Anime.EPISODE_SORTING_SOURCE, Anime.EPISODE_SORTING_ALPHABET), modes)
     }
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun `newUiChapterSortChipSetsItsMode`() {
+    fun `newUiChapterSortRowSendsItsModeAlsoWhenChosen`() {
         val modes = mutableListOf<Long>()
         setChapterSheet(onSortModeChanged = { modes += it })
         openTab(MR.strings.action_sort)
 
-        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_sort_source)).performClick()
-        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_sort_name)).performClick()
+        word("Sort by", "Source order").performClick()
+        word("Sort by", "Name").performClick()
 
-        assertEquals(listOf(Manga.CHAPTER_SORTING_ALPHABET), modes)
+        assertEquals(listOf(Manga.CHAPTER_SORTING_SOURCE, Manga.CHAPTER_SORTING_ALPHABET), modes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiEpisodeThumbnailsRowIsASwitch`() {
+        setEpisodeSheet()
+        openTab(MR.strings.action_display)
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_thumbnails))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
     }
 
     private fun setDownloadedOnly(value: Boolean) {
