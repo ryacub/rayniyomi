@@ -193,7 +193,7 @@ class AnimeScreenModel(
         entryCategoryIds = getCategories.subscribe(animeId).map { categories -> categories.map { it.id } },
         fetchWindow = fetchWindowFlow(fetchInterval::getWindow, clock, lifecycle),
     )
-        .flowOn(Dispatchers.IO)
+        .flowOn(ioDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val source: AnimeSource?
@@ -241,7 +241,7 @@ class AnimeScreenModel(
     private val relatedRefresh = Mutex()
 
     init {
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             combine(
                 getAnimeAndEpisodesAndSeasons.subscribe(animeId).distinctUntilChanged(),
                 downloadCache.changes,
@@ -259,7 +259,7 @@ class AnimeScreenModel(
                 }
         }
 
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             updateContext.collectLatest { context ->
                 updateSuccessState { it.copy(updateContext = context) }
             }
@@ -267,7 +267,7 @@ class AnimeScreenModel(
 
         observeDownloads()
 
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             val anime = getAnimeAndEpisodesAndSeasons.awaitAnime(animeId)
             val source = sourceManager.getOrStub(anime.source)
 
@@ -592,7 +592,7 @@ class AnimeScreenModel(
     }
 
     private fun moveAnimeToCategory(categoryIds: List<Long>) {
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             setAnimeCategories.await(animeId, categoryIds)
         }
     }
@@ -611,7 +611,7 @@ class AnimeScreenModel(
     // Episodes list - start
 
     private fun observeDownloads() {
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             downloadManager.statusFlow()
                 .filter { it.anime.id == successState?.anime?.id }
                 .catch { error -> logcat(LogPriority.ERROR, error) }
@@ -791,24 +791,26 @@ class AnimeScreenModel(
     ) {
         val successState = successState ?: return
 
-        viewModelScope.launchNonCancellable {
-            if (startNow) {
-                val episodeId = episodes.singleOrNull()?.id ?: return@launchNonCancellable
-                downloadManager.startDownloadNow(episodeId)
-            } else {
-                downloadEpisodes(episodes, false, video)
-            }
-            if (!isFavorited && !successState.hasPromptedToAddBefore) {
-                updateSuccessState { state ->
-                    state.copy(hasPromptedToAddBefore = true)
+        viewModelScope.launch(ioDispatcher) {
+            withContext(NonCancellable) {
+                if (startNow) {
+                    val episodeId = episodes.singleOrNull()?.id ?: return@withContext
+                    downloadManager.startDownloadNow(episodeId)
+                } else {
+                    downloadEpisodes(episodes, false, video)
                 }
-                val result = snackbarHostState.showSnackbar(
-                    message = context.stringResource(AYMR.strings.snack_add_to_anime_library),
-                    actionLabel = context.stringResource(MR.strings.action_add),
-                    withDismissAction = true,
-                )
-                if (result == SnackbarResult.ActionPerformed && !isFavorited) {
-                    withUIContext { toggleFavorite() }
+                if (!isFavorited && !successState.hasPromptedToAddBefore) {
+                    updateSuccessState { state ->
+                        state.copy(hasPromptedToAddBefore = true)
+                    }
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.stringResource(AYMR.strings.snack_add_to_anime_library),
+                        actionLabel = context.stringResource(MR.strings.action_add),
+                        withDismissAction = true,
+                    )
+                    if (result == SnackbarResult.ActionPerformed && !isFavorited) {
+                        withUIContext { toggleFavorite() }
+                    }
                 }
             }
         }
@@ -879,14 +881,14 @@ class AnimeScreenModel(
     fun markEpisodesSeen(episodes: List<Episode>, seen: Boolean) {
         toggleAllSelection(false)
         if (episodes.isEmpty()) return
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             setSeenStatus.await(
                 seen = seen,
                 episodes = episodes.toTypedArray(),
             )
 
             if (!seen || successState?.hasLoggedInTrackers == false || autoTrackState == AutoTrackState.NEVER) {
-                return@launchIO
+                return@launch
             }
 
             refreshTrackers()
@@ -895,7 +897,7 @@ class AnimeScreenModel(
             val maxEpisodeNumber = episodes.maxOf { it.episodeNumber }
             val shouldPromptTrackingUpdate = tracks.any { track -> maxEpisodeNumber > track.lastEpisodeSeen }
 
-            if (!shouldPromptTrackingUpdate) return@launchIO
+            if (!shouldPromptTrackingUpdate) return@launch
 
             if (autoTrackState == AutoTrackState.ALWAYS) {
                 trackEpisode.await(context, animeId, maxEpisodeNumber)
@@ -904,7 +906,7 @@ class AnimeScreenModel(
                         context.stringResource(AYMR.strings.trackers_updated_summary_anime, maxEpisodeNumber.toInt()),
                     )
                 }
-                return@launchIO
+                return@launch
             }
 
             val result = snackbarHostState.showSnackbar(
@@ -1004,6 +1006,12 @@ class AnimeScreenModel(
         }
     }
 
+    private fun launchFlagWrite(write: suspend () -> Unit) {
+        viewModelScope.launch(ioDispatcher) {
+            withContext(NonCancellable) { write() }
+        }
+    }
+
     /**
      * Sets the seen filter and requests an UI update.
      * @param state whether to display only unseen episodes or all episodes.
@@ -1016,7 +1024,7 @@ class AnimeScreenModel(
             TriState.ENABLED_IS -> Anime.EPISODE_SHOW_UNSEEN
             TriState.ENABLED_NOT -> Anime.EPISODE_SHOW_SEEN
         }
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeEpisodeFlags.awaitSetUnseenFilter(anime, flag)
         }
     }
@@ -1034,7 +1042,7 @@ class AnimeScreenModel(
             TriState.ENABLED_NOT -> Anime.EPISODE_SHOW_NOT_DOWNLOADED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeEpisodeFlags.awaitSetDownloadedFilter(anime, flag)
         }
     }
@@ -1052,7 +1060,7 @@ class AnimeScreenModel(
             TriState.ENABLED_NOT -> Anime.EPISODE_SHOW_NOT_BOOKMARKED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeEpisodeFlags.awaitSetBookmarkFilter(anime, flag)
         }
     }
@@ -1070,7 +1078,7 @@ class AnimeScreenModel(
             TriState.ENABLED_NOT -> Anime.EPISODE_SHOW_NOT_FILLERMARKED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeEpisodeFlags.awaitSetFillermarkFilter(anime, flag)
         }
     }
@@ -1085,10 +1093,8 @@ class AnimeScreenModel(
         val anime = successState?.anime ?: return
         setEpisodeRange(null)
 
-        viewModelScope.launch(ioDispatcher) {
-            withContext(NonCancellable) {
-                setAnimeEpisodeFlags.awaitResetFilters(anime, keepDownloaded)
-            }
+        launchFlagWrite {
+            setAnimeEpisodeFlags.awaitResetFilters(anime, keepDownloaded)
         }
     }
 
@@ -1099,7 +1105,7 @@ class AnimeScreenModel(
     fun setDisplayMode(mode: Long) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeEpisodeFlags.awaitSetDisplayMode(anime, mode)
         }
     }
@@ -1111,7 +1117,7 @@ class AnimeScreenModel(
     fun setSorting(sort: Long) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeEpisodeFlags.awaitSetSortingModeOrFlipOrder(anime, sort)
         }
     }
@@ -1123,7 +1129,7 @@ class AnimeScreenModel(
     fun showEpisodePreviews(flag: Long) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeEpisodeFlags.awaitShowEpisodePreviews(anime, flag)
         }
     }
@@ -1135,21 +1141,23 @@ class AnimeScreenModel(
     fun showEpisodeSummaries(flag: Long) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeEpisodeFlags.awaitShowEpisodeSummaries(anime, flag)
         }
     }
 
     fun setCurrentSettingsAsDefault(applyToExisting: Boolean) {
         val anime = successState?.anime ?: return
-        viewModelScope.launchNonCancellable {
-            libraryPreferences.setEpisodeSettingsDefault(anime)
-            if (applyToExisting) {
-                setAnimeDefaultEpisodeFlags.awaitAll()
+        viewModelScope.launch(ioDispatcher) {
+            withContext(NonCancellable) {
+                libraryPreferences.setEpisodeSettingsDefault(anime)
+                if (applyToExisting) {
+                    setAnimeDefaultEpisodeFlags.awaitAll()
+                }
+                snackbarHostState.showSnackbar(
+                    message = context.stringResource(AYMR.strings.episode_settings_updated),
+                )
             }
-            snackbarHostState.showSnackbar(
-                message = context.stringResource(AYMR.strings.episode_settings_updated),
-            )
         }
     }
 
@@ -1432,7 +1440,7 @@ class AnimeScreenModel(
     private fun observeTrackers() {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             combine(
                 getTracks.subscribe(anime.id).catch { logcat(LogPriority.ERROR, it) },
                 trackerManager.loggedInTrackersFlow(),
@@ -1456,7 +1464,7 @@ class AnimeScreenModel(
                 }
         }
 
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             combine(
                 getTracks.subscribe(anime.id).catch { logcat(LogPriority.ERROR, it) },
                 trackerManager.loggedInTrackersFlow(),

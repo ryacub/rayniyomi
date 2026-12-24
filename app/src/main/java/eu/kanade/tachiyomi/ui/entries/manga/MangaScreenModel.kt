@@ -961,7 +961,7 @@ class MangaScreenModel(
     }
 
     private fun moveMangaToCategory(categoryIds: List<Long>) {
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             setMangaCategories.await(mangaId, categoryIds)
         }
     }
@@ -1083,25 +1083,27 @@ class MangaScreenModel(
     ) {
         val successState = successState ?: return
 
-        viewModelScope.launchNonCancellable {
-            if (startNow) {
-                val chapterId = chapters.singleOrNull()?.id ?: return@launchNonCancellable
-                downloadManager.startDownloadNow(chapterId)
-            } else {
-                downloadChapters(chapters)
-            }
-
-            if (!isFavorited && !successState.hasPromptedToAddBefore) {
-                updateSuccessState { state ->
-                    state.copy(hasPromptedToAddBefore = true)
+        viewModelScope.launch(ioDispatcher) {
+            withContext(NonCancellable) {
+                if (startNow) {
+                    val chapterId = chapters.singleOrNull()?.id ?: return@withContext
+                    downloadManager.startDownloadNow(chapterId)
+                } else {
+                    downloadChapters(chapters)
                 }
-                val result = snackbarHostState.showSnackbar(
-                    message = context.stringResource(AYMR.strings.snack_add_to_manga_library),
-                    actionLabel = context.stringResource(MR.strings.action_add),
-                    withDismissAction = true,
-                )
-                if (result == SnackbarResult.ActionPerformed && !isFavorited) {
-                    withUIContext { toggleFavorite() }
+
+                if (!isFavorited && !successState.hasPromptedToAddBefore) {
+                    updateSuccessState { state ->
+                        state.copy(hasPromptedToAddBefore = true)
+                    }
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.stringResource(AYMR.strings.snack_add_to_manga_library),
+                        actionLabel = context.stringResource(MR.strings.action_add),
+                        withDismissAction = true,
+                    )
+                    if (result == SnackbarResult.ActionPerformed && !isFavorited) {
+                        withUIContext { toggleFavorite() }
+                    }
                 }
             }
         }
@@ -1191,17 +1193,17 @@ class MangaScreenModel(
     fun markChaptersRead(chapters: List<Chapter>, read: Boolean) {
         toggleAllSelection(false)
         if (chapters.isEmpty()) return
-        viewModelScope.launchIO {
+        viewModelScope.launch(ioDispatcher) {
             setReadStatus.await(
                 read = read,
                 chapters = chapters.toTypedArray(),
             )
 
             if (!read || successState?.hasLoggedInTrackers == false || autoTrackState == AutoTrackState.NEVER) {
-                return@launchIO
+                return@launch
             }
 
-            val state = successState ?: return@launchIO
+            val state = successState ?: return@launch
             chapters
                 .mapNotNull { chapter -> state.originalMangaForChapter(chapter)?.let { it to chapter } }
                 .groupBy({ it.first }, { it.second })
@@ -1314,6 +1316,12 @@ class MangaScreenModel(
         }
     }
 
+    private fun launchFlagWrite(write: suspend () -> Unit) {
+        viewModelScope.launch(ioDispatcher) {
+            withContext(NonCancellable) { write() }
+        }
+    }
+
     /**
      * Sets the read filter and requests an UI update.
      * @param state whether to display only unread chapters or all chapters.
@@ -1326,7 +1334,7 @@ class MangaScreenModel(
             TriState.ENABLED_IS -> Manga.CHAPTER_SHOW_UNREAD
             TriState.ENABLED_NOT -> Manga.CHAPTER_SHOW_READ
         }
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaChapterFlags.awaitSetUnreadFilter(manga, flag)
         }
     }
@@ -1344,7 +1352,7 @@ class MangaScreenModel(
             TriState.ENABLED_NOT -> Manga.CHAPTER_SHOW_NOT_DOWNLOADED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaChapterFlags.awaitSetDownloadedFilter(manga, flag)
         }
     }
@@ -1362,7 +1370,7 @@ class MangaScreenModel(
             TriState.ENABLED_NOT -> Manga.CHAPTER_SHOW_NOT_BOOKMARKED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaChapterFlags.awaitSetBookmarkFilter(manga, flag)
         }
     }
@@ -1377,10 +1385,8 @@ class MangaScreenModel(
         val manga = successState?.manga ?: return
         setChapterRange(null)
 
-        viewModelScope.launch(ioDispatcher) {
-            withContext(NonCancellable) {
-                setMangaChapterFlags.awaitResetFilters(manga, keepDownloaded)
-            }
+        launchFlagWrite {
+            setMangaChapterFlags.awaitResetFilters(manga, keepDownloaded)
         }
     }
 
@@ -1391,7 +1397,7 @@ class MangaScreenModel(
     fun setDisplayMode(mode: Long) {
         val manga = successState?.manga ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaChapterFlags.awaitSetDisplayMode(manga, mode)
         }
     }
@@ -1403,27 +1409,29 @@ class MangaScreenModel(
     fun setSorting(sort: Long) {
         val manga = successState?.manga ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaChapterFlags.awaitSetSortingModeOrFlipOrder(manga, sort)
         }
     }
 
     fun setCurrentSettingsAsDefault(applyToExisting: Boolean) {
         val manga = successState?.manga ?: return
-        viewModelScope.launchNonCancellable {
-            libraryPreferences.setChapterSettingsDefault(manga)
-            if (applyToExisting) {
-                setMangaDefaultChapterFlags.awaitAll()
+        viewModelScope.launch(ioDispatcher) {
+            withContext(NonCancellable) {
+                libraryPreferences.setChapterSettingsDefault(manga)
+                if (applyToExisting) {
+                    setMangaDefaultChapterFlags.awaitAll()
+                }
+                snackbarHostState.showSnackbar(
+                    message = context.stringResource(MR.strings.chapter_settings_updated),
+                )
             }
-            snackbarHostState.showSnackbar(
-                message = context.stringResource(MR.strings.chapter_settings_updated),
-            )
         }
     }
 
     fun resetToDefaultSettings() {
         val manga = successState?.manga ?: return
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setMangaDefaultChapterFlags.await(manga)
         }
     }
