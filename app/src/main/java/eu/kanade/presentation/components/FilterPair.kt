@@ -205,8 +205,12 @@ private fun GermanPairs(widthDp: Int) {
 
 @PreviewLightDark
 @Composable
-private fun FilterPairGerman320Preview() = GermanPairs(320)
+private fun FilterPairGerman320Preview() {
+    GermanPairs(widthDp = 320)
+}
 
 @PreviewLightDark
 @Composable
-private fun FilterPairGerman411Preview() = GermanPairs(411)
+private fun FilterPairGerman360Preview() {
+    GermanPairs(widthDp = 360)
+}
