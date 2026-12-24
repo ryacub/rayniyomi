@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.domain.entries.anime.model.AnimeCover
 import tachiyomi.domain.entries.manga.model.MangaCover
@@ -46,8 +47,12 @@ private val MangaCompleted = LibraryCardModel(
 )
 
 @Composable
-private fun PreviewCard(model: LibraryCardModel, isSelected: Boolean = false) {
-    TachiyomiPreviewTheme {
+private fun PreviewCard(
+    model: LibraryCardModel,
+    isSelected: Boolean = false,
+    appTheme: AppTheme = AppTheme.DEFAULT,
+) {
+    TachiyomiPreviewTheme(appTheme = appTheme) {
         Box(modifier = Modifier.padding(16.dp).width(180.dp)) {
             LibraryCard(
                 model = model,
@@ -78,6 +83,16 @@ private fun LibraryCardUnreadOptionOffPreview() = PreviewCard(
 @PreviewLightDark
 @Composable
 private fun LibraryCardSelectedPreview() = PreviewCard(AnimeUnwatched, isSelected = true)
+
+@PreviewLightDark
+@Composable
+private fun LibraryCardSelectedDoomPreview() =
+    PreviewCard(AnimeUnwatched, isSelected = true, appTheme = AppTheme.DOOM)
+
+@PreviewLightDark
+@Composable
+private fun LibraryCardSelectedMatrixPreview() =
+    PreviewCard(AnimeUnwatched, isSelected = true, appTheme = AppTheme.MATRIX)
 
 @PreviewLightDark
 @Composable

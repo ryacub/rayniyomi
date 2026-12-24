@@ -1,35 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ Colors for Doom theme
+  ~ Colors for Doom theme, dark mode
   ~
   ~ Key colors:
-  ~ Primary #FF5722
-  ~ Secondary #FF5722
-  ~ Tertiary #FFECE4
-  ~ Neutral #FFFFFF
+  ~ Primary #FF5F5F
+  ~ Tertiary #D7BB43
+  ~ Background #0B0B0B
 -->
 <resources>
-    <color name="doom_primary">#FF0000</color>
-    <color name="doom_onPrimary">#FAFAFA</color>
-    <color name="doom_primaryContainer">#FF0000</color>
-    <color name="doom_onPrimaryContainer">#FAFAFA</color>
-    <color name="doom_secondary">#FF0000</color>
-    <color name="doom_onSecondary">#FAFAFA</color>
-    <color name="doom_secondaryContainer">#FF0000</color>
-    <color name="doom_onSecondaryContainer">#FAFAFA</color>
-    <color name="doom_tertiary">#BFBFBF</color>
-    <color name="doom_onTertiary">#FF0000</color>
-    <color name="doom_tertiaryContainer">#BFBFBF</color>
-    <color name="doom_onTertiaryContainer">#FF0000</color>
-    <color name="doom_background">#1B1B1B</color>
-    <color name="doom_onBackground">#FFFFFF</color>
-    <color name="doom_surface">#1B1B1B</color>
-    <color name="doom_onSurface">#FFFFFF</color>
-    <color name="doom_surfaceVariant">#303030</color>
-    <color name="doom_onSurfaceVariant">#D8FFFFFF</color>
-    <color name="doom_outline">#FF0000</color>
-    <color name="doom_inverseOnSurface">#313131</color>
-    <color name="doom_inverseSurface">#FAFAFA</color>
-    <color name="doom_primaryInverse">#6D0D0B</color>
+    <color name="doom_primary">#FF5F5F</color>
+    <color name="doom_onPrimary">#1B1B1B</color>
+    <color name="doom_primaryContainer">#D70000</color>
+    <color name="doom_onPrimaryContainer">#FFFFFF</color>
+    <color name="doom_secondary">#FF5F5F</color>
+    <color name="doom_onSecondary">#1B1B1B</color>
+    <color name="doom_secondaryContainer">#D70000</color>
+    <color name="doom_onSecondaryContainer">#FFFFFF</color>
+    <color name="doom_tertiary">#D7BB43</color>
+    <color name="doom_onTertiary">#2B230F</color>
+    <color name="doom_tertiaryContainer">#D7BB43</color>
+    <color name="doom_onTertiaryContainer">#2B230F</color>
+    <color name="doom_background">#0B0B0B</color>
+    <color name="doom_onBackground">#EFEFEF</color>
+    <color name="doom_surface">#0B0B0B</color>
+    <color name="doom_onSurface">#EFEFEF</color>
+    <color name="doom_surfaceVariant">#1B1B1B</color>
+    <color name="doom_onSurfaceVariant">#B7B7B7</color>
+    <color name="doom_outline">#838383</color>
+    <color name="doom_inverseOnSurface">#131313</color>
+    <color name="doom_inverseSurface">#E7E7E7</color>
+    <color name="doom_primaryInverse">#8B0000</color>
+    <color name="doom_error">#FF8F3B</color>
+    <color name="doom_onError">#2F1B0B</color>
+    <color name="doom_errorContainer">#872300</color>
+    <color name="doom_onErrorContainer">#FFEBDB</color>
+    <color name="doom_outlineVariant">#434343</color>
+    <color name="doom_scrim">#000000</color>
+    <color name="doom_surfaceDim">#0B0B0B</color>
+    <color name="doom_surfaceBright">#2B2B2B</color>
+    <color name="doom_surfaceContainerLowest">#1B1B1B</color>
+    <color name="doom_surfaceContainerLow">#1B1B1B</color>
+    <color name="doom_surfaceContainer">#1B1B1B</color>
+    <color name="doom_surfaceContainerHigh">#232323</color>
+    <color name="doom_surfaceContainerHighest">#2B2B2B</color>
     <color name="doom_elevationOverlay">@color/doom_primary</color>
 </resources>

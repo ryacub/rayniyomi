@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
@@ -51,12 +52,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.pairedColorOrNull
 import eu.kanade.presentation.util.MEDIUM_WIDTH_BREAKPOINT_DP
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
 import eu.kanade.tachiyomi.ui.recovery.RecoveryOriginal
@@ -410,9 +414,17 @@ private fun RecoveryReviewPanes(
                 }
                 items(state.entries, key = { it.id }) { title ->
                     val selectedTitle = title.id == entry?.id
+                    val colors = MaterialTheme.colorScheme
+                    val paired = if (selectedTitle) {
+                        pairedColorOrNull(colors.secondaryContainer, colors.onSecondaryContainer)
+                    } else {
+                        null
+                    }
                     ListItem(
-                        headlineContent = { Text(state.titleOf(title)) },
-                        supportingContent = { Text(stringResource(title.state.label())) },
+                        headlineContent = { Text(state.titleOf(title), color = paired ?: Color.Unspecified) },
+                        supportingContent = {
+                            Text(stringResource(title.state.label()), color = paired ?: Color.Unspecified)
+                        },
                         colors = ListItemDefaults.colors(
                             containerColor = if (selectedTitle) {
                                 MaterialTheme.colorScheme.secondaryContainer
@@ -775,6 +787,17 @@ private fun previewEntry(
     error = null, runToken = null,
 )
 
+private val previewReviewState
+    get() = RecoveryScreenModel.State(
+        step = Step.Review,
+        originals = listOf(RecoveryOriginal(1, "Title 1", null, 1, seasons = false)),
+        sources = listOf(RecoverySourceOption(20, "Source A", "en")),
+        entries = listOf(
+            previewEntry(1, RecoveryState.NEEDS_REVIEW, listOf(RecoveryCandidate(20, "/m/1", "Title 1"))),
+            previewEntry(2, RecoveryState.UNSUPPORTED),
+        ),
+    )
+
 @PreviewLightDark
 @Composable
 private fun RecoverySelectPreview() {
@@ -802,18 +825,36 @@ private fun RecoverySelectPreview() {
 private fun RecoveryReviewPreview() {
     TachiyomiPreviewTheme {
         RecoveryScreenContent(
-            state = RecoveryScreenModel.State(
-                step = Step.Review,
-                originals = listOf(RecoveryOriginal(1, "Title 1", null, 1, seasons = false)),
-                sources = listOf(RecoverySourceOption(20, "Source A", "en")),
-                entries = listOf(
-                    previewEntry(1, RecoveryState.NEEDS_REVIEW, listOf(RecoveryCandidate(20, "/m/1", "Title 1"))),
-                    previewEntry(2, RecoveryState.UNSUPPORTED),
-                ),
-            ),
+            state = previewReviewState,
             media = RecoveryMedia.MANGA,
             failedSourceName = null,
             actions = previewActions,
+        )
+    }
+}
+
+@Preview(name = "Light", widthDp = 840, heightDp = 600)
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, widthDp = 840, heightDp = 600)
+@Composable
+private fun RecoveryReviewFoldedDoomPreview() = FoldedReviewPreview(AppTheme.DOOM)
+
+@Preview(name = "Light", widthDp = 840, heightDp = 600)
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, widthDp = 840, heightDp = 600)
+@Composable
+private fun RecoveryReviewFoldedMatrixPreview() = FoldedReviewPreview(AppTheme.MATRIX)
+
+@Composable
+private fun FoldedReviewPreview(appTheme: AppTheme) {
+    TachiyomiPreviewTheme(appTheme = appTheme) {
+        val hingeBounds = with(LocalDensity.current) {
+            Rect(400.dp.roundToPx(), 0, 440.dp.roundToPx(), 600.dp.roundToPx())
+        }
+        RecoveryScreenContent(
+            state = previewReviewState,
+            media = RecoveryMedia.MANGA,
+            failedSourceName = null,
+            actions = previewActions,
+            hingeBounds = hingeBounds,
         )
     }
 }

@@ -84,13 +84,14 @@ private fun AnimeUpdatesCardRow(
             }
         },
         onClickCover = { onClickCover(updatesItem) }.takeIf { !selectionMode },
-        downloadIndicator = {
+        downloadIndicator = { selectedColors ->
             EpisodeDownloadIndicator(
                 enabled = !selectionMode,
                 modifier = Modifier.padding(start = 4.dp),
                 downloadStateProvider = updatesItem.downloadStateProvider,
                 downloadProgressProvider = updatesItem.downloadProgressProvider,
                 onClick = { onDownloadEpisode(listOf(updatesItem), it) },
+                selectedColors = selectedColors,
             )
         },
     )

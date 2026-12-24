@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.theme.pairedColorOrNull
 import eu.kanade.presentation.util.LibraryTransitionCover
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -51,6 +52,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 private val CardShape = RoundedCornerShape(16.dp)
 private val PillShape = RoundedCornerShape(12.dp)
 private val OverlayScrim = Color.Black.copy(alpha = 0.67f)
+private const val SELECTED_TRACK_ALPHA = 0.3f
 
 @Composable
 fun LibraryCard(
@@ -63,6 +65,7 @@ fun LibraryCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val paired = if (isSelected) pairedColorOrNull(colors.secondaryContainer, colors.onSecondaryContainer) else null
     Column(
         modifier = modifier
             .clip(CardShape)
@@ -71,8 +74,12 @@ fun LibraryCard(
             .selectionState(inSelectionMode = inSelectionMode, isSelected = isSelected),
     ) {
         CardCover(model, isSelected, onClickContinue)
-        ProgressBar(fraction = model.progressFraction, color = model.media.accent())
-        CardInfo(model)
+        ProgressBar(
+            fraction = model.progressFraction,
+            color = paired ?: model.media.accent(),
+            trackColor = paired?.copy(alpha = SELECTED_TRACK_ALPHA) ?: colors.outlineVariant,
+        )
+        CardInfo(model, paired)
     }
 }
 
@@ -200,12 +207,12 @@ private fun DownloadedMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ProgressBar(fraction: Float, color: Color) {
+private fun ProgressBar(fraction: Float, color: Color, trackColor: Color) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(3.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant),
+            .background(trackColor),
     ) {
         Box(
             modifier = Modifier
@@ -217,12 +224,12 @@ private fun ProgressBar(fraction: Float, color: Color) {
 }
 
 @Composable
-private fun CardInfo(model: LibraryCardModel) {
+private fun CardInfo(model: LibraryCardModel, paired: Color?) {
     val colors = MaterialTheme.colorScheme
     Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 12.dp)) {
         Text(
             text = model.title,
-            color = colors.onSurface,
+            color = paired ?: colors.onSurface,
             fontSize = 14.sp,
             letterSpacing = 0.sp,
             lineHeight = 20.sp,
@@ -234,7 +241,7 @@ private fun CardInfo(model: LibraryCardModel) {
         if (subLine.isNotEmpty()) {
             Text(
                 text = subLine,
-                color = colors.onSurfaceVariant,
+                color = paired ?: colors.onSurfaceVariant,
                 fontSize = 12.sp,
                 letterSpacing = 0.sp,
                 lineHeight = 16.sp,
@@ -246,7 +253,7 @@ private fun CardInfo(model: LibraryCardModel) {
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 8.dp),
             thickness = 1.dp,
-            color = colors.outlineVariant,
+            color = paired?.copy(alpha = SELECTED_TRACK_ALPHA) ?: colors.outlineVariant,
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -254,7 +261,7 @@ private fun CardInfo(model: LibraryCardModel) {
         ) {
             Text(
                 text = model.source,
-                color = colors.onSurfaceVariant,
+                color = paired ?: colors.onSurfaceVariant,
                 fontSize = 12.sp,
                 letterSpacing = 0.sp,
                 lineHeight = 16.sp,
@@ -264,7 +271,7 @@ private fun CardInfo(model: LibraryCardModel) {
             )
             Text(
                 text = progressText(model.progress),
-                color = if (model.isCompleted) colors.tertiary else model.media.accent(),
+                color = paired ?: if (model.isCompleted) colors.tertiary else model.media.accent(),
                 fontSize = 12.sp,
                 letterSpacing = 0.sp,
                 lineHeight = 16.sp,
