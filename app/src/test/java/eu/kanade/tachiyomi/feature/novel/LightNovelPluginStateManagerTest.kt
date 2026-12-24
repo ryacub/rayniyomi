@@ -1,24 +1,26 @@
 package eu.kanade.tachiyomi.feature.novel
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import eu.kanade.domain.novel.NovelFeaturePreferences
+import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.kotest.matchers.shouldBe
+import io.mockk.CapturingSlot
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.slot
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import tachiyomi.core.common.preference.Preference
 
 class LightNovelPluginStateManagerTest {
 
@@ -104,18 +106,76 @@ class LightNovelPluginStateManagerTest {
         )
     }
 
-    private fun createStateManager(): LightNovelPluginStateManager {
+    @Test
+    fun `an uninstall of the plugin turns the feature off`() {
+        val preferences = enabledPreferences()
+
+        sendPackageBroadcast(preferences, Intent.ACTION_PACKAGE_REMOVED)
+
+        preferences.enableLightNovels().get() shouldBe false
+    }
+
+    @Test
+    fun `an update of the plugin keeps the feature on`() {
+        val preferences = enabledPreferences()
+
+        sendPackageBroadcast(preferences, Intent.ACTION_PACKAGE_REMOVED, replacing = true)
+
+        preferences.enableLightNovels().get() shouldBe true
+    }
+
+    @Test
+    fun `an install of the plugin keeps the feature on`() {
+        val preferences = enabledPreferences()
+
+        sendPackageBroadcast(preferences, Intent.ACTION_PACKAGE_ADDED)
+
+        preferences.enableLightNovels().get() shouldBe true
+    }
+
+    @Test
+    fun `an uninstall of another app keeps the feature on`() {
+        val preferences = enabledPreferences()
+
+        sendPackageBroadcast(preferences, Intent.ACTION_PACKAGE_REMOVED, packageName = "com.example.other")
+
+        preferences.enableLightNovels().get() shouldBe true
+    }
+
+    private fun enabledPreferences() = NovelFeaturePreferences(InMemoryPreferenceStore()).apply {
+        enableLightNovels().set(true)
+    }
+
+    private fun sendPackageBroadcast(
+        preferences: NovelFeaturePreferences,
+        action: String,
+        packageName: String = LightNovelPluginManager.PLUGIN_PACKAGE_NAME,
+        replacing: Boolean = false,
+    ) {
+        val receiver = slot<BroadcastReceiver>()
+        val manager = createStateManager(preferences, receiver)
+        val intent = mockk<Intent> {
+            every { this@mockk.action } returns action
+            every { data } returns mockk { every { schemeSpecificPart } returns packageName }
+            every { getBooleanExtra(Intent.EXTRA_REPLACING, false) } returns replacing
+        }
+
+        try {
+            receiver.captured.onReceive(mockk(), intent)
+        } finally {
+            manager.close()
+        }
+    }
+
+    private fun createStateManager(
+        preferences: NovelFeaturePreferences = enabledPreferences(),
+        receiver: CapturingSlot<BroadcastReceiver> = slot(),
+    ): LightNovelPluginStateManager {
         mockkStatic(ContextCompat::class)
         every {
-            ContextCompat.registerReceiver(any(), any(), any(), any<Int>())
+            ContextCompat.registerReceiver(any(), capture(receiver), any(), any<Int>())
         } returns null
 
-        val enabledPreference = mockk<Preference<Boolean>> {
-            every { changes() } returns flowOf(true)
-        }
-        val preferences = mockk<NovelFeaturePreferences> {
-            every { enableLightNovels() } returns enabledPreference
-        }
         val pluginManager = mockk<LightNovelPluginManager>(relaxed = true) {
             every { getPluginStatus() } returns LightNovelPluginManager.PluginStatus(
                 installed = false,
