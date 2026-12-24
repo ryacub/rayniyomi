@@ -87,9 +87,31 @@ class SetMangaChapterFlagsTest {
         stored.chapterFlags shouldBe (sortAndDisplayFlags or Manga.CHAPTER_SHOW_BOOKMARKED)
     }
 
-    private fun capturingRepository(updates: MutableList<MangaUpdate>) =
+    @Test
+    fun `awaitSetSortingModeAndOrder changes only the sort and direction bits in one update`() = runTest {
+        val stored = manga.copy(chapterFlags = -1L)
+        val cases = listOf(
+            Manga.CHAPTER_SORTING_NUMBER to Manga.CHAPTER_SORT_ASC,
+            Manga.CHAPTER_SORTING_SOURCE to Manga.CHAPTER_SORT_DESC,
+            Manga.CHAPTER_SORTING_ALPHABET to Manga.CHAPTER_SORT_DESC,
+        )
+
+        cases.forEach { (mode, direction) ->
+            val updates = mutableListOf<MangaUpdate>()
+            val repository = capturingRepository(updates, stored)
+
+            val result = SetMangaChapterFlags(repository).awaitSetSortingModeAndOrder(stored, mode, direction)
+
+            result shouldBe true
+            updates.size shouldBe 1
+            updates.single().chapterFlags shouldBe
+                ((-1L and (Manga.CHAPTER_SORTING_MASK or Manga.CHAPTER_SORT_DIR_MASK).inv()) or mode or direction)
+        }
+    }
+
+    private fun capturingRepository(updates: MutableList<MangaUpdate>, item: Manga = manga) =
         mockk<MangaRepository>(relaxed = true) {
-            coEvery { getMangaById(any()) } returns manga
+            coEvery { getMangaById(any()) } returns item
             coEvery { updateManga(capture(updates)) } returns true
         }
 }

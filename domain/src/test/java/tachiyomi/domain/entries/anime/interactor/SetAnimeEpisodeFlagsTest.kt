@@ -89,9 +89,31 @@ class SetAnimeEpisodeFlagsTest {
         stored.episodeFlags shouldBe (sortAndDisplayFlags or Anime.EPISODE_SHOW_BOOKMARKED)
     }
 
-    private fun capturingRepository(updates: MutableList<AnimeUpdate>) =
+    @Test
+    fun `awaitSetSortingModeAndOrder changes only the sort and direction bits in one update`() = runTest {
+        val stored = anime.copy(episodeFlags = -1L)
+        val cases = listOf(
+            Anime.EPISODE_SORTING_NUMBER to Anime.EPISODE_SORT_ASC,
+            Anime.EPISODE_SORTING_SOURCE to Anime.EPISODE_SORT_DESC,
+            Anime.EPISODE_SORTING_ALPHABET to Anime.EPISODE_SORT_DESC,
+        )
+
+        cases.forEach { (mode, direction) ->
+            val updates = mutableListOf<AnimeUpdate>()
+            val repository = capturingRepository(updates, stored)
+
+            val result = SetAnimeEpisodeFlags(repository).awaitSetSortingModeAndOrder(stored, mode, direction)
+
+            result shouldBe true
+            updates.size shouldBe 1
+            updates.single().episodeFlags shouldBe
+                ((-1L and (Anime.EPISODE_SORTING_MASK or Anime.EPISODE_SORT_DIR_MASK).inv()) or mode or direction)
+        }
+    }
+
+    private fun capturingRepository(updates: MutableList<AnimeUpdate>, item: Anime = anime) =
         mockk<AnimeRepository>(relaxed = true) {
-            coEvery { getAnimeById(any()) } returns anime
+            coEvery { getAnimeById(any()) } returns item
             coEvery { updateAnime(capture(updates)) } returns true
         }
 }

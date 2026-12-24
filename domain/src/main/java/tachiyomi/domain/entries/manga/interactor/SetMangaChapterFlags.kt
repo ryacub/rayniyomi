@@ -43,6 +43,13 @@ class SetMangaChapterFlags(
         return updateFlags(manga, order, Manga.CHAPTER_SORT_DIR_MASK)
     }
 
+    suspend fun awaitSetSortingModeAndOrder(manga: Manga, sortingMode: Long, sortingDirection: Long): Boolean =
+        updateFlags(
+            manga,
+            sortingMode or sortingDirection,
+            Manga.CHAPTER_SORTING_MASK or Manga.CHAPTER_SORT_DIR_MASK,
+        )
+
     suspend fun awaitSetAllFlags(
         mangaIds: List<Long>,
         unreadFilter: Long,

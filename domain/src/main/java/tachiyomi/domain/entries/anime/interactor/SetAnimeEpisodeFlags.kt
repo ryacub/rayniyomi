@@ -48,6 +48,13 @@ class SetAnimeEpisodeFlags(
         return updateFlags(anime, order, Anime.EPISODE_SORT_DIR_MASK)
     }
 
+    suspend fun awaitSetSortingModeAndOrder(anime: Anime, sortingMode: Long, sortingDirection: Long): Boolean =
+        updateFlags(
+            anime,
+            sortingMode or sortingDirection,
+            Anime.EPISODE_SORTING_MASK or Anime.EPISODE_SORT_DIR_MASK,
+        )
+
     suspend fun awaitShowEpisodePreviews(anime: Anime, flag: Long): Boolean {
         return updateFlags(anime, flag, Anime.EPISODE_PREVIEWS_MASK)
     }
