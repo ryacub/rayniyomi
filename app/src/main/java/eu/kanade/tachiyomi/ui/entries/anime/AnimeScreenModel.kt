@@ -240,9 +240,8 @@ class AnimeScreenModel(
     }
 
     private inline fun updateSelection(func: (State.Success) -> State.Success) {
-        val anchors = selectionController.rangeAnchors
         updateSuccessState {
-            selectionController.restart(anchors, it.episodes)
+            selectionController.restart(it.episodes)
             func(it)
         }
     }

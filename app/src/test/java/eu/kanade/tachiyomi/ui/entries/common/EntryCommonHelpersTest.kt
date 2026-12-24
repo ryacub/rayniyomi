@@ -200,7 +200,7 @@ class EntryCommonHelpersTest {
     }
 
     @Test
-    fun `restart takes the ids from the list and the anchors from the caller`() {
+    fun `restart takes the ids from the list`() {
         val ids = mutableSetOf(9L)
         val controller = EntrySelectionController(ids)
         val items = listOf(
@@ -208,10 +208,9 @@ class EntryCommonHelpersTest {
             TestSelectableItem(id = 2L, selected = false),
         )
 
-        controller.restart(2 to 4, items)
+        controller.restart(items)
 
         assertEquals(setOf(1L), ids)
-        assertEquals(2 to 4, controller.rangeAnchors)
     }
 
     @Test

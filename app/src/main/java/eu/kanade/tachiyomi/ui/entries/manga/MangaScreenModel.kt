@@ -253,9 +253,8 @@ class MangaScreenModel(
     }
 
     private inline fun updateSelection(func: (State.Success) -> State.Success) {
-        val anchors = selectionController.rangeAnchors
         updateSuccessState {
-            selectionController.restart(anchors, it.chapters + it.linkedChapters)
+            selectionController.restart(it.chapters + it.linkedChapters)
             func(it)
         }
     }
