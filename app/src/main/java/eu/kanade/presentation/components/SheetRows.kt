@@ -23,11 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,14 +45,18 @@ import androidx.compose.ui.layout.LayoutModifier
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick as semanticsOnClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 
 private const val STACK_FONT_SCALE = 1.3f
 private val PillShape = RoundedCornerShape(27.dp)
@@ -348,5 +355,35 @@ internal fun SheetSwitchRow(name: String, icon: ImageVector, checked: Boolean, o
             checked = checked,
             onCheckedChange = null,
         )
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SheetSortRowsGerman320Preview() {
+    TachiyomiPreviewTheme {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density * 320f / 320, 1f)) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    SheetSortRow(
+                        name = "Hochladedatum",
+                        icon = Icons.Outlined.Tag,
+                        chosen = false,
+                        orderText = "",
+                        reverseLabel = "reverse the order",
+                        onClick = {},
+                    )
+                    SheetSortRow(
+                        name = "Hochladedatum",
+                        icon = Icons.Outlined.Tag,
+                        chosen = true,
+                        orderText = "Neueste zuerst",
+                        reverseLabel = "reverse the order",
+                        onClick = {},
+                    )
+                }
+            }
+        }
     }
 }

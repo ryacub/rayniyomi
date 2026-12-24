@@ -420,6 +420,18 @@ private fun ChapterSheetDisplayPreview() {
 
 @PreviewLightDark
 @Composable
+private fun ChapterSheetDisplayLargeText13Preview() {
+    ChapterSheetPreview(page = 2, fontScale = 1.3f)
+}
+
+@PreviewLightDark
+@Composable
+private fun ChapterSheetDisplayLargeText20Preview() {
+    ChapterSheetPreview(page = 2, fontScale = 2.0f, sheetWidthDp = 320)
+}
+
+@PreviewLightDark
+@Composable
 private fun ChapterSheetLowContrastCoverPreview() {
     ChapterSheetPreview(unreadFilter = TriState.ENABLED_IS, lowContrastCover = true)
 }

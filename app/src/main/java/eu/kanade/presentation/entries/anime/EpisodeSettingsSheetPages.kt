@@ -494,6 +494,70 @@ private fun EpisodeSheetSortPreview() {
 
 @PreviewLightDark
 @Composable
+private fun EpisodeSheetSortDescendingPreview() {
+    EpisodeSheetPreview(
+        page = 1,
+        total = 1_100,
+        sortingMode = Anime.EPISODE_SORTING_NUMBER,
+        sortDescending = true,
+        sample = EpisodeSample("Romance Dawn", 1100.0, null),
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetSortEmptyPreview() {
+    EpisodeSheetPreview(page = 1, total = 0)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetSortLongNamePreview() {
+    EpisodeSheetPreview(page = 1, sample = EpisodeSample(previewLongTitle, -1.0, null))
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetSortLargeText13Preview() {
+    EpisodeSheetPreview(page = 1, fontScale = 1.3f)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetSortLargeText20Preview() {
+    EpisodeSheetPreview(page = 1, fontScale = 2.0f, sheetWidthDp = 320)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetDisplayNumberPreview() {
+    EpisodeSheetPreview(
+        page = 2,
+        displayMode = Anime.EPISODE_DISPLAY_NUMBER,
+        showSummaries = true,
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetDisplayEmptyPreview() {
+    EpisodeSheetPreview(page = 2, total = 0)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetDisplayLargeText13Preview() {
+    EpisodeSheetPreview(page = 2, fontScale = 1.3f)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetDisplayLargeText20Preview() {
+    EpisodeSheetPreview(page = 2, fontScale = 2.0f, sheetWidthDp = 320)
+}
+
+@PreviewLightDark
+@Composable
 private fun EpisodeSheetDisplayNoCoverPreview() {
     EpisodeSheetPreview(page = 2)
 }
