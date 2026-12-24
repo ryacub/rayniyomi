@@ -2,10 +2,8 @@ package eu.kanade.tachiyomi.ui.entries.anime
 
 import android.content.Context
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleObserver
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.testing.TestLifecycleOwner
 import aniyomi.domain.anime.SeasonAnime
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
@@ -31,7 +29,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -59,6 +56,7 @@ import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 class AnimeScreenModelRangeTest {
 
     private val vt = VirtualTime()
+    private val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.RESUMED, vt.main)
     private val viewModelStore = ViewModelStore()
 
     private val context = mockk<Context>(relaxed = true)
@@ -118,7 +116,7 @@ class AnimeScreenModelRangeTest {
         model.setEpisodeRange(oneToHundred)
 
         updates.value = Triple(anime, first + listOf(episode(2), episode(102)), emptyList())
-        model.awaitState { it.episodes.size == 4 }
+        advanceUntilIdle()
 
         model.success().episodeRange shouldBe oneToHundred
         model.success().processedEpisodes.map { it.id } shouldBe listOf(1L, 2L)
@@ -151,10 +149,12 @@ class AnimeScreenModelRangeTest {
         val loaded = model.success().anime
 
         model.setCurrentSettingsAsDefault(applyToExisting = true)
-        coVerify(timeout = WAIT, exactly = 1) { defaultFlags.awaitAll() }
+        advanceUntilIdle()
+        coVerify(exactly = 1) { defaultFlags.awaitAll() }
         model.setEpisodeRange(oneToHundred)
         model.setCurrentSettingsAsDefault(applyToExisting = true)
-        coVerify(timeout = WAIT, exactly = 2) { defaultFlags.awaitAll() }
+        advanceUntilIdle()
+        coVerify(exactly = 2) { defaultFlags.awaitAll() }
 
         verify(exactly = 2) { libraryPreferences.setEpisodeSettingsDefault(loaded) }
         verify(exactly = 2) { libraryPreferences.setEpisodeSettingsDefault(any()) }
@@ -171,10 +171,11 @@ class AnimeScreenModelRangeTest {
         model.setUnseenFilter(TriState.ENABLED_IS)
         model.setUnseenFilter(TriState.ENABLED_NOT)
         model.setUnseenFilter(TriState.DISABLED)
+        advanceUntilIdle()
 
-        coVerify(timeout = WAIT, exactly = 1) { episodeFlags.awaitSetUnseenFilter(any(), Anime.EPISODE_SHOW_UNSEEN) }
-        coVerify(timeout = WAIT, exactly = 1) { episodeFlags.awaitSetUnseenFilter(any(), Anime.EPISODE_SHOW_SEEN) }
-        coVerify(timeout = WAIT, exactly = 1) { episodeFlags.awaitSetUnseenFilter(any(), Anime.SHOW_ALL) }
+        coVerify(exactly = 1) { episodeFlags.awaitSetUnseenFilter(any(), Anime.EPISODE_SHOW_UNSEEN) }
+        coVerify(exactly = 1) { episodeFlags.awaitSetUnseenFilter(any(), Anime.EPISODE_SHOW_SEEN) }
+        coVerify(exactly = 1) { episodeFlags.awaitSetUnseenFilter(any(), Anime.SHOW_ALL) }
     }
 
     @Test
@@ -193,8 +194,9 @@ class AnimeScreenModelRangeTest {
         model.setEpisodeRange(EntryNumberRange(2, 5))
 
         model.markPreviousEpisodeSeen(episodes[3])
+        advanceUntilIdle()
 
-        coVerify(timeout = WAIT, exactly = 1) { setSeenStatus.await(true, episodes[1], episodes[2]) }
+        coVerify(exactly = 1) { setSeenStatus.await(true, episodes[1], episodes[2]) }
     }
 
     @Test
@@ -204,8 +206,9 @@ class AnimeScreenModelRangeTest {
         model.setEpisodeRange(oneToHundred)
 
         model.runDownloadAction(DownloadAction.UNVIEWED_ITEMS)
+        advanceUntilIdle()
 
-        verify(timeout = WAIT, exactly = 1) {
+        verify(exactly = 1) {
             downloadManager.downloadEpisodes(any(), episodes.take(2), any(), any(), any())
         }
     }
@@ -271,18 +274,13 @@ class AnimeScreenModelRangeTest {
 
     private fun AnimeScreenModel.selectedIds() = success().episodes.filter { it.selected }.map { it.id }
 
-    private suspend fun AnimeScreenModel.awaitState(condition: (AnimeScreenModel.State.Success) -> Boolean) {
-        state.first { it is AnimeScreenModel.State.Success && condition(it) }
-    }
-
-    private suspend fun TestScope.loadedModel(
+    private fun TestScope.loadedModel(
         episodes: List<Episode>,
         anime: Anime = Companion.anime,
         episodeFlags: SetAnimeEpisodeFlags = this@AnimeScreenModelRangeTest.episodeFlags,
     ): AnimeScreenModel {
         updates.value = Triple(anime, episodes, emptyList())
         val model = viewModelStore.create { createModel(anime, episodes, episodeFlags) }
-        model.awaitState { !it.isRefreshingData }
         advanceUntilIdle()
         return model
     }
@@ -300,7 +298,7 @@ class AnimeScreenModelRangeTest {
         }
         return AnimeScreenModel(
             context = context,
-            lifecycle = ResumedLifecycle(),
+            lifecycle = lifecycleOwner.lifecycle,
             animeId = anime.id,
             isFromSource = false,
             downloadPreferences = DownloadPreferences(InMemoryPreferenceStore()),
@@ -356,7 +354,6 @@ class AnimeScreenModelRangeTest {
     )
 
     private companion object {
-        const val WAIT = 5_000L
 
         val anime = Anime.create().copy(
             id = 1L,
@@ -365,19 +362,5 @@ class AnimeScreenModelRangeTest {
             favorite = true,
             episodeFlags = Anime.EPISODE_SORTING_NUMBER or Anime.EPISODE_SORT_ASC,
         )
-    }
-
-    /** The model adds observers from more than one thread, which LifecycleRegistry does not support. */
-    private class ResumedLifecycle : Lifecycle(), LifecycleOwner {
-        override val lifecycle = this
-        override val currentState = State.RESUMED
-
-        override fun addObserver(observer: LifecycleObserver) {
-            for (event in listOf(Event.ON_CREATE, Event.ON_START, Event.ON_RESUME)) {
-                (observer as LifecycleEventObserver).onStateChanged(this, event)
-            }
-        }
-
-        override fun removeObserver(observer: LifecycleObserver) = Unit
     }
 }

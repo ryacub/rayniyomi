@@ -352,7 +352,6 @@ class AnimeScreenModelLibraryToggleTest {
         episodeFlags: SetAnimeEpisodeFlags = mockk(relaxed = true),
     ): AnimeScreenModel {
         val model = viewModelStore.create { createModel(anime, categories, duplicateLookup, episodeFlags) }
-        model.state.first { it is AnimeScreenModel.State.Success }
         advanceUntilIdle()
         return model
     }

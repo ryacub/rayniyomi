@@ -1,10 +1,8 @@
 package eu.kanade.tachiyomi.ui.entries.manga
 
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleObserver
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.testing.TestLifecycleOwner
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.manga.interactor.SetExcludedScanlators
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
@@ -33,7 +31,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -65,6 +62,7 @@ import java.util.Date
 class MangaScreenModelRangeTest {
 
     private val vt = VirtualTime()
+    private val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.RESUMED, vt.main)
     private val viewModelStore = ViewModelStore()
 
     private val setReadStatus = mockk<SetReadStatus>(relaxed = true)
@@ -139,7 +137,7 @@ class MangaScreenModelRangeTest {
         model.setChapterRange(oneToHundred)
 
         updates.value = manga to first + listOf(chapter(2), chapter(102))
-        model.awaitState { it.chapters.size == 4 }
+        advanceUntilIdle()
 
         model.success().chapterRange shouldBe oneToHundred
         model.success().processedChapters.map { it.id } shouldBe listOf(1L, 2L)
@@ -172,10 +170,12 @@ class MangaScreenModelRangeTest {
         val loaded = model.success().manga
 
         model.setCurrentSettingsAsDefault(applyToExisting = true)
-        coVerify(timeout = WAIT, exactly = 1) { defaultFlags.awaitAll() }
+        advanceUntilIdle()
+        coVerify(exactly = 1) { defaultFlags.awaitAll() }
         model.setChapterRange(oneToHundred)
         model.setCurrentSettingsAsDefault(applyToExisting = true)
-        coVerify(timeout = WAIT, exactly = 2) { defaultFlags.awaitAll() }
+        advanceUntilIdle()
+        coVerify(exactly = 2) { defaultFlags.awaitAll() }
 
         verify(exactly = 2) { libraryPreferences.setChapterSettingsDefault(loaded) }
         verify(exactly = 2) { libraryPreferences.setChapterSettingsDefault(any()) }
@@ -192,10 +192,11 @@ class MangaScreenModelRangeTest {
         model.setUnreadFilter(TriState.ENABLED_IS)
         model.setUnreadFilter(TriState.ENABLED_NOT)
         model.setUnreadFilter(TriState.DISABLED)
+        advanceUntilIdle()
 
-        coVerify(timeout = WAIT, exactly = 1) { chapterFlags.awaitSetUnreadFilter(any(), Manga.CHAPTER_SHOW_UNREAD) }
-        coVerify(timeout = WAIT, exactly = 1) { chapterFlags.awaitSetUnreadFilter(any(), Manga.CHAPTER_SHOW_READ) }
-        coVerify(timeout = WAIT, exactly = 1) { chapterFlags.awaitSetUnreadFilter(any(), Manga.SHOW_ALL) }
+        coVerify(exactly = 1) { chapterFlags.awaitSetUnreadFilter(any(), Manga.CHAPTER_SHOW_UNREAD) }
+        coVerify(exactly = 1) { chapterFlags.awaitSetUnreadFilter(any(), Manga.CHAPTER_SHOW_READ) }
+        coVerify(exactly = 1) { chapterFlags.awaitSetUnreadFilter(any(), Manga.SHOW_ALL) }
     }
 
     @Test
@@ -217,8 +218,9 @@ class MangaScreenModelRangeTest {
         model.setChapterRange(EntryNumberRange(2, 5))
 
         model.markPreviousChapterRead(chapters[3])
+        advanceUntilIdle()
 
-        coVerify(timeout = WAIT, exactly = 1) { setReadStatus.await(true, chapters[1], chapters[2]) }
+        coVerify(exactly = 1) { setReadStatus.await(true, chapters[1], chapters[2]) }
     }
 
     @Test
@@ -228,8 +230,9 @@ class MangaScreenModelRangeTest {
         model.setChapterRange(oneToHundred)
 
         model.runDownloadAction(DownloadAction.UNVIEWED_ITEMS)
+        advanceUntilIdle()
 
-        verify(timeout = WAIT, exactly = 1) {
+        verify(exactly = 1) {
             downloadManager.downloadChapters(any(), chapters.take(2))
         }
     }
@@ -283,8 +286,9 @@ class MangaScreenModelRangeTest {
         model.setChapterRange(oneToHundred)
 
         model.resetToDefaultSettings()
+        advanceUntilIdle()
 
-        coVerify(timeout = WAIT, exactly = 1) { defaultFlags.await(any()) }
+        coVerify(exactly = 1) { defaultFlags.await(any()) }
         model.success().chapterRange shouldBe oneToHundred
     }
 
@@ -367,11 +371,7 @@ class MangaScreenModelRangeTest {
 
     private fun MangaScreenModel.selectedIds() = success().chapters.filter { it.selected }.map { it.id }
 
-    private suspend fun MangaScreenModel.awaitState(condition: (MangaScreenModel.State.Success) -> Boolean) {
-        state.first { it is MangaScreenModel.State.Success && condition(it) }
-    }
-
-    private suspend fun TestScope.loadedModel(
+    private fun TestScope.loadedModel(
         chapters: List<Chapter>,
         manga: Manga = Companion.manga,
         chapterFlags: SetMangaChapterFlags = this@MangaScreenModelRangeTest.chapterFlags,
@@ -390,7 +390,6 @@ class MangaScreenModelRangeTest {
                 sourcePreferences(hiddenSources),
             )
         }
-        model.awaitState { !it.isRefreshingData && (linkedChapters == null || it.linkedManga != null) }
         advanceUntilIdle()
         return model
     }
@@ -418,7 +417,7 @@ class MangaScreenModelRangeTest {
         }
         return MangaScreenModel(
             context = mockk(relaxed = true),
-            lifecycle = ResumedLifecycle(),
+            lifecycle = lifecycleOwner.lifecycle,
             mangaId = manga.id,
             isFromSource = false,
             trackChapter = testAppGraph.trackChapter,
@@ -491,7 +490,6 @@ class MangaScreenModelRangeTest {
         chapter(id = 1_000L + number, number = number.toDouble(), mangaId = partner.id)
 
     private companion object {
-        const val WAIT = 5_000L
         const val HIDDEN_SCANLATOR = "Hidden group"
 
         val manga = Manga.create().copy(
@@ -502,19 +500,5 @@ class MangaScreenModelRangeTest {
             chapterFlags = Manga.CHAPTER_SORTING_NUMBER or Manga.CHAPTER_SORT_ASC,
         )
         val partner = manga.copy(id = 2L, source = 2L, title = "Partner")
-    }
-
-    /** The model adds observers from more than one thread, which LifecycleRegistry does not support. */
-    private class ResumedLifecycle : Lifecycle(), LifecycleOwner {
-        override val lifecycle = this
-        override val currentState = State.RESUMED
-
-        override fun addObserver(observer: LifecycleObserver) {
-            for (event in listOf(Event.ON_CREATE, Event.ON_START, Event.ON_RESUME)) {
-                (observer as LifecycleEventObserver).onStateChanged(this, event)
-            }
-        }
-
-        override fun removeObserver(observer: LifecycleObserver) = Unit
     }
 }
