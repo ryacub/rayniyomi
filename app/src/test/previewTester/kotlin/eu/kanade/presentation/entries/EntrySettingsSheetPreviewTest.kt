@@ -169,6 +169,9 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
 
 @RunWith(RobolectricTestRunner::class)
@@ -564,7 +567,7 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun `newUiEpisodeSortTabOffersChipsAndAnOrderPair`() {
+    fun `newUiEpisodeSortTabShowsFourRowsAndOneOrderText`() {
         setEpisodeSheet()
         openTab(MR.strings.action_sort)
         val sortBy = text(AYMR.strings.entry_sheet_sort_by)
@@ -584,7 +587,7 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun `newUiChapterSortTabOffersChipsAndAnOrderPair`() {
+    fun `newUiChapterSortTabShowsFourRowsAndOneOrderText`() {
         setChapterSheet()
         openTab(MR.strings.action_sort)
         val sortBy = text(AYMR.strings.entry_sheet_sort_by)
@@ -692,7 +695,10 @@ class EntrySettingsSheetPreviewTest {
         openTab(MR.strings.action_display)
         val displayPage = text(AYMR.strings.entry_sheet_name_episodes_by)
 
-        composeRule.onAllNodes(hasText("Special") and inPageWith(displayPage)).onFirst().assertExists()
+        composeRule.onNode(
+            hasText("Special") and inPageWith(displayPage) and
+                SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected),
+        ).assertExists()
         composeRule.onNode(hasText(text(AYMR.strings.display_mode_episode, "-1")) and inPageWith(displayPage))
             .assertDoesNotExist()
     }
@@ -2774,7 +2780,9 @@ class EntrySettingsSheetPreviewTest {
     fun displaySwitchesToggleFromTheNameAndTheSwitch() {
         val previews = mutableListOf<Long>()
         val summaries = mutableListOf<Long>()
+        var current by mutableStateOf(anime)
         setEpisodeSheet(
+            anime = { current },
             onShowPreviewsEnabled = { previews += it },
             onShowSummariesEnabled = { summaries += it },
         )
@@ -2787,37 +2795,75 @@ class EntrySettingsSheetPreviewTest {
             hasText(text(AYMR.strings.entry_sheet_summaries)) and inPageWith(displayPage),
         )
 
-        thumbnails.performTouchInput { click(Offset(20.dp.toPx(), height / 2f)) }
-        composeRule.waitForIdle()
-        thumbnails.performTouchInput { click(Offset(width - 20.dp.toPx(), height / 2f)) }
-        composeRule.waitForIdle()
-        summariesRow.performTouchInput { click(Offset(20.dp.toPx(), height / 2f)) }
-        composeRule.waitForIdle()
-        summariesRow.performTouchInput { click(Offset(width - 20.dp.toPx(), height / 2f)) }
-        composeRule.waitForIdle()
+        fun tapAllSwitches() {
+            thumbnails.performTouchInput { click(Offset(20.dp.toPx(), height / 2f)) }
+            composeRule.waitForIdle()
+            thumbnails.performTouchInput { click(Offset(width - 20.dp.toPx(), height / 2f)) }
+            composeRule.waitForIdle()
+            summariesRow.performTouchInput { click(Offset(20.dp.toPx(), height / 2f)) }
+            composeRule.waitForIdle()
+            summariesRow.performTouchInput { click(Offset(width - 20.dp.toPx(), height / 2f)) }
+            composeRule.waitForIdle()
+        }
 
-        assertEquals(listOf(Anime.EPISODE_SHOW_NOT_PREVIEWS, Anime.EPISODE_SHOW_NOT_PREVIEWS), previews)
-        assertEquals(listOf(Anime.EPISODE_SHOW_NOT_SUMMARIES, Anime.EPISODE_SHOW_NOT_SUMMARIES), summaries)
+        tapAllSwitches()
+        current = anime.copy(
+            episodeFlags = Anime.EPISODE_SHOW_NOT_PREVIEWS or Anime.EPISODE_SHOW_NOT_SUMMARIES,
+        )
+        composeRule.waitForIdle()
+        tapAllSwitches()
+
+        assertEquals(
+            listOf(
+                Anime.EPISODE_SHOW_NOT_PREVIEWS,
+                Anime.EPISODE_SHOW_NOT_PREVIEWS,
+                Anime.EPISODE_SHOW_PREVIEWS,
+                Anime.EPISODE_SHOW_PREVIEWS,
+            ),
+            previews,
+        )
+        assertEquals(
+            listOf(
+                Anime.EPISODE_SHOW_NOT_SUMMARIES,
+                Anime.EPISODE_SHOW_NOT_SUMMARIES,
+                Anime.EPISODE_SHOW_SUMMARIES,
+                Anime.EPISODE_SHOW_SUMMARIES,
+            ),
+            summaries,
+        )
     }
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
     fun chapterSampleShowsItsDate() {
-        var sample by mutableStateOf(ChapterSample("Night camp", 7.0, 1_704_542_400_000L))
-        setChapterSheet(firstChapter = { sample })
+        val date = 1_704_542_400_000L
+        val expectedDate = UiPreferences.dateFormat("").format(
+            LocalDateTime.ofInstant(Instant.ofEpochMilli(date), ZoneId.systemDefault()),
+        )
+        var sample by mutableStateOf(ChapterSample("Night camp", 7.0, date))
+        var current by mutableStateOf(manga.copy(chapterFlags = Manga.CHAPTER_DISPLAY_NAME))
+        setChapterSheet(manga = { current }, firstChapter = { sample })
         openTab(MR.strings.action_display)
         val displayPage = text(AYMR.strings.entry_sheet_name_chapters_by)
-        fun textNodeCount() = composeRule.onAllNodes(
-            SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and inPageWith(displayPage),
-            useUnmergedTree = true,
-        ).fetchSemanticsNodes().size
+        fun sampleNode(value: String) = composeRule.onNode(
+            hasText(value) and inPageWith(displayPage) and
+                SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected),
+        )
 
-        val withDate = textNodeCount()
+        val name = sampleNode("Night camp").assertExists().getUnclippedBoundsInRoot()
+        val dateNode = sampleNode(expectedDate).assertExists().getUnclippedBoundsInRoot()
+        assertTrue("date is not below the name", dateNode.top >= name.bottom)
+
+        current = manga.copy(chapterFlags = Manga.CHAPTER_DISPLAY_NUMBER)
+        composeRule.waitForIdle()
+        sampleNode("Chapter 7").assertExists()
+        sampleNode("Night camp").assertDoesNotExist()
+
+        current = manga.copy(chapterFlags = Manga.CHAPTER_DISPLAY_NAME)
         sample = sample.copy(dateUpload = 0L)
         composeRule.waitForIdle()
-        val withoutDate = textNodeCount()
-
-        assertEquals(withDate - 1, withoutDate)
+        sampleNode("Night camp").assertExists()
+        sampleNode(expectedDate).assertDoesNotExist()
     }
 
     @Test
@@ -3036,8 +3082,11 @@ class EntrySettingsSheetPreviewTest {
         }
 
     private fun assertNoTextIsCut(marker: String) {
+        val ellipsisByDesign = setOf("Romance Dawn 1", "Night camp", "Chapter 7", "Episode 1")
         for ((text, layout) in textLayoutsInPage(marker)) {
-            if (layout.isLineEllipsized(layout.lineCount - 1)) continue
+            if (text !in ellipsisByDesign) {
+                assertTrue("'$text' is ellipsized", !layout.isLineEllipsized(layout.lineCount - 1))
+            }
             for (line in 0 until layout.lineCount) {
                 assertTrue(
                     "'$text' line $line is cut",
@@ -3182,6 +3231,49 @@ class EntrySettingsSheetPreviewTest {
                 .getUnclippedBoundsInRoot()
             assertTrue("$textValue leaves the sheet", bounds.left >= 0.dp && bounds.right <= 320.dp)
         }
+        val name = composeRule.onNode(hasText("Hochladedatum"), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val order = composeRule.onNode(hasText("Neueste zuerst"), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val pill = composeRule.onNode(hasText("Hochladedatum") and hasClickAction())
+            .getUnclippedBoundsInRoot()
+        assertTrue("order is not below the name", order.top >= name.bottom)
+        assertTrue("order leaves the pill", order.bottom <= pill.bottom && order.right <= pill.right)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun germanSortRowWrapsALongOrderAtLargeText() {
+        RuntimeEnvironment.setFontScale(2.0f)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Column {
+                    SheetSortRow(
+                        name = "Hochladedatum",
+                        icon = Icons.Outlined.Tag,
+                        chosen = true,
+                        orderText = "Neueste zuerst und älteste zuletzt",
+                        reverseLabel = "reverse the order",
+                        onClick = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.onNode(hasText("Neueste zuerst und älteste zuletzt"), useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+        val layout = results.single()
+        assertTrue("order did not wrap: ${layout.lineCount}", layout.lineCount > 1)
+        assertTrue("order is ellipsized", !layout.isLineEllipsized(layout.lineCount - 1))
+        for (line in 0 until layout.lineCount) {
+            assertTrue("order line $line is cut", layout.getLineRight(line) <= layout.size.width + 0.5f)
+        }
     }
 
     @Test
@@ -3245,15 +3337,25 @@ class EntrySettingsSheetPreviewTest {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 ) {
-                    Box(Modifier.width(411.dp).testTag("row")) {
-                        SheetSortRow(
-                            name = "Source order",
-                            icon = Icons.Outlined.Tag,
-                            chosen = true,
-                            orderText = "First to last",
-                            reverseLabel = "reverse the order",
-                            onClick = {},
-                        )
+                    Column {
+                        Box(Modifier.width(411.dp).testTag("row")) {
+                            SheetSortRow(
+                                name = "Source order",
+                                icon = Icons.Outlined.Tag,
+                                chosen = true,
+                                orderText = "First to last",
+                                reverseLabel = "reverse the order",
+                                onClick = {},
+                            )
+                        }
+                        Box(Modifier.width(411.dp).testTag("switchRow")) {
+                            SheetSwitchRow(
+                                name = "Thumbnails",
+                                icon = Icons.Outlined.Tag,
+                                checked = true,
+                                onToggle = {},
+                            )
+                        }
                     }
                 }
             }
@@ -3264,17 +3366,25 @@ class EntrySettingsSheetPreviewTest {
         val row = composeRule.onNodeWithTag("row").getUnclippedBoundsInRoot()
         val ltrName = textBounds("Source order")
         val ltrOrder = textBounds("First to last")
+        val switchRow = composeRule.onNodeWithTag("switchRow").getUnclippedBoundsInRoot()
+        val ltrSwitchName = textBounds("Thumbnails")
+        val ltrSwitchLeft = ltrSwitchName.left - switchRow.left
+        val ltrSwitchRight = switchRow.right - ltrSwitchName.right
 
         rtl = true
         composeRule.waitForIdle()
         val rtlRow = composeRule.onNodeWithTag("row").getUnclippedBoundsInRoot()
         val rtlName = textBounds("Source order")
         val rtlOrder = textBounds("First to last")
+        val rtlSwitchRow = composeRule.onNodeWithTag("switchRow").getUnclippedBoundsInRoot()
+        val rtlSwitchName = textBounds("Thumbnails")
 
         assertEquals((ltrName.left - row.left).value, (rtlRow.right - rtlName.right).value, 1f)
         assertEquals((row.right - ltrOrder.right).value, (rtlOrder.left - rtlRow.left).value, 1f)
         assertTrue("name is left of the order in LTR", ltrName.left < ltrOrder.left)
         assertTrue("order is left of the name in RTL", rtlOrder.left < rtlName.left)
+        assertEquals(ltrSwitchLeft.value, (rtlSwitchRow.right - rtlSwitchName.right).value, 1f)
+        assertEquals(ltrSwitchRight.value, (rtlSwitchName.left - rtlSwitchRow.left).value, 1f)
     }
 
     private fun inVerticalScroll() =
