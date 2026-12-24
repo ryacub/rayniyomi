@@ -2,10 +2,12 @@ package eu.kanade.presentation.entries
 
 import android.app.Application
 import androidx.activity.ComponentDialog
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -1751,6 +1753,85 @@ class EntrySettingsSheetPreviewTest {
         fontScale = 1.4f
         composeRule.waitForIdle()
         scrollingTabRows().assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    fun `aTapOnTheCoverPageReachesNothingBelow`() {
+        var visible by mutableStateOf(true)
+        var footerTaps = 0
+        composeRule.setContent {
+            Column(Modifier.heightIn(max = 500.dp).testTag("sheet")) {
+                SettingsSheetBody(
+                    footer = { Box(Modifier.fillMaxWidth().height(40.dp).clickable { footerTaps++ }) },
+                    coverPage = { Box(Modifier.fillMaxSize()) },
+                    coverPageVisible = visible,
+                ) {
+                    Text("body", Modifier.height(300.dp))
+                }
+            }
+        }
+        fun tapTheFooterPlace() {
+            composeRule.onNodeWithTag("sheet").performTouchInput {
+                click(Offset(centerX, height - 20.dp.toPx()))
+            }
+            composeRule.waitForIdle()
+        }
+
+        tapTheFooterPlace()
+        assertEquals(0, footerTaps)
+
+        visible = false
+        composeRule.waitForIdle()
+        tapTheFooterPlace()
+        assertEquals(1, footerTaps)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theRangeRowShowsFromAlone`() {
+        setEpisodeSheet(episodes = manyEpisodes, range = EntryNumberRange(801, null))
+
+        composeRule.onNodeWithContentDescription(rangeRow)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "From 801"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theRangeRowShowsUpToAlone`() {
+        setEpisodeSheet(episodes = manyEpisodes, range = EntryNumberRange(null, 900))
+
+        composeRule.onNodeWithContentDescription(rangeRow)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Up to 900"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `episodeRangePageUsesEpisodeTexts`() {
+        setEpisodeSheet(episodes = (1L..101L).map { episode(it) })
+
+        openRange()
+        composeRule.onNodeWithText("Show 101 episodes").assertIsEnabled()
+
+        composeRule.onNodeWithContentDescription(text(AYMR.strings.entry_sheet_range_from_label))
+            .performTextInput("500")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_no_episodes_in_range)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_no_episodes_to_show)).assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `chapterFooterResetLeavesTheHeaderResetUncalled`() {
+        var footer = 0
+        var header = 0
+        setChapterSheet(onResetToDefault = { footer++ }, onResetFilters = { header++ })
+
+        composeRule.onNodeWithText(resetToDefaultsWord).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, footer)
+        assertEquals(0, header)
     }
 
     private val rangeRow get() = text(AYMR.strings.episodes)
