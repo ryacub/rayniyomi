@@ -134,6 +134,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
+import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
@@ -549,7 +550,7 @@ class EntrySettingsSheetPreviewTest {
     @Test
     @Config(qualifiers = "w411dp-h891dp")
     fun `newUiScanlatorRowShowsItsValueAndNoSwitch`() {
-        val value = text(AYMR.strings.entry_sheet_scanlators_hidden, 2)
+        val value = context.pluralStringResource(AYMR.plurals.entry_sheet_scanlators_hidden, 2, 2)
         setChapterSheet(scanlatorFilterActive = true, scanlatorValue = value)
 
         composeRule.onNodeWithText(text(MR.strings.scanlator)).assertExists()
@@ -567,7 +568,9 @@ class EntrySettingsSheetPreviewTest {
         }
 
         composeRule.onNodeWithText(text(MR.strings.all)).assertExists()
-        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_scanlators_hidden, 1)).assertExists()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.entry_sheet_scanlators_hidden, 1, 1),
+        ).assertExists()
     }
 
     private fun openTab(res: StringResource) {

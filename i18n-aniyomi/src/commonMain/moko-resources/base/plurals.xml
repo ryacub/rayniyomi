@@ -80,6 +80,10 @@
         <item quantity="one">chapter, all shown</item>
         <item quantity="other">chapters, all shown</item>
     </plurals>
+    <plurals name="entry_sheet_scanlators_hidden">
+        <item quantity="one">%1$d hidden</item>
+        <item quantity="other">%1$d hidden</item>
+    </plurals>
     <plurals name="entry_sheet_chapters_scanlators_hidden">
         <item quantity="one">chapters, %1$s scanlator hidden</item>
         <item quantity="other">chapters, %1$s scanlators hidden</item>

@@ -465,7 +465,6 @@
     <string name="entry_sheet_reset_to_defaults">Reset to defaults</string>
     <string name="entry_sheet_thumbnails">Thumbnails</string>
     <string name="entry_sheet_summaries">Summaries</string>
-    <string name="entry_sheet_scanlators_hidden">%1$d hidden</string>
     <string name="entry_sheet_seen">Seen</string>
     <string name="entry_sheet_not_downloaded">Not downloaded</string>
     <string name="entry_sheet_not_bookmarked">Not bookmarked</string>

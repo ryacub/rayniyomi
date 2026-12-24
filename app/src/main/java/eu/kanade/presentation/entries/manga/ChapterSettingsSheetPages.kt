@@ -54,6 +54,7 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
+import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -207,7 +208,7 @@ internal fun scanlatorFilterValue(available: Set<String>, excluded: Set<String>)
     return if (hidden == 0) {
         stringResource(MR.strings.all)
     } else {
-        stringResource(AYMR.strings.entry_sheet_scanlators_hidden, hidden)
+        pluralStringResource(AYMR.plurals.entry_sheet_scanlators_hidden, hidden, hidden)
     }
 }
 
