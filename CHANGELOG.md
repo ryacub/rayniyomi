@@ -44,6 +44,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### CI
 
+- A `v*` tag now creates a draft app release. After the owner publishes it, a workflow moves only the entries of that release into its version section on main (#1711).
+
 ### Other
 
 
