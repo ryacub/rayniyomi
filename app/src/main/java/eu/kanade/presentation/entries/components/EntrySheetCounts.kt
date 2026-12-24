@@ -204,9 +204,6 @@ internal fun chapterSortKind(mode: Long): EntrySortKind = when (mode) {
     else -> EntrySortKind.SOURCE
 }
 
-internal fun isFirstOrderSelected(kind: EntrySortKind, sortDescending: Boolean): Boolean =
-    (kind == EntrySortKind.SOURCE || kind == EntrySortKind.DATE) == sortDescending
-
 internal fun sortOrderText(kind: EntrySortKind, sortDescending: Boolean): StringResource = when (kind) {
     EntrySortKind.NUMBER ->
         if (sortDescending) AYMR.strings.entry_sheet_number_descending else AYMR.strings.entry_sheet_number_ascending

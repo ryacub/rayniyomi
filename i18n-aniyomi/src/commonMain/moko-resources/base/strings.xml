@@ -447,7 +447,6 @@
     <string name="settings_applies_to_only">Applies to %s only</string>
     <string name="entry_sheet_only_for">Only for %s</string>
     <string name="entry_sheet_sort_by">Sort by</string>
-    <string name="entry_sheet_order">Order</string>
     <string name="entry_sheet_show">Show</string>
     <string name="entry_sheet_name_episodes_by">Name episodes by</string>
     <string name="entry_sheet_name_chapters_by">Name chapters by</string>

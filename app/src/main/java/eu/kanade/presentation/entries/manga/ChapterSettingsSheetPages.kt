@@ -34,7 +34,8 @@ import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.EntryFilterSummary
 import eu.kanade.presentation.entries.components.EntryKind
-import eu.kanade.presentation.entries.components.EntryOrderPair
+import eu.kanade.presentation.entries.components.EntrySortKind
+import eu.kanade.presentation.entries.components.EntrySortPage
 import eu.kanade.presentation.entries.components.EntryRangeRow
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
@@ -212,36 +213,37 @@ internal fun scanlatorFilterValue(available: Set<String>, excluded: Set<String>)
     }
 }
 
+data class ChapterSample(val name: String, val number: Double, val dateUpload: Long)
+
 @Composable
 internal fun ColumnScope.ChapterSheetSortPage(
     sortingMode: Long,
     sortDescending: Boolean,
     highestNumber: Double,
+    first: ChapterSample?,
+    sortIsDefault: Boolean,
+    onResetSort: () -> Unit,
     onSortModeChanged: (Long) -> Unit,
 ) {
-    val modes = listOf(
-        Manga.CHAPTER_SORTING_NUMBER,
-        Manga.CHAPTER_SORTING_UPLOAD_DATE,
-        Manga.CHAPTER_SORTING_SOURCE,
-        Manga.CHAPTER_SORTING_ALPHABET,
-    )
-    SingleChoiceChips(
-        label = stringResource(AYMR.strings.entry_sheet_sort_by),
-        options = persistentListOf(
-            stringResource(MR.strings.show_chapter_number),
-            stringResource(AYMR.strings.entry_sheet_sort_upload_date),
-            stringResource(AYMR.strings.entry_sheet_sort_source),
-            stringResource(AYMR.strings.entry_sheet_sort_name),
-        ),
-        selectedIndex = modes.indexOf(sortingMode).takeIf { it >= 0 }
-            ?: modes.indexOf(Manga.CHAPTER_SORTING_SOURCE),
-        onSelect = { onSortModeChanged(modes[it]) },
-    )
-    EntryOrderPair(
-        kind = chapterSortKind(sortingMode),
+    EntrySortPage(
+        kind = EntryKind.CHAPTER,
+        sortKind = chapterSortKind(sortingMode),
         sortDescending = sortDescending,
-        highestNumber = formatChapterNumber(highestNumber),
-        onFlip = { onSortModeChanged(sortingMode) },
+        highestNumber = highestNumber,
+        firstName = first?.name,
+        firstNumber = first?.number,
+        isDefault = sortIsDefault,
+        onReset = onResetSort,
+        onSelect = { kind ->
+            onSortModeChanged(
+                when (kind) {
+                    EntrySortKind.NUMBER -> Manga.CHAPTER_SORTING_NUMBER
+                    EntrySortKind.DATE -> Manga.CHAPTER_SORTING_UPLOAD_DATE
+                    EntrySortKind.SOURCE -> Manga.CHAPTER_SORTING_SOURCE
+                    EntrySortKind.NAME -> Manga.CHAPTER_SORTING_ALPHABET
+                },
+            )
+        },
     )
 }
 
