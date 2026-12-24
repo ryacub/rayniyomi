@@ -368,6 +368,25 @@ class AnimeScreenModelRangeTest {
         model.success().isAnySelected shouldBe true
     }
 
+    @Test
+    fun `a long press after invert selects only that row`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(episode(1), episode(2), episode(3), episode(101)))
+        model.setEpisodeRange(oneToHundred)
+        model.success().processedEpisodes.forEach { row ->
+            model.toggleSelection(row, selected = true)
+        }
+        model.invertSelection()
+
+        model.toggleSelection(
+            model.success().processedEpisodes[2],
+            selected = true,
+            userSelected = true,
+            fromLongPress = true,
+        )
+
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(3L, 101L)
+    }
+
     private fun AnimeScreenModel.success() = state.value as AnimeScreenModel.State.Success
 
     private fun AnimeScreenModel.selectedIds() = success().episodes.filter { it.selected }.map { it.id }

@@ -512,6 +512,25 @@ class MangaScreenModelRangeTest {
         model.success().isAnySelected shouldBe true
     }
 
+    @Test
+    fun `a long press after invert selects only that row`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(chapter(1), chapter(2), chapter(3), chapter(101)))
+        model.setChapterRange(oneToHundred)
+        model.success().processedChapters.forEach { row ->
+            model.toggleSelection(row, selected = true)
+        }
+        model.invertSelection()
+
+        model.toggleSelection(
+            model.success().processedChapters[2],
+            selected = true,
+            userSelected = true,
+            fromLongPress = true,
+        )
+
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(3L, 101L)
+    }
+
     private fun MangaScreenModel.success() = state.value as MangaScreenModel.State.Success
 
     private fun MangaScreenModel.selectedIds() = success().chapters.filter { it.selected }.map { it.id }

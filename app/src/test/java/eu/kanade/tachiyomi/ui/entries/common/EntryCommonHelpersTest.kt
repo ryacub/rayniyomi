@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.lang.reflect.Field
 
 class EntryCommonHelpersTest {
 
@@ -147,61 +146,57 @@ class EntryCommonHelpersTest {
     }
 
     @Test
-    fun `selection controller keeps range anchors when hidden item is pre-selected`() {
+    fun `a hidden selection does not start a long press range`() {
         val selectedIds = mutableSetOf(2L)
         val controller = EntrySelectionController(selectedIds)
-        val canonical = listOf(
-            TestSelectableItem(id = 1L, selected = false),
-            TestSelectableItem(id = 2L, selected = true), // hidden pre-selection
-            TestSelectableItem(id = 3L, selected = false),
-            TestSelectableItem(id = 4L, selected = false),
-            TestSelectableItem(id = 5L, selected = false),
-        )
-        val visible = listOf(canonical[0], canonical[2], canonical[4]) // ids 1,3,5
+        val canonical = (1L..5L).map { TestSelectableItem(id = it, selected = it == 2L) }
 
-        setRangeState(controller, first = 0, last = 2)
+        controller.longPress(canonical, visibleIds = setOf(1L, 3L, 5L), itemId = 3L)
 
-        controller.toggleSelection(
-            visibleItems = visible,
-            allItems = canonical,
-            itemId = 3L,
-            selected = true,
-            userSelected = true,
-            fromLongPress = true,
-            updateSelection = { item, selected -> item.copy(selected = selected) },
-        )
-
-        assertEquals(0, getRangeStateValue(controller, "first"))
-        assertEquals(2, getRangeStateValue(controller, "last"))
+        assertEquals(setOf(2L, 3L), selectedIds)
     }
 
     @Test
-    fun `selection controller resets range when re-anchor cannot find visible selection`() {
-        val selectedIds = mutableSetOf(2L, 3L)
+    fun `a long press starts again after the last visible row is deselected`() {
+        val selectedIds = mutableSetOf(2L)
         val controller = EntrySelectionController(selectedIds)
-        val canonical = listOf(
-            TestSelectableItem(id = 1L, selected = false),
-            TestSelectableItem(id = 2L, selected = true), // hidden remaining selection
-            TestSelectableItem(id = 3L, selected = true), // visible and will be deselected
-            TestSelectableItem(id = 4L, selected = false),
-            TestSelectableItem(id = 5L, selected = false),
-        )
-        val visible = listOf(canonical[0], canonical[2], canonical[4]) // ids 1,3,5
+        val visibleIds = setOf(1L, 3L, 5L)
+        val canonical = (1L..5L).map { TestSelectableItem(id = it, selected = it == 2L) }
 
-        setRangeState(controller, first = 1, last = 1)
+        val selected = controller.longPress(canonical, visibleIds, itemId = 3L)
+        val deselected = controller.longPress(selected, visibleIds, itemId = 3L, selected = false)
+        controller.longPress(deselected, visibleIds, itemId = 5L)
 
-        controller.toggleSelection(
-            visibleItems = visible,
-            allItems = canonical,
-            itemId = 3L,
-            selected = false,
-            userSelected = true,
-            fromLongPress = false,
-            updateSelection = { item, selected -> item.copy(selected = selected) },
-        )
+        assertEquals(setOf(2L, 5L), selectedIds)
+    }
 
-        assertEquals(-1, getRangeStateValue(controller, "first"))
-        assertEquals(-1, getRangeStateValue(controller, "last"))
+    @Test
+    fun `a long press range follows a list that changed`() {
+        val selectedIds = mutableSetOf<Long>()
+        val controller = EntrySelectionController(selectedIds)
+        val rows = (1L..60L).map { TestSelectableItem(id = it, selected = false) }
+
+        val selected = controller.longPress(rows, visibleIds = (1L..60L).toSet(), itemId = 50L)
+        controller.longPress(selected, visibleIds = (41L..60L).toSet(), itemId = 55L)
+
+        assertEquals((50L..55L).toSet(), selectedIds)
+    }
+
+    @Test
+    fun `a long press between selected rows selects only that row`() {
+        val selectedIds = mutableSetOf<Long>()
+        val controller = EntrySelectionController(selectedIds)
+        val visibleIds = (1L..5L).toSet()
+        val rows = visibleIds.map { TestSelectableItem(id = it, selected = false) }
+
+        val all = controller.toggleAllSelection(rows, selected = true) { item, selected ->
+            item.copy(selected = selected)
+        }
+        val withoutTwo = controller.longPress(all, visibleIds, itemId = 2L, selected = false)
+        val withoutFour = controller.longPress(withoutTwo, visibleIds, itemId = 4L, selected = false)
+        controller.longPress(withoutFour, visibleIds, itemId = 4L)
+
+        assertEquals(setOf(1L, 3L, 4L, 5L), selectedIds)
     }
 
     @Test
@@ -302,6 +297,21 @@ class EntryCommonHelpersTest {
         assertTrue(summary.hasLoggedInTrackers)
     }
 
+    private fun EntrySelectionController.longPress(
+        items: List<TestSelectableItem>,
+        visibleIds: Set<Long>,
+        itemId: Long,
+        selected: Boolean = true,
+    ) = toggleSelection(
+        visibleItems = items.filter { it.id in visibleIds },
+        allItems = items,
+        itemId = itemId,
+        selected = selected,
+        userSelected = true,
+        fromLongPress = true,
+        updateSelection = { item, isSelected -> item.copy(selected = isSelected) },
+    )
+
     private data class TestSelectableItem(
         override val id: Long,
         override val selected: Boolean,
@@ -364,28 +374,5 @@ class EntryCommonHelpersTest {
 
         override val animeService: AnimeTracker
             get() = throw UnsupportedOperationException("not needed")
-    }
-
-    private fun setRangeState(controller: EntrySelectionController, first: Int, last: Int) {
-        val state = getRangeState(controller)
-        getRangeStateField(state, "first").setInt(state, first)
-        getRangeStateField(state, "last").setInt(state, last)
-    }
-
-    private fun getRangeStateValue(controller: EntrySelectionController, fieldName: String): Int {
-        val state = getRangeState(controller)
-        return getRangeStateField(state, fieldName).getInt(state)
-    }
-
-    private fun getRangeState(controller: EntrySelectionController): Any {
-        val field = controller::class.java.getDeclaredField("rangeState")
-        field.isAccessible = true
-        return requireNotNull(field.get(controller))
-    }
-
-    private fun getRangeStateField(state: Any, fieldName: String): Field {
-        return state::class.java.getDeclaredField(fieldName).apply {
-            isAccessible = true
-        }
     }
 }
