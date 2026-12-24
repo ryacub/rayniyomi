@@ -35,6 +35,8 @@ repositories {
             includeGroup("com.github.recloudstream.cloudstream")
             includeGroup("com.github.requery")
             includeGroup("com.github.tachiyomiorg")
+            includeGroup("com.github.TeamNewPipe")
+            includeGroup("com.github.teamnewpipe")
             includeGroup("com.github.zhanghai.quickjs-java")
         }
     }
