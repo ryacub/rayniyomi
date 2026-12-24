@@ -71,6 +71,7 @@ class FilterPairTest {
     private var widthDp by mutableIntStateOf(411)
     private var fontScale by mutableStateOf(1f)
     private val changes = mutableListOf<TriState>()
+    private var dividerColor = Color.Unspecified
 
     private fun half(name: String, count: String = "12") =
         FilterHalf(name = name, icon = Icons.Outlined.FileDownload, crossedOut = false, count = count)
@@ -82,6 +83,7 @@ class FilterPairTest {
     ) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
+                dividerColor = MaterialTheme.colorScheme.outlineVariant
                 CompositionLocalProvider(
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
                     LocalLayoutDirection provides layoutDirection,
@@ -116,6 +118,33 @@ class FilterPairTest {
     private fun assertStacked(first: String, second: String) {
         assertTrue("$second is below $first", bounds(second).top >= bounds(first).bottom)
         assertEquals("$first and $second share a left edge", bounds(first).left, bounds(second).left, 0f)
+    }
+
+    /** The divider has no semantics, so look for a pixel column that holds its 20 dp. */
+    private fun hasDivider(): Boolean {
+        val pixels = composeRule.onNode(hasContentDescription("Unseen")).captureToImage().toPixelMap()
+        return (0 until pixels.width).any { x ->
+            (0 until pixels.height).count { y -> pixels[x, y].toArgb() == dividerColor.toArgb() } >= 20
+        }
+    }
+
+    private fun assertNoTextIsCut(scale: Float) {
+        val texts = composeRule
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        assertEquals("two names and two counts at $scale", 4, texts.size)
+        texts.forEach { node ->
+            val results = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            val layout = results.single()
+            val text = layout.layoutInput.text
+            assertEquals("$text is cut at the bottom at $scale", false, layout.didOverflowHeight)
+            // The paragraph reports the offered width, so compare with the width of the text on one line.
+            assertTrue(
+                "$text is cut at the side at $scale",
+                layout.multiParagraph.maxIntrinsicWidth <= layout.size.width,
+            )
+        }
     }
 
     @Test
@@ -165,6 +194,8 @@ class FilterPairTest {
             assertSideBySide("Unseen", "Seen")
             assertTrue("height at $scale", bounds("Unseen").height >= 54f)
             assertEquals("equal heights at $scale", bounds("Unseen").height, bounds("Seen").height, 0f)
+            assertTrue("divider at $scale", hasDivider())
+            assertNoTextIsCut(scale)
         }
     }
 
@@ -177,6 +208,11 @@ class FilterPairTest {
             composeRule.waitForIdle()
 
             assertStacked("Unseen", "Seen")
+            listOf("Unseen", "Seen").forEach { name ->
+                assertTrue("height of $name at $scale", bounds(name).height >= 54f)
+            }
+            assertEquals("divider at $scale", false, hasDivider())
+            assertNoTextIsCut(scale)
         }
     }
 
