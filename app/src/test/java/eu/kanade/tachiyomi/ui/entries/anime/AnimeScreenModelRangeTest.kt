@@ -27,6 +27,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -37,6 +38,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CopyOnWriteArrayList
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
@@ -236,6 +238,33 @@ class AnimeScreenModelRangeTest {
         model.toggleSelection(model.success().processedEpisodes.first(), selected = true)
         model.invertSelection()
         model.selectedIds() shouldContainExactlyInAnyOrder listOf(2L, 101L)
+    }
+
+    @Test
+    fun `the first load runs on the injected dispatcher`() = runTest(vt.scheduler) {
+        val threads = CopyOnWriteArrayList<Thread>()
+        every { downloadManager.isEpisodeDownloaded(any(), any(), any(), any(), any()) } answers {
+            threads += Thread.currentThread()
+            false
+        }
+
+        loadedModel(listOf(episode(1)))
+
+        threads.distinct() shouldBe listOf(Thread.currentThread())
+    }
+
+    @Test
+    fun `a flag write runs on the injected dispatcher`() = runTest(vt.scheduler) {
+        val written = CompletableDeferred<Thread>()
+        coEvery { episodeFlags.awaitSetUnseenFilter(any(), any()) } coAnswers {
+            written.complete(Thread.currentThread())
+            true
+        }
+        val model = loadedModel(listOf(episode(1)))
+
+        model.setUnseenFilter(TriState.ENABLED_IS)
+
+        written.await() shouldBe Thread.currentThread()
     }
 
     private fun AnimeScreenModel.success() = state.value as AnimeScreenModel.State.Success

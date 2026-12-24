@@ -29,6 +29,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -346,6 +347,20 @@ class MangaScreenModelRangeTest {
         val row = model.success().processedChapters.single()
         row.chapter.chapterNumber shouldBe 1.0
         row.versions.map { it.chapter.id } shouldBe listOf(1L, linkedChapter(1).id)
+    }
+
+    @Test
+    fun `a flag write runs on the injected dispatcher`() = runTest(vt.scheduler) {
+        val written = CompletableDeferred<Thread>()
+        coEvery { chapterFlags.awaitSetUnreadFilter(any(), any()) } coAnswers {
+            written.complete(Thread.currentThread())
+            true
+        }
+        val model = loadedModel(listOf(chapter(1)))
+
+        model.setUnreadFilter(TriState.ENABLED_IS)
+
+        written.await() shouldBe Thread.currentThread()
     }
 
     private fun MangaScreenModel.success() = state.value as MangaScreenModel.State.Success
