@@ -266,6 +266,33 @@ class EntrySheetCountsTest {
     }
 
     @Test
+    fun `the button count equals the chapter list after the range`() {
+        val unread = Manga.create().copy(id = 1L, source = NORMAL_SOURCE, chapterFlags = Manga.CHAPTER_SHOW_UNREAD)
+        val partner = Manga.create().copy(id = 2L, source = 8L, chapterFlags = Manga.CHAPTER_SHOW_UNREAD)
+        // Chapter 3 merges with a row here. Chapter 20 is only at the partner.
+        val partnerChapters = listOf(chapterItem(21L, 3.0, 0L), chapterItem(22L, 20.0, 1L))
+        val states = listOf(
+            mangaState(unread, mixedChapters()),
+            mangaState(unread, mixedChapters()).copy(linkedManga = partner, linkedChapters = partnerChapters),
+        )
+        val ranges = listOf(EntryNumberRange(1, 3), EntryNumberRange(4, null), EntryNumberRange(50, null), null)
+
+        val counts = states.map { state ->
+            val rows = RangeRows(
+                all = chapterRowNumbers(state.chapters, state.linkedManga, state.linkedChapters),
+                beforeRange = state.chaptersBeforeRange.map { it.chapter.chapterNumber },
+            )
+            ranges.map { range ->
+                val count = rangePreview(rows, range).count
+                count shouldBe state.copy(chapterRange = range).processedChapters.size
+                count
+            }
+        }
+
+        counts shouldBe listOf(listOf(3, 1, 0, 4), listOf(3, 2, 0, 5))
+    }
+
+    @Test
     fun `blocks hold an item`() {
         rangeBlocks(listOf(0.0, -1.0, 0.5)) shouldBe emptyList()
         rangeBlocks(listOf(100.5)) shouldBe listOf(EntryNumberRange(1, 100))

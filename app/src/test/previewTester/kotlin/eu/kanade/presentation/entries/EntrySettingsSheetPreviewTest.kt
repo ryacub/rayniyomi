@@ -211,7 +211,11 @@ class EntrySettingsSheetPreviewTest {
 
     private fun setEpisodeSheet(
         newUi: Boolean = true,
+        onDismissRequest: () -> Unit = {},
+        onDownloadFilterChanged: (TriState) -> Unit = {},
         onUnseenFilterChanged: (TriState) -> Unit = {},
+        onBookmarkedFilterChanged: (TriState) -> Unit = {},
+        onFillermarkedFilterChanged: (TriState) -> Unit = {},
         onSetAsDefault: (Boolean) -> Unit = {},
         anime: () -> Anime = { this.anime },
         episodes: List<EpisodeList.Item> = emptyList(),
@@ -230,12 +234,12 @@ class EntrySettingsSheetPreviewTest {
             onFontScale(LocalDensity.current.fontScale)
             TachiyomiPreviewTheme {
                 EpisodeSettingsDialog(
-                    onDismissRequest = {},
+                    onDismissRequest = onDismissRequest,
                     anime = anime(),
-                    onDownloadFilterChanged = {},
+                    onDownloadFilterChanged = onDownloadFilterChanged,
                     onUnseenFilterChanged = onUnseenFilterChanged,
-                    onBookmarkedFilterChanged = {},
-                    onFillermarkedFilterChanged = {},
+                    onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                    onFillermarkedFilterChanged = onFillermarkedFilterChanged,
                     onSortModeChanged = onSortModeChanged,
                     onDisplayModeChanged = onDisplayModeChanged,
                     onShowPreviewsEnabled = onShowPreviewsEnabled,
@@ -285,7 +289,10 @@ class EntrySettingsSheetPreviewTest {
     private fun setChapterSheet(
         newUi: Boolean = true,
         scanlatorFilterActive: Boolean = false,
+        onDismissRequest: () -> Unit = {},
+        onDownloadFilterChanged: (TriState) -> Unit = {},
         onUnreadFilterChanged: (TriState) -> Unit = {},
+        onBookmarkedFilterChanged: (TriState) -> Unit = {},
         onSetAsDefault: (Boolean) -> Unit = {},
         onResetToDefault: () -> Unit = {},
         manga: Manga = this.manga,
@@ -303,11 +310,11 @@ class EntrySettingsSheetPreviewTest {
             onFontScale(LocalDensity.current.fontScale)
             TachiyomiPreviewTheme {
                 ChapterSettingsDialog(
-                    onDismissRequest = {},
+                    onDismissRequest = onDismissRequest,
                     manga = manga,
-                    onDownloadFilterChanged = {},
+                    onDownloadFilterChanged = onDownloadFilterChanged,
                     onUnreadFilterChanged = onUnreadFilterChanged,
-                    onBookmarkedFilterChanged = {},
+                    onBookmarkedFilterChanged = onBookmarkedFilterChanged,
                     scanlatorFilterActive = scanlatorFilterActive,
                     onScanlatorFilterClicked = {},
                     onSortModeChanged = onSortModeChanged,
@@ -1695,6 +1702,44 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
+    fun `eachEpisodePairCallsItsOwnFilter`() {
+        val changes = mutableListOf<Pair<String, TriState>>()
+        setEpisodeSheet(
+            anime = { anime.copy(episodeFlags = 0L) },
+            onUnseenFilterChanged = { changes += "unseen" to it },
+            onDownloadFilterChanged = { changes += "download" to it },
+            onBookmarkedFilterChanged = { changes += "bookmark" to it },
+            onFillermarkedFilterChanged = { changes += "filler" to it },
+        )
+
+        half(unseenRow, seenHalf).performClick()
+        half(downloadedRow, notDownloadedHalf).performClick()
+        half(bookmarkedRow, notBookmarkedHalf).performClick()
+        half(text(AYMR.strings.filler), text(AYMR.strings.entry_sheet_no_filler)).performClick()
+
+        assertEquals(listOf("unseen", "download", "bookmark", "filler").map { it to TriState.ENABLED_NOT }, changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `eachChapterPairCallsItsOwnFilter`() {
+        val changes = mutableListOf<Pair<String, TriState>>()
+        setChapterSheet(
+            manga = manga.copy(chapterFlags = 0L),
+            onUnreadFilterChanged = { changes += "unread" to it },
+            onDownloadFilterChanged = { changes += "download" to it },
+            onBookmarkedFilterChanged = { changes += "bookmark" to it },
+        )
+
+        half(unreadRow, readHalf).performClick()
+        half(downloadedRow, notDownloadedHalf).performClick()
+        half(bookmarkedRow, notBookmarkedHalf).performClick()
+
+        assertEquals(listOf("unread", "download", "bookmark").map { it to TriState.ENABLED_NOT }, changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun `episodeHeaderShowsTheCountLine`() {
         val episodes = listOf(episode(1), episode(2), episode(3))
         setEpisodeSheet(
@@ -2004,6 +2049,53 @@ class EntrySettingsSheetPreviewTest {
         assertRangePageOpen(false)
         assertEquals(emptyList<EntryNumberRange?>(), ranges)
         composeRule.onNodeWithText(setAsDefaultWord).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theSecondSystemBackClosesTheEpisodeSheet`() {
+        var dismissals = 0
+        setEpisodeSheet(episodes = manyEpisodes, onDismissRequest = { dismissals++ })
+        openRange()
+
+        assertTheSecondBackDismisses { dismissals }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theSecondSystemBackClosesTheChapterSheet`() {
+        var dismissals = 0
+        val numbers = (1..101).map { it.toDouble() }
+        setChapterSheet(
+            shownCount = ShownCount(101, 101),
+            rangeRows = RangeRows(numbers, numbers),
+            onDismissRequest = { dismissals++ },
+        )
+        openRange(text(MR.strings.chapters))
+
+        assertTheSecondBackDismisses { dismissals }
+    }
+
+    private fun assertTheSecondBackDismisses(dismissals: () -> Int) {
+        val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
+        for (expected in 0..1) {
+            composeRule.runOnIdle { dialog.onBackPressedDispatcher.onBackPressed() }
+            composeRule.waitForIdle()
+
+            assertRangePageOpen(false)
+            assertEquals("dismissals after Back ${expected + 1}", expected, dismissals())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `theRangeRowIsFourDpFromTheFirstPair`() {
+        setEpisodeSheet(episodes = manyEpisodes)
+
+        val range = composeRule.onNodeWithContentDescription(rangeRow).getUnclippedBoundsInRoot()
+        val pair = half(unseenRow, unseenRow).getUnclippedBoundsInRoot()
+
+        assertEquals(4f, (pair.top - range.bottom).value, 0.01f)
     }
 
     @Test
