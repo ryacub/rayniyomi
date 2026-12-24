@@ -58,9 +58,6 @@ class SettingsSheetPartsTest {
         )
     }
 
-    // Dark surface and white text, but no surfaceContainer, so the sheet gets the light Material default.
-    private val lightDefaultSheetUnderWhiteText = setOf("Doom/light", "Matrix/light")
-
     private fun failingVariants(passes: (ColorScheme, Boolean) -> Boolean): Set<String> =
         schemes.flatMap { (name, base) ->
             variantsOf(base)
@@ -82,7 +79,7 @@ class SettingsSheetPartsTest {
                 !track.bordered && track.color.luminance() < sheet.luminance()
             }
         }
-        assertEquals(lightDefaultSheetUnderWhiteText, failing)
+        assertEquals(emptySet<String>(), failing)
     }
 
     @Test
@@ -97,7 +94,7 @@ class SettingsSheetPartsTest {
         val failingNames = failingVariants { scheme, _ ->
             isReadable(scheme.onSurface, scheme.surfaceContainer)
         }
-        assertEquals(lightDefaultSheetUnderWhiteText, failingNames)
+        assertEquals(emptySet<String>(), failingNames)
     }
 
     @Test
