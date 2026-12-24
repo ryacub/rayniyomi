@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -15,6 +19,12 @@ def read_workflow(name: str) -> str:
 def read_job(workflow: str, job_id: str) -> str:
     match = re.search(rf"\n  {job_id}:\n(.*?)(?=\n  [a-z_]+:\n|\Z)", workflow, re.DOTALL)
     assert match is not None, f"job {job_id} is missing"
+    return match.group(1)
+
+
+def read_step(job: str, name: str) -> str:
+    match = re.search(rf"\n      - name: {re.escape(name)}\n(.*?)(?=\n      - name: |\Z)", job, re.DOTALL)
+    assert match is not None, f"step {name} is missing"
     return match.group(1)
 
 
@@ -97,6 +107,103 @@ class CiWorkflowTieringTest(unittest.TestCase):
         release_job = read_job(read_workflow("build_push.yml"), "release")
 
         self.assertIn("python3 scripts/check_user_agent_freshness.py", release_job)
+
+    def test_release_job_creates_a_draft(self) -> None:
+        release_job = read_job(read_workflow("build_push.yml"), "release")
+        step = read_step(release_job, "Create Release")
+
+        self.assertIn("\n          draft: true\n", step)
+        self.assertIn("\n          prerelease: false\n", step)
+        self.assertIn("\n          body_path: /tmp/changelog_section.md\n", step)
+        self.assertIn(
+            "\n          files: |\n"
+            "            rayniyomi-${{ env.VERSION_TAG }}.apk\n"
+            "            rayniyomi-arm64-v8a-${{ env.VERSION_TAG }}.apk\n"
+            "            rayniyomi-armeabi-v7a-${{ env.VERSION_TAG }}.apk\n"
+            "            rayniyomi-x86-${{ env.VERSION_TAG }}.apk\n"
+            "            rayniyomi-x86_64-${{ env.VERSION_TAG }}.apk\n"
+            "          draft:",
+            step,
+        )
+        self.assertIn("    name: Create draft release\n", release_job)
+        self.assertNotIn("git push", release_job)
+        self.assertNotIn("VERSION_BUMP_TOKEN", release_job)
+
+    def test_release_job_checks_for_a_published_release_before_it_signs(self) -> None:
+        release_job = read_job(read_workflow("build_push.yml"), "release")
+        names = re.findall(r"\n      - name: (.*)", release_job)
+
+        self.assertEqual(["Clone repo", "Stop if this tag has a published release"], names[:2])
+        self.assertIn("Sign APK", names[2:])
+
+    def test_published_release_check_reads_the_http_status(self) -> None:
+        release_job = read_job(read_workflow("build_push.yml"), "release")
+        step = read_step(release_job, "Stop if this tag has a published release")
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+
+        cases = (
+            ("HTTP/2.0 200 OK", 0, 1, "already has a published release"),
+            ("HTTP/2.0 404 Not Found", 1, 0, "has no published release"),
+            ("HTTP/2.0 401 Unauthorized", 1, 1, "Could not check"),
+            ("", 1, 1, "Could not check"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_gh = Path(tmp) / "gh"
+            fake_gh.write_text(
+                "#!/bin/sh\nprintf '%s\\n' \"$FAKE_STATUS_LINE\"\nexit \"$FAKE_EXIT\"\n",
+                encoding="utf-8",
+            )
+            fake_gh.chmod(0o755)
+            for status_line, gh_exit, expected_exit, message in cases:
+                with self.subTest(status_line=status_line):
+                    result = subprocess.run(
+                        ["bash", "-e", "-c", script],
+                        env={
+                            **os.environ,
+                            "PATH": f"{tmp}{os.pathsep}{os.environ['PATH']}",
+                            "GITHUB_REPOSITORY": "ryacub/rayniyomi",
+                            "TAG": "v1.0.2",
+                            "FAKE_STATUS_LINE": status_line,
+                            "FAKE_EXIT": str(gh_exit),
+                        },
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(expected_exit, result.returncode, result.stderr)
+                    self.assertIn(message, result.stdout)
+
+    def test_changelog_workflow_runs_after_an_app_release_is_published(self) -> None:
+        self.assertTrue((ROOT / ".github" / "workflows" / "app_release_changelog.yml").exists())
+        workflow = read_workflow("app_release_changelog.yml")
+        job = read_job(workflow, "update_changelog")
+        tag_step = read_step(job, "Check the release tag")
+        checkout_step = read_step(job, "Checkout main")
+        move_step = read_step(job, "Move the released entries on main")
+
+        self.assertIn("\non:\n  release:\n    types: [published]\n\n", workflow)
+        self.assertIn("\npermissions:\n  contents: read\n\n", workflow)
+        self.assertIn("      cancel-in-progress: false\n", job)
+        self.assertIn(
+            "    if: >-\n"
+            "      github.repository == 'ryacub/rayniyomi' &&\n"
+            "      startsWith(github.event.release.tag_name, 'v') &&\n"
+            "      !github.event.release.prerelease\n",
+            job,
+        )
+        self.assertEqual(
+            ["Check the release tag", "Checkout main", "Move the released entries on main"],
+            re.findall(r"\n      - name: (.*)", job),
+        )
+        self.assertIn("          ref: main\n", checkout_step)
+        self.assertIn("          token: ${{ secrets.VERSION_BUMP_TOKEN }}\n", checkout_step)
+
+        # The tag reaches the scripts through env only.
+        self.assertIn("      RELEASE_TAG: ${{ github.event.release.tag_name }}\n", job)
+        self.assertNotIn("${{", tag_step)
+        self.assertNotIn("${{", move_step)
+        self.assertIn(r"^v[0-9]+(\.[0-9]+)+$", tag_step)
+        self.assertIn("--released-changelog", move_step)
 
     def test_user_agent_freshness_runs_before_tagging(self) -> None:
         workflow = read_workflow("user_agent_freshness.yml")
