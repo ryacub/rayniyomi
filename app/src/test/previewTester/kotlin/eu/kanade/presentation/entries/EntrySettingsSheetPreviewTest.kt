@@ -673,10 +673,10 @@ class EntrySettingsSheetPreviewTest {
         openTab(MR.strings.action_display)
         val number = text(AYMR.strings.display_mode_episode, "1")
         val displayPage = text(AYMR.strings.entry_sheet_name_episodes_by)
-        fun topFirst(value: String) = composeRule
-            .onAllNodes(hasText(value) and inPageWith(displayPage))
-            .onFirst()
-            .getUnclippedBoundsInRoot().top
+        fun topFirst(value: String) = composeRule.onNode(
+            hasText(value) and inPageWith(displayPage) and
+                SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected),
+        ).getUnclippedBoundsInRoot().top
 
         assertTrue("name mode puts the name first", topFirst("Romance Dawn 1") < topFirst(number))
 
@@ -705,7 +705,7 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun `newUiEpisodeDisplayChipsSendTheFlagsOfTheOldCheckboxes`() {
+    fun `newUiEpisodeDisplaySwitchesSendTheFlagsOfTheOldCheckboxes`() {
         val previews = mutableListOf<Long>()
         val summaries = mutableListOf<Long>()
         setEpisodeSheet(onShowPreviewsEnabled = { previews += it }, onShowSummariesEnabled = { summaries += it })
@@ -1685,7 +1685,7 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun `newUiEpisodeDisplayChipsTurnBothSettingsBackOn`() {
+    fun `newUiEpisodeDisplaySwitchesTurnBothSettingsBackOn`() {
         val previews = mutableListOf<Long>()
         val summaries = mutableListOf<Long>()
         val off = anime.copy(episodeFlags = Anime.EPISODE_SHOW_NOT_PREVIEWS or Anime.EPISODE_SHOW_NOT_SUMMARIES)
@@ -2971,6 +2971,57 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
+    fun chapterSheetRowsAre54DpAndTakeCornerTaps() {
+        val sample = ChapterSample("Night camp", 7.0, 1_704_542_400_000L)
+        var current by mutableStateOf(manga.copy(chapterFlags = Manga.CHAPTER_SORTING_SOURCE))
+        val modes = mutableListOf<Long>()
+        val displayModes = mutableListOf<Long>()
+        setChapterSheet(
+            manga = { current },
+            firstChapter = { sample },
+            highestChapterNumber = 7.0,
+            onSortModeChanged = {
+                modes += it
+                current = current.copy(chapterFlags = it)
+            },
+            onDisplayModeChanged = { displayModes += it },
+        )
+        openTab(MR.strings.action_sort)
+        val sortBy = text(AYMR.strings.entry_sheet_sort_by)
+        val sortNames = listOf(
+            text(MR.strings.show_chapter_number),
+            text(AYMR.strings.entry_sheet_sort_upload_date),
+            text(AYMR.strings.entry_sheet_sort_source),
+            text(AYMR.strings.entry_sheet_sort_name),
+        )
+        sortNames.forEach { name ->
+            val bounds = word(sortBy, name).getUnclippedBoundsInRoot()
+            assertTrue("$name is ${bounds.bottom - bounds.top} high", bounds.bottom - bounds.top >= 54.dp)
+        }
+        val topsBefore = sortNames.map { word(sortBy, it).getUnclippedBoundsInRoot().top }
+        word(sortBy, text(AYMR.strings.entry_sheet_sort_name)).performTouchInput {
+            click(Offset(1.dp.toPx(), 1.dp.toPx()))
+        }
+        composeRule.waitForIdle()
+        assertEquals(listOf(Manga.CHAPTER_SORTING_ALPHABET), modes)
+        val topsAfter = sortNames.map { word(sortBy, it).getUnclippedBoundsInRoot().top }
+        assertEquals(topsBefore, topsAfter)
+
+        openTab(MR.strings.action_display)
+        val displayPage = text(AYMR.strings.entry_sheet_name_chapters_by)
+        val titleHalf = word(displayPage, text(MR.strings.show_title))
+        val numberHalf = word(displayPage, text(MR.strings.show_chapter_number))
+        listOf(titleHalf, numberHalf).forEach { half ->
+            val bounds = half.getUnclippedBoundsInRoot()
+            assertTrue("half is ${bounds.bottom - bounds.top} high", bounds.bottom - bounds.top >= 54.dp)
+        }
+        numberHalf.performTouchInput { click(Offset(1.dp.toPx(), 1.dp.toPx())) }
+        composeRule.waitForIdle()
+        assertEquals(listOf(Manga.CHAPTER_DISPLAY_NUMBER), displayModes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun episodeNameHalvesAreRadioButtonsInANamedGroup() {
         setEpisodeSheet()
         openTab(MR.strings.action_display)
@@ -3160,11 +3211,8 @@ class EntrySettingsSheetPreviewTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun sortAndDisplayTextIsNotCutAt200On320() = checkEpisodeSortAndDisplayText(2.0f)
 
-    @Test
-    @Config(qualifiers = "w411dp-h891dp")
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun chapterSortAndDisplayTextIsNotCutAt130On411() {
-        RuntimeEnvironment.setFontScale(1.3f)
+    private fun checkChapterSortAndDisplayText(fontScale: Float) {
+        RuntimeEnvironment.setFontScale(fontScale)
         setChapterSheet(firstChapter = { ChapterSample("Night camp", 7.0, 1_704_542_400_000L) })
         openTab(MR.strings.action_sort)
         assertNoTextIsCut(text(AYMR.strings.entry_sheet_sort_by))
@@ -3175,26 +3223,32 @@ class EntrySettingsSheetPreviewTest {
         noLineEndsInsideAWord(displayPage)
         val firstHalf = word(displayPage, text(MR.strings.show_title)).getUnclippedBoundsInRoot()
         val secondHalf = word(displayPage, text(MR.strings.show_chapter_number)).getUnclippedBoundsInRoot()
-        assertTrue("halves are not stacked", secondHalf.top >= firstHalf.bottom)
+        if (fontScale >= 1.3f) {
+            assertTrue("halves are not stacked at $fontScale", secondHalf.top >= firstHalf.bottom)
+        } else {
+            assertEquals(firstHalf.top.value, secondHalf.top.value, 1f)
+        }
     }
 
     @Test
     @Config(qualifiers = "w320dp-h891dp")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun chapterSortAndDisplayTextIsNotCutAt200On320() {
-        RuntimeEnvironment.setFontScale(2.0f)
-        setChapterSheet(firstChapter = { ChapterSample("Night camp", 7.0, 1_704_542_400_000L) })
-        openTab(MR.strings.action_sort)
-        assertNoTextIsCut(text(AYMR.strings.entry_sheet_sort_by))
-        noLineEndsInsideAWord(text(AYMR.strings.entry_sheet_sort_by))
-        openTab(MR.strings.action_display)
-        val displayPage = text(AYMR.strings.entry_sheet_name_chapters_by)
-        assertNoTextIsCut(displayPage)
-        noLineEndsInsideAWord(displayPage)
-        val firstHalf = word(displayPage, text(MR.strings.show_title)).getUnclippedBoundsInRoot()
-        val secondHalf = word(displayPage, text(MR.strings.show_chapter_number)).getUnclippedBoundsInRoot()
-        assertTrue("halves are not stacked", secondHalf.top >= firstHalf.bottom)
-    }
+    fun chapterSortAndDisplayTextIsNotCutAt100On320() = checkChapterSortAndDisplayText(1.0f)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun chapterSortAndDisplayTextIsNotCutAt100On411() = checkChapterSortAndDisplayText(1.0f)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun chapterSortAndDisplayTextIsNotCutAt130On411() = checkChapterSortAndDisplayText(1.3f)
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun chapterSortAndDisplayTextIsNotCutAt200On320() = checkChapterSortAndDisplayText(2.0f)
 
     @Test
     @Config(qualifiers = "w320dp-h891dp-mdpi")
