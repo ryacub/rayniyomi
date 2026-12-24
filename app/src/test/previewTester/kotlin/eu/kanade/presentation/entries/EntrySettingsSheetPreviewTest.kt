@@ -1709,6 +1709,108 @@ class EntrySettingsSheetPreviewTest {
         }
     }
 
+    private fun half(group: String, name: String) = word(group, name)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `episodePairChoosesSwapsAndReleases`() {
+        val changes = mutableListOf<TriState>()
+        var shown by mutableStateOf(anime.copy(episodeFlags = 0L))
+        setEpisodeSheet(
+            anime = { shown },
+            onUnseenFilterChanged = { state ->
+                changes += state
+                val flag = when (state) {
+                    TriState.DISABLED -> 0L
+                    TriState.ENABLED_IS -> Anime.EPISODE_SHOW_UNSEEN
+                    TriState.ENABLED_NOT -> Anime.EPISODE_SHOW_SEEN
+                }
+                shown = shown.copy(episodeFlags = shown.episodeFlags and Anime.EPISODE_UNSEEN_MASK.inv() or flag)
+            },
+        )
+
+        for (name in listOf("Unseen", "Seen", "Seen")) {
+            half("Unseen", name).performClick()
+            composeRule.waitForIdle()
+        }
+
+        assertEquals(listOf(TriState.ENABLED_IS, TriState.ENABLED_NOT, TriState.DISABLED), changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `chapterPairChoosesAndReleases`() {
+        val changes = mutableListOf<TriState>()
+        setChapterSheet(
+            manga = manga.copy(chapterFlags = Manga.CHAPTER_SHOW_UNREAD),
+            onUnreadFilterChanged = { changes += it },
+        )
+
+        half("Unread", "Unread").performClick()
+
+        assertEquals(listOf(TriState.DISABLED), changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `episodeHeaderShowsTheCountLine`() {
+        val episodes = listOf(episode(1), episode(2), episode(3))
+        setEpisodeSheet(
+            anime = { anime.copy(episodeFlags = 0L) },
+            episodes = episodes,
+            visibleEpisodes = episodes.take(1),
+        )
+
+        composeRule.onNodeWithText("of 3 episodes").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `episodeHeaderNamesTheTwoFiltersThatHideAll`() {
+        setEpisodeSheet(episodes = listOf(episode(1), episode(2), episode(3)), visibleEpisodes = emptyList())
+
+        composeRule.onNodeWithText("None is unseen and not downloaded").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `resetIsDisabledWithNoActiveFilter`() {
+        setEpisodeSheet(anime = { anime.copy(episodeFlags = 0L) }, episodes = listOf(episode(1)))
+
+        composeRule.onNodeWithText(resetWord).assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `lockedDownloadedPairDisablesBothHalves`() {
+        setDownloadedOnly(true)
+        setEpisodeSheet(anime = { anime.copy(episodeFlags = 0L) })
+
+        half("Downloaded", "Not downloaded").assertIsNotEnabled()
+        half("Downloaded", "Downloaded").assertIsSelected().assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `rangeRowShowsAbove100Episodes`() {
+        setEpisodeSheet(episodes = (1L..101L).map { episode(it) })
+
+        composeRule.onNodeWithContentDescription("Episodes").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `chapterFooterPutsItsActionsAtBothEnds`() {
+        setChapterSheet()
+
+        fun bounds(label: String) =
+            composeRule.onNodeWithText(label, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val gap = bounds("Set as default").left - bounds("Reset to defaults").right
+
+        assertTrue("the actions are $gap apart", gap > 60.dp)
+    }
+
     // The pixel in the middle of the top edge, where a 2 dp outline draws.
     private fun topEdgeColor(node: SemanticsNodeInteraction): Int {
         val pixels = node.captureToImage().toPixelMap()
