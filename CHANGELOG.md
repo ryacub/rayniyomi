@@ -15,7 +15,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ### Added
 
 - With "Use new interface" on, the library Filter, Sort and Display settings open in a new sheet with hints, Included/Excluded badges, wrapping display mode chips and Reset (#1647).
-- With "Use new interface" on, the episode, season and chapter settings open in the same new sheet, with "Set as default" next to the title, a footer that names the entry (and Reset for chapters), and Included/Excluded badges. The Upcoming category filter uses the new sheet too, with a Reset (#1648).
+- With "Use new interface" on, the episode, season and chapter settings open in the same new sheet, with a footer that names the entry (and Reset to defaults for chapters). The season settings have "Set as default" next to the title and Included/Excluded badges. The Upcoming category filter uses the new sheet too, with a Reset (#1648).
 - With "Use new interface" on, the episode and chapter settings have filter pairs with counts, a result count with Reset, and sort chips with an order pair. Titles with more than 100 episodes or chapters also have a number range that is not saved. The sheet keeps one height on every tab, and it follows the cover when cover colors are on (#1656).
 
 ### Changed
@@ -35,6 +35,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - On the anime screen, the Continue button hides while episodes are selected, and Back clears the selection before it leaves the screen (#1656).
 - Quick taps on filters, sort, display and Reset in the episode and chapter settings are all saved (#1656).
 - Select and Invert on the anime and manga screens stay right when the list updates at the same moment (#1656).
+- On the anime and manga screens, a long press no longer selects rows outside the range from the nearest selected row in the list, and no longer crashes after the list changes (#1656).
 
 ### Changed
 
