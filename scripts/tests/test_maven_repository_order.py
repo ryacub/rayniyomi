@@ -86,6 +86,8 @@ class MavenRepositoryOrderTest(unittest.TestCase):
             "com.github.recloudstream.cloudstream",
             "com.github.requery",
             "com.github.tachiyomiorg",
+            "com.github.TeamNewPipe",
+            "com.github.teamnewpipe",
             "com.github.zhanghai.quickjs-java",
         }
         for path, block in central_blocks():
