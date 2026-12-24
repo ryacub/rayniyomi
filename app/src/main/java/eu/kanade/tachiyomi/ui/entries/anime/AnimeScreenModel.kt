@@ -5,6 +5,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.util.fastAny
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -1603,6 +1604,8 @@ class AnimeScreenModel(
             val processedSeasons = seasons.applySeasonFilters(anime).toList()
 
             val episodesBeforeRange = episodes.applyFilters(anime).toList()
+
+            val isAnySelected by lazy { episodes.fastAny { it.selected } }
 
             val processedEpisodes = episodeRange?.let { range ->
                 episodesBeforeRange.filter { it.episode.episodeNumber in range }
