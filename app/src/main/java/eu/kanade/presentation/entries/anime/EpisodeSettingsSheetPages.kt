@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.automirrored.outlined.Subject
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.MaterialTheme
@@ -31,22 +35,21 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import eu.kanade.presentation.components.ConnectedPair
 import eu.kanade.presentation.components.FilterHalf
 import eu.kanade.presentation.components.FilterPair
-import eu.kanade.presentation.components.MultiChoiceChips
 import eu.kanade.presentation.components.RangeDraft
-import eu.kanade.presentation.components.SheetChip
-import eu.kanade.presentation.components.SingleChoiceChips
+import eu.kanade.presentation.components.SheetNameChoice
+import eu.kanade.presentation.components.SheetNamePair
+import eu.kanade.presentation.components.SheetSwitchRow
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.EntryFilterSummary
 import eu.kanade.presentation.entries.components.EntryKind
-import eu.kanade.presentation.entries.components.EntrySortKind
-import eu.kanade.presentation.entries.components.EntrySortPage
 import eu.kanade.presentation.entries.components.EntryRangePage
 import eu.kanade.presentation.entries.components.EntryRangeRow
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
+import eu.kanade.presentation.entries.components.EntrySortKind
+import eu.kanade.presentation.entries.components.EntrySortPage
 import eu.kanade.presentation.entries.components.EpisodeHalfCounts
 import eu.kanade.presentation.entries.components.HalfCounts
 import eu.kanade.presentation.entries.components.RangeRows
@@ -58,7 +61,6 @@ import eu.kanade.presentation.entries.components.episodeSortKind
 import eu.kanade.presentation.entries.components.rememberCountFormat
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
-import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.i18n.MR
@@ -228,10 +230,22 @@ internal fun ColumnScope.EpisodeSheetDisplayPage(
     if (sample != null) {
         SampleRow(sample = sample, byNumber = byNumber, showThumbnail = showPreviews)
     }
-    ConnectedPair(
+    SheetNamePair(
         label = stringResource(AYMR.strings.entry_sheet_name_episodes_by),
-        first = stringResource(MR.strings.show_title),
-        second = stringResource(AYMR.strings.show_episode_number),
+        first = SheetNameChoice(
+            name = stringResource(MR.strings.show_title),
+            icon = Icons.AutoMirrored.Outlined.Notes,
+            example = sample?.name?.takeIf { it.isNotBlank() },
+        ),
+        second = SheetNameChoice(
+            name = stringResource(AYMR.strings.show_episode_number),
+            icon = Icons.Outlined.Tag,
+            example = if (sample != null && sample.number >= 0.0) {
+                stringResource(AYMR.strings.display_mode_episode, formatEpisodeNumber(sample.number))
+            } else {
+                null
+            },
+        ),
         firstSelected = !byNumber,
         onSelect = { first ->
             onDisplayModeChanged(if (first) Anime.EPISODE_DISPLAY_NAME else Anime.EPISODE_DISPLAY_NUMBER)
@@ -239,20 +253,17 @@ internal fun ColumnScope.EpisodeSheetDisplayPage(
     )
     val showPreviewsFlag = if (showPreviews) Anime.EPISODE_SHOW_NOT_PREVIEWS else Anime.EPISODE_SHOW_PREVIEWS
     val showSummariesFlag = if (showSummaries) Anime.EPISODE_SHOW_NOT_SUMMARIES else Anime.EPISODE_SHOW_SUMMARIES
-    MultiChoiceChips(
-        label = stringResource(AYMR.strings.entry_sheet_show),
-        chips = persistentListOf(
-            SheetChip(
-                label = stringResource(AYMR.strings.entry_sheet_thumbnails),
-                selected = showPreviews,
-                onClick = { onShowPreviewsEnabled(showPreviewsFlag) },
-            ),
-            SheetChip(
-                label = stringResource(AYMR.strings.entry_sheet_summaries),
-                selected = showSummaries,
-                onClick = { onShowSummariesEnabled(showSummariesFlag) },
-            ),
-        ),
+    SheetSwitchRow(
+        name = stringResource(AYMR.strings.entry_sheet_thumbnails),
+        icon = Icons.Outlined.Image,
+        checked = showPreviews,
+        onToggle = { onShowPreviewsEnabled(showPreviewsFlag) },
+    )
+    SheetSwitchRow(
+        name = stringResource(AYMR.strings.entry_sheet_summaries),
+        icon = Icons.AutoMirrored.Outlined.Subject,
+        checked = showSummaries,
+        onToggle = { onShowSummariesEnabled(showSummariesFlag) },
     )
 }
 

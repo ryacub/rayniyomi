@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.PeopleAlt
+import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
@@ -23,22 +25,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.components.ConnectedPair
 import eu.kanade.presentation.components.FilterHalf
 import eu.kanade.presentation.components.FilterPair
-import eu.kanade.presentation.components.SingleChoiceChips
+import eu.kanade.presentation.components.SheetNameChoice
+import eu.kanade.presentation.components.SheetNamePair
 import eu.kanade.presentation.components.focusRing
+import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.EntryFilterSummary
 import eu.kanade.presentation.entries.components.EntryKind
-import eu.kanade.presentation.entries.components.EntrySortKind
-import eu.kanade.presentation.entries.components.EntrySortPage
 import eu.kanade.presentation.entries.components.EntryRangeRow
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
+import eu.kanade.presentation.entries.components.EntrySortKind
+import eu.kanade.presentation.entries.components.EntrySortPage
 import eu.kanade.presentation.entries.components.HalfCounts
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
@@ -249,18 +253,64 @@ internal fun ColumnScope.ChapterSheetSortPage(
 
 @Composable
 internal fun ColumnScope.ChapterSheetDisplayPage(
+    sample: ChapterSample?,
     displayMode: Long,
     onDisplayModeChanged: (Long) -> Unit,
 ) {
-    ConnectedPair(
+    if (sample != null) {
+        ChapterSampleRow(sample = sample, displayMode = displayMode)
+    }
+    val byNumber = displayMode == Manga.CHAPTER_DISPLAY_NUMBER
+    SheetNamePair(
         label = stringResource(AYMR.strings.entry_sheet_name_chapters_by),
-        first = stringResource(MR.strings.show_title),
-        second = stringResource(MR.strings.show_chapter_number),
-        firstSelected = displayMode != Manga.CHAPTER_DISPLAY_NUMBER,
+        first = SheetNameChoice(
+            name = stringResource(MR.strings.show_title),
+            icon = Icons.AutoMirrored.Outlined.Notes,
+            example = sample?.name?.takeIf { it.isNotBlank() },
+        ),
+        second = SheetNameChoice(
+            name = stringResource(MR.strings.show_chapter_number),
+            icon = Icons.Outlined.Tag,
+            example = if (sample != null && sample.number >= 0.0) {
+                stringResource(MR.strings.display_mode_chapter, formatChapterNumber(sample.number))
+            } else {
+                null
+            },
+        ),
+        firstSelected = !byNumber,
         onSelect = { first ->
             onDisplayModeChanged(if (first) Manga.CHAPTER_DISPLAY_NAME else Manga.CHAPTER_DISPLAY_NUMBER)
         },
     )
+}
+
+@Composable
+private fun ChapterSampleRow(sample: ChapterSample, displayMode: Long) {
+    val numberText = stringResource(MR.strings.display_mode_chapter, formatChapterNumber(sample.number))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SettingsItemsPaddings.Horizontal, vertical = 8.dp),
+    ) {
+        Text(
+            text = if (displayMode == Manga.CHAPTER_DISPLAY_NUMBER || sample.name.isBlank()) {
+                numberText
+            } else {
+                sample.name
+            },
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (sample.dateUpload > 0L) {
+            Text(
+                text = relativeDateTimeText(sample.dateUpload),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
 }
 
 private const val PREVIEW_TITLE = "One Piece"
