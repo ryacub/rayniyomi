@@ -45,9 +45,11 @@ import okhttp3.ResponseBody
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
 
 class LightNovelPluginManagerTest {
@@ -57,6 +59,9 @@ class LightNovelPluginManagerTest {
     private lateinit var network: NetworkHelper
     private lateinit var preferences: NovelFeaturePreferences
     private lateinit var manager: LightNovelPluginManager
+
+    @TempDir
+    lateinit var tempDir: File
 
     @BeforeEach
     fun setUp() {
@@ -250,11 +255,10 @@ class LightNovelPluginManagerTest {
         return mockCall
     }
 
-    // APK download: mocks byteStream() with an empty InputStream so real file I/O writes 0 bytes.
-    // SHA256 of the resulting empty file = SHA256_EMPTY_BYTES.
-    private fun createApkDownloadCallThatSucceeds(): Call {
+    // APK download: byteStream() returns apkBytes once, so each download needs its own call.
+    private fun createApkDownloadCallThatSucceeds(apkBytes: ByteArray = byteArrayOf()): Call {
         val mockResponseBody = mockk<ResponseBody>(relaxed = true)
-        every { mockResponseBody.byteStream() } returns ByteArrayInputStream(byteArrayOf())
+        every { mockResponseBody.byteStream() } returns ByteArrayInputStream(apkBytes)
         val mockResponse = mockk<Response>(relaxed = true)
         every { mockResponse.body } returns mockResponseBody
         every { mockResponse.isSuccessful } returns true
@@ -265,13 +269,27 @@ class LightNovelPluginManagerTest {
         return mockCall
     }
 
+    // Hash.sha256 is mocked in setUp, so this uses MessageDigest.
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
     // Sets up the full pipeline through POLICY and download so tests can focus on later stages.
-    private fun stubForInstallStage() {
-        every { context.cacheDir } returns File(System.getProperty("java.io.tmpdir"))
+    private fun stubForInstallStage(
+        cacheDir: File = File(System.getProperty("java.io.tmpdir")),
+        apkBytes: ByteArray = byteArrayOf(),
+    ) {
+        every { context.cacheDir } returns cacheDir
         every { network.client.newCall(match { it.url.toString().contains("manifest") }) } returns
-            createNetworkCallThatSucceeds(validManifestJson(apkSha256 = SHA256_EMPTY_BYTES))
+            createNetworkCallThatSucceeds(validManifestJson(apkSha256 = sha256Hex(apkBytes)))
         every { network.client.newCall(match { it.url.toString().endsWith(".apk") }) } returns
-            createApkDownloadCallThatSucceeds()
+            createApkDownloadCallThatSucceeds(apkBytes)
+    }
+
+    private fun stubArchive(packageName: String) {
+        val archive = mockk<PackageInfo>(relaxed = true)
+        archive.packageName = packageName
+        every { packageManager.getPackageArchiveInfo(any(), any<Int>()) } returns archive
+        every { FileProvider.getUriForFile(any(), any(), any()) } returns mockk<Uri>()
     }
 
     // ===== Plugin Status Queries Tests =====
@@ -731,6 +749,63 @@ class LightNovelPluginManagerTest {
         )
     }
 
+    // ===== Downloaded APK Lifetime Tests =====
+
+    @Test
+    fun `ensurePluginReady() keeps the downloaded APK after InstallLaunched`() = runTest {
+        stubForInstallStage(cacheDir = tempDir, apkBytes = "plugin download".toByteArray())
+        stubArchive(PLUGIN_PACKAGE_NAME)
+
+        val result = manager.ensurePluginReady()
+
+        result shouldBe LightNovelPluginManager.InstallResult.InstallLaunched
+        val apkFile = File(tempDir, "lightnovel-plugin.apk")
+        apkFile.exists() shouldBe true
+        apkFile.readText() shouldBe "plugin download"
+    }
+
+    @Test
+    fun `ensurePluginReady() leaves the second download after a second InstallLaunched`() = runTest {
+        stubArchive(PLUGIN_PACKAGE_NAME)
+        // The first download is longer, so leftover bytes would show.
+        stubForInstallStage(cacheDir = tempDir, apkBytes = "first and longer download".toByteArray())
+        manager.ensurePluginReady() shouldBe LightNovelPluginManager.InstallResult.InstallLaunched
+
+        stubForInstallStage(cacheDir = tempDir, apkBytes = "second download".toByteArray())
+        manager.ensurePluginReady() shouldBe LightNovelPluginManager.InstallResult.InstallLaunched
+
+        val apkFile = File(tempDir, "lightnovel-plugin.apk")
+        apkFile.exists() shouldBe true
+        apkFile.readText() shouldBe "second download"
+    }
+
+    @Test
+    fun `ensurePluginReady() removes the downloaded APK after INSTALL_LAUNCH_FAILED`() = runTest {
+        stubForInstallStage(cacheDir = tempDir, apkBytes = "plugin download".toByteArray())
+        stubArchive(PLUGIN_PACKAGE_NAME)
+        every { context.startActivity(any()) } throws ActivityNotFoundException("No activity found")
+
+        val result = manager.ensurePluginReady()
+
+        result shouldBe LightNovelPluginManager.InstallResult.Error(
+            LightNovelPluginManager.InstallErrorCode.INSTALL_LAUNCH_FAILED,
+        )
+        File(tempDir, "lightnovel-plugin.apk").exists() shouldBe false
+    }
+
+    @Test
+    fun `ensurePluginReady() removes the downloaded APK after ARCHIVE_PACKAGE_MISMATCH`() = runTest {
+        stubForInstallStage(cacheDir = tempDir, apkBytes = "plugin download".toByteArray())
+        stubArchive("xyz.wrong.package")
+
+        val result = manager.ensurePluginReady()
+
+        result shouldBe LightNovelPluginManager.InstallResult.Error(
+            LightNovelPluginManager.InstallErrorCode.ARCHIVE_PACKAGE_MISMATCH,
+        )
+        File(tempDir, "lightnovel-plugin.apk").exists() shouldBe false
+    }
+
     // ===== In-Flight Install Deduplication Tests =====
 
     @Test
@@ -863,9 +938,5 @@ class LightNovelPluginManagerTest {
         private const val META_API_VERSION = "rayniyomi.plugin.api_version"
         private const val META_MIN_HOST_VERSION = "rayniyomi.plugin.min_host_version"
         private const val META_TARGET_HOST_VERSION = "rayniyomi.plugin.target_host_version"
-
-        // SHA-256 of an empty byte array / empty file
-        private const val SHA256_EMPTY_BYTES =
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
 }

@@ -275,9 +275,8 @@ class LightNovelPluginManager(
             }
 
             return@withLock try {
+                // The installer reads the file after startActivity returns. The next app start removes it.
                 launchInstall(apkFile)
-                // Best-effort cleanup. Package installer may already have opened the stream.
-                apkFile.delete()
                 telemetry.recordEvent(
                     stage = PluginStage.INSTALL,
                     result = PluginResult.Success,
