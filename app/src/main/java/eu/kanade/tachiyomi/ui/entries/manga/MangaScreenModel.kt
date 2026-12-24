@@ -55,6 +55,7 @@ import eu.kanade.tachiyomi.ui.entries.common.EntryCategoryActions
 import eu.kanade.tachiyomi.ui.entries.common.EntryDownloadProgress
 import eu.kanade.tachiyomi.ui.entries.common.EntryDownloadStateUpdater
 import eu.kanade.tachiyomi.ui.entries.common.EntryListGapSeparator
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.entries.common.EntrySelectionController
 import eu.kanade.tachiyomi.ui.entries.common.EntryTrackingSummaryObserver
 import eu.kanade.tachiyomi.ui.entries.common.SelectableEntryItem
@@ -537,7 +538,7 @@ class MangaScreenModel(
             (mangaSourceLink?.firstMangaId ?: manga.id) to 0,
             (mangaSourceLink?.secondMangaId ?: linkedManga?.id ?: manga.id) to 1,
         )
-        val firstReadable = processedChapters
+        val firstReadable = chaptersBeforeRange
             .sortedWith(
                 compareBy<ChapterList.Item>(
                     { if (it.chapter.isRecognizedNumber) 0 else 1 },
@@ -620,7 +621,7 @@ class MangaScreenModel(
             return ContinueReadingDecision.Launch(StartAction.Resume(latestItem.chapter))
         }
 
-        val versions = current.processedChapters.flatMap { item ->
+        val versions = current.chaptersBeforeRange.flatMap { item ->
             if (item.versions.isNotEmpty()) {
                 item.versions
             } else {
@@ -1366,12 +1367,15 @@ class MangaScreenModel(
         }
     }
 
+    fun setChapterRange(range: EntryNumberRange?) = updateSuccessState { it.copy(chapterRange = range) }
+
     /**
      * Resets the chapter filters in one write, keeping the sort and display modes.
      * @param keepDownloaded whether to leave the stored downloaded bits in place.
      */
     fun resetChapterFilters(keepDownloaded: Boolean) {
         val manga = successState?.manga ?: return
+        setChapterRange(null)
 
         viewModelScope.launch(ioDispatcher) {
             withContext(NonCancellable) {
@@ -1594,13 +1598,14 @@ class MangaScreenModel(
             val linkedSourceName: String? = null,
             val sourceStatus: MangaSourceStatus = MangaSourceStatus(),
             val linkedChapters: List<ChapterList.Item> = emptyList(),
+            val chapterRange: EntryNumberRange? = null,
         ) : State {
             val sourceUnavailable: Boolean get() = sourceStatus.primary.unavailable
             val sourceRefreshFailed: Boolean get() = sourceStatus.primary.refreshFailed
             val linkedSourceUnavailable: Boolean get() = sourceStatus.linked.unavailable
             val linkedSourceRefreshFailed: Boolean get() = sourceStatus.linked.refreshFailed
 
-            val processedChapters: List<ChapterList.Item> = if (linkedManga == null) {
+            val chaptersBeforeRange: List<ChapterList.Item> = if (linkedManga == null) {
                 chapters.applyFilters(manga).toList()
             } else {
                 val first = chapters.applyFilters(manga).toList()
@@ -1625,6 +1630,10 @@ class MangaScreenModel(
                     )
                 }
             }
+
+            val processedChapters = chapterRange?.let { range ->
+                chaptersBeforeRange.filter { it.chapter.chapterNumber in range }
+            } ?: chaptersBeforeRange
 
             val isAnySelected by lazy {
                 (chapters + linkedChapters).fastAny { it.selected }
@@ -1658,7 +1667,7 @@ class MangaScreenModel(
                 get() = excludedScanlators.intersect(availableScanlators).isNotEmpty()
 
             val filterActive: Boolean
-                get() = scanlatorFilterActive || manga.chaptersFiltered()
+                get() = chapterRange != null || scanlatorFilterActive || manga.chaptersFiltered()
 
             val trackingAvailable: Boolean
                 get() = trackingCount > 0

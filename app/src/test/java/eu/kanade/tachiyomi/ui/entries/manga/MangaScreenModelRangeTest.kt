@@ -1,0 +1,491 @@
+package eu.kanade.tachiyomi.ui.entries.manga
+
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.testing.TestLifecycleOwner
+import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.entries.manga.interactor.SetExcludedScanlators
+import eu.kanade.domain.items.chapter.interactor.SetReadStatus
+import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.track.service.TrackPreferences
+import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
+import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.di.testAppGraph
+import eu.kanade.tachiyomi.source.MangaSource
+import eu.kanade.tachiyomi.test.VirtualTime
+import eu.kanade.tachiyomi.test.create
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.util.chapter.StartAction
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.spyk
+import io.mockk.verify
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import tachiyomi.core.common.preference.InMemoryPreferenceStore.InMemoryPreference
+import tachiyomi.core.common.preference.TriState
+import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
+import tachiyomi.domain.entries.manga.interactor.MangaFetchInterval
+import tachiyomi.domain.entries.manga.interactor.SetMangaChapterFlags
+import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.MangaSourceLink
+import tachiyomi.domain.entries.manga.model.MangaUpdate
+import tachiyomi.domain.entries.manga.repository.MangaRepository
+import tachiyomi.domain.entries.manga.repository.MangaSourceLinkRepository
+import tachiyomi.domain.history.manga.interactor.GetMangaHistory
+import tachiyomi.domain.history.manga.model.MangaHistory
+import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
+import tachiyomi.domain.items.chapter.model.Chapter
+import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.source.manga.service.MangaSourceManager
+import tachiyomi.domain.track.manga.interactor.GetMangaTracks
+import java.util.Date
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MangaScreenModelRangeTest {
+
+    private val vt = VirtualTime()
+    private val viewModelStore = ViewModelStore()
+
+    // The lifecycle holds its owner weakly, so the test must keep the owner.
+    private val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.RESUMED, vt.main)
+    private val setReadStatus = mockk<SetReadStatus>(relaxed = true)
+    private val chapterFlags = mockk<SetMangaChapterFlags>(relaxed = true)
+    private val defaultFlags = mockk<SetMangaDefaultChapterFlags>(relaxed = true)
+    private val setExcludedScanlators = mockk<SetExcludedScanlators>(relaxed = true)
+    private val getMangaHistory = mockk<GetMangaHistory> { coEvery { await(any()) } returns emptyList() }
+    private val libraryPreferences = spyk(LibraryPreferences(InMemoryPreferenceStore()))
+    private val readerPreferences = ReaderPreferences(
+        InMemoryPreferenceStore(sequenceOf(InMemoryPreference("skip_filtered", true, true))),
+    )
+    private val updates = MutableStateFlow(manga to emptyList<Chapter>())
+    private val downloadManager = mockk<MangaDownloadManager>(relaxed = true) {
+        every { queueState } returns MutableStateFlow(emptyList())
+        every { statusFlow() } returns emptyFlow()
+        every { progressFlow() } returns emptyFlow()
+    }
+    private val primarySource = source(manga.source, "Primary")
+    private val partnerSource = source(partner.source, "Partner")
+    private val sourceManager = mockk<MangaSourceManager>(relaxed = true) {
+        every { sources } returns flowOf(listOf(primarySource, partnerSource))
+        every { getAll() } returns listOf(primarySource, partnerSource)
+        every { get(manga.source) } returns primarySource
+        every { get(partner.source) } returns partnerSource
+        every { getOrStub(manga.source) } returns primarySource
+        every { getOrStub(partner.source) } returns partnerSource
+    }
+
+    private val oneToHundred = EntryNumberRange(1, 100)
+
+    @BeforeEach
+    fun setUp() {
+        vt.setUpMain()
+        every { testAppGraph.mangaSourceManager } returns sourceManager
+        every { testAppGraph.basePreferences } returns BasePreferences(mockk(relaxed = true), InMemoryPreferenceStore())
+        every { testAppGraph.sourcePreferences } returns sourcePreferences()
+    }
+
+    @AfterEach
+    fun tearDown() {
+        viewModelStore.clear()
+        vt.tearDownMain()
+    }
+
+    @Test
+    fun `the range limits the list and marks the filter active`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(chapter(1), chapter(100), chapter(101)))
+        model.success().filterActive shouldBe false
+
+        model.setChapterRange(oneToHundred)
+
+        model.success().processedChapters.map { it.id } shouldBe listOf(1L, 100L)
+        model.success().chaptersBeforeRange.map { it.id } shouldBe listOf(1L, 100L, 101L)
+        model.success().filterActive shouldBe true
+    }
+
+    @Test
+    fun `an item without a number returns with the range off`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(chapter(1), chapter(2, number = -1.0)))
+
+        model.setChapterRange(oneToHundred)
+        model.success().processedChapters.map { it.id } shouldBe listOf(1L)
+
+        model.setChapterRange(null)
+        model.success().processedChapters.map { it.id } shouldContainExactlyInAnyOrder listOf(1L, 2L)
+    }
+
+    @Test
+    fun `a list update keeps the range`() = runTest(vt.scheduler) {
+        val first = listOf(chapter(1), chapter(101))
+        val model = loadedModel(first)
+        model.setChapterRange(oneToHundred)
+
+        updates.value = manga to first + listOf(chapter(2), chapter(102))
+        model.awaitState { it.chapters.size == 4 }
+
+        model.success().chapterRange shouldBe oneToHundred
+        model.success().processedChapters.map { it.id } shouldBe listOf(1L, 2L)
+    }
+
+    @Test
+    fun `reset clears the range and writes once`() = runTest(vt.scheduler) {
+        val writes = mutableListOf<MangaUpdate>()
+        val repository = mockk<MangaRepository>(relaxed = true) {
+            coEvery { updateManga(capture(writes)) } returns true
+        }
+        val kept = Manga.CHAPTER_SORTING_NUMBER or Manga.CHAPTER_SORT_ASC or Manga.CHAPTER_DISPLAY_NUMBER
+        val model = loadedModel(
+            chapters = listOf(chapter(1), chapter(101)),
+            manga = manga.copy(chapterFlags = kept or Manga.CHAPTER_SHOW_UNREAD),
+            chapterFlags = SetMangaChapterFlags(repository),
+        )
+        model.setChapterRange(oneToHundred)
+
+        model.resetChapterFilters(keepDownloaded = false)
+        advanceUntilIdle()
+
+        model.success().chapterRange shouldBe null
+        writes.map { it.chapterFlags } shouldBe listOf(kept)
+    }
+
+    @Test
+    fun `set as default writes nothing about the range`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(chapter(1), chapter(101)))
+        val loaded = model.success().manga
+
+        model.setCurrentSettingsAsDefault(applyToExisting = true)
+        coVerify(timeout = WAIT, exactly = 1) { defaultFlags.awaitAll() }
+        model.setChapterRange(oneToHundred)
+        model.setCurrentSettingsAsDefault(applyToExisting = true)
+        coVerify(timeout = WAIT, exactly = 2) { defaultFlags.awaitAll() }
+
+        verify(exactly = 2) { libraryPreferences.setChapterSettingsDefault(loaded) }
+        verify(exactly = 2) { libraryPreferences.setChapterSettingsDefault(any()) }
+        coVerify(exactly = 0) {
+            chapterFlags.awaitSetAllFlags(any(), any(), any(), any(), any(), any(), any())
+        }
+        model.success().chapterRange shouldBe oneToHundred
+    }
+
+    @Test
+    fun `each unread state saves its own flag`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(chapter(1)))
+
+        model.setUnreadFilter(TriState.ENABLED_IS)
+        model.setUnreadFilter(TriState.ENABLED_NOT)
+        model.setUnreadFilter(TriState.DISABLED)
+
+        coVerify(timeout = WAIT, exactly = 1) { chapterFlags.awaitSetUnreadFilter(any(), Manga.CHAPTER_SHOW_UNREAD) }
+        coVerify(timeout = WAIT, exactly = 1) { chapterFlags.awaitSetUnreadFilter(any(), Manga.CHAPTER_SHOW_READ) }
+        coVerify(timeout = WAIT, exactly = 1) { chapterFlags.awaitSetUnreadFilter(any(), Manga.SHOW_ALL) }
+    }
+
+    @Test
+    fun `unlinked continue ignores the range`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(chapter(1), chapter(2), chapter(3)))
+
+        model.setChapterRange(EntryNumberRange(2, 3))
+
+        model.continueReadingDecision() shouldBe
+            MangaScreenModel.ContinueReadingDecision.Launch(
+                StartAction.FirstStart(model.success().chapters.first().chapter),
+            )
+    }
+
+    @Test
+    fun `mark previous touches only items in the range`() = runTest(vt.scheduler) {
+        val chapters = (1L..5L).map { chapter(it) }
+        val model = loadedModel(chapters)
+        model.setChapterRange(EntryNumberRange(2, 5))
+
+        model.markPreviousChapterRead(chapters[3])
+
+        coVerify(timeout = WAIT, exactly = 1) { setReadStatus.await(true, chapters[1], chapters[2]) }
+    }
+
+    @Test
+    fun `bulk download takes only items in the range`() = runTest(vt.scheduler) {
+        val chapters = listOf(chapter(1), chapter(2), chapter(101))
+        val model = loadedModel(chapters)
+        model.setChapterRange(oneToHundred)
+
+        model.runDownloadAction(DownloadAction.UNVIEWED_ITEMS)
+
+        verify(timeout = WAIT, exactly = 1) {
+            downloadManager.downloadChapters(any(), chapters.take(2))
+        }
+    }
+
+    @Test
+    fun `contiguous selection stays in the range`() = runTest(vt.scheduler) {
+        val model = loadedModel(
+            chapters = listOf(chapter(1), chapter(500), chapter(2), chapter(3)),
+            manga = manga.copy(chapterFlags = Manga.CHAPTER_SORTING_SOURCE),
+        )
+        model.setChapterRange(oneToHundred)
+        val rows = model.success().processedChapters
+
+        for (row in listOf(rows.first(), rows.last())) {
+            model.toggleSelection(row, selected = true, userSelected = true, fromLongPress = true)
+        }
+
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(1L, 2L, 3L)
+    }
+
+    @Test
+    fun `select all and invert use the full list`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(chapter(1), chapter(2), chapter(101)))
+        model.setChapterRange(oneToHundred)
+
+        model.toggleAllSelection(true)
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(1L, 2L, 101L)
+
+        model.toggleAllSelection(false)
+        model.toggleSelection(model.success().processedChapters.first(), selected = true)
+        model.invertSelection()
+        model.selectedIds() shouldContainExactlyInAnyOrder listOf(2L, 101L)
+    }
+
+    @Test
+    fun `reset keeps the hidden scanlators`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(chapter(1)), hiddenScanlators = setOf(HIDDEN_SCANLATOR))
+        model.setChapterRange(oneToHundred)
+
+        model.resetChapterFilters(keepDownloaded = false)
+        advanceUntilIdle()
+
+        model.success().chapterRange shouldBe null
+        model.success().excludedScanlators shouldBe setOf(HIDDEN_SCANLATOR)
+        coVerify(exactly = 0) { setExcludedScanlators.await(any(), any()) }
+    }
+
+    @Test
+    fun `reset to defaults keeps the range`() = runTest(vt.scheduler) {
+        val model = loadedModel(listOf(chapter(1)))
+        model.setChapterRange(oneToHundred)
+
+        model.resetToDefaultSettings()
+
+        coVerify(timeout = WAIT, exactly = 1) { defaultFlags.await(any()) }
+        model.success().chapterRange shouldBe oneToHundred
+    }
+
+    @Test
+    fun `linked continue without history ignores the range`() = runTest(vt.scheduler) {
+        val chapters = listOf(chapter(1), chapter(2))
+        val model = loadedModel(chapters, linkedChapters = listOf(linkedChapter(3)))
+
+        model.setChapterRange(EntryNumberRange(2, 3))
+
+        model.continueReadingDecision() shouldBe
+            MangaScreenModel.ContinueReadingDecision.Launch(StartAction.FirstStart(chapters.first()))
+    }
+
+    @Test
+    fun `linked continue with an unavailable source offers rows outside the range`() = runTest(vt.scheduler) {
+        val lastRead = linkedChapter(3)
+        coEvery { getMangaHistory.await(partner.id) } returns
+            listOf(MangaHistory(id = 1L, chapterId = lastRead.id, readAt = Date(1L), readDuration = 1L))
+        val model = loadedModel(
+            chapters = listOf(chapter(1), chapter(2)),
+            linkedChapters = listOf(lastRead),
+            hiddenSources = setOf(partner.source.toString()),
+        )
+
+        model.setChapterRange(EntryNumberRange(2, 3))
+        val decision = model.continueReadingDecision()
+
+        decision.shouldBeInstanceOf<MangaScreenModel.ContinueReadingDecision.ChooseChapter>()
+        decision.unavailableSourceName shouldBe "Partner"
+        decision.versions.map { it.chapter.id } shouldBe listOf(1L, 2L)
+    }
+
+    @Test
+    fun `linked select all stays in the range`() = runTest(vt.scheduler) {
+        val inRange = linkedChapter(2)
+        val model = loadedModel(
+            chapters = listOf(chapter(1), chapter(101)),
+            linkedChapters = listOf(inRange, linkedChapter(102)),
+        )
+        model.setChapterRange(oneToHundred)
+
+        model.toggleAllSelection(true)
+
+        val state = model.success()
+        (state.chapters + state.linkedChapters).filter { it.selected }.map { it.id } shouldContainExactlyInAnyOrder
+            listOf(1L, inRange.id)
+    }
+
+    @Test
+    fun `a merged row is in or out as a whole`() = runTest(vt.scheduler) {
+        val model = loadedModel(
+            chapters = listOf(chapter(1), chapter(101)),
+            linkedChapters = listOf(linkedChapter(1), linkedChapter(101)),
+        )
+        model.success().processedChapters.map { it.versions.size } shouldBe listOf(2, 2)
+
+        model.setChapterRange(oneToHundred)
+
+        val row = model.success().processedChapters.single()
+        row.chapter.chapterNumber shouldBe 1.0
+        row.versions.map { it.chapter.id } shouldBe listOf(1L, linkedChapter(1).id)
+    }
+
+    private fun MangaScreenModel.success() = state.value as MangaScreenModel.State.Success
+
+    private fun MangaScreenModel.selectedIds() = success().chapters.filter { it.selected }.map { it.id }
+
+    private suspend fun MangaScreenModel.awaitState(condition: (MangaScreenModel.State.Success) -> Boolean) {
+        state.first { it is MangaScreenModel.State.Success && condition(it) }
+    }
+
+    private suspend fun TestScope.loadedModel(
+        chapters: List<Chapter>,
+        manga: Manga = Companion.manga,
+        chapterFlags: SetMangaChapterFlags = this@MangaScreenModelRangeTest.chapterFlags,
+        linkedChapters: List<Chapter>? = null,
+        hiddenScanlators: Set<String> = emptySet(),
+        hiddenSources: Set<String> = emptySet(),
+    ): MangaScreenModel {
+        updates.value = manga to chapters
+        val model = viewModelStore.create {
+            createModel(
+                manga,
+                chapters,
+                chapterFlags,
+                linkedChapters,
+                hiddenScanlators,
+                sourcePreferences(hiddenSources),
+            )
+        }
+        model.awaitState { !it.isRefreshingData && (linkedChapters == null || it.linkedManga != null) }
+        advanceUntilIdle()
+        return model
+    }
+
+    private fun createModel(
+        manga: Manga,
+        chapters: List<Chapter>,
+        chapterFlags: SetMangaChapterFlags,
+        linkedChapters: List<Chapter>?,
+        hiddenScanlators: Set<String>,
+        sourcePreferences: SourcePreferences,
+    ): MangaScreenModel {
+        val link = linkedChapters?.let { MangaSourceLink(manga.id, partner.id) }
+        val linkRepository = mockk<MangaSourceLinkRepository>(relaxed = true) {
+            coEvery { getForManga(manga.id) } returns link
+            every { getForMangaAsFlow(manga.id) } returns flowOf(link)
+        }
+        val getMangaAndChapters = mockk<GetMangaWithChapters> {
+            coEvery { subscribe(manga.id, any()) } returns updates
+            coEvery { awaitManga(manga.id) } returns manga
+            coEvery { awaitChapters(manga.id, any()) } returns chapters
+            coEvery { subscribe(partner.id, any()) } returns flowOf(partner to linkedChapters.orEmpty())
+            coEvery { awaitManga(partner.id) } returns partner
+            coEvery { awaitChapters(partner.id, any()) } returns linkedChapters.orEmpty()
+        }
+        return MangaScreenModel(
+            context = mockk(relaxed = true),
+            lifecycle = lifecycleOwner.lifecycle,
+            mangaId = manga.id,
+            isFromSource = false,
+            trackChapter = testAppGraph.trackChapter,
+            downloadCache = mockk(relaxed = true) { every { changes } returns MutableStateFlow(Unit) },
+            getDuplicateLibraryManga = mockk(relaxed = true),
+            getAvailableScanlators = mockk {
+                coEvery { await(any()) } returns setOf(HIDDEN_SCANLATOR)
+                every { subscribe(any()) } returns flowOf(setOf(HIDDEN_SCANLATOR))
+            },
+            getExcludedScanlators = mockk {
+                coEvery { await(any()) } returns hiddenScanlators
+                every { subscribe(any()) } returns flowOf(hiddenScanlators)
+            },
+            setExcludedScanlators = setExcludedScanlators,
+            setMangaChapterFlags = chapterFlags,
+            setMangaDefaultChapterFlags = defaultFlags,
+            setReadStatus = setReadStatus,
+            updateChapter = testAppGraph.updateChapter,
+            updateManga = testAppGraph.updateManga,
+            getCategories = testAppGraph.getMangaCategories,
+            addTracks = testAppGraph.addMangaTracks,
+            setMangaCategories = mockk(relaxed = true),
+            mangaRepository = testAppGraph.mangaRepository,
+            fetchInterval = MangaFetchInterval(mockk()),
+            refreshTracksInteractor = mockk(relaxed = true),
+            sourceManager = sourceManager,
+            mangaSourceLinkRepository = linkRepository,
+            libraryPreferences = libraryPreferences,
+            trackPreferences = TrackPreferences(InMemoryPreferenceStore()),
+            readerPreferences = readerPreferences,
+            trackerManager = mockk<TrackerManager> { every { loggedInTrackersFlow() } returns emptyFlow() },
+            downloadManager = downloadManager,
+            getMangaAndChapters = getMangaAndChapters,
+            getTracks = mockk<GetMangaTracks> { every { subscribe(any<Long>()) } returns emptyFlow() },
+            updateMangaFromRemote = mockk(relaxed = true),
+            entryRefresher = mockk { every { running(any()) } returns null },
+            translationManager = mockk { every { translationStates } returns MutableStateFlow(emptyMap()) },
+            ioDispatcher = vt.io,
+            sourcePreferences = sourcePreferences,
+            getMangaHistory = getMangaHistory,
+        )
+    }
+
+    private fun sourcePreferences(hiddenSources: Set<String> = emptySet()) = SourcePreferences(
+        InMemoryPreferenceStore(
+            sequenceOf(
+                InMemoryPreference("hidden_catalogues", hiddenSources, emptySet<String>()),
+                InMemoryPreference("source_languages", setOf("en"), emptySet<String>()),
+            ),
+        ),
+    )
+
+    private fun source(sourceId: Long, sourceName: String) = mockk<MangaSource>(relaxed = true) {
+        every { id } returns sourceId
+        every { lang } returns "en"
+        every { name } returns sourceName
+    }
+
+    private var nextSourceOrder = 0L
+
+    private fun chapter(id: Long, number: Double = id.toDouble(), mangaId: Long = manga.id) = Chapter.create().copy(
+        id = id,
+        mangaId = mangaId,
+        name = "Chapter $id",
+        chapterNumber = number,
+        sourceOrder = nextSourceOrder++,
+    )
+
+    private fun linkedChapter(number: Int) =
+        chapter(id = 1_000L + number, number = number.toDouble(), mangaId = partner.id)
+
+    private companion object {
+        const val WAIT = 5_000L
+        const val HIDDEN_SCANLATOR = "Hidden group"
+
+        val manga = Manga.create().copy(
+            id = 1L,
+            source = 1L,
+            initialized = true,
+            favorite = true,
+            chapterFlags = Manga.CHAPTER_SORTING_NUMBER or Manga.CHAPTER_SORT_ASC,
+        )
+        val partner = manga.copy(id = 2L, source = 2L, title = "Partner")
+    }
+}

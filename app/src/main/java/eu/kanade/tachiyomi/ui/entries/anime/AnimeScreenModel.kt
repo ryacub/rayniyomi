@@ -21,6 +21,7 @@ import eu.kanade.domain.entries.anime.interactor.SetAnimeViewerFlags
 import eu.kanade.domain.entries.anime.interactor.SyncRelatedAnimeWithSource
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.downloadedFilter
+import eu.kanade.domain.entries.anime.model.episodesFiltered
 import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.domain.track.anime.interactor.AddAnimeTracks
@@ -53,6 +54,7 @@ import eu.kanade.tachiyomi.ui.entries.common.EntryCategoryActions
 import eu.kanade.tachiyomi.ui.entries.common.EntryDownloadProgress
 import eu.kanade.tachiyomi.ui.entries.common.EntryDownloadStateUpdater
 import eu.kanade.tachiyomi.ui.entries.common.EntryListGapSeparator
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.entries.common.EntrySelectionController
 import eu.kanade.tachiyomi.ui.entries.common.EntryTrackingSummaryObserver
 import eu.kanade.tachiyomi.ui.entries.common.SelectableEntryItem
@@ -1073,12 +1075,15 @@ class AnimeScreenModel(
         }
     }
 
+    fun setEpisodeRange(range: EntryNumberRange?) = updateSuccessState { it.copy(episodeRange = range) }
+
     /**
      * Resets the episode filters in one write, keeping the sort and display modes.
      * @param keepDownloaded whether to leave the stored downloaded bits in place.
      */
     fun resetEpisodeFilters(keepDownloaded: Boolean) {
         val anime = successState?.anime ?: return
+        setEpisodeRange(null)
 
         viewModelScope.launch(ioDispatcher) {
             withContext(NonCancellable) {
@@ -1555,6 +1560,7 @@ class AnimeScreenModel(
                 anime.nextEpisodeAiringAt,
             ),
             val updateContext: EntryUpdateContext? = null,
+            val episodeRange: EntryNumberRange? = null,
         ) : State {
 
             val isListOutdated by lazy {
@@ -1574,7 +1580,11 @@ class AnimeScreenModel(
 
             val processedSeasons = seasons.applySeasonFilters(anime).toList()
 
-            val processedEpisodes = episodes.applyFilters(anime).toList()
+            val episodesBeforeRange = episodes.applyFilters(anime).toList()
+
+            val processedEpisodes = episodeRange?.let { range ->
+                episodesBeforeRange.filter { it.episode.episodeNumber in range }
+            } ?: episodesBeforeRange
 
             val episodeListItems = EntryListGapSeparator.withMissingCount(
                 items = processedEpisodes,
@@ -1585,6 +1595,9 @@ class AnimeScreenModel(
                 mapItem = { it },
                 mapMissing = { id, count -> EpisodeList.MissingCount(id = id, count = count) },
             )
+
+            val filterActive: Boolean
+                get() = episodeRange != null || anime.episodesFiltered()
 
             val trackingAvailable: Boolean
                 get() = trackItems.isNotEmpty()

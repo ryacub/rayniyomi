@@ -15,12 +15,17 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.entries.anime.AnimeScreen
+import eu.kanade.presentation.entries.manga.MangaScreen
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
+import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
+import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
+import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.every
@@ -34,6 +39,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.service.LibraryPreferences
 
@@ -50,6 +57,7 @@ class ContinueButtonTest {
     private val allSelectedCalls = mutableListOf<Boolean>()
 
     private lateinit var animeState: MutableState<AnimeScreenModel.State.Success>
+    private lateinit var mangaState: MutableState<MangaScreenModel.State.Success>
 
     @Before
     fun setUp() {
@@ -75,6 +83,16 @@ class ContinueButtonTest {
                 seasons = emptyList(),
             ),
         )
+        mangaState = mutableStateOf(
+            MangaScreenModel.State.Success(
+                manga = Manga.create().copy(id = 1L, title = "Fixture Manga"),
+                source = mockk(relaxed = true),
+                isFromSource = false,
+                chapters = (1L..3L).map(::chapter),
+                availableScanlators = emptySet(),
+                excludedScanlators = emptySet(),
+            ),
+        )
     }
 
     @After
@@ -88,11 +106,21 @@ class ContinueButtonTest {
         downloadProgress = 0,
     )
 
+    private fun chapter(id: Long) = ChapterList.Item(
+        chapter = Chapter.create().copy(id = id, mangaId = 1L, name = "Chapter $id", chapterNumber = id.toDouble()),
+        downloadState = MangaDownload.State.NOT_DOWNLOADED,
+        downloadProgress = 0,
+    )
+
     private fun continueButton() =
         composeRule.onNode(hasText("Start") or hasText("Resume", substring = true), useUnmergedTree = true)
 
     private fun setAnimeScreen(isTabletUi: Boolean) {
         setScreen { AnimeHost(isTabletUi) }
+    }
+
+    private fun setMangaScreen(isTabletUi: Boolean) {
+        setScreen { MangaHost(isTabletUi) }
     }
 
     private fun setScreen(content: @Composable () -> Unit) {
@@ -111,6 +139,33 @@ class ContinueButtonTest {
             episodes = state.episodes.mapIndexed { index, item -> item.copy(selected = index == 0) },
         )
         composeRule.waitForIdle()
+    }
+
+    private fun selectFirstChapter() {
+        continueButton().assertExists()
+        val state = mangaState.value
+        mangaState.value = state.copy(
+            chapters = state.chapters.mapIndexed { index, item -> item.copy(selected = index == 0) },
+        )
+        composeRule.waitForIdle()
+    }
+
+    private fun showOnlySeenEpisodesByRange() {
+        val state = animeState.value
+        val episodes = (1L..4L).map { id ->
+            episode(id, "Episode $id").let { it.copy(episode = it.episode.copy(seen = id < 4L)) }
+        }
+        animeState.value = state.copy(episodes = episodes, episodeRange = EntryNumberRange(1, 3))
+        assertEquals(3, animeState.value.processedEpisodes.size)
+    }
+
+    private fun showOnlyReadChaptersByRange() {
+        val state = mangaState.value
+        val chapters = (1L..4L).map { id ->
+            chapter(id).let { it.copy(chapter = it.chapter.copy(read = id < 4L)) }
+        }
+        mangaState.value = state.copy(chapters = chapters, chapterRange = EntryNumberRange(1, 3))
+        assertEquals(3, mangaState.value.processedChapters.size)
     }
 
     private fun pressBack() {
@@ -148,6 +203,87 @@ class ContinueButtonTest {
         pressBack()
         assertEquals("Back left the screen", 0, navigateUpCalls)
         assertEquals(listOf(false), allSelectedCalls)
+    }
+
+    @Test
+    fun phoneAnimeContinueStaysWithARangeOfSeenItems() {
+        showOnlySeenEpisodesByRange()
+        setAnimeScreen(isTabletUi = false)
+        continueButton().assertExists()
+    }
+
+    @Test
+    fun tabletAnimeContinueStaysWithARangeOfSeenItems() {
+        showOnlySeenEpisodesByRange()
+        setAnimeScreen(isTabletUi = true)
+        continueButton().assertExists()
+    }
+
+    @Test
+    fun phoneMangaContinueStaysWithARangeOfReadItems() {
+        showOnlyReadChaptersByRange()
+        setMangaScreen(isTabletUi = false)
+        continueButton().assertExists()
+    }
+
+    @Test
+    fun tabletMangaContinueStaysWithARangeOfReadItems() {
+        showOnlyReadChaptersByRange()
+        setMangaScreen(isTabletUi = true)
+        continueButton().assertExists()
+    }
+
+    @Test
+    fun phoneMangaContinueHidesDuringSelection() {
+        setMangaScreen(isTabletUi = false)
+        selectFirstChapter()
+        continueButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun tabletMangaContinueHidesDuringSelection() {
+        setMangaScreen(isTabletUi = true)
+        selectFirstChapter()
+        continueButton().assertDoesNotExist()
+    }
+
+    @Composable
+    private fun MangaHost(isTabletUi: Boolean) {
+        MangaScreen(
+            state = mangaState.value,
+            snackbarHostState = SnackbarHostState(),
+            nextUpdate = null,
+            isTabletUi = isTabletUi,
+            chapterSwipeStartAction = LibraryPreferences.ChapterSwipeAction.Disabled,
+            chapterSwipeEndAction = LibraryPreferences.ChapterSwipeAction.Disabled,
+            navigateUp = {},
+            onChapterClicked = { _, _ -> },
+            onDownloadChapter = null,
+            onAddToLibraryClicked = {},
+            onWebViewClicked = null,
+            onWebViewLongClicked = null,
+            onTrackingClicked = {},
+            onTagSearch = {},
+            onFilterButtonClicked = {},
+            onRefresh = {},
+            onContinueReading = {},
+            onSearch = { _, _ -> },
+            onCoverClicked = {},
+            onShareClicked = null,
+            onDownloadActionClicked = null,
+            onEditCategoryClicked = null,
+            onEditFetchIntervalClicked = null,
+            onMigrateClicked = null,
+            onMultiBookmarkClicked = { _, _ -> },
+            onMultiMarkAsReadClicked = { _, _ -> },
+            onMarkPreviousAsReadClicked = {},
+            onMultiDeleteClicked = {},
+            onChapterSwipe = { _, _ -> },
+            onTranslationChapter = null,
+            onChapterSelected = { _, _, _, _ -> },
+            onAllChapterSelected = {},
+            onInvertSelection = {},
+        )
     }
 
     @Composable

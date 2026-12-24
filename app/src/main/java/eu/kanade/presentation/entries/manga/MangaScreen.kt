@@ -421,9 +421,7 @@ private fun MangaScreenSmallImpl(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            val isFABVisible = remember(chapters, state.mangaSourceLink) {
-                (state.mangaSourceLink != null || chapters.fastAny { !it.chapter.read }) && !isAnySelected
-            }
+            val isFABVisible = remember(state, isAnySelected) { state.showsContinue(isAnySelected) }
             AnimatedVisibility(
                 visible = isFABVisible,
                 enter = fadeIn(),
@@ -698,9 +696,7 @@ fun MangaScreenLargeImpl(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            val isFABVisible = remember(chapters, state.mangaSourceLink) {
-                (state.mangaSourceLink != null || chapters.fastAny { !it.chapter.read }) && !isAnySelected
-            }
+            val isFABVisible = remember(state, isAnySelected) { state.showsContinue(isAnySelected) }
             AnimatedVisibility(
                 visible = isFABVisible,
                 enter = fadeIn(),
@@ -842,6 +838,9 @@ fun MangaScreenLargeImpl(
         }
     }
 }
+
+private fun MangaScreenModel.State.Success.showsContinue(isAnySelected: Boolean) =
+    !isAnySelected && (mangaSourceLink != null || chaptersBeforeRange.fastAny { !it.chapter.read })
 
 @Composable
 private fun SharedMangaBottomActionMenu(

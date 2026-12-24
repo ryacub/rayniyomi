@@ -63,7 +63,6 @@ import aniyomi.domain.anime.SeasonAnime
 import aniyomi.domain.anime.SeasonDisplayMode
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.domain.entries.anime.model.episodesFiltered
 import eu.kanade.domain.entries.anime.model.seasonsFiltered
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.DownloadAction
@@ -367,7 +366,7 @@ private fun AnimeScreenSmallImpl(
     val hasFilters = remember(state) {
         when (state.anime.fetchType) {
             FetchType.Seasons -> state.anime.seasonsFiltered()
-            FetchType.Episodes -> state.anime.episodesFiltered()
+            FetchType.Episodes -> state.filterActive
         }
     }
 
@@ -450,9 +449,7 @@ private fun AnimeScreenSmallImpl(
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             floatingActionButton = {
-                val isFABVisible = remember(episodes) {
-                    episodes.fastAny { !it.episode.seen } && !isAnySelected
-                }
+                val isFABVisible = remember(state, isAnySelected) { state.showsContinue(isAnySelected) }
                 AnimatedVisibility(
                     visible = isFABVisible,
                     enter = fadeIn(),
@@ -729,7 +726,7 @@ fun AnimeScreenLargeImpl(
     val hasFilters = remember(state) {
         when (state.anime.fetchType) {
             FetchType.Seasons -> state.anime.seasonsFiltered()
-            FetchType.Episodes -> state.anime.episodesFiltered()
+            FetchType.Episodes -> state.filterActive
         }
     }
 
@@ -795,9 +792,7 @@ fun AnimeScreenLargeImpl(
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             floatingActionButton = {
-                val isFABVisible = remember(episodes) {
-                    episodes.fastAny { !it.episode.seen } && !isAnySelected
-                }
+                val isFABVisible = remember(state, isAnySelected) { state.showsContinue(isAnySelected) }
                 AnimatedVisibility(
                     visible = isFABVisible,
                     enter = fadeIn(),
@@ -974,6 +969,9 @@ fun AnimeScreenLargeImpl(
         }
     }
 }
+
+private fun AnimeScreenModel.State.Success.showsContinue(isAnySelected: Boolean) =
+    !isAnySelected && episodesBeforeRange.fastAny { !it.episode.seen }
 
 @Composable
 private fun SharedAnimeBottomActionMenu(
