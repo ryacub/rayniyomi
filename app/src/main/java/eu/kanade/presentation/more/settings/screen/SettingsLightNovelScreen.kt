@@ -207,7 +207,6 @@ object SettingsLightNovelScreen : SearchableSettings {
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(AYMR.strings.pref_light_novel_plugin_status),
                         subtitle = statusText,
-                        enabled = false,
                     ),
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(AYMR.strings.pref_light_novel_plugin_install_update),

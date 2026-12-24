@@ -9,6 +9,7 @@ class MigrationStrategyFactory(
         val strategy = when {
             old == 0 -> InitialMigrationStrategy(
                 strategy = DefaultMigrationStrategy(factory, migrationCompletedListener, Migrator.scope),
+                scope = Migrator.scope,
             )
             old >= new -> NoopMigrationStrategy(false)
             else -> VersionRangeMigrationStrategy(
