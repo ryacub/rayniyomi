@@ -16,6 +16,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Changed
 
+- With "Use new interface" on, Update and Install on the Extensions tab turn into a ring with a cancel cross. The row says Pending, Downloading and Installing, shows a check mark, and then moves to its new group (#1672).
 - Show the Sort and Display tabs of the episode and chapter sheets as calm rows, reverse the order with a tap on the chosen sort, and add a sort Reset (new UI only) (#1707).
 - Show the season settings sheet with filter pairs, season counts, calm sort rows, layout tiles and a live cover card (new UI only) (#1658).
 
