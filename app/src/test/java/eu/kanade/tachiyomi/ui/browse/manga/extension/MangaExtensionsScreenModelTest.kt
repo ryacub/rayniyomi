@@ -167,7 +167,7 @@ class MangaExtensionsScreenModelTest {
     }
 
     @Test
-    fun `a finished install is held for 1020 ms then leaves for 280 ms`() = runTest {
+    fun `a finished install is held for 1020 ms then leaves for 780 ms`() = runTest {
         val installs = installs()
         installs.install()
         installs.send(InstallStep.Downloading)
@@ -183,7 +183,7 @@ class MangaExtensionsScreenModelTest {
         installs.phase shouldBe HeldExtensionPhase.Finished
         installs.advance(1)
         installs.phase shouldBe HeldExtensionPhase.Leaving
-        installs.advance(279)
+        installs.advance(779)
         installs.phase shouldBe HeldExtensionPhase.Leaving
         installs.advance(1)
         installs.phase shouldBe null
@@ -213,7 +213,7 @@ class MangaExtensionsScreenModelTest {
         installs.phase shouldBe HeldExtensionPhase.Finished
         installs.advance(1)
         installs.phase shouldBe HeldExtensionPhase.Leaving
-        installs.advance(280)
+        installs.advance(780)
         installs.phase shouldBe null
         installs.distinctPhases() shouldBe listOf(
             null,
@@ -239,7 +239,7 @@ class MangaExtensionsScreenModelTest {
         val firstLeaving = installs.states.first { it.heldRows[PKG]?.phase == HeldExtensionPhase.Leaving }
         firstLeaving.items.values.flatten()
             .any { it.extension is MangaExtension.Installed } shouldBe true
-        installs.advance(280)
+        installs.advance(780)
         installs.phase shouldBe null
     }
 

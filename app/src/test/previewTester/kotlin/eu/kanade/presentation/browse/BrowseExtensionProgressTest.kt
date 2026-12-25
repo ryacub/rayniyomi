@@ -349,13 +349,13 @@ class BrowseExtensionProgressTest {
         assertEquals(full, shownHeight(UPDATABLE), 1f)
 
         changeGroups(movedGroups())
-        composeRule.mainClock.advanceTimeBy(140)
+        composeRule.mainClock.advanceTimeBy(80)
 
         val closing = shownHeight(UPDATABLE)
         val opening = shownHeight(FRESH)
-        assertTrue("the old row is $closing px high at 140 ms", closing > 0f && closing < full)
-        assertTrue("the new row is $opening px high at 140 ms", opening > 0f && opening < full)
-        composeRule.mainClock.advanceTimeBy(180)
+        assertTrue("the old row is $closing px high at 80 ms", closing > 0f && closing < full)
+        assertTrue("the new row is $opening px high at 80 ms", opening > 0f && opening < full)
+        composeRule.mainClock.advanceTimeBy(240)
         composeRule.onNodeWithText(UPDATABLE).assertDoesNotExist()
         assertEquals(full, shownHeight(FRESH), 1f)
     }
@@ -487,6 +487,112 @@ class BrowseExtensionProgressTest {
         }
     }
 
+    @Test
+    fun `the last update closes its card in small steps`() {
+        assertSlides(
+            moving = groups().copy(updates = listOf(updatable().withMove(BrowseExtensionMove.LEAVING))),
+            end = groups().copy(updates = emptyList()),
+        )
+    }
+
+    @Test
+    fun `the last available row closes its group in small steps`() {
+        val leaving = installable().withMove(BrowseExtensionMove.LEAVING)
+        assertSlides(
+            moving = groups().copy(available = listOf("en" to listOf(leaving))),
+            end = groups().copy(available = emptyList()),
+        )
+    }
+
+    @Test
+    fun `the first installed row opens its group in small steps`() {
+        assertSlides(
+            moving = groups().copy(installed = listOf(fresh().withMove(BrowseExtensionMove.ENTERING))),
+            end = groups().copy(installed = listOf(fresh())),
+        )
+    }
+
+    @Test
+    fun `the first row that needs action opens its group in small steps`() {
+        assertSlides(
+            moving = groups().copy(needsAction = listOf(untrusted().withMove(BrowseExtensionMove.ENTERING))),
+            end = groups().copy(needsAction = listOf(untrusted())),
+        )
+    }
+
+    @Test
+    fun `with animations off the last update closes its card in one step`() {
+        setAnimatorScale(0f)
+        composeRule.mainClock.autoAdvance = false
+        show()
+        composeRule.mainClock.advanceTimeBy(500)
+        val before = reposTop()
+
+        changeGroups(groups().copy(updates = listOf(updatable().withMove(BrowseExtensionMove.LEAVING))))
+        composeRule.mainClock.advanceTimeByFrame()
+        val after = reposTop()
+
+        assertTrue("the rows below did not move up", after < before)
+        composeRule.onNodeWithText(pending(1)).assertDoesNotExist()
+        composeRule.mainClock.advanceTimeBy(500)
+        assertEquals("the list still moves after two frames", after, reposTop(), 1f)
+        changeGroups(groups().copy(updates = emptyList()))
+        assertEquals("the list jumped when the move ended", after, reposTop(), 1f)
+    }
+
+    @Test
+    fun `a new update opens the closing card again`() {
+        composeRule.mainClock.autoAdvance = false
+        show()
+        composeRule.mainClock.advanceTimeBy(500)
+        val header = shownHeight(pending(1))
+        val leaving = updatable().withMove(BrowseExtensionMove.LEAVING)
+        changeGroups(groups().copy(updates = listOf(leaving)))
+        composeRule.mainClock.advanceTimeBy(80)
+        assertTrue("the header does not close with the row", shownHeight(pending(1)) < header)
+
+        changeGroups(groups().copy(updates = listOf(leaving, secondUpdate())))
+        composeRule.mainClock.advanceTimeBy(400)
+
+        assertEquals("header", header, shownHeight(pending(1)), 1f)
+        assertEquals("new row", with(composeRule.density) { 64.dp.toPx() }, shownHeight(SECOND), 1f)
+        composeRule.onNodeWithText(UPDATABLE).assertDoesNotExist()
+        val top = reposTop()
+        changeGroups(groups().copy(updates = listOf(secondUpdate())))
+        assertEquals("the list jumped when the move ended", top, reposTop(), 1f)
+    }
+
+    @Test
+    fun `a search removes a closing card at once`() {
+        composeRule.mainClock.autoAdvance = false
+        show()
+        composeRule.mainClock.advanceTimeBy(500)
+        changeGroups(groups().copy(updates = listOf(updatable().withMove(BrowseExtensionMove.LEAVING))))
+        composeRule.mainClock.advanceTimeBy(80)
+
+        changeGroups(groups().copy(updates = emptyList()))
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNodeWithText(pending(1)).assertDoesNotExist()
+        composeRule.onNodeWithText(UPDATABLE).assertDoesNotExist()
+        val top = reposTop()
+        composeRule.mainClock.advanceTimeBy(500)
+        assertEquals("the list still moves", top, reposTop(), 1f)
+    }
+
+    @Test
+    fun `the pending count drops when a row starts to leave`() {
+        composeRule.mainClock.autoAdvance = false
+        changedGroups = groups().copy(updates = listOf(updatable(), secondUpdate()))
+        show()
+        composeRule.onAllNodesWithText(pending(2)).assertCountEquals(1)
+
+        val leaving = updatable().withMove(BrowseExtensionMove.LEAVING)
+        changeGroups(groups().copy(updates = listOf(leaving, secondUpdate())))
+
+        composeRule.onAllNodesWithText(pending(1)).assertCountEquals(1)
+    }
+
     private fun show(fontScale: Float = 1f) {
         this.fontScale = fontScale
         composeRule.setContent {
@@ -543,6 +649,35 @@ class BrowseExtensionProgressTest {
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeByFrame()
     }
+
+    /** Checks that the rows below the groups move in small steps, and that nothing moves when the move ends. */
+    private fun assertSlides(moving: BrowseExtensionGroups, end: BrowseExtensionGroups) {
+        composeRule.mainClock.autoAdvance = false
+        show()
+        composeRule.mainClock.advanceTimeBy(500)
+        val tops = mutableListOf(reposTop())
+        changeGroups(moving)
+        tops += reposTop()
+        repeat(24) {
+            composeRule.mainClock.advanceTimeByFrame()
+            tops += reposTop()
+        }
+        changeGroups(end)
+        tops += reposTop()
+
+        val steps = tops.zipWithNext { from, to -> abs(to - from) }
+        val distance = abs(tops.last() - tops.first())
+        assertTrue("the rows below moved only $distance px", distance > with(composeRule.density) { 64.dp.toPx() })
+        assertTrue("one step is ${steps.max()} of $distance px: $tops", steps.max() <= distance / 3)
+        assertEquals("the list jumped when the move ended", 0f, steps.last(), 1f)
+    }
+
+    /** The top of the card below all groups. */
+    private fun reposTop() =
+        composeRule.onNodeWithText(MR.strings.label_extension_repos.text()).fetchSemanticsNode().boundsInRoot.top
+
+    private fun pending(count: Int) =
+        context.pluralStringResource(AYMR.plurals.browse_updates_pending, count, count)
 
     private fun inEachLayout(check: (String) -> Unit) {
         listOf(LayoutDirection.Ltr, LayoutDirection.Rtl).forEach { layoutDirection ->
@@ -719,6 +854,14 @@ class BrowseExtensionProgressTest {
         BrowseExtensionKind.UPDATE,
     )
 
+    private fun secondUpdate() = BrowseExtensionRow.Manga(
+        MangaExtensionUiModel.Item(
+            (updatable().item.extension as MangaExtension.Installed).copy(name = SECOND, pkgName = "m.second"),
+            InstallStep.Idle,
+        ),
+        BrowseExtensionKind.UPDATE,
+    )
+
     private fun installable() = BrowseExtensionRow.Anime(
         AnimeExtensionUiModel.Item(
             AnimeExtension.Available(
@@ -744,6 +887,7 @@ class BrowseExtensionProgressTest {
         const val UPDATABLE = "Updatable"
         const val INSTALLABLE = "Installable"
         const val FRESH = "Fresh"
+        const val SECOND = "Second"
         val RUNNING_STEPS = listOf(
             InstallStep.Pending to MR.strings.ext_pending,
             InstallStep.Downloading to MR.strings.ext_downloading,
