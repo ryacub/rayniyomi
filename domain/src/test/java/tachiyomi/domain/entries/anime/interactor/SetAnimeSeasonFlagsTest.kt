@@ -6,6 +6,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
@@ -58,6 +59,17 @@ class SetAnimeSeasonFlagsTest {
         SetAnimeSeasonFlags(repository).awaitSetSortingModeOrFlipOrder(tapped, Anime.SEASON_SORT_SEASON)
 
         stored.seasonFlags shouldBe (before xor Anime.SEASON_SORT_DIR_MASK)
+    }
+
+    @Test
+    fun `a sort tap uses the sort and direction of the shown title`() = runTest {
+        val sortBits = Anime.SEASON_SORT_MASK or Anime.SEASON_SORT_DIR_MASK
+        val before = (shown.seasonFlags and sortBits.inv()) or Anime.SEASON_SORT_ALPHABET or Anime.SEASON_SORT_ASC
+        stored = shown.copy(seasonFlags = before)
+
+        SetAnimeSeasonFlags(repository).awaitSetSortingModeOrFlipOrder(shown, Anime.SEASON_SORT_SEASON)
+
+        stored.seasonFlags shouldBe before
     }
 
     enum class Setting(
