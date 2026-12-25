@@ -417,6 +417,37 @@ class BrowseExtensionsDataTest {
         }
     }
 
+    @Test
+    fun `an error stays until the retry has a step`() {
+        val step = HeldExtensionPhase.Running(InstallStep.Idle)
+        val available = mangaAvailable("X", "m.x-1", lang = "en")
+        val manga = browseExtensionGroups(
+            anime = null,
+            manga = mangaState("en" to listOf(available)).copy(
+                items = mutableMapOf(
+                    MangaExtensionUiModel.Header.Text("en") to
+                        listOf(MangaExtensionUiModel.Item(available, InstallStep.Error)),
+                ),
+                heldRows = mapOf(held("m.x-1", available, step)),
+            ),
+        )
+        val other = animeAvailable("X", "a.x-1", lang = "en")
+        val anime = browseExtensionGroups(
+            anime = animeState("en" to listOf(other)).copy(
+                items = mutableMapOf(
+                    AnimeExtensionUiModel.Header.Text("en") to
+                        listOf(AnimeExtensionUiModel.Item(other, InstallStep.Error)),
+                ),
+                heldRows = mapOf(held("a.x-1", other, step)),
+            ),
+            manga = null,
+        )
+
+        listOf(manga, anime).forEach { groups ->
+            assertEquals(listOf(InstallStep.Error), groups.availableRows().map { it.installStep })
+        }
+    }
+
     private fun <T> held(rowPkgName: String, extension: T, phase: HeldExtensionPhase) =
         rowPkgName to HeldExtension(extension, phase)
 
