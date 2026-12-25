@@ -34,7 +34,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -318,6 +321,7 @@ private fun MediaChipRow(
                 label = stringResource(media.labelRes()),
                 selected = media == selected,
                 onClick = { onSelect(media) },
+                icon = media.icon(),
             )
         }
     }
@@ -402,6 +406,12 @@ internal fun BrowseMedia.labelRes(): StringResource = when (this) {
     BrowseMedia.ANIME -> AYMR.strings.label_anime
     BrowseMedia.MANGA -> AYMR.strings.label_manga
     BrowseMedia.NOVELS -> AYMR.strings.label_novels
+}
+
+internal fun BrowseMedia.icon() = when (this) {
+    BrowseMedia.ALL -> Icons.Outlined.Layers
+    BrowseMedia.ANIME -> Icons.Outlined.PlayCircle
+    BrowseMedia.MANGA, BrowseMedia.NOVELS -> Icons.Outlined.Book
 }
 
 @PreviewLightDark
