@@ -48,6 +48,7 @@ import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionActions
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionGroups
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionKind
+import eu.kanade.tachiyomi.ui.browse.BrowseExtensionMove
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionRow
 import eu.kanade.tachiyomi.ui.browse.BrowseMedia
 import eu.kanade.tachiyomi.ui.browse.anime.extension.AnimeExtensionUiModel
@@ -84,6 +85,7 @@ class BrowseExtensionProgressTest {
     private val retried = mutableListOf<String>()
     private val dismissed = mutableListOf<String>()
     private var installStep by mutableStateOf(InstallStep.Idle)
+    private var changedGroups by mutableStateOf<BrowseExtensionGroups?>(null)
     private lateinit var colors: ColorScheme
     private lateinit var view: View
 
@@ -294,6 +296,54 @@ class BrowseExtensionProgressTest {
         }
     }
 
+    @Test
+    fun `a leaving row closes while the new row opens`() {
+        composeRule.mainClock.autoAdvance = false
+        installStep = InstallStep.Installed
+        show()
+        composeRule.mainClock.advanceTimeBy(500)
+        val full = with(composeRule.density) { 64.dp.toPx() }
+        assertEquals(full, shownHeight(UPDATABLE), 1f)
+
+        changeGroups(movedGroups())
+        composeRule.mainClock.advanceTimeBy(140)
+
+        val closing = shownHeight(UPDATABLE)
+        val opening = shownHeight(FRESH)
+        assertTrue("the old row is $closing px high at 140 ms", closing > 0f && closing < full)
+        assertTrue("the new row is $opening px high at 140 ms", opening > 0f && opening < full)
+        composeRule.mainClock.advanceTimeBy(180)
+        composeRule.onNodeWithText(UPDATABLE).assertDoesNotExist()
+        assertEquals(full, shownHeight(FRESH), 1f)
+    }
+
+    @Test
+    fun `with animations off the row is in its new group at once`() {
+        setAnimatorScale(0f)
+        composeRule.mainClock.autoAdvance = false
+        installStep = InstallStep.Installed
+        show()
+        composeRule.mainClock.advanceTimeBy(500)
+
+        changeGroups(movedGroups())
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNodeWithText(UPDATABLE).assertDoesNotExist()
+        assertEquals(with(composeRule.density) { 64.dp.toPx() }, shownHeight(FRESH), 1f)
+    }
+
+    @Test
+    fun `a search change removes a row at once`() {
+        composeRule.mainClock.autoAdvance = false
+        show()
+        composeRule.mainClock.advanceTimeBy(500)
+
+        changeGroups(groups().copy(updates = emptyList()))
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNodeWithText(UPDATABLE).assertDoesNotExist()
+    }
+
     private fun show(fontScale: Float = 1f) {
         composeRule.setContent {
             view = LocalView.current
@@ -303,7 +353,7 @@ class BrowseExtensionProgressTest {
                     colors = MaterialTheme.colorScheme
                     BrowseExtensionsContent(
                         media = BrowseMedia.ALL,
-                        groups = groups(),
+                        groups = changedGroups ?: groups(),
                         query = "",
                         showPermissionBanner = false,
                         repoCount = 1,
@@ -340,6 +390,16 @@ class BrowseExtensionProgressTest {
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeByFrame()
     }
+
+    private fun changeGroups(groups: BrowseExtensionGroups) {
+        composeRule.runOnIdle { changedGroups = groups }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeByFrame()
+    }
+
+    /** The height of the row that is on screen. A row that opens or closes is clipped. */
+    private fun shownHeight(name: String) =
+        composeRule.onNodeWithText(name).fetchSemanticsNode().boundsInRoot.height
 
     private fun setAnimatorScale(scale: Float) {
         ReflectionHelpers.callStaticMethod<Void>(
@@ -399,6 +459,32 @@ class BrowseExtensionProgressTest {
         isRefreshing = false,
     )
 
+    private fun movedGroups() = groups().copy(
+        updates = listOf(updatable().withMove(BrowseExtensionMove.LEAVING)),
+        installed = listOf(fresh().withMove(BrowseExtensionMove.ENTERING)),
+    )
+
+    private fun fresh() = BrowseExtensionRow.Manga(
+        MangaExtensionUiModel.Item(
+            MangaExtension.Installed(
+                name = FRESH,
+                pkgName = "m.fresh",
+                versionName = "1.0",
+                versionCode = 1,
+                libVersion = 1.0,
+                lang = "en",
+                isNsfw = false,
+                pkgFactory = null,
+                sources = emptyList(),
+                icon = null,
+                isShared = false,
+                signatureHash = "hash",
+            ),
+            InstallStep.Idle,
+        ),
+        BrowseExtensionKind.INSTALLED,
+    )
+
     private fun updatable() = BrowseExtensionRow.Manga(
         MangaExtensionUiModel.Item(
             MangaExtension.Installed(
@@ -445,6 +531,7 @@ class BrowseExtensionProgressTest {
     private companion object {
         const val UPDATABLE = "Updatable"
         const val INSTALLABLE = "Installable"
+        const val FRESH = "Fresh"
         val RUNNING_STEPS = listOf(
             InstallStep.Pending to MR.strings.ext_pending,
             InstallStep.Downloading to MR.strings.ext_downloading,
