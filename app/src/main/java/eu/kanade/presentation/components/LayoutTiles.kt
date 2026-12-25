@@ -46,6 +46,9 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 private val PictureShape = RoundedCornerShape(12.dp)
 
+// White has 3:1 on this band over any cover and over the empty box.
+private val TitleBand = Color.Black.copy(alpha = 0.67f)
+
 internal enum class LayoutPicture { COMPACT, COMFORTABLE, COVER_ONLY, LIST }
 
 internal data class LayoutTile<T>(val value: T, val name: String, val picture: LayoutPicture)
@@ -158,7 +161,12 @@ private fun Picture(picture: LayoutPicture, covers: List<Any?>) {
                     Box(contentAlignment = Alignment.BottomCenter) {
                         PlainCover(cover(index), Modifier.size(width = 22.dp, height = 33.dp))
                         if (picture == LayoutPicture.COMPACT) {
-                            Line(width = 14, color = colorScheme.surface, modifier = Modifier.padding(bottom = 3.dp))
+                            Box(
+                                modifier = Modifier.size(width = 22.dp, height = 9.dp).background(TitleBand),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Line(width = 14, color = Color.White)
+                            }
                         }
                     }
                     if (picture == LayoutPicture.COMFORTABLE) {
@@ -171,8 +179,8 @@ private fun Picture(picture: LayoutPicture, covers: List<Any?>) {
 }
 
 @Composable
-private fun Line(width: Int, color: Color, modifier: Modifier = Modifier) {
-    Box(modifier.size(width = width.dp, height = 3.dp).background(color))
+private fun Line(width: Int, color: Color) {
+    Box(Modifier.size(width = width.dp, height = 3.dp).background(color))
 }
 
 /** A cover over a neutral box, which stays when there is no picture or the load fails. */
