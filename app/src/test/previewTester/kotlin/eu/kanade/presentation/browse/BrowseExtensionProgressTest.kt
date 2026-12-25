@@ -246,18 +246,20 @@ class BrowseExtensionProgressTest {
     fun `the button shrinks to the ring in 200 ms`() {
         composeRule.mainClock.autoAdvance = false
         show()
-        val ring = with(composeRule.density) { 48.dp.toPx() }
+        val ring = with(composeRule.density) { 36.dp.toPx() }
+        val touchTarget = with(composeRule.density) { 48.dp.toPx() }
         val labelWidth = button(MR.strings.ext_update).fetchSemanticsNode().size.width
-        assertTrue("the label is not wider than the ring", labelWidth > ring)
+        assertTrue("the label is not wider than the touch target", labelWidth > touchTarget)
 
         changeStep(InstallStep.Downloading)
         composeRule.mainClock.advanceTimeBy(100)
-        val midway = described(MR.strings.action_cancel)[0].fetchSemanticsNode().size.width
-        assertTrue("width $midway at 100 ms", midway > ring && midway < labelWidth)
+        val midway = visibleButtonWidth()
+        assertTrue("width $midway at 100 ms", midway > ring + 1f && midway < labelWidth - 1f)
 
         composeRule.mainClock.advanceTimeBy(150)
+        assertEquals(ring, visibleButtonWidth(), 1f)
         val settled = described(MR.strings.action_cancel)[0].fetchSemanticsNode().size.width
-        assertEquals(ring, settled.toFloat(), 0.5f)
+        assertEquals(touchTarget, settled.toFloat(), 0.5f)
     }
 
     @Test
@@ -428,6 +430,10 @@ class BrowseExtensionProgressTest {
     }
 
     private fun bitmap(): Bitmap = composeRule.runOnIdle { view.toBitmap() }
+
+    /** The width of the filled shape. The touch target around it is never narrower than 48 dp. */
+    private fun visibleButtonWidth(): Float =
+        bitmap().boundsOf(fillColor(), described(MR.strings.action_cancel)[0].pixelBounds()).width().toFloat()
 
     private fun fillColor(): Color = colors.primary.copy(alpha = 0.17f).compositeOver(colors.surface)
 
