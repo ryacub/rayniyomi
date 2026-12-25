@@ -32,6 +32,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### CI
 
+- Pull requests and main now run the unit tests of the domain, core common, light novel contract, light novel plugin and widget modules in a separate job. A failed test in these modules stops a release (#1719).
+
 ### Other
 
 
