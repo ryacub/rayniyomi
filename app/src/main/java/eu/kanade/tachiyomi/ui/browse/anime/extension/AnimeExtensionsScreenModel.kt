@@ -12,6 +12,7 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.anime.interactor.GetAnimeExtensionsByType
+import eu.kanade.domain.extension.anime.model.AnimeExtensions
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.util.StateViewModel
@@ -24,6 +25,8 @@ import eu.kanade.tachiyomi.extension.completeInstall
 import eu.kanade.tachiyomi.extension.dismissInstallError
 import eu.kanade.tachiyomi.extension.withInstallStep
 import eu.kanade.tachiyomi.ui.browse.HeldExtension
+import eu.kanade.tachiyomi.ui.browse.HeldExtensionRows
+import eu.kanade.tachiyomi.ui.browse.extensionPackageOf
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
@@ -38,6 +41,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
@@ -64,6 +68,14 @@ class AnimeExtensionsScreenModel(
 
     private val currentDownloads = MutableStateFlow<Map<String, InstallStep>>(hashMapOf())
     private val activeInstallations = ConcurrentHashMap<String, Job>()
+    private val heldExtensions = HeldExtensionRows<AnimeExtension>()
+    private val shownLists = MutableStateFlow<AnimeExtensions?>(null)
+
+    private data class ExtensionListing(
+        val items: ItemGroups,
+        val heldRows: Map<String, HeldExtension<AnimeExtension>>,
+        val lists: AnimeExtensions,
+    )
 
     init {
         val extensionMapper: (Map<String, InstallStep>) -> ((AnimeExtension) -> AnimeExtensionUiModel.Item) = { map ->
@@ -110,12 +122,14 @@ class AnimeExtensionsScreenModel(
             }
         }
 
-        viewModelScope.launchIO {
+        viewModelScope.launch(installDispatcher) {
             combine(
                 state.map { it.searchQuery }.distinctUntilChanged().debounce(SEARCH_DEBOUNCE_MILLIS),
                 currentDownloads,
+                heldExtensions.rows,
                 getExtensions.subscribe(),
-            ) { query, downloads, (_updates, _installed, _available, _untrusted, _versions) ->
+            ) { query, downloads, held, lists ->
+                val (_updates, _installed, _available, _untrusted) = lists
                 val searchQuery = query ?: ""
 
                 val itemsGroups: ItemGroups = mutableMapOf()
@@ -151,16 +165,18 @@ class AnimeExtensionsScreenModel(
                     itemsGroups.putAll(languagesWithExtensions)
                 }
 
-                itemsGroups to _versions
+                ExtensionListing(itemsGroups, held.filterValues { queryFilter(searchQuery)(it.extension) }, lists)
             }
-                .collectLatest { (groups, versions) ->
+                .collectLatest { listing ->
                     mutableState.update { state ->
                         state.copy(
                             isLoading = false,
-                            items = groups,
-                            availableVersions = versions,
+                            items = listing.items,
+                            heldRows = listing.heldRows,
+                            availableVersions = listing.lists.availableVersions,
                         )
                     }
+                    shownLists.value = listing.lists
                 }
         }
         viewModelScope.launchIO { findAvailableExtensions() }
@@ -199,17 +215,21 @@ class AnimeExtensionsScreenModel(
     }
 
     private fun startInstall(extension: AnimeExtension, flow: () -> Flow<InstallStep>) {
+        val hold = heldExtensions.hold(extension.pkgName, extension)
         val job = viewModelScope.launch(installDispatcher, CoroutineStart.LAZY) {
-            try {
-                flow().collectToInstallUpdate(extension)
+            val isInstalled = try {
+                flow().collectToInstallUpdate(extension, hold)
             } finally {
                 synchronized(activeInstallations) {
                     activeInstallations.remove(extension.pkgName, coroutineContext[Job])
                 }
             }
+            if (isInstalled) hold.finish { shownLists.first { it?.showsInstallOf(extension) == true } }
         }
         synchronized(activeInstallations) {
             if (activeInstallations.putIfAbsent(extension.pkgName, job) == null) {
+                hold.start()
+                job.invokeOnCompletion { hold.release() }
                 job.start()
             } else {
                 job.cancel()
@@ -248,7 +268,10 @@ class AnimeExtensionsScreenModel(
         currentDownloads.update { it.dismissInstallError(extension.pkgName) }
     }
 
-    private suspend fun Flow<InstallStep>.collectToInstallUpdate(extension: AnimeExtension) {
+    private suspend fun Flow<InstallStep>.collectToInstallUpdate(
+        extension: AnimeExtension,
+        hold: HeldExtensionRows<AnimeExtension>.Hold,
+    ): Boolean {
         val job = currentCoroutineContext()[Job]
         var lastInstallStep: InstallStep? = null
         onEach { installStep ->
@@ -257,6 +280,7 @@ class AnimeExtensionsScreenModel(
                 lastInstallStep = installStep
                 if (installStep != InstallStep.Error) {
                     addDownloadState(extension, installStep)
+                    if (installStep != InstallStep.Installed) hold.showStep(installStep)
                 }
             }
         }
@@ -272,6 +296,7 @@ class AnimeExtensionsScreenModel(
                 }
             }
             .collect()
+        return lastInstallStep == InstallStep.Installed
     }
 
     fun uninstallExtension(extension: AnimeExtension) {
@@ -327,3 +352,12 @@ object AnimeExtensionUiModel {
         val installStep: InstallStep,
     )
 }
+
+private fun AnimeExtensions.showsInstallOf(started: AnimeExtension): Boolean {
+    val pkgName = extensionPackageOf(started.pkgName)
+    return untrusted.any { it.pkgName == pkgName } ||
+        (updates + installed).any { it.pkgName == pkgName && it.isResultOf(started) }
+}
+
+private fun AnimeExtension.Installed.isResultOf(started: AnimeExtension): Boolean =
+    started !is AnimeExtension.Installed || versionCode != started.versionCode || !hasUpdate
