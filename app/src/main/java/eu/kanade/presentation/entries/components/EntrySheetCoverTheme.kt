@@ -21,6 +21,26 @@ private fun clearOn(box: Color, color: Color): Color {
         .first { contrastRatio(box, it) >= 3.0 }
 }
 
+/** Moves the badge colors that do not show on the neutral cover box until they reach 3:1. */
+internal fun ColorScheme.withClearBadges(): ColorScheme {
+    val clearSecondary = clearOn(surfaceContainerHighest, secondary)
+    val clearTertiary = clearOn(surfaceContainerHighest, tertiary)
+    return copy(
+        secondary = clearSecondary,
+        onSecondary = if (clearSecondary == secondary) {
+            onSecondary
+        } else {
+            CoverThemeColorUtils.bestOnColor(clearSecondary)
+        },
+        tertiary = clearTertiary,
+        onTertiary = if (clearTertiary == tertiary) {
+            onTertiary
+        } else {
+            CoverThemeColorUtils.bestOnColor(clearTertiary)
+        },
+    )
+}
+
 internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Boolean): ColorScheme {
     val surfaceContainer = CoverThemeColorUtils.blend(app.surfaceContainer, cover.primary, 0.08f)
     val surfaceContainerHigh = CoverThemeColorUtils.blend(app.surfaceContainerHigh, cover.primary, 0.08f)
@@ -72,19 +92,6 @@ internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Bool
     } else {
         app
     }
-    val secondary = clearOn(surfaceContainerHighest, badges.secondary)
-    val onSecondary = if (secondary == badges.secondary) {
-        badges.onSecondary
-    } else {
-        CoverThemeColorUtils.bestOnColor(secondary)
-    }
-    val tertiary = clearOn(surfaceContainerHighest, badges.tertiary)
-    val onTertiary = if (tertiary == badges.tertiary) {
-        badges.onTertiary
-    } else {
-        CoverThemeColorUtils.bestOnColor(tertiary)
-    }
-
     return cover.copy(
         primary = primary,
         onPrimary = onPrimary,
@@ -95,11 +102,11 @@ internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Bool
         surfaceContainerHigh = surfaceContainerHigh,
         surfaceContainerHighest = surfaceContainerHighest,
         outlineVariant = app.outlineVariant,
-        secondary = secondary,
-        onSecondary = onSecondary,
-        tertiary = tertiary,
-        onTertiary = onTertiary,
-    )
+        secondary = badges.secondary,
+        onSecondary = badges.onSecondary,
+        tertiary = badges.tertiary,
+        onTertiary = badges.onTertiary,
+    ).withClearBadges()
 }
 
 @Composable

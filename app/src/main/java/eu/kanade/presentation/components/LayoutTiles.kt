@@ -38,6 +38,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -176,12 +177,17 @@ private fun Line(width: Int, color: Color, modifier: Modifier = Modifier) {
 
 /** A cover over a neutral box, which stays when there is no picture or the load fails. */
 @Composable
-internal fun PlainCover(data: Any?, modifier: Modifier = Modifier) {
+internal fun PlainCover(
+    data: Any?,
+    modifier: Modifier = Modifier,
+    onState: ((AsyncImagePainter.State) -> Unit)? = null,
+) {
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         AsyncImage(
             model = data,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            onState = onState,
             modifier = Modifier.fillMaxSize(),
         )
     }

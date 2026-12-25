@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +24,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImagePainter
+import eu.kanade.presentation.entries.components.withClearBadges
 import eu.kanade.presentation.library.components.DownloadsBadge
 import eu.kanade.presentation.library.components.UnviewedBadge
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -39,14 +45,25 @@ internal fun CoverCard(
     endBadges: (@Composable RowScope.() -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    var coverMissing by remember { mutableStateOf(false) }
     Box(
         modifier
             .size(width = 104.dp, height = 140.dp)
             .clip(MaterialTheme.shapes.medium)
             .semantics(mergeDescendants = true) {},
     ) {
-        PlainCover(cover, Modifier.fillMaxSize())
-        TopBadges(startBadges, endBadges)
+        PlainCover(
+            data = cover,
+            modifier = Modifier.fillMaxSize(),
+            onState = { state ->
+                coverMissing = state is AsyncImagePainter.State.Error
+            },
+        )
+        // Only the empty box changes the badge colors. On a real cover they match the library.
+        MaterialTheme(colorScheme = if (coverMissing) colorScheme.withClearBadges() else colorScheme) {
+            TopBadges(startBadges, endBadges)
+        }
         action?.let {
             Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) { it() }
         }
