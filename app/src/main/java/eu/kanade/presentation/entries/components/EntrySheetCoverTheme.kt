@@ -14,6 +14,13 @@ import eu.kanade.presentation.theme.cover.EntryDynamicCoverTheme
 private fun readableOn(candidate: Color, backgrounds: List<Color>): Boolean =
     backgrounds.all { contrastRatio(it, candidate.compositeOver(it)) >= 4.5 }
 
+private fun clearOn(box: Color, color: Color): Color {
+    if (contrastRatio(box, color) >= 3.0) return color
+    val end = CoverThemeColorUtils.bestOnColor(box)
+    return (1..10).map { CoverThemeColorUtils.blend(color, end, it / 10f) }
+        .first { contrastRatio(box, it) >= 3.0 }
+}
+
 internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Boolean): ColorScheme {
     val surfaceContainer = CoverThemeColorUtils.blend(app.surfaceContainer, cover.primary, 0.08f)
     val surfaceContainerHigh = CoverThemeColorUtils.blend(app.surfaceContainerHigh, cover.primary, 0.08f)
@@ -65,6 +72,18 @@ internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Bool
     } else {
         app
     }
+    val secondary = clearOn(surfaceContainerHighest, badges.secondary)
+    val onSecondary = if (secondary == badges.secondary) {
+        badges.onSecondary
+    } else {
+        CoverThemeColorUtils.bestOnColor(secondary)
+    }
+    val tertiary = clearOn(surfaceContainerHighest, badges.tertiary)
+    val onTertiary = if (tertiary == badges.tertiary) {
+        badges.onTertiary
+    } else {
+        CoverThemeColorUtils.bestOnColor(tertiary)
+    }
 
     return cover.copy(
         primary = primary,
@@ -76,10 +95,10 @@ internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Bool
         surfaceContainerHigh = surfaceContainerHigh,
         surfaceContainerHighest = surfaceContainerHighest,
         outlineVariant = app.outlineVariant,
-        secondary = badges.secondary,
-        onSecondary = badges.onSecondary,
-        tertiary = badges.tertiary,
-        onTertiary = badges.onTertiary,
+        secondary = secondary,
+        onSecondary = onSecondary,
+        tertiary = tertiary,
+        onTertiary = onTertiary,
     )
 }
 
