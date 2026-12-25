@@ -37,8 +37,10 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -79,6 +81,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.preference.TriState
+import tachiyomi.domain.library.model.LibraryDisplayMode
+import tachiyomi.domain.library.service.LibraryPreferences
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -463,13 +467,16 @@ class LibrarySheetPartsTest {
         cases.forEach { (width, scale, expected) ->
             widthDp = width
             fontScale = scale
-            choices.indices.forEach { index ->
-                selected = index
-                composeRule.waitForIdle()
+            listOf(false, true).forEach { down ->
+                descending = down
+                choices.indices.forEach { index ->
+                    selected = index
+                    composeRule.waitForIdle()
 
-                val case = "$width dp, scale $scale, choice $index"
-                assertEquals("columns at $case", expected, columns())
-                assertNoTextIsCut(case)
+                    val case = "$width dp, scale $scale, descending $down, choice $index"
+                    assertEquals("columns at $case", expected, columns())
+                    assertNoTextIsCut(case)
+                }
             }
         }
     }
@@ -521,6 +528,7 @@ class LibrarySheetPartsTest {
         descending = true
         setSortList()
 
+        assertEquals("columns at German, 320 dp", 1, columns())
         assertNoTextIsCut("German, 320 dp")
     }
 
@@ -604,6 +612,111 @@ class LibrarySheetPartsTest {
         }
     }
 
+    private fun setDisplayPage(preferences: LibraryPreferences) = setSheet {
+        LibraryDisplayPage(
+            libraryPreferences = preferences,
+            displayMode = LibraryDisplayMode.CardGrid,
+            portraitColumns = preferences.mangaPortraitColumns(),
+            landscapeColumns = preferences.mangaLandscapeColumns(),
+            unviewedName = "Unread",
+            covers = listOf("cover"),
+            onSelectDisplayMode = {},
+            onReset = {},
+        )
+    }
+
+    private fun cardBounds(): Rect = composeRule.onAllNodes(
+        hasAnyDescendant(hasContentDescription("Downloaded")) and
+            hasAnyDescendant(hasContentDescription("Local")),
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes().map { it.boundsInRoot }
+        .minByOrNull { (it.right - it.left) * (it.bottom - it.top) }!!
+
+    private fun badgeBounds(name: String): Rect {
+        val card = cardBounds()
+        return composeRule.onAllNodes(hasContentDescription(name), useUnmergedTree = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot }
+            .first { it.left >= card.left - 1f && it.right <= card.right + 1f && it.top >= card.top - 1f }
+    }
+
+    @Test
+    fun `rowsAreBesideAt14AndBelowAt15On411`() {
+        widthDp = 411
+        val preferences = LibraryPreferences(InMemoryPreferenceStore())
+        preferences.downloadBadge().set(true)
+        setDisplayPage(preferences)
+        val downloaded = composeRule.onNode(isToggleable() and hasText("Downloaded"))
+
+        fontScale = 1.4f
+        composeRule.waitForIdle()
+        val card = cardBounds()
+        val beside = downloaded.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "beside at 1.4: row $beside card $card",
+            beside.left >= card.right - 1f && beside.top < card.bottom,
+        )
+
+        fontScale = 1.5f
+        composeRule.waitForIdle()
+        val belowCard = cardBounds()
+        val below = downloaded.fetchSemanticsNode().boundsInRoot
+        assertTrue("below at 1.5: row $below card $belowCard", below.top >= belowCard.bottom + 11f)
+    }
+
+    @Test
+    fun `badgesAreAtTheirCorners`() {
+        val preferences = LibraryPreferences(InMemoryPreferenceStore())
+        preferences.downloadBadge().set(true)
+        setDisplayPage(preferences)
+
+        val card = cardBounds()
+        val downloaded = badgeBounds("Downloaded")
+        val unviewed = badgeBounds("Unread")
+        val local = badgeBounds("Local")
+        assertEquals("downloaded and unviewed share the top", downloaded.top, unviewed.top, 1f)
+        assertEquals("local shares the top", downloaded.top, local.top, 1f)
+        assertTrue("downloaded before unviewed", downloaded.left < unviewed.left)
+        assertTrue("local at the end", local.right > unviewed.right)
+        assertTrue(
+            "marks inside the card",
+            downloaded.left >= card.left && local.right <= card.right + 1f,
+        )
+    }
+
+    @Test
+    fun `focusedSwitchHasAPrimaryOutline`() {
+        lateinit var inputModeManager: InputModeManager
+        val preferences = LibraryPreferences(InMemoryPreferenceStore())
+        setSheet {
+            inputModeManager = LocalInputModeManager.current
+            LibraryDisplayPage(
+                libraryPreferences = preferences,
+                displayMode = LibraryDisplayMode.CardGrid,
+                portraitColumns = preferences.mangaPortraitColumns(),
+                landscapeColumns = preferences.mangaLandscapeColumns(),
+                unviewedName = "Unread",
+                covers = listOf("cover"),
+                onSelectDisplayMode = {},
+                onReset = {},
+            )
+        }
+        // A toggleable control does not take focus in touch mode.
+        composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+        val downloaded = composeRule.onNode(isToggleable() and hasText("Downloaded"))
+        fun switchTopRow(): Int {
+            val pixels = downloaded.captureToImage().toPixelMap()
+            return pixels[pixels.width / 2, 1].toArgb()
+        }
+
+        downloaded.requestFocus()
+        composeRule.waitForIdle()
+        assertEquals("focused switch outline", primary.toArgb(), switchTopRow())
+
+        composeRule.onNode(isToggleable() and hasText("Unread")).requestFocus()
+        composeRule.waitForIdle()
+        assertNotEquals("unfocused switch outline", primary.toArgb(), switchTopRow())
+    }
+
     @Test
     fun `sortReasonTextSaysTheReason`() {
         val today = LocalDate.now()
@@ -618,6 +731,10 @@ class LibrarySheetPartsTest {
             daysAgo(10),
             SortReason.Unread(1),
             SortReason.Unread(12),
+            SortReason.Chapters(1),
+            SortReason.Chapters(12),
+            SortReason.Episodes(1),
+            SortReason.Episodes(12),
             SortReason.Score(7.5),
         )
         var texts = emptyList<String>()
@@ -625,7 +742,13 @@ class LibrarySheetPartsTest {
         setSheet { texts = reasons.map { sortReasonText(it) } }
 
         val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).format(today.minusDays(10))
-        assertEquals(listOf("N/A", "Today", "Yesterday", "3 days ago", date, "1 unread", "12 unread", "7.5"), texts)
+        assertEquals(
+            listOf(
+                "N/A", "Today", "Yesterday", "3 days ago", date, "1 unread", "12 unread",
+                "1 chapter", "12 chapters", "1 episode", "12 episodes", "7.5",
+            ),
+            texts,
+        )
     }
 
     /** The second pixel row of the key, which only the 2 dp outline covers. */

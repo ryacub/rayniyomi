@@ -16,7 +16,6 @@ import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -72,7 +71,7 @@ internal fun AnimeLibrarySettingsSheet(
         if (downloadedOnly) downloaded.copy(state = TriState.ENABLED_IS, onStateChange = null) else downloaded,
         filterItem(
             name = stringResource(AYMR.strings.action_filter_unseen),
-            icon = Icons.Outlined.VisibilityOff,
+            icon = Icons.Outlined.Visibility,
             preference = libraryPreferences.filterUnseen(),
             onStateChange = { screenModel.setFilter(LibraryPreferences::filterUnseen, it) },
         ),

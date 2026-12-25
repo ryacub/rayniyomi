@@ -1,18 +1,23 @@
 package eu.kanade.presentation.library.manga
 
 import android.app.Application
+import android.content.res.Configuration
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
@@ -21,9 +26,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.entries.components.ShownCount
+import eu.kanade.presentation.library.components.LibrarySheetInfo
+import eu.kanade.presentation.library.components.LibraryStripItem
+import eu.kanade.presentation.library.components.SortReason
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -32,6 +42,7 @@ import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -70,6 +81,7 @@ class MangaLibrarySettingsSheetTest {
     private val libraryPreferences = LibraryPreferences(store)
 
     private var category by mutableStateOf<Category?>(null)
+    private var dialogSheetInfo by mutableStateOf(LibrarySheetInfo())
     private var shownMode by mutableStateOf<LibraryDisplayMode>(LibraryDisplayMode.CardGrid)
     private val sortWrites = mutableListOf<Pair<MangaLibrarySort.Type, MangaLibrarySort.Direction>>()
 
@@ -78,7 +90,9 @@ class MangaLibrarySettingsSheetTest {
         newUi: Boolean = true,
         shown: LibraryDisplayMode = LibraryDisplayMode.CardGrid,
         trackers: List<BaseTracker> = emptyList(),
+        sheetInfo: LibrarySheetInfo = LibrarySheetInfo(),
     ) {
+        dialogSheetInfo = sheetInfo
         shownMode = shown
         val trackerManager = mockk<TrackerManager> {
             every { loggedInTrackersFlow() } returns flowOf(trackers)
@@ -102,6 +116,7 @@ class MangaLibrarySettingsSheetTest {
                     screenModel = screenModel,
                     category = category,
                     shownDisplayMode = shownMode,
+                    sheetInfo = dialogSheetInfo,
                     initialPage = page,
                     newUi = newUi,
                 )
@@ -176,15 +191,31 @@ class MangaLibrarySettingsSheetTest {
     @Test
     fun `newUiFilterWordsSaveTheTappedState`() {
         setDialog(page = 0)
-        val row = context.stringResource(MR.strings.action_filter_unread)
+        val filters = listOf(
+            text(MR.strings.label_downloaded) to libraryPreferences.filterDownloadedManga(),
+            text(MR.strings.action_filter_unread) to libraryPreferences.filterUnread(),
+            text(MR.strings.label_started) to libraryPreferences.filterStartedManga(),
+            text(MR.strings.action_filter_bookmarked) to libraryPreferences.filterBookmarkedManga(),
+            text(MR.strings.completed) to libraryPreferences.filterCompletedManga(),
+            text(MR.strings.action_filter_interval_custom) to libraryPreferences.filterIntervalCustom(),
+        )
+
+        filters.forEach { (name, pref) ->
+            filters.forEach { it.second.set(TriState.DISABLED) }
+            composeRule.waitForIdle()
+
+            word(name, only).performScrollTo().performClick()
+
+            assertEquals("$name Only", TriState.ENABLED_IS, pref.get())
+            filters.filter { it.second !== pref }.forEach { (otherName, other) ->
+                assertEquals("$otherName with $name on Only", TriState.DISABLED, other.get())
+            }
+        }
+
+        val row = text(MR.strings.action_filter_unread)
         val pref = libraryPreferences.filterUnread()
-
-        word(row, only).performScrollTo().performClick()
-        assertEquals(TriState.ENABLED_IS, pref.get())
-
         word(row, hide).performScrollTo().performClick()
         assertEquals(TriState.ENABLED_NOT, pref.get())
-
         word(row, any).performScrollTo().performClick()
         assertEquals(TriState.DISABLED, pref.get())
     }
@@ -199,17 +230,27 @@ class MangaLibrarySettingsSheetTest {
 
     @Test
     fun `newUiFilterResetClearsFilters`() {
-        libraryPreferences.filterUnread().set(TriState.ENABLED_IS)
-        libraryPreferences.filterStartedManga().set(TriState.ENABLED_NOT)
-        setDialog(page = 0)
+        libraryPreferences.filterDownloadedManga().set(TriState.ENABLED_IS)
+        libraryPreferences.filterUnread().set(TriState.ENABLED_NOT)
+        libraryPreferences.filterStartedManga().set(TriState.ENABLED_IS)
+        libraryPreferences.filterBookmarkedManga().set(TriState.ENABLED_NOT)
+        libraryPreferences.filterCompletedManga().set(TriState.ENABLED_IS)
+        libraryPreferences.filterIntervalCustom().set(TriState.ENABLED_NOT)
+        libraryPreferences.filterTrackedManga(1).set(TriState.ENABLED_IS)
+        setDialog(page = 0, trackers = listOf(tracker(1L, "MyAnimeList")))
 
         composeRule.onNode(
             hasText(context.stringResource(MR.strings.action_reset)) and
                 inPage(context.stringResource(MR.strings.action_filter_bookmarked)),
         ).performScrollTo().performClick()
 
+        assertEquals(TriState.DISABLED, libraryPreferences.filterDownloadedManga().get())
         assertEquals(TriState.DISABLED, libraryPreferences.filterUnread().get())
         assertEquals(TriState.DISABLED, libraryPreferences.filterStartedManga().get())
+        assertEquals(TriState.DISABLED, libraryPreferences.filterBookmarkedManga().get())
+        assertEquals(TriState.DISABLED, libraryPreferences.filterCompletedManga().get())
+        assertEquals(TriState.DISABLED, libraryPreferences.filterIntervalCustom().get())
+        assertEquals(TriState.DISABLED, libraryPreferences.filterTrackedManga(1).get())
     }
 
     @Test
@@ -242,6 +283,7 @@ class MangaLibrarySettingsSheetTest {
         composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertDoesNotExist()
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_filter_unread)).assertExists()
+        composeRule.onNodeWithText("Tap to include, tap again to exclude").assertDoesNotExist()
     }
 
     @Test
@@ -405,25 +447,38 @@ class MangaLibrarySettingsSheetTest {
     @Test
     fun `newUiDisplaySwitchesEachWriteOnePreference`() {
         setDialog(page = 2)
-        val names = listOf(
-            text(MR.strings.label_downloaded),
-            text(MR.strings.action_filter_unread),
-            text(MR.strings.label_local),
-            text(MR.strings.action_display_language_badge),
-            text(AYMR.strings.entry_sheet_continue_button),
-            text(AYMR.strings.library_sheet_category_chips),
-            text(AYMR.strings.library_sheet_item_counts),
+        val cardSwitches = listOf(
+            text(MR.strings.label_downloaded) to libraryPreferences.downloadBadge(),
+            text(MR.strings.action_filter_unread) to libraryPreferences.unreadBadge(),
+            text(MR.strings.label_local) to libraryPreferences.localBadge(),
+            text(MR.strings.action_display_language_badge) to libraryPreferences.languageBadge(),
+            text(AYMR.strings.entry_sheet_continue_button) to libraryPreferences.showContinueViewingButton(),
+        )
+        val switches = cardSwitches + listOf(
+            text(AYMR.strings.library_sheet_category_chips) to libraryPreferences.categoryTabs(),
+            text(AYMR.strings.library_sheet_item_counts) to libraryPreferences.categoryNumberOfItems(),
         )
 
-        names.forEach { name ->
+        switches.forEach { (name, pref) ->
             val switch = isToggleable() and hasText(name)
             composeRule.onAllNodes(switch).assertCountEquals(1)
+            val isCard = cardSwitches.any { it.second === pref }
             repeat(2) {
+                fun assertMark() {
+                    if (!isCard) return
+                    val mark = composeRule.onNode(
+                        hasContentDescription(name) and
+                            inPage(text(MR.strings.action_display_language_badge)),
+                    )
+                    if (pref.get()) mark.assertExists() else mark.assertDoesNotExist()
+                }
+                assertMark()
                 val before = store.getAll()
                 composeRule.onNode(switch).performScrollTo().performClick()
                 composeRule.waitForIdle()
                 val changed = store.getAll().filter { (key, value) -> before[key] != value }
-                assertEquals("$name, tap ${it + 1}", 1, changed.size)
+                assertEquals("$name, tap ${it + 1}", setOf(pref.key()), changed.keys)
+                assertMark()
             }
         }
     }
@@ -462,6 +517,104 @@ class MangaLibrarySettingsSheetTest {
         shownMode = LibraryDisplayMode.CompactGrid
         composeRule.waitForIdle()
         displayReset.assertIsEnabled()
+    }
+
+    @Test
+    fun `allTabsHaveTheHeightOfTheTallest`() {
+        setDialog(page = 0)
+        fun tabTop() = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot().top
+        val filterTop = tabTop()
+
+        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(filterTop, tabTop())
+
+        composeRule.onNodeWithText(text(MR.strings.action_display)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(filterTop, tabTop())
+    }
+
+    private fun scrollingTabRows() = composeRule.onAllNodes(
+        hasScrollAction() and hasAnyDescendant(hasText(text(MR.strings.action_filter))),
+    )
+
+    // The dialog window reads the font scale from the app resources, not from an outer density.
+    private fun setFontScale(scale: Float) {
+        val config = Configuration(context.resources.configuration)
+        config.fontScale = scale
+        @Suppress("DEPRECATION")
+        context.resources.updateConfiguration(config, context.resources.displayMetrics)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    fun `tabRowScrollsFrom15Only`() {
+        setFontScale(1.5f)
+        setDialog(page = 0)
+        scrollingTabRows().assertCountEquals(1)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    fun `tabRowDoesNotScrollAt14`() {
+        setFontScale(1.4f)
+        setDialog(page = 0)
+        scrollingTabRows().assertCountEquals(0)
+    }
+
+    @Test
+    fun `newUiDisplayHeaderNamesTheLayoutAndSize`() {
+        libraryPreferences.mangaPortraitColumns().set(3)
+        setDialog(page = 2, shown = LibraryDisplayMode.ComfortableGrid)
+        composeRule.onNodeWithText("Comfortable, 3 per row").assertExists()
+
+        libraryPreferences.mangaPortraitColumns().delete()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Comfortable, automatic size").assertExists()
+
+        libraryPreferences.libraryListSize().set(3)
+        shownMode = LibraryDisplayMode.List
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("List, size 3").assertExists()
+
+        libraryPreferences.libraryListSize().delete()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("List, automatic size").assertExists()
+    }
+
+    @Test
+    fun `newUiSheetShowsCountsAndStrip`() {
+        val strip = persistentListOf(LibraryStripItem(1L, "cover", "North Road", SortReason.Score(7.5)))
+        setDialog(page = 0, sheetInfo = LibrarySheetInfo(count = ShownCount(9, 48), strip = strip))
+        composeRule.onNodeWithText("9 of 48 titles shown").assertExists()
+
+        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("North Road").assertExists()
+
+        composeRule.onNodeWithText(text(MR.strings.action_filter)).performClick()
+        dialogSheetInfo = LibrarySheetInfo()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("0 of 0 titles shown").assertExists()
+
+        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("North Road").assertDoesNotExist()
+    }
+
+    @Test
+    fun `newUiSortResetWritesNameAscending`() {
+        category = category(MangaLibrarySort.Type.Random, MangaLibrarySort.Direction.Ascending)
+        setDialog(page = 1)
+
+        composeRule.onNode(reset and inPage(text(AYMR.strings.library_sheet_first_in_library)))
+            .performScrollTo().performClick()
+        awaitWrites(1)
+
+        assertEquals(
+            listOf(MangaLibrarySort.Type.Alphabetical to MangaLibrarySort.Direction.Ascending),
+            sortWrites,
+        )
     }
 
     @Suppress("UNCHECKED_CAST")

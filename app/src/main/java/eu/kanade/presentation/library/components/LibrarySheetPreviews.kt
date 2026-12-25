@@ -10,7 +10,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Update
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -33,6 +33,7 @@ import eu.kanade.presentation.entries.components.activeFilterCount
 import eu.kanade.presentation.library.anime.animeLibrarySortChoices
 import eu.kanade.presentation.library.manga.mangaLibrarySortChoices
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.core.common.preference.TriState
@@ -70,7 +71,7 @@ private fun previewFilters(
         state = downloaded,
         onStateChange = { _: TriState -> }.takeUnless { downloadLocked },
     ),
-    LibraryFilterItem(stringResource(MR.strings.action_filter_unread), Icons.Outlined.VisibilityOff, unread) {},
+    LibraryFilterItem(stringResource(MR.strings.action_filter_unread), Icons.Outlined.Visibility, unread) {},
     LibraryFilterItem(stringResource(MR.strings.label_started), Icons.Outlined.PlayArrow, TriState.DISABLED) {},
     LibraryFilterItem(
         stringResource(MR.strings.action_filter_bookmarked),
@@ -156,6 +157,8 @@ private fun LibrarySheetPreview(
     displayMode: LibraryDisplayMode = LibraryDisplayMode.CardGrid,
     listSize: Int = 0,
     fontScale: Float = 1f,
+    count: ShownCount = ShownCount(shown = 9, total = 48),
+    covers: ImmutableList<Any> = persistentListOf(PREVIEW_COVER, PREVIEW_COVER, PREVIEW_COVER),
     sortPage: @Composable () -> Unit = { MangaSortPreviewPage() },
 ) {
     val preferences = LibraryPreferences(
@@ -170,7 +173,7 @@ private fun LibrarySheetPreview(
     ) { current ->
         when (current) {
             0 -> LibraryFilterPage(
-                count = ShownCount(shown = 9, total = 48),
+                count = count,
                 filters = filters,
                 trackers = trackers,
                 onReset = {},
@@ -182,7 +185,7 @@ private fun LibrarySheetPreview(
                 portraitColumns = preferences.mangaPortraitColumns(),
                 landscapeColumns = preferences.mangaLandscapeColumns(),
                 unviewedName = stringResource(MR.strings.action_filter_unread),
-                covers = List(TILE_COVERS) { PREVIEW_COVER },
+                covers = covers,
                 onSelectDisplayMode = {},
                 onReset = {},
             )
@@ -233,8 +236,18 @@ private fun LibrarySheetAnimeSortPreview() {
 
 @PreviewLightDark
 @Composable
+private fun LibrarySheetEmptyFilterPreview() {
+    LibrarySheetPreview(
+        page = 0,
+        count = ShownCount(shown = 0, total = 0),
+        covers = persistentListOf(),
+    )
+}
+
+@PreviewLightDark
+@Composable
 private fun LibrarySheetEmptySortPreview() {
-    LibrarySheetPreview(page = 1) {
+    LibrarySheetPreview(page = 1, count = ShownCount(shown = 0, total = 0), covers = persistentListOf()) {
         MangaSortPreviewPage(
             strip = emptyList(),
             selected = MangaLibrarySort.Type.Alphabetical,
