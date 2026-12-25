@@ -52,7 +52,6 @@ import tachiyomi.domain.updates.anime.model.AnimeUpdatesWithRelations
 import tachiyomi.domain.updates.manga.model.MangaUpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import java.time.LocalDate
 
 private const val ROW_TITLE = "Row title"
@@ -113,17 +112,11 @@ class SelectedItemColorsTest {
     }
 
     @Test
-    fun `older themes keep their colors when the pair is not readable`() {
+    fun `selected parts use the paired color only when the pair is readable`() {
         scene.start()
         val dusk = ThemeCase(AppTheme.MIDNIGHT_DUSK, isDark = true)
-
-        scene.show(dusk, card(isSelected = true))
-        assertEquals(colors.onSurface, textColorOf(CARD_TITLE))
-        assertBar(colors.primary, colors.outlineVariant)
-
-        scene.show(dusk, row(Media.ANIME, selected = true, seen = true))
-        val readColors = composeRule.textColorsIn(rowBounds())
-        assertEquals(List(2) { colors.onSurface.copy(alpha = DISABLED_ALPHA) }, readColors)
+        assertSelectedCard(dusk)
+        Media.entries.forEach { media -> assertSelectedRows(dusk, media) }
 
         scene.show(ThemeCase(AppTheme.CLOUDFLARE, isDark = false), categoryChips())
         assertChipDot(colors.primary)
