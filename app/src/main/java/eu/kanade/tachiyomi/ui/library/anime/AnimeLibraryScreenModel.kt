@@ -782,6 +782,9 @@ class AnimeLibraryScreenModel(
         val categories = library.keys.toList()
         private val categoriesById = categories.associateBy { it.id }
 
+        fun settingsCategory(dialog: Dialog.SettingsSheet): Category? =
+            allCategories.firstOrNull { it.id == dialog.categoryId }
+
         fun getAnimelibItemsByCategoryId(categoryId: Long): List<AnimeLibraryItem>? {
             return library.firstNotNullOfOrNull { (k, v) -> v.takeIf { k.id == categoryId } }
         }

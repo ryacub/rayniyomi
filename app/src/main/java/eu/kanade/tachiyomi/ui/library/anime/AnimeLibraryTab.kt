@@ -431,7 +431,7 @@ data object AnimeLibraryTab : Tab {
                 // With the new UI the sheet keeps the category it opened on, looked up fresh so
                 // sort changes show even while a filter hides that category (for example Default).
                 val category = if (newUi) {
-                    state.allCategories.firstOrNull { it.id == dialog.categoryId }
+                    state.settingsCategory(dialog)
                 } else {
                     state.categories.getOrNull(screenModel.activeCategoryIndex)
                 }

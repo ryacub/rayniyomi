@@ -766,6 +766,9 @@ class MangaLibraryScreenModel(
         val categories = library.keys.toList()
         private val categoriesById = categories.associateBy { it.id }
 
+        fun settingsCategory(dialog: Dialog.SettingsSheet): Category? =
+            allCategories.firstOrNull { it.id == dialog.categoryId }
+
         fun getLibraryItemsByCategoryId(categoryId: Long): List<MangaLibraryItem>? {
             return library.firstNotNullOfOrNull { (k, v) -> v.takeIf { k.id == categoryId } }
         }

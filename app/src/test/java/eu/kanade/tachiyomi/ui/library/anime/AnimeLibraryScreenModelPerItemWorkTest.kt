@@ -26,7 +26,9 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -269,6 +271,35 @@ class AnimeLibraryScreenModelPerItemWorkTest {
     }
 
     @Test
+    fun `the settings sheet keeps the opened category after a filter empties it`() = runTest(vt.scheduler) {
+        val second = Category(id = 2L, name = "Second", order = 1L, flags = 0L, hidden = false)
+        val fresh = category.copy(
+            flags = AnimeLibrarySort(AnimeLibrarySort.Type.TotalEpisodes, AnimeLibrarySort.Direction.Descending).flag,
+        )
+        val secondItem = libraryAnimes[1].copy(category = 2L)
+        val libraryFlow = MutableStateFlow(listOf(libraryAnimes[0], secondItem))
+        val categoriesFlow = MutableStateFlow(listOf(category, second))
+        val model = createModel(
+            prefs = listOf(newUiOn),
+            libraryFlow = libraryFlow,
+            categoriesFlow = categoriesFlow,
+        )
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
+        awaitAssert({ model.state.value.allCategories }) { it.size == 2 }
+
+        model.showSettingsDialog(AllSettingsPage.SORT)
+        val dialog = model.state.value.dialog as AnimeLibraryScreenModel.Dialog.SettingsSheet
+        assertEquals(0L, dialog.categoryId)
+
+        // A filter drops every Default title, and the Default sort flags change.
+        libraryFlow.value = listOf(secondItem)
+        categoriesFlow.value = listOf(fresh, second)
+        awaitAssert({ model.state.value.allCategories.firstOrNull { it.id == 0L }?.flags }) { it == fresh.flags }
+
+        assertEquals(fresh, model.state.value.settingsCategory(dialog))
+    }
+
+    @Test
     fun `the library count is the number of distinct titles`() = runTest(vt.scheduler) {
         val model = createModel()
         awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == ITEM_COUNT.toInt() }
@@ -430,13 +461,15 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         library: List<LibraryAnime> = libraryAnimes,
         unfiltered: List<LibraryAnime> = library,
         category: Category = this.category,
+        libraryFlow: Flow<List<LibraryAnime>>? = null,
+        categoriesFlow: Flow<List<Category>> = flowOf(listOf(category)),
     ): AnimeLibraryScreenModel {
         val getLibraryAnime = mockk<GetLibraryAnime>()
-        every { getLibraryAnime.subscribe(any()) } returns flowOf(library)
-        every { getLibraryAnime.subscribe(LibraryFilter()) } returns flowOf(unfiltered)
+        every { getLibraryAnime.subscribe(any()) } returns (libraryFlow ?: flowOf(library))
+        every { getLibraryAnime.subscribe(LibraryFilter()) } returns (libraryFlow ?: flowOf(unfiltered))
 
         val getCategories = mockk<GetVisibleAnimeCategories>()
-        every { getCategories.subscribe() } returns flowOf(listOf(category))
+        every { getCategories.subscribe() } returns categoriesFlow
 
         val getTracksPerAnime = mockk<GetTracksPerAnime>()
         every { getTracksPerAnime.subscribe() } returns flowOf(tracks)
