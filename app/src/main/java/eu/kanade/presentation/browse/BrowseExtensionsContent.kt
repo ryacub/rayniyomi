@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -99,14 +100,17 @@ internal fun BrowseExtensionsContent(
         onRefresh = actions.onRefresh,
         enabled = !groups.isLoading,
     ) {
+        // Each item has the gap below it, so the gap can close with its group.
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding + PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(browseCardGap),
         ) {
             if (showPermissionBanner) {
                 item(key = "permission-banner") {
-                    BrowsePermissionBanner(onClick = { context.launchRequestPackageInstallsPermission() })
+                    BrowsePermissionBanner(
+                        onClick = { context.launchRequestPackageInstallsPermission() },
+                        modifier = Modifier.padding(bottom = browseCardGap),
+                    )
                 }
             }
             when {
@@ -116,7 +120,13 @@ internal fun BrowseExtensionsContent(
                 }
                 else -> {
                     extensionGroups(media, shown, actions)
-                    item(key = "repos-entry") { BrowseExtensionReposCard(repoCount, actions.onOpenRepos) }
+                    item(key = "repos-entry") {
+                        BrowseExtensionReposCard(
+                            repoCount,
+                            actions.onOpenRepos,
+                            Modifier.padding(bottom = browseCardGap),
+                        )
+                    }
                     item(key = "extensions-hint") {
                         Text(
                             text = stringResource(AYMR.strings.browse_extensions_hint),
@@ -146,7 +156,7 @@ private fun LazyListScope.extensionGroups(
 ) {
     if (groups.updates.isNotEmpty()) {
         item(key = "updates", contentType = "browse-updates") {
-            BrowseUpdatesCard(media, groups.updates, actions)
+            BrowseUpdatesCard(media, groups.updates, actions, Modifier.extensionGroup(groups.updates))
         }
     }
     if (groups.needsAction.isNotEmpty()) {
@@ -155,6 +165,7 @@ private fun LazyListScope.extensionGroups(
             header = { stringResource(AYMR.strings.browse_needs_action) },
             rows = groups.needsAction,
             rowKey = BrowseExtensionRow::key,
+            itemModifier = { Modifier.extensionGroup(it) },
         ) { row -> BrowseExtensionItem(row, media, actions) }
     }
     if (groups.installed.isNotEmpty()) {
@@ -164,6 +175,7 @@ private fun LazyListScope.extensionGroups(
             rows = groups.installed,
             rowKey = BrowseExtensionRow::key,
             shape = BrowseSectionShape.JOINED,
+            itemModifier = { Modifier.extensionGroup(it) },
         ) { row -> BrowseExtensionItem(row, media, actions) }
     }
     groups.available.forEach { (lang, rows) ->
@@ -173,6 +185,7 @@ private fun LazyListScope.extensionGroups(
             rows = rows,
             rowKey = BrowseExtensionRow::key,
             shape = BrowseSectionShape.JOINED,
+            itemModifier = { Modifier.extensionGroup(it) },
         ) { row -> BrowseExtensionItem(row, media, actions) }
     }
 }
@@ -188,15 +201,18 @@ private fun BrowseUpdatesCard(
     media: BrowseMedia,
     updates: List<BrowseExtensionRow>,
     actions: BrowseExtensionActions,
+    modifier: Modifier,
 ) {
-    BrowseGroupCard {
+    // A row that leaves is done, so it no longer counts. The last one keeps its text while the card closes.
+    val pendingCount = updates.count { it.move != BrowseExtensionMove.LEAVING }.coerceAtLeast(1)
+    BrowseGroupCard(modifier) {
         Column {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = pluralStringResource(AYMR.plurals.browse_updates_pending, updates.size, updates.size),
+                    text = pluralStringResource(AYMR.plurals.browse_updates_pending, pendingCount, pendingCount),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
@@ -212,6 +228,32 @@ private fun BrowseUpdatesCard(
 
 private val moveSpec = tween<Float>(EXTENSION_MOVE_MILLIS, easing = browseExtensionEasing)
 
+/** The open share of a row or a group that has moved, from 0 to 1. */
+private class BrowseExtensionSlide(
+    private val visibility: MutableTransitionState<Boolean>,
+    val openness: State<Float>,
+) {
+    val isClosed get() = visibility.isIdle && !visibility.currentState
+}
+
+/** Returns null until the first move. */
+@Composable
+private fun rememberExtensionSlide(move: BrowseExtensionMove): BrowseExtensionSlide? {
+    // A group composes all its rows in one frame, so only what moves pays for the animation.
+    val startsOpen = remember { move != BrowseExtensionMove.ENTERING }
+    var hasMoved by remember { mutableStateOf(false) }
+    if (move != BrowseExtensionMove.NONE) hasMoved = true
+    if (!hasMoved) return null
+    val animates = extensionMotionEnabled()
+    val visibility = remember { MutableTransitionState(!animates || startsOpen) }
+    visibility.targetState = move != BrowseExtensionMove.LEAVING
+    val openness = rememberTransition(visibility, label = "extension move").animateFloat(
+        transitionSpec = { if (animates) moveSpec else snap() },
+        label = "extension openness",
+    ) { isShown -> if (isShown) 1f else 0f }
+    return BrowseExtensionSlide(visibility, openness)
+}
+
 /** A row that moves closes at its old place while it opens in its new group. */
 @Composable
 private fun BrowseExtensionItem(
@@ -219,33 +261,35 @@ private fun BrowseExtensionItem(
     media: BrowseMedia,
     actions: BrowseExtensionActions,
 ) {
-    // A group composes all its rows in one frame, so only a row that moves pays for the animation.
-    var hasMoved by remember { mutableStateOf(false) }
-    if (row.move != BrowseExtensionMove.NONE) hasMoved = true
-    var modifier: Modifier = Modifier
-    if (hasMoved) {
-        val animates = extensionMotionEnabled()
-        val visibility = remember {
-            MutableTransitionState(!animates || row.move != BrowseExtensionMove.ENTERING)
-        }
-        visibility.targetState = row.move != BrowseExtensionMove.LEAVING
-        val openness = rememberTransition(visibility, label = "extension row move").animateFloat(
-            transitionSpec = { if (animates) moveSpec else snap() },
-            label = "extension row openness",
-        ) { isShown -> if (isShown) 1f else 0f }
-        if (visibility.isIdle && !visibility.currentState) return
-        modifier = Modifier.openedBy { openness.value }
-    }
+    val slide = rememberExtensionSlide(row.move)
+    if (slide?.isClosed == true) return
+    val modifier = if (slide == null) Modifier else Modifier.openedBy(slidesUp = false) { slide.openness.value }
     BrowseExtensionItemContent(row, media, actions, modifier)
 }
 
-/** Shows the upper part of the row, and fades it by the same share. */
-private fun Modifier.openedBy(openness: () -> Float): Modifier = clipToBounds().layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, (placeable.height * openness()).roundToInt()) {
-        placeable.placeWithLayer(0, 0) { alpha = openness() }
-    }
+/** A group opens with its first row and closes with its last one. The gap below it is part of the group. */
+@Composable
+private fun Modifier.extensionGroup(rows: List<BrowseExtensionRow>): Modifier {
+    val slide = rememberExtensionSlide(rows.sharedMove())
+    val moved = if (slide == null) this else openedBy(slidesUp = true) { slide.openness.value }
+    return moved.padding(bottom = browseCardGap)
 }
+
+/** A group moves only when all its rows make the same move. */
+private fun List<BrowseExtensionRow>.sharedMove(): BrowseExtensionMove {
+    val first = firstOrNull()?.move ?: BrowseExtensionMove.NONE
+    return if (all { it.move == first }) first else BrowseExtensionMove.NONE
+}
+
+/** Shows a part of the content and fades it by the same share. With [slidesUp] it shows the lower part. */
+private fun Modifier.openedBy(slidesUp: Boolean, openness: () -> Float): Modifier =
+    clipToBounds().layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val shown = (placeable.height * openness()).roundToInt()
+        layout(placeable.width, shown) {
+            placeable.placeWithLayer(0, if (slidesUp) shown - placeable.height else 0) { alpha = openness() }
+        }
+    }
 
 @Composable
 private fun BrowseExtensionItemContent(
@@ -419,10 +463,11 @@ private fun BrowseExtensionIdleActions(row: BrowseExtensionRow, actions: BrowseE
 }
 
 @Composable
-private fun BrowsePermissionBanner(onClick: () -> Unit) {
+private fun BrowsePermissionBanner(onClick: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
+        modifier = modifier,
         shape = browseCardShape,
         color = colors.errorContainer,
         contentColor = colors.onErrorContainer,
@@ -472,8 +517,8 @@ private fun BrowseExtensionsEmpty(query: String, noRepos: Boolean, onOpenRepos: 
 }
 
 @Composable
-private fun BrowseExtensionReposCard(repoCount: Int, onClick: () -> Unit) {
-    BrowseGroupCard {
+private fun BrowseExtensionReposCard(repoCount: Int, onClick: () -> Unit, modifier: Modifier) {
+    BrowseGroupCard(modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

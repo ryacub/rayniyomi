@@ -11,6 +11,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal const val EXTENSION_RING_CLOSE_MILLIS = 220
 internal const val EXTENSION_MOVE_MILLIS = 280
 private const val CHECK_MARK_HOLD_MILLIS = 800
+
+// The screen starts to move some frames after the model. A closed row shows nothing, so a longer hold is safe.
+private const val LATE_FRAMES_MILLIS = 500L
 private const val LIST_CHANGE_LIMIT_MILLIS = 5_000L
 
 /** An available row is named `package-sourceId`. An Android package name cannot contain `-`. */
@@ -57,7 +60,7 @@ internal class HeldExtensionRows<T> {
                 awaitListChange()
             } ?: return
             setPhase(HeldExtensionPhase.Leaving)
-            delay(EXTENSION_MOVE_MILLIS.toLong())
+            delay(EXTENSION_MOVE_MILLIS + LATE_FRAMES_MILLIS)
         }
 
         fun release() {
