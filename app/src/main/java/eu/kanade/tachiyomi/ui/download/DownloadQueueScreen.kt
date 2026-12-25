@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +55,7 @@ import eu.kanade.presentation.browse.browseCardGap
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.accentTextOn
 import eu.kanade.tachiyomi.data.download.model.DownloadDisplayStatus
 import eu.kanade.tachiyomi.data.download.model.DownloadRecovery
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -321,6 +323,7 @@ private fun <I : DownloadQueueEntry> DownloadQueueItem(
     val recovery by item.recovery.collectAsStateWithLifecycle()
     val displayStatus by item.displayStatus.collectAsStateWithLifecycle()
     var menuExpanded by remember { mutableStateOf(false) }
+    val phase = downloadQueueItemPhase(displayStatus, isDownloaderRunning, progress)
 
     val itemContent: @Composable () -> Unit = {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -334,6 +337,12 @@ private fun <I : DownloadQueueEntry> DownloadQueueItem(
                     modifier = Modifier.weight(1f),
                     overflow = TextOverflow.Ellipsis,
                     maxLines = if (redesigned) 2 else 1,
+                    color = when {
+                        !redesigned -> Color.Unspecified
+                        phase == DownloadQueueItemPhase.STARTED || phase == DownloadQueueItemPhase.NOT_STARTED ->
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> Color.Unspecified
+                    },
                 )
 
                 Box {
@@ -416,35 +425,7 @@ private fun <I : DownloadQueueEntry> DownloadQueueItem(
                 }
             }
 
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .then(if (redesigned) Modifier.height(4.dp).clip(CircleShape) else Modifier),
-                color = if (redesigned) {
-                    when {
-                        displayStatus == DownloadDisplayStatus.FAILED -> MaterialTheme.colorScheme.error
-                        isDownloaderRunning && displayStatus in activeDownloadStatuses -> {
-                            MaterialTheme.colorScheme.primary
-                        }
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                } else {
-                    ProgressIndicatorDefaults.linearColor
-                },
-                trackColor = if (redesigned) {
-                    MaterialTheme.colorScheme.outlineVariant
-                } else {
-                    ProgressIndicatorDefaults.linearTrackColor
-                },
-            )
-
-            Text(
-                text = "${(progress * 100).toInt()}%",
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            val percentage = "${(progress * 100).toInt()}%"
             val recoveryMessage = when (displayStatus) {
                 DownloadDisplayStatus.WAITING_FOR_NETWORK -> MR.strings.download_notifier_no_network
                 DownloadDisplayStatus.WAITING_FOR_WIFI -> MR.strings.download_notifier_text_only_wifi
@@ -457,12 +438,32 @@ private fun <I : DownloadQueueEntry> DownloadQueueItem(
                     }
                 }
             }
-            if (recoveryMessage != null) {
+            if (redesigned) {
+                RedesignedDownloadProgress(
+                    phase = phase,
+                    progress = { animatedProgress },
+                    percentage = percentage,
+                    message = recoveryMessage?.let { stringResource(it) },
+                )
+            } else {
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                )
                 Text(
-                    text = stringResource(recoveryMessage),
-                    style = MaterialTheme.typography.bodySmall,
+                    text = percentage,
+                    style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+                if (recoveryMessage != null) {
+                    Text(
+                        text = stringResource(recoveryMessage),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
         }
     }
@@ -470,6 +471,62 @@ private fun <I : DownloadQueueEntry> DownloadQueueItem(
         BrowseGroupCard(modifier = modifier) { itemContent() }
     } else {
         Box(modifier = modifier) { itemContent() }
+    }
+}
+
+@Composable
+private fun RedesignedDownloadProgress(
+    phase: DownloadQueueItemPhase,
+    progress: () -> Float,
+    percentage: String,
+    message: String?,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val barModifier = Modifier
+        .fillMaxWidth()
+        .padding(top = 8.dp)
+        .height(4.dp)
+    Column {
+        if (phase == DownloadQueueItemPhase.NOT_STARTED) {
+            Spacer(modifier = barModifier)
+        } else {
+            LinearProgressIndicator(
+                progress = progress,
+                modifier = barModifier.clip(CircleShape),
+                color = when (phase) {
+                    DownloadQueueItemPhase.FAILED -> colorScheme.error
+                    DownloadQueueItemPhase.RUNNING -> colorScheme.primary
+                    DownloadQueueItemPhase.STARTED,
+                    DownloadQueueItemPhase.NOT_STARTED,
+                    -> colorScheme.onSurfaceVariant
+                },
+                trackColor = colorScheme.outlineVariant,
+            )
+        }
+        Row(
+            modifier = Modifier.padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = percentage,
+                color = when (phase) {
+                    DownloadQueueItemPhase.FAILED -> Color.Unspecified
+                    DownloadQueueItemPhase.RUNNING ->
+                        colorScheme.accentTextOn(colorScheme.surfaceContainer, primaryShare = 1f)
+                    DownloadQueueItemPhase.STARTED,
+                    DownloadQueueItemPhase.NOT_STARTED,
+                    -> colorScheme.onSurfaceVariant
+                },
+                style = MaterialTheme.typography.labelSmall,
+            )
+            if (message != null) {
+                Text(
+                    text = message,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
     }
 }
 
@@ -481,6 +538,24 @@ private val activeDownloadStatuses = setOf(
     DownloadDisplayStatus.RETRYING,
     DownloadDisplayStatus.VERIFYING,
 )
+
+private enum class DownloadQueueItemPhase {
+    FAILED,
+    RUNNING,
+    STARTED,
+    NOT_STARTED,
+}
+
+private fun downloadQueueItemPhase(
+    displayStatus: DownloadDisplayStatus,
+    isDownloaderRunning: Boolean,
+    progress: Float,
+): DownloadQueueItemPhase = when {
+    displayStatus == DownloadDisplayStatus.FAILED -> DownloadQueueItemPhase.FAILED
+    isDownloaderRunning && displayStatus in activeDownloadStatuses -> DownloadQueueItemPhase.RUNNING
+    progress > 0f -> DownloadQueueItemPhase.STARTED
+    else -> DownloadQueueItemPhase.NOT_STARTED
+}
 
 @Preview
 @Composable
@@ -498,7 +573,7 @@ private fun AnimeRunningQueuePreview() {
         isRunning = true,
         entries = listOf(
             QueuePreviewEntry("Episode 4", DownloadDisplayStatus.DOWNLOADING, progress = 0.45f),
-            QueuePreviewEntry("Episode 5", DownloadDisplayStatus.WAITING_FOR_SLOT),
+            QueuePreviewEntry("Episode 5", DownloadDisplayStatus.WAITING_FOR_SLOT, progress = 0f),
         ),
     )
 }
@@ -509,9 +584,10 @@ private fun MangaStoppedQueuePreview() {
     DownloadQueuePreview(
         selectedMedia = 1,
         animeCount = 0,
-        mangaCount = 1,
+        mangaCount = 2,
         entries = listOf(
             QueuePreviewEntry("Chapter 42", DownloadDisplayStatus.PAUSED_BY_USER, progress = 0.68f),
+            QueuePreviewEntry("Chapter 43", DownloadDisplayStatus.WAITING_FOR_WIFI, progress = 0f),
         ),
     )
 }
