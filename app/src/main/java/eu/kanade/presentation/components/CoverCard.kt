@@ -108,6 +108,7 @@ internal fun CoverCardMark(name: String, content: @Composable () -> Unit) {
 @Composable
 internal fun CoverCardRow(
     modifier: Modifier = Modifier,
+    stackFontScale: Float = STACK_FONT_SCALE,
     card: @Composable () -> Unit,
     rows: @Composable ColumnScope.() -> Unit,
 ) {
@@ -122,7 +123,7 @@ internal fun CoverCardRow(
         val width = constraints.maxWidth
         val cardPlaceable = cardMeasurable.measure(Constraints(maxWidth = width))
         val free = (width - cardPlaceable.width - gap).coerceAtLeast(0)
-        val below = fontScale >= STACK_FONT_SCALE ||
+        val below = fontScale >= stackFontScale ||
             rowsMeasurable.minIntrinsicWidth(Constraints.Infinity) > free
         val rowsWidth = if (below) width else free
         val rowsPlaceable = rowsMeasurable.measure(Constraints(minWidth = rowsWidth, maxWidth = rowsWidth))

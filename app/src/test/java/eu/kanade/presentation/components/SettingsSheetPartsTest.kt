@@ -98,6 +98,16 @@ class SettingsSheetPartsTest {
     }
 
     @Test
+    fun `sort choices meet 4_5 to 1 in the default theme`() {
+        for (isDark in listOf(false, true)) {
+            val scheme = TachiyomiColorScheme.getColorScheme(isDark = isDark, isAmoled = false)
+            check(isReadable(scheme.onSecondaryContainer, scheme.secondaryContainer)) { "dark=$isDark picked" }
+            check(isReadable(scheme.onSurface, scheme.surfaceContainer)) { "dark=$isDark surface" }
+            check(isReadable(scheme.onSurfaceVariant, scheme.surfaceContainer)) { "dark=$isDark dimmed" }
+        }
+    }
+
+    @Test
     fun `the picked word meets 4_5 to 1 on the key in the default theme`() {
         for ((variantName, scheme, _) in variantsOf(TachiyomiColorScheme)) {
             check(isReadable(scheme.onSecondaryContainer, scheme.secondaryContainer)) { variantName }

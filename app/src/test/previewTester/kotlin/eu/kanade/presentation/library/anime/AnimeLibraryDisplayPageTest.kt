@@ -45,11 +45,11 @@ class AnimeLibraryDisplayPageTest {
     }
 
     @Test
-    fun `with the new interface the Card grid chip is selected and the chips checkbox shows`() {
+    fun `with the new interface the Card tile is selected and the category chips switch shows`() {
         setPage(LibraryDisplayMode.CardGrid, newUi = true)
 
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.all_display_card_grid)).assertIsSelected()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_show_category_chips)).assertExists()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_layout_card)).assertIsSelected()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_category_chips)).assertExists()
     }
 
     @Test

@@ -52,6 +52,14 @@ class MangaLibrarySettingsScreenModel(
         toggleFilter { libraryPreferences.filterTrackedManga(id) }
     }
 
+    fun setFilter(preference: (LibraryPreferences) -> Preference<TriState>, state: TriState) {
+        preference(libraryPreferences).set(state)
+    }
+
+    fun setTracker(id: Int, state: TriState) {
+        setFilter({ it.filterTrackedManga(id) }, state)
+    }
+
     fun resetFilters() {
         with(libraryPreferences) {
             filterDownloadedManga().delete()

@@ -49,7 +49,7 @@ private val PictureShape = RoundedCornerShape(12.dp)
 // White has 3:1 on this band over any cover and over the empty box.
 private val TitleBand = Color.Black.copy(alpha = 0.67f)
 
-internal enum class LayoutPicture { COMPACT, COMFORTABLE, COVER_ONLY, LIST }
+internal enum class LayoutPicture { COMPACT, COMFORTABLE, COVER_ONLY, LIST, CARD }
 
 internal data class LayoutTile<T>(val value: T, val name: String, val picture: LayoutPicture)
 
@@ -147,6 +147,22 @@ private fun Picture(picture: LayoutPicture, covers: List<Any?>) {
                 ) {
                     PlainCover(cover(index), Modifier.size(width = 10.dp, height = 12.dp))
                     Line(width = 28, color = colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        LayoutPicture.CARD -> Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            repeat(2) { index ->
+                Column(
+                    modifier = Modifier
+                        .border(1.dp, colorScheme.outline, RoundedCornerShape(5.dp))
+                        .padding(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    PlainCover(cover(index), Modifier.size(width = 17.dp, height = 23.dp))
+                    Line(width = 17, color = colorScheme.onSurfaceVariant)
+                    Line(width = 10, color = colorScheme.onSurfaceVariant)
                 }
             }
         }

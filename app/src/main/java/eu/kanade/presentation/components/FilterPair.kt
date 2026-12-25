@@ -164,18 +164,21 @@ internal fun FilterHeader(count: String, line: String, onReset: () -> Unit, rese
                 )
             }
         },
-        end = {
-            val interactionSource = remember { MutableInteractionSource() }
-            TextButton(
-                onClick = onReset,
-                enabled = resetEnabled,
-                border = focusedBorder(interactionSource),
-                interactionSource = interactionSource,
-            ) {
-                Text(stringResource(MR.strings.action_reset))
-            }
-        },
+        end = { SheetResetButton(onReset = onReset, enabled = resetEnabled) },
     )
+}
+
+@Composable
+internal fun SheetResetButton(onReset: () -> Unit, enabled: Boolean) {
+    val interactionSource = remember { MutableInteractionSource() }
+    TextButton(
+        onClick = onReset,
+        enabled = enabled,
+        border = focusedBorder(interactionSource),
+        interactionSource = interactionSource,
+    ) {
+        Text(stringResource(MR.strings.action_reset))
+    }
 }
 
 @Composable

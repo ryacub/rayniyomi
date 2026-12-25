@@ -104,4 +104,12 @@
         <item quantity="one">season, all shown</item>
         <item quantity="other">seasons, all shown</item>
     </plurals>
+    <plurals name="library_sheet_unread">
+        <item quantity="one">%1$s unread</item>
+        <item quantity="other">%1$s unread</item>
+    </plurals>
+    <plurals name="library_sheet_unseen">
+        <item quantity="one">%1$s unseen</item>
+        <item quantity="other">%1$s unseen</item>
+    </plurals>
 </resources>

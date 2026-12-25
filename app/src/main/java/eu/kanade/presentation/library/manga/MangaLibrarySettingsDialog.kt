@@ -18,13 +18,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
-import eu.kanade.presentation.components.TabbedSettingsSheet
-import eu.kanade.presentation.library.components.LibraryDisplayModeChips
+import eu.kanade.presentation.library.components.LibraryDisplayPage
 import eu.kanade.presentation.library.components.LibraryFilterRow
 import eu.kanade.presentation.library.components.LibraryRandomSortOption
-import eu.kanade.presentation.library.components.LibrarySettingsHint
+import eu.kanade.presentation.library.components.LibrarySheetInfo
 import eu.kanade.presentation.library.components.LibrarySortOption
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibrarySettingsScreenModel
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.category.model.Category
@@ -49,14 +49,30 @@ fun MangaLibrarySettingsDialog(
     shownDisplayMode: LibraryDisplayMode,
     initialPage: Int = 0,
     newUi: Boolean = false,
+    sheetInfo: LibrarySheetInfo = LibrarySheetInfo(),
 ) {
+    if (newUi) {
+        MangaLibrarySettingsSheet(
+            onDismissRequest = onDismissRequest,
+            screenModel = screenModel,
+            category = category,
+            shownDisplayMode = shownDisplayMode,
+            sheetInfo = sheetInfo,
+            initialPage = initialPage,
+        )
+        return
+    }
     val pagerState = rememberPagerState(initialPage) { 3 }
     val tabTitles = persistentListOf(
         stringResource(MR.strings.action_filter),
         stringResource(MR.strings.action_sort),
         stringResource(MR.strings.action_display),
     )
-    val pageContent: @Composable (Int) -> Unit = { page ->
+    TabbedDialog(
+        onDismissRequest = onDismissRequest,
+        pagerState = pagerState,
+        tabTitles = tabTitles,
+    ) { page ->
         Column(
             modifier = Modifier
                 .padding(vertical = TabbedDialogPaddings.Vertical)
@@ -65,57 +81,31 @@ fun MangaLibrarySettingsDialog(
             when (page) {
                 0 -> FilterPage(
                     screenModel = screenModel,
-                    newUi = newUi,
                 )
                 1 -> SortPage(
                     category = category,
                     screenModel = screenModel,
-                    newUi = newUi,
                 )
                 2 -> DisplayPage(
                     libraryPreferences = screenModel.libraryPreferences,
                     displayMode = shownDisplayMode,
-                    newUi = newUi,
+                    newUi = false,
                     onSelectDisplayMode = screenModel::setDisplayMode,
-                    onReset = screenModel::resetDisplay.takeIf { newUi },
                 )
             }
         }
-    }
-    if (newUi) {
-        TabbedSettingsSheet(
-            onDismissRequest = onDismissRequest,
-            pagerState = pagerState,
-            tabTitles = tabTitles,
-            content = pageContent,
-        )
-    } else {
-        TabbedDialog(
-            onDismissRequest = onDismissRequest,
-            pagerState = pagerState,
-            tabTitles = tabTitles,
-            content = pageContent,
-        )
     }
 }
 
 @Composable
 private fun ColumnScope.FilterPage(
     screenModel: MangaLibrarySettingsScreenModel,
-    newUi: Boolean,
 ) {
-    if (newUi) {
-        LibrarySettingsHint(
-            text = stringResource(AYMR.strings.library_filter_hint),
-            onReset = screenModel::resetFilters,
-        )
-    }
-
     val filterDownloaded by screenModel.libraryPreferences.filterDownloadedManga().collectAsStateWithLifecycle()
     val downloadedOnly by screenModel.preferences.downloadedOnly().collectAsStateWithLifecycle()
 
     LibraryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.label_downloaded),
         state = if (downloadedOnly) {
             TriState.ENABLED_IS
@@ -127,28 +117,28 @@ private fun ColumnScope.FilterPage(
     )
     val filterUnread by screenModel.libraryPreferences.filterUnread().collectAsStateWithLifecycle()
     LibraryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.action_filter_unread),
         state = filterUnread,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterUnread) },
     )
     val filterStarted by screenModel.libraryPreferences.filterStartedManga().collectAsStateWithLifecycle()
     LibraryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.label_started),
         state = filterStarted,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterStartedManga) },
     )
     val filterBookmarked by screenModel.libraryPreferences.filterBookmarkedManga().collectAsStateWithLifecycle()
     LibraryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.action_filter_bookmarked),
         state = filterBookmarked,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterBookmarkedManga) },
     )
     val filterCompleted by screenModel.libraryPreferences.filterCompletedManga().collectAsStateWithLifecycle()
     LibraryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.completed),
         state = filterCompleted,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterCompletedManga) },
@@ -156,7 +146,7 @@ private fun ColumnScope.FilterPage(
 
     val filterIntervalCustom by screenModel.libraryPreferences.filterIntervalCustom().collectAsStateWithLifecycle()
     LibraryFilterRow(
-        newUi = newUi,
+        newUi = false,
         label = stringResource(MR.strings.action_filter_interval_custom),
         state = filterIntervalCustom,
         onClick = { screenModel.toggleFilter(LibraryPreferences::filterIntervalCustom) },
@@ -173,7 +163,7 @@ private fun ColumnScope.FilterPage(
                 service.id.toInt(),
             ).collectAsStateWithLifecycle()
             LibraryFilterRow(
-                newUi = newUi,
+                newUi = false,
                 label = stringResource(MR.strings.action_filter_tracked),
                 state = filterTracker,
                 onClick = { screenModel.toggleTracker(service.id.toInt()) },
@@ -186,7 +176,7 @@ private fun ColumnScope.FilterPage(
                     service.id.toInt(),
                 ).collectAsStateWithLifecycle()
                 LibraryFilterRow(
-                    newUi = newUi,
+                    newUi = false,
                     label = service.name,
                     state = filterTracker,
                     onClick = { screenModel.toggleTracker(service.id.toInt()) },
@@ -200,16 +190,7 @@ private fun ColumnScope.FilterPage(
 private fun ColumnScope.SortPage(
     category: Category?,
     screenModel: MangaLibrarySettingsScreenModel,
-    newUi: Boolean,
 ) {
-    if (newUi) {
-        LibrarySettingsHint(
-            text = stringResource(AYMR.strings.library_sort_hint),
-            onReset = {
-                screenModel.setSort(category, MangaLibrarySort.Type.Alphabetical, MangaLibrarySort.Direction.Ascending)
-            },
-        )
-    }
     val trackers by screenModel.trackersFlow.collectAsStateWithLifecycle()
     val sortingMode = category.sort.type
     val sortDescending = !category.sort.isAscending
@@ -237,7 +218,7 @@ private fun ColumnScope.SortPage(
     options.map { (titleRes, mode) ->
         if (mode == MangaLibrarySort.Type.Random) {
             LibraryRandomSortOption(
-                newUi = newUi,
+                newUi = false,
                 label = stringResource(titleRes),
                 active = sortingMode == MangaLibrarySort.Type.Random,
                 onClick = {
@@ -247,7 +228,7 @@ private fun ColumnScope.SortPage(
             return@map
         }
         LibrarySortOption(
-            newUi = newUi,
+            newUi = false,
             label = stringResource(titleRes),
             sortDescending = sortDescending.takeIf { sortingMode == mode },
             onClick = {
@@ -277,34 +258,35 @@ private val displayModes = listOf(
     MR.strings.action_display_list to LibraryDisplayMode.List,
 )
 
-private val cardGridMode = AYMR.strings.all_display_card_grid to LibraryDisplayMode.CardGrid
-
 @Composable
 internal fun ColumnScope.DisplayPage(
     libraryPreferences: LibraryPreferences,
     displayMode: LibraryDisplayMode,
     newUi: Boolean,
     onSelectDisplayMode: (LibraryDisplayMode) -> Unit,
-    onReset: (() -> Unit)? = null,
+    onReset: () -> Unit = {},
+    covers: ImmutableList<Any> = persistentListOf(),
 ) {
-    if (onReset != null) {
-        LibrarySettingsHint(text = null, onReset = onReset)
-    }
     if (newUi) {
-        LibraryDisplayModeChips(
-            modes = displayModes + cardGridMode,
-            selected = displayMode,
-            onSelect = onSelectDisplayMode,
+        LibraryDisplayPage(
+            libraryPreferences = libraryPreferences,
+            displayMode = displayMode,
+            portraitColumns = remember(libraryPreferences) { libraryPreferences.mangaPortraitColumns() },
+            landscapeColumns = remember(libraryPreferences) { libraryPreferences.mangaLandscapeColumns() },
+            unviewedName = stringResource(MR.strings.action_filter_unread),
+            covers = covers,
+            onSelectDisplayMode = onSelectDisplayMode,
+            onReset = onReset,
         )
-    } else {
-        SettingsChipRow(MR.strings.action_display_mode) {
-            displayModes.map { (titleRes, mode) ->
-                FilterChip(
-                    selected = displayMode == mode,
-                    onClick = { onSelectDisplayMode(mode) },
-                    label = { Text(stringResource(titleRes)) },
-                )
-            }
+        return
+    }
+    SettingsChipRow(MR.strings.action_display_mode) {
+        displayModes.map { (titleRes, mode) ->
+            FilterChip(
+                selected = displayMode == mode,
+                onClick = { onSelectDisplayMode(mode) },
+                label = { Text(stringResource(titleRes)) },
+            )
         }
     }
 
@@ -371,11 +353,7 @@ internal fun ColumnScope.DisplayPage(
 
     HeadingItem(MR.strings.tabs_header)
     CheckboxItem(
-        label = if (newUi) {
-            stringResource(AYMR.strings.library_show_category_chips)
-        } else {
-            stringResource(MR.strings.action_display_show_tabs)
-        },
+        label = stringResource(MR.strings.action_display_show_tabs),
         pref = libraryPreferences.categoryTabs(),
     )
     CheckboxItem(

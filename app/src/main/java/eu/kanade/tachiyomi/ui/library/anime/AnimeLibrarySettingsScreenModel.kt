@@ -52,6 +52,14 @@ class AnimeLibrarySettingsScreenModel(
         toggleFilter { libraryPreferences.filterTrackedAnime(id) }
     }
 
+    fun setFilter(preference: (LibraryPreferences) -> Preference<TriState>, state: TriState) {
+        preference(libraryPreferences).set(state)
+    }
+
+    fun setTracker(id: Int, state: TriState) {
+        setFilter({ it.filterTrackedAnime(id) }, state)
+    }
+
     fun resetFilters() {
         with(libraryPreferences) {
             filterDownloadedAnime().delete()
