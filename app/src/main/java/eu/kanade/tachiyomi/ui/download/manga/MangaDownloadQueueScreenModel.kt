@@ -48,7 +48,7 @@ class MangaDownloadQueueScreenModel(
                             downloads = sourceDownloads.map { download ->
                                 MangaDownloadUiItem(
                                     download = download,
-                                    progress = download.progress / 100f,
+                                    progress = download.progress.coerceAtLeast(0) / 100f,
                                 )
                             },
                             isExpanded = !collapsedIds.contains(source.id),
