@@ -23,6 +23,7 @@ import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.completeInstall
 import eu.kanade.tachiyomi.extension.dismissInstallError
 import eu.kanade.tachiyomi.extension.withInstallStep
+import eu.kanade.tachiyomi.ui.browse.HeldExtension
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
@@ -308,6 +309,7 @@ class AnimeExtensionsScreenModel(
         val installer: BasePreferences.ExtensionInstaller? = null,
         val searchQuery: String? = null,
         val availableVersions: Map<String, String> = emptyMap(),
+        val heldRows: Map<String, HeldExtension<AnimeExtension>> = emptyMap(),
     ) {
         val isEmpty = items.isEmpty()
     }

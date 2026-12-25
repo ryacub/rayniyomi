@@ -11,6 +11,8 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 
 internal enum class BrowseExtensionKind { UPDATE, ACTION, INSTALLED, AVAILABLE }
 
+internal enum class BrowseExtensionMove { NONE, LEAVING, ENTERING }
+
 internal sealed interface BrowseExtensionRow {
     val media: BrowseMedia
     val name: String
@@ -25,6 +27,9 @@ internal sealed interface BrowseExtensionRow {
     val newVersion: String?
     val installStep: InstallStep
     val kind: BrowseExtensionKind
+    val move: BrowseExtensionMove
+
+    fun withMove(move: BrowseExtensionMove): BrowseExtensionRow
 
     val versionLabel: String
         get() = newVersion?.takeIf { it != versionName }?.let { "$versionName → $it" } ?: versionName
@@ -36,7 +41,10 @@ internal sealed interface BrowseExtensionRow {
         val item: AnimeExtensionUiModel.Item,
         override val kind: BrowseExtensionKind,
         override val newVersion: String? = null,
+        override val move: BrowseExtensionMove = BrowseExtensionMove.NONE,
     ) : BrowseExtensionRow {
+        override fun withMove(move: BrowseExtensionMove) = copy(move = move)
+
         override val media get() = BrowseMedia.ANIME
         override val name get() = item.extension.name
         override val pkgName get() = item.extension.pkgName
@@ -59,7 +67,10 @@ internal sealed interface BrowseExtensionRow {
         val item: MangaExtensionUiModel.Item,
         override val kind: BrowseExtensionKind,
         override val newVersion: String? = null,
+        override val move: BrowseExtensionMove = BrowseExtensionMove.NONE,
     ) : BrowseExtensionRow {
+        override fun withMove(move: BrowseExtensionMove) = copy(move = move)
+
         override val media get() = BrowseMedia.MANGA
         override val name get() = item.extension.name
         override val pkgName get() = item.extension.pkgName

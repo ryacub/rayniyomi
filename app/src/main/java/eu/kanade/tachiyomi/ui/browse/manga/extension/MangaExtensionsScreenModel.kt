@@ -22,6 +22,7 @@ import eu.kanade.tachiyomi.extension.dismissInstallError
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.withInstallStep
+import eu.kanade.tachiyomi.ui.browse.HeldExtension
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.CoroutineDispatcher
@@ -310,6 +311,7 @@ class MangaExtensionsScreenModel(
         val installer: BasePreferences.ExtensionInstaller? = null,
         val searchQuery: String? = null,
         val availableVersions: Map<String, String> = emptyMap(),
+        val heldRows: Map<String, HeldExtension<MangaExtension>> = emptyMap(),
     ) {
         val isEmpty = items.isEmpty()
     }
