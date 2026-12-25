@@ -11,6 +11,7 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.domain.entries.anime.model.Anime
 
 @Execution(ExecutionMode.CONCURRENT)
 class LibraryPreferencesTest {
@@ -47,6 +48,19 @@ class LibraryPreferencesTest {
 
         preferences.libraryListSize().get() shouldBe 0
         preferences.libraryListSize().isSet() shouldBe false
+    }
+
+    @Test
+    fun `season defaults save the downloaded and the unseen filter`() {
+        val preferences = LibraryPreferences(MutablePreferenceStore())
+        val anime = Anime.create().copy(
+            seasonFlags = Anime.SEASON_SHOW_NOT_DOWNLOADED or Anime.SEASON_SHOW_UNSEEN,
+        )
+
+        preferences.setSeasonSettingsDefault(anime)
+
+        preferences.filterSeasonByDownload().get() shouldBe Anime.SEASON_SHOW_NOT_DOWNLOADED
+        preferences.filterSeasonByUnseen().get() shouldBe Anime.SEASON_SHOW_UNSEEN
     }
 
     /**
