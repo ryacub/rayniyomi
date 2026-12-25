@@ -96,4 +96,12 @@
         <item quantity="one">Show %1$s chapter</item>
         <item quantity="other">Show %1$s chapters</item>
     </plurals>
+    <plurals name="entry_sheet_of_seasons">
+        <item quantity="one">of %1$s season</item>
+        <item quantity="other">of %1$s seasons</item>
+    </plurals>
+    <plurals name="entry_sheet_seasons_all_shown">
+        <item quantity="one">season, all shown</item>
+        <item quantity="other">seasons, all shown</item>
+    </plurals>
 </resources>
