@@ -136,6 +136,48 @@ class LibraryControlsAndroidTest {
         }
     }
 
+    @Test
+    fun gridColumnsSliderWithNewUiWritesColumnsOfThisOrientation() {
+        val preferences = appGraph.libraryPreferences
+        val orientation = composeRule.activity.resources.configuration.orientation
+        val columns = if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            preferences.mangaLandscapeColumns()
+        } else {
+            preferences.mangaPortraitColumns()
+        }
+        withPreference(preferences.displayMode(), LibraryDisplayMode.ComfortableGrid) {
+            withPreference(columns, 3) {
+                withPreference(preferences.libraryListSize(), 4) {
+                    setContent {
+                        MangaLibrarySettingsDialog(
+                            onDismissRequest = {},
+                            screenModel = metroViewModel(),
+                            category = null,
+                            shownDisplayMode = LibraryDisplayMode.ComfortableGrid,
+                            newUi = true,
+                        )
+                    }
+                    val displayTab = composeRule.activity.stringResource(MR.strings.action_display)
+                    composeRule.onNodeWithText(displayTab).performSemanticsAction(SemanticsActions.OnClick)
+                    composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+                        .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+                    composeRule.runOnIdle {
+                        assertEquals(
+                            "The new sheet grid slider must write the grid columns of this orientation",
+                            7,
+                            columns.get(),
+                        )
+                        assertEquals(
+                            "The new sheet grid slider must preserve the list size",
+                            4,
+                            preferences.libraryListSize().get(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     private fun setContent(content: @Composable () -> Unit) {
         composeRule.setContent {
             MaterialTheme {
