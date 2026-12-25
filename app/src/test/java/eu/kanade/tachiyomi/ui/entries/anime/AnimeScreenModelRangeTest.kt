@@ -5,6 +5,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.testing.TestLifecycleOwner
 import aniyomi.domain.anime.SeasonAnime
+import aniyomi.domain.anime.SeasonDisplayMode
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.domain.track.service.TrackPreferences
@@ -44,6 +45,7 @@ import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.anime.interactor.AnimeFetchInterval
 import tachiyomi.domain.entries.anime.interactor.GetAnimeWithEpisodesAndSeasons
 import tachiyomi.domain.entries.anime.interactor.SetAnimeEpisodeFlags
+import tachiyomi.domain.entries.anime.interactor.SetAnimeSeasonFlags
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
@@ -378,6 +380,51 @@ class AnimeScreenModelRangeTest {
     }
 
     @Test
+    fun `season changes in a row all stay`() = runTest(vt.scheduler) {
+        val title = anime.copy(
+            seasonFlags = Anime.SEASON_SHOW_DOWNLOADED or
+                Anime.SEASON_OVERLAY_UNSEEN_MASK or
+                Anime.SEASON_OVERLAY_LOCAL_MASK or
+                Anime.SEASON_OVERLAY_CONT_MASK,
+        )
+        val store = StoredTitle(title)
+        val model = loadedModel(listOf(episode(1)), title, seasonFlags = SetAnimeSeasonFlags(store.repository))
+
+        model.setSeasonDownloadedFilter(TriState.ENABLED_NOT)
+        model.setSeasonUnseenFilter(TriState.ENABLED_IS)
+        model.setSeasonStartedFilter(TriState.ENABLED_IS)
+        model.setSeasonCompletedFilter(TriState.ENABLED_IS)
+        model.setSeasonBookmarkedFilter(TriState.ENABLED_NOT)
+        model.setSeasonFillermarkedFilter(TriState.ENABLED_NOT)
+        model.setSeasonSorting(Anime.SEASON_SORT_ALPHABET)
+        model.setSeasonDisplayGridMode(SeasonDisplayMode.List)
+        model.setSeasonDisplayGridSize(5)
+        model.setSeasonDownloadOverlay(true)
+        model.setSeasonUnseenOverlay(false)
+        model.setSeasonLocalOverlay(false)
+        model.setSeasonLangOverlay(true)
+        model.setSeasonContinueOverlay(false)
+        model.setSeasonDisplayMode(Anime.SEASON_DISPLAY_MODE_NUMBER)
+        advanceUntilIdle()
+
+        store.title.seasonFlags shouldBe (
+            Anime.SEASON_SHOW_NOT_DOWNLOADED or
+                Anime.SEASON_SHOW_UNSEEN or
+                Anime.SEASON_SHOW_STARTED or
+                Anime.SEASON_SHOW_COMPLETED or
+                Anime.SEASON_SHOW_NOT_BOOKMARKED or
+                Anime.SEASON_SHOW_NOT_FILLERMARKED or
+                Anime.SEASON_SORT_ALPHABET or
+                Anime.SEASON_SORT_ASC or
+                (3L shl Anime.SEASON_GRID_DISPLAY_MODE_BIT_OFFSET) or
+                (5L shl Anime.SEASON_GRID_DISPLAY_SIZE_BIT_OFFSET) or
+                Anime.SEASON_OVERLAY_DOWNLOADED_MASK or
+                Anime.SEASON_OVERLAY_LANG_MASK or
+                Anime.SEASON_DISPLAY_MODE_NUMBER
+            )
+    }
+
+    @Test
     fun `a filter tap after a reset stays alone`() = runTest(vt.scheduler) {
         val kept = Anime.EPISODE_SORTING_NUMBER or Anime.EPISODE_SORT_ASC
         val title = anime.copy(episodeFlags = kept or Anime.EPISODE_SHOW_UNSEEN)
@@ -433,9 +480,10 @@ class AnimeScreenModelRangeTest {
         episodes: List<Episode>,
         anime: Anime = Companion.anime,
         episodeFlags: SetAnimeEpisodeFlags = this@AnimeScreenModelRangeTest.episodeFlags,
+        seasonFlags: SetAnimeSeasonFlags = mockk(relaxed = true),
     ): AnimeScreenModel {
         updates.value = Triple(anime, episodes, emptyList())
-        val model = viewModelStore.create { createModel(anime, episodes, episodeFlags) }
+        val model = viewModelStore.create { createModel(anime, episodes, episodeFlags, seasonFlags) }
         advanceUntilIdle()
         return model
     }
@@ -444,6 +492,7 @@ class AnimeScreenModelRangeTest {
         anime: Anime,
         episodes: List<Episode>,
         episodeFlags: SetAnimeEpisodeFlags,
+        seasonFlags: SetAnimeSeasonFlags,
     ): AnimeScreenModel {
         val getAnimeAndEpisodesAndSeasons = mockk<GetAnimeWithEpisodesAndSeasons> {
             coEvery { subscribe(any()) } returns updates
@@ -470,7 +519,7 @@ class AnimeScreenModelRangeTest {
             getDuplicateLibraryAnime = mockk(relaxed = true),
             setAnimeEpisodeFlags = episodeFlags,
             setAnimeDefaultEpisodeFlags = defaultFlags,
-            setAnimeSeasonFlags = mockk(relaxed = true),
+            setAnimeSeasonFlags = seasonFlags,
             setAnimeDefaultSeasonFlags = mockk(relaxed = true),
             setSeenStatus = setSeenStatus,
             updateEpisode = mockk(relaxed = true),
@@ -514,7 +563,11 @@ class AnimeScreenModelRangeTest {
             coEvery { getAnimeById(any()) } answers { title }
             coEvery { updateAnime(any()) } coAnswers {
                 yield()
-                title = title.copy(episodeFlags = firstArg<AnimeUpdate>().episodeFlags!!)
+                val update = firstArg<AnimeUpdate>()
+                title = title.copy(
+                    episodeFlags = update.episodeFlags ?: title.episodeFlags,
+                    seasonFlags = update.seasonFlags ?: title.seasonFlags,
+                )
                 true
             }
         }
