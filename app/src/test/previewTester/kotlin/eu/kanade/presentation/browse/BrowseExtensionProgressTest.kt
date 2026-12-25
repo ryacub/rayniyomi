@@ -11,12 +11,14 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -30,10 +32,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
@@ -89,6 +93,8 @@ class BrowseExtensionProgressTest {
     private val dismissed = mutableListOf<String>()
     private var installStep by mutableStateOf(InstallStep.Idle)
     private var changedGroups by mutableStateOf<BrowseExtensionGroups?>(null)
+    private var fontScale by mutableFloatStateOf(1f)
+    private var direction by mutableStateOf(LayoutDirection.Ltr)
     private lateinit var colors: ColorScheme
     private lateinit var view: View
 
@@ -424,11 +430,72 @@ class BrowseExtensionProgressTest {
         }
     }
 
+    @Test
+    fun `Update all and the filled row buttons end on one line`() {
+        changedGroups = groups().copy(needsAction = listOf(untrusted()), installed = listOf(fresh()))
+        show()
+
+        inEachLayout { layout ->
+            listOf(
+                MR.strings.ext_update_all,
+                MR.strings.ext_update,
+                MR.strings.ext_install,
+                MR.strings.ext_trust,
+            ).forEach { label ->
+                assertEndGap("${label.text()}, $layout", 12, button(label).pixelBounds())
+            }
+            val gear = composeRule.onNodeWithContentDescription(
+                MR.strings.action_settings.text(),
+                useUnmergedTree = true,
+            )
+            assertEndGap("gear, $layout", 16, gear.pixelBounds())
+        }
+    }
+
+    @Test
+    fun `Update all looks like Update`() {
+        show()
+
+        inEachLayout { layout ->
+            val all = button(MR.strings.ext_update_all)
+            val update = button(MR.strings.ext_update)
+            val bitmap = bitmap()
+
+            assertEquals("visible height, $layout", bitmap.pillHeight(update), bitmap.pillHeight(all), 1f)
+            all.assertHeightIsEqualTo(48.dp)
+            assertTrue("no Update tint, $layout", bitmap.countOf(fillColor(), all.pixelBounds()) > 0)
+            assertEquals("text, $layout", textLayout(update).layoutInput.style, textLayout(all).layoutInput.style)
+        }
+    }
+
+    @Test
+    fun `a button keeps its end edge when a step starts and ends`() {
+        show()
+
+        inEachLayout { layout ->
+            listOf(InstallStep.Idle, InstallStep.Downloading, InstallStep.Installed).forEach { step ->
+                setStep(step)
+
+                repeat(2) { index ->
+                    val target = stepButton(step, index).pixelBounds()
+                    val visible = bitmap().boundsOf(fillColor(), target)
+                    assertEndGap("button $index at $step, $layout", 12, target)
+                    // The 36 dp ring is in the center of its 48 dp touch target.
+                    assertEndGap("fill $index at $step, $layout", if (step == InstallStep.Idle) 12 else 18, visible)
+                }
+            }
+        }
+    }
+
     private fun show(fontScale: Float = 1f) {
+        this.fontScale = fontScale
         composeRule.setContent {
             view = LocalView.current
             val density = LocalDensity.current.density
-            CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density, this@BrowseExtensionProgressTest.fontScale),
+                LocalLayoutDirection provides direction,
+            ) {
                 TachiyomiPreviewTheme {
                     colors = MaterialTheme.colorScheme
                     BrowseExtensionsContent(
@@ -475,6 +542,42 @@ class BrowseExtensionProgressTest {
         composeRule.runOnIdle { changedGroups = groups }
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeByFrame()
+    }
+
+    private fun inEachLayout(check: (String) -> Unit) {
+        listOf(LayoutDirection.Ltr, LayoutDirection.Rtl).forEach { layoutDirection ->
+            listOf(1f, 1.3f).forEach { scale ->
+                composeRule.runOnIdle {
+                    direction = layoutDirection
+                    fontScale = scale
+                }
+                composeRule.waitForIdle()
+                check("$layoutDirection at $scale")
+            }
+        }
+    }
+
+    /** Checks the space from [bounds] to the end of the card. In right-to-left the end is on the left. */
+    private fun assertEndGap(message: String, expectedDp: Int, bounds: Rect) {
+        val card = composeRule.onNodeWithText(UPDATABLE).pixelBounds()
+        val gap = if (direction == LayoutDirection.Ltr) card.right - bounds.right else bounds.left - card.left
+        assertEquals(message, with(composeRule.density) { expectedDp.dp.toPx() }, gap.toFloat(), 1f)
+    }
+
+    private fun stepButton(step: InstallStep, index: Int): SemanticsNodeInteraction = when (step) {
+        InstallStep.Idle -> button(if (index == 0) MR.strings.ext_update else MR.strings.ext_install)
+        InstallStep.Installed -> described(MR.strings.ext_installed)[index]
+        else -> described(MR.strings.action_cancel)[index]
+    }
+
+    /** The height of the filled shape in any color, from card color to card color through its center. */
+    private fun Bitmap.pillHeight(button: SemanticsNodeInteraction): Float {
+        val area = button.pixelBounds()
+        val x = area.centerX()
+        fun isCard(y: Int) = countOf(colors.surfaceContainer, Rect(x, y, x + 1, y + 1)) > 0
+        val above = (area.centerY() downTo 0).first(::isCard)
+        val below = (area.centerY() until height).first(::isCard)
+        return (below - above - 1).toFloat()
     }
 
     private fun assertRowsStayInPlace() {
@@ -584,6 +687,14 @@ class BrowseExtensionProgressTest {
             InstallStep.Idle,
         ),
         BrowseExtensionKind.INSTALLED,
+    )
+
+    private fun untrusted() = BrowseExtensionRow.Manga(
+        MangaExtensionUiModel.Item(
+            MangaExtension.Untrusted("Shady", "m.shady", "1.0", 1, 1.0, "hash"),
+            InstallStep.Idle,
+        ),
+        BrowseExtensionKind.ACTION,
     )
 
     private fun updatable() = BrowseExtensionRow.Manga(
