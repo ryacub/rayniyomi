@@ -1,5 +1,6 @@
 package tachiyomi.domain.library.model
 
+// Proof for R1345. This line must not reach main.
 interface Flag {
     val flag: Long
 }
