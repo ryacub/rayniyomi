@@ -46,14 +46,37 @@ internal fun CoverCard(
             .semantics(mergeDescendants = true) {},
     ) {
         PlainCover(cover, Modifier.fillMaxSize())
-        startBadges?.let {
-            BadgeGroup(modifier = Modifier.align(Alignment.TopStart).padding(4.dp), content = it)
-        }
-        endBadges?.let {
-            BadgeGroup(modifier = Modifier.align(Alignment.TopEnd).padding(4.dp), content = it)
-        }
+        TopBadges(startBadges, endBadges)
         action?.let {
             Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) { it() }
+        }
+    }
+}
+
+/** Puts the end badges below the start badges when one line cannot hold both. */
+@Composable
+private fun TopBadges(
+    startBadges: (@Composable RowScope.() -> Unit)?,
+    endBadges: (@Composable RowScope.() -> Unit)?,
+) {
+    Layout(
+        content = {
+            Box { startBadges?.let { BadgeGroup(content = it) } }
+            Box { endBadges?.let { BadgeGroup(content = it) } }
+        },
+        modifier = Modifier.fillMaxWidth().padding(4.dp),
+    ) { (start, end), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val startPlaceable = start.measure(loose)
+        val endPlaceable = end.measure(loose)
+        val endY = if (startPlaceable.width + endPlaceable.width > constraints.maxWidth) {
+            startPlaceable.height + 2.dp.roundToPx()
+        } else {
+            0
+        }
+        layout(constraints.maxWidth, maxOf(startPlaceable.height, endY + endPlaceable.height)) {
+            startPlaceable.placeRelative(0, 0)
+            endPlaceable.placeRelative(constraints.maxWidth - endPlaceable.width, endY)
         }
     }
 }

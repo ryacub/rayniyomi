@@ -1,9 +1,12 @@
 package eu.kanade.presentation.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,9 +93,18 @@ internal fun <T> LayoutTiles(
 @Composable
 private fun <T> Tile(tile: LayoutTile<T>, chosen: Boolean, covers: List<Any?>, onClick: () -> Unit) {
     val colorScheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val border = focusedBorder(interactionSource)
+        ?: if (chosen) BorderStroke(1.dp, colorScheme.primary) else null
     Column(
         modifier = Modifier
-            .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
+            .selectable(
+                selected = chosen,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
             .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -101,13 +114,9 @@ private fun <T> Tile(tile: LayoutTile<T>, chosen: Boolean, covers: List<Any?>, o
                 .size(width = 66.dp, height = 58.dp)
                 .clip(PictureShape)
                 .background(if (chosen) colorScheme.secondaryContainer else Color.Transparent)
-                .then(
-                    if (chosen) {
-                        Modifier.border(BorderStroke(1.dp, colorScheme.primary), PictureShape)
-                    } else {
-                        Modifier
-                    },
-                ),
+                // Before the indication, so that the outline stays above the focus and press layers.
+                .then(border?.let { Modifier.border(it, PictureShape) } ?: Modifier)
+                .indication(interactionSource, LocalIndication.current),
             contentAlignment = Alignment.Center,
         ) {
             Picture(picture = tile.picture, covers = covers)
