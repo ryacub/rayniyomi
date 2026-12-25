@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,6 +84,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
@@ -92,10 +94,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import aniyomi.domain.anime.SeasonAnime
+import aniyomi.domain.anime.SeasonDisplayMode
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
+import dev.icerock.moko.resources.PluralsResource
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
@@ -112,6 +117,7 @@ import eu.kanade.presentation.components.filterTrack
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.EpisodeSheetSortPage
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
+import eu.kanade.presentation.entries.anime.SeasonSheetPreview
 import eu.kanade.presentation.entries.components.EntryKind
 import eu.kanade.presentation.entries.components.EntryOnlyForFooter
 import eu.kanade.presentation.entries.components.EntrySortKind
@@ -123,6 +129,7 @@ import eu.kanade.presentation.entries.components.chapterSortKind
 import eu.kanade.presentation.entries.components.entrySheetScheme
 import eu.kanade.presentation.entries.components.episodeSortIsDefault
 import eu.kanade.presentation.entries.components.episodeSortKind
+import eu.kanade.presentation.entries.components.seasonSortIsDefault
 import eu.kanade.presentation.entries.manga.ChapterSample
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.ChapterSheetSortPage
@@ -134,9 +141,11 @@ import eu.kanade.presentation.theme.colorscheme.NordColorScheme
 import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
 import eu.kanade.presentation.theme.colorscheme.contrastRatio
 import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
+import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
+import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
@@ -161,6 +170,7 @@ import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.service.getChapterSort
@@ -295,30 +305,64 @@ class EntrySettingsSheetPreviewTest {
         composeRule.waitForIdle()
     }
 
-    private fun setSeasonSheet(newUi: Boolean = true, onSetAsDefault: (Boolean) -> Unit = {}) {
+    private fun setSeasonSheet(
+        newUi: Boolean = true,
+        onSetAsDefault: (Boolean) -> Unit = {},
+        anime: () -> Anime = { this.anime },
+        seasons: List<AnimeSeasonItem> = emptyList(),
+        visibleSeasons: () -> List<AnimeSeasonItem> = { seasons },
+        onDownloadFilterChanged: (TriState) -> Unit = {},
+        onUnseenFilterChanged: (TriState) -> Unit = {},
+        onStartedFilterChanged: (TriState) -> Unit = {},
+        onCompletedFilterChanged: (TriState) -> Unit = {},
+        onBookmarkedFilterChanged: (TriState) -> Unit = {},
+        onFillermarkedFilterChanged: (TriState) -> Unit = {},
+        onSortModeChanged: (Long) -> Unit = {},
+        onDisplayGridModeChanged: (SeasonDisplayMode) -> Unit = {},
+        onDisplayGridSizeChanged: (Int) -> Unit = {},
+        onOverlayDownloadedChanged: (Boolean) -> Unit = {},
+        onOverlayUnseenChanged: (Boolean) -> Unit = {},
+        onOverlayLocalChanged: (Boolean) -> Unit = {},
+        onOverlayLangChanged: (Boolean) -> Unit = {},
+        onOverlayContinueChanged: (Boolean) -> Unit = {},
+        onDisplayModeChanged: (Long) -> Unit = {},
+        onResetFilters: (Boolean) -> Unit = {},
+        sortIsDefault: @Composable () -> Boolean = { true },
+        onResetSort: () -> Unit = {},
+        onFontScale: (Float) -> Unit = {},
+        instance: () -> Int = { 0 },
+    ) {
         composeRule.setContent {
+            onFontScale(LocalDensity.current.fontScale)
             TachiyomiPreviewTheme {
-                SeasonSettingsDialog(
-                    onDismissRequest = {},
-                    anime = anime,
-                    onDownloadFilterChanged = {},
-                    onUnseenFilterChanged = {},
-                    onStartedFilterChanged = {},
-                    onCompletedFilterChanged = {},
-                    onBookmarkedFilterChanged = {},
-                    onFillermarkedFilterChanged = {},
-                    onSortModeChanged = {},
-                    onDisplayGridModeChanged = {},
-                    onDisplayGridSizeChanged = {},
-                    onOverlayDownloadedChanged = {},
-                    onOverlayUnseenChanged = {},
-                    onOverlayLocalChanged = {},
-                    onOverlayLangChanged = {},
-                    onOverlayContinueChanged = {},
-                    onDisplayModeChanged = {},
-                    onSetAsDefault = onSetAsDefault,
-                    newUi = newUi,
-                )
+                key(instance()) {
+                    SeasonSettingsDialog(
+                        onDismissRequest = {},
+                        anime = anime(),
+                        onDownloadFilterChanged = onDownloadFilterChanged,
+                        onUnseenFilterChanged = onUnseenFilterChanged,
+                        onStartedFilterChanged = onStartedFilterChanged,
+                        onCompletedFilterChanged = onCompletedFilterChanged,
+                        onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                        onFillermarkedFilterChanged = onFillermarkedFilterChanged,
+                        onSortModeChanged = onSortModeChanged,
+                        onDisplayGridModeChanged = onDisplayGridModeChanged,
+                        onDisplayGridSizeChanged = onDisplayGridSizeChanged,
+                        onOverlayDownloadedChanged = onOverlayDownloadedChanged,
+                        onOverlayUnseenChanged = onOverlayUnseenChanged,
+                        onOverlayLocalChanged = onOverlayLocalChanged,
+                        onOverlayLangChanged = onOverlayLangChanged,
+                        onOverlayContinueChanged = onOverlayContinueChanged,
+                        onDisplayModeChanged = onDisplayModeChanged,
+                        onSetAsDefault = onSetAsDefault,
+                        seasons = seasons,
+                        visibleSeasons = visibleSeasons(),
+                        onResetFilters = onResetFilters,
+                        sortIsDefault = sortIsDefault(),
+                        onResetSort = onResetSort,
+                        newUi = newUi,
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
@@ -3141,17 +3185,18 @@ class EntrySettingsSheetPreviewTest {
             results.singleOrNull()?.let { text to it }
         }
 
-    private fun assertNoTextIsCut(marker: String) {
-        val ellipsisByDesign = setOf("Romance Dawn 1", "Night camp", "Chapter 7", "Episode 1")
+    private fun assertNoTextIsCut(
+        marker: String,
+        ellipsisByDesign: Set<String> = setOf("Romance Dawn 1", "Night camp", "Chapter 7", "Episode 1"),
+    ) {
         for ((text, layout) in textLayoutsInPage(marker)) {
             if (text !in ellipsisByDesign) {
                 assertTrue("'$text' is ellipsized", !layout.isLineEllipsized(layout.lineCount - 1))
             }
             for (line in 0 until layout.lineCount) {
-                assertTrue(
-                    "'$text' line $line is cut",
-                    layout.getLineRight(line) <= layout.size.width + 0.5f,
-                )
+                // The paragraph reports the offered width, so centered text does not start at 0.
+                val lineWidth = layout.getLineRight(line) - layout.getLineLeft(line)
+                assertTrue("'$text' line $line is cut", lineWidth <= layout.size.width + 0.5f)
             }
             assertTrue(
                 "'$text' is cut at the bottom",
@@ -3534,6 +3579,657 @@ class EntrySettingsSheetPreviewTest {
     fun `chapterFooterScrollsWithEachPageFromLargeText`() {
         setChapterSheetAt(1.5f)
         assertScrollingFooter("of 0 chapters")
+    }
+
+    private fun season(
+        id: Long,
+        number: Double = id.toDouble(),
+        title: String = "Last Train $id",
+        seen: Long = 0L,
+        bookmarks: Long = 0L,
+        fillers: Long = 0L,
+        completed: Boolean = false,
+        downloads: Long = 0L,
+    ) = AnimeSeasonItem(
+        seasonAnime = SeasonAnime(
+            anime = Anime.create().copy(
+                id = 100L + id,
+                title = title,
+                seasonNumber = number,
+                status = if (completed) SAnime.COMPLETED.toLong() else 0L,
+            ),
+            totalCount = 2L,
+            seenCount = seen,
+            bookmarkCount = bookmarks,
+            fillermarkCount = fillers,
+            latestUpload = 0L,
+            fetchedAt = 0L,
+            lastSeen = 0L,
+        ),
+        downloadCount = downloads,
+    )
+
+    private fun seasonAnime(flags: Long = 0L) = anime.copy(seasonFlags = flags)
+
+    private val startedRow get() = text(MR.strings.label_started)
+    private val completedRow get() = text(MR.strings.completed)
+    private val fillerRow get() = text(AYMR.strings.filler)
+
+    private fun seasonPairNames() = listOf(
+        unseenRow to seenHalf,
+        downloadedRow to notDownloadedHalf,
+        startedRow to text(AYMR.strings.entry_sheet_not_started),
+        completedRow to text(AYMR.strings.entry_sheet_not_completed),
+        bookmarkedRow to notBookmarkedHalf,
+        fillerRow to text(AYMR.strings.entry_sheet_no_filler),
+    )
+
+    private fun seasonSortNames() = listOf(
+        text(AYMR.strings.show_season_number),
+        text(AYMR.strings.entry_sheet_sort_upload_date),
+        text(AYMR.strings.entry_sheet_sort_source),
+        text(AYMR.strings.entry_sheet_sort_name),
+        text(AYMR.strings.action_display_unseen_badge),
+        text(AYMR.strings.action_sort_last_seen),
+        text(AYMR.strings.action_sort_episode_fetch_date),
+    )
+
+    private val seasonSortModes = listOf(
+        Anime.SEASON_SORT_SEASON,
+        Anime.SEASON_SORT_UPLOAD,
+        Anime.SEASON_SORT_SOURCE,
+        Anime.SEASON_SORT_ALPHABET,
+        Anime.SEASON_SORT_COUNT,
+        Anime.SEASON_SORT_LAST_SEEN,
+        Anime.SEASON_SORT_FETCHED,
+    )
+
+    private fun seasonBadgeNames() = listOf(
+        downloadedRow,
+        unseenRow,
+        text(MR.strings.action_display_local_badge),
+        text(MR.strings.action_display_language_badge),
+        text(AYMR.strings.entry_sheet_continue_button),
+    )
+
+    private val seasonBadgeFlags = listOf(
+        Anime.SEASON_OVERLAY_DOWNLOADED_MASK,
+        Anime.SEASON_OVERLAY_UNSEEN_MASK,
+        Anime.SEASON_OVERLAY_LOCAL_MASK,
+        Anime.SEASON_OVERLAY_LANG_MASK,
+        Anime.SEASON_OVERLAY_CONT_MASK,
+    )
+
+    private fun switchRow(name: String) = composeRule.onNode(
+        hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch),
+    )
+
+    private fun gridFlags(mode: SeasonDisplayMode) =
+        SeasonDisplayMode.toLong(mode) shl Anime.SEASON_GRID_DISPLAY_MODE_BIT_OFFSET
+
+    private fun seasonCount(res: PluralsResource, total: Int) =
+        context.pluralStringResource(res, total, "$total")
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonHeaderShowsTheShownCount`() {
+        val seasons = listOf(season(1), season(2), season(3))
+        setSeasonSheet(anime = { seasonAnime() }, seasons = seasons, visibleSeasons = { seasons.take(1) })
+
+        composeRule.onNodeWithText(seasonCount(AYMR.plurals.entry_sheet_of_seasons, 3)).assert(hasText("1"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonPairsShowTheirCounts`() {
+        val seasons = listOf(
+            season(1, seen = 2L, completed = true, downloads = 1L, bookmarks = 1L, fillers = 1L),
+            season(2, seen = 1L, downloads = 1L, bookmarks = 1L, fillers = 1L),
+            season(3, seen = 1L, bookmarks = 1L, fillers = 1L),
+            season(4, bookmarks = 1L, fillers = 1L),
+            season(5, fillers = 1L),
+            season(6),
+            season(7),
+        )
+        setSeasonSheet(anime = { seasonAnime() }, seasons = seasons)
+
+        val counts = listOf("6" to "1", "2" to "5", "3" to "4", "1" to "6", "4" to "3", "5" to "2")
+        seasonPairNames().zip(counts).forEach { (names, count) ->
+            half(names.first, names.first).assert(hasText(count.first))
+            half(names.first, names.second).assert(hasText(count.second))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonPairSendsTheNewState`() {
+        val changes = List(6) { mutableListOf<TriState>() }
+        var current by mutableStateOf(seasonAnime())
+        setSeasonSheet(
+            anime = { current },
+            onUnseenFilterChanged = { changes[0] += it },
+            onDownloadFilterChanged = { changes[1] += it },
+            onStartedFilterChanged = { changes[2] += it },
+            onCompletedFilterChanged = { changes[3] += it },
+            onBookmarkedFilterChanged = { changes[4] += it },
+            onFillermarkedFilterChanged = { changes[5] += it },
+        )
+        val firstFlags = listOf(
+            Anime.SEASON_SHOW_UNSEEN,
+            Anime.SEASON_SHOW_DOWNLOADED,
+            Anime.SEASON_SHOW_STARTED,
+            Anime.SEASON_SHOW_COMPLETED,
+            Anime.SEASON_SHOW_BOOKMARKED,
+            Anime.SEASON_SHOW_FILLERMARKED,
+        )
+
+        seasonPairNames().forEachIndexed { index, (first, second) ->
+            current = seasonAnime()
+            composeRule.waitForIdle()
+            half(first, first).performScrollTo().performClick()
+
+            current = seasonAnime(firstFlags[index])
+            composeRule.waitForIdle()
+            half(first, second).performScrollTo().performClick()
+            half(first, first).performScrollTo().performClick()
+            composeRule.waitForIdle()
+
+            assertEquals(
+                "pair $first",
+                listOf(TriState.ENABLED_IS, TriState.ENABLED_NOT, TriState.DISABLED),
+                changes[index].toList(),
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonDownloadedOnlyLocksThePair`() {
+        setDownloadedOnly(true)
+        val changes = mutableListOf<TriState>()
+        setSeasonSheet(anime = { seasonAnime() }, onDownloadFilterChanged = { changes += it })
+
+        composeRule.onNodeWithText("1").assertExists()
+        half(downloadedRow, downloadedRow).assertIsSelected().assertIsNotEnabled().performClick()
+        half(downloadedRow, notDownloadedHalf).assertIsNotEnabled().performClick()
+        resetOnPage(bookmarkedRow).assertIsNotEnabled()
+
+        assertEquals(emptyList<TriState>(), changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonFilterResetKeepsDownloadedWhenLocked`() {
+        setDownloadedOnly(true)
+        val resets = mutableListOf<Boolean>()
+        var instance by mutableStateOf(0)
+        setSeasonSheet(
+            anime = { seasonAnime(Anime.SEASON_SHOW_UNSEEN) },
+            onResetFilters = { resets += it },
+            instance = { instance },
+        )
+        resetOnPage(bookmarkedRow).performClick()
+
+        setDownloadedOnly(false)
+        instance = 1
+        composeRule.waitForIdle()
+        resetOnPage(bookmarkedRow).performClick()
+
+        assertEquals(listOf(true, false), resets)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonSortRowsShowTheirOrderWords`() {
+        var current by mutableStateOf(seasonAnime())
+        setSeasonSheet(anime = { current }, seasons = listOf(season(1, number = 1100.0)))
+        openTab(MR.strings.action_sort)
+        val sortBy = text(AYMR.strings.entry_sheet_sort_by)
+        val names = seasonSortNames()
+        val tops = names.map { word(sortBy, it).getUnclippedBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops)
+        val newest = text(AYMR.strings.entry_sheet_newest_first)
+        val oldest = text(AYMR.strings.entry_sheet_oldest_first)
+        val words = listOf(
+            text(AYMR.strings.entry_sheet_number_descending, "1,100") to
+                text(AYMR.strings.entry_sheet_number_ascending, "1,100"),
+            newest to oldest,
+            text(AYMR.strings.entry_sheet_last_to_first) to text(AYMR.strings.entry_sheet_first_to_last),
+            text(AYMR.strings.entry_sheet_z_to_a) to text(AYMR.strings.entry_sheet_a_to_z),
+            text(AYMR.strings.entry_sheet_most_first) to text(AYMR.strings.entry_sheet_fewest_first),
+            newest to oldest,
+            newest to oldest,
+        )
+
+        names.forEachIndexed { index, name ->
+            current = seasonAnime(seasonSortModes[index] or Anime.SEASON_SORT_DESC)
+            composeRule.waitForIdle()
+            word(sortBy, name).assert(hasText(words[index].first))
+
+            current = seasonAnime(seasonSortModes[index] or Anime.SEASON_SORT_ASC)
+            composeRule.waitForIdle()
+            word(sortBy, name).assert(hasText(words[index].second))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonSortRowSendsItsModeOnce`() {
+        val modes = mutableListOf<Long>()
+        setSeasonSheet(anime = { seasonAnime() }, onSortModeChanged = { modes += it })
+        openTab(MR.strings.action_sort)
+        val sortBy = text(AYMR.strings.entry_sheet_sort_by)
+
+        seasonSortNames().forEach {
+            word(sortBy, it).performScrollTo().performClick()
+            composeRule.waitForIdle()
+        }
+
+        assertEquals(seasonSortModes, modes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonSortHeaderNamesTheFirstSeason`() {
+        val numbered = season(1, number = 1100.0, title = "Big One")
+        val special = season(2, number = -1.0, title = "Special")
+        var visible by mutableStateOf(listOf(numbered, special))
+        setSeasonSheet(anime = { seasonAnime() }, seasons = listOf(numbered, special), visibleSeasons = { visible })
+        openTab(MR.strings.action_sort)
+        val sortBy = text(AYMR.strings.entry_sheet_sort_by)
+        fun onPage(value: String) = composeRule.onNode(hasText(value) and inPageWith(sortBy))
+
+        onPage(text(AYMR.strings.display_mode_season, "1,100"))
+            .assert(hasText(text(AYMR.strings.entry_sheet_first_in_list)))
+
+        visible = listOf(special)
+        composeRule.waitForIdle()
+        onPage("Special").assert(hasText(text(AYMR.strings.entry_sheet_first_in_list)))
+
+        visible = emptyList()
+        composeRule.waitForIdle()
+        onPage("0").assert(hasText(text(AYMR.strings.entry_sheet_no_seasons_to_show)))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonSortResetFollowsTheDefault`() {
+        val preferences = LibraryPreferences(InMemoryPreferenceStore())
+        preferences.sortSeasonBySourceOrNumber().set(Anime.SEASON_SORT_SEASON)
+        preferences.sortSeasonByAscendingOrDescending().set(Anime.SEASON_SORT_DESC)
+        var current by mutableStateOf(seasonAnime(Anime.SEASON_SORT_SEASON))
+        var resets = 0
+        setSeasonSheet(
+            anime = { current },
+            sortIsDefault = { seasonSortIsDefault(current, preferences) },
+            onResetSort = { resets++ },
+        )
+        openTab(MR.strings.action_sort)
+        val sortBy = text(AYMR.strings.entry_sheet_sort_by)
+
+        resetOnPage(sortBy).assertIsNotEnabled()
+
+        current = seasonAnime(Anime.SEASON_SORT_ALPHABET)
+        composeRule.waitForIdle()
+        resetOnPage(sortBy).assertIsEnabled()
+
+        current = seasonAnime(Anime.SEASON_SORT_SEASON or Anime.SEASON_SORT_ASC)
+        composeRule.waitForIdle()
+        resetOnPage(sortBy).assertIsEnabled()
+
+        current = seasonAnime(Anime.SEASON_SORT_ALPHABET or Anime.SEASON_SORT_ASC)
+        composeRule.waitForIdle()
+        resetOnPage(sortBy).assertIsEnabled().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, resets)
+
+        preferences.sortSeasonBySourceOrNumber().set(Anime.SEASON_SORT_ALPHABET)
+        preferences.sortSeasonByAscendingOrDescending().set(Anime.SEASON_SORT_ASC)
+        composeRule.waitForIdle()
+        resetOnPage(sortBy).assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonTilesMapToTheModes`() {
+        val sent = mutableListOf<SeasonDisplayMode>()
+        var current by mutableStateOf(seasonAnime())
+        setSeasonSheet(anime = { current }, onDisplayGridModeChanged = { sent += it })
+        openTab(MR.strings.action_display)
+        val group = text(MR.strings.action_display_mode)
+        val tiles = listOf(
+            text(AYMR.strings.entry_sheet_layout_compact) to SeasonDisplayMode.CompactGrid,
+            text(AYMR.strings.entry_sheet_layout_comfortable) to SeasonDisplayMode.ComfortableGrid,
+            text(AYMR.strings.entry_sheet_layout_cover_only) to SeasonDisplayMode.CoverOnlyGrid,
+            text(MR.strings.action_display_list) to SeasonDisplayMode.List,
+        )
+
+        for ((name, mode) in tiles) {
+            current = seasonAnime(gridFlags(mode))
+            composeRule.waitForIdle()
+            word(group, name).performScrollTo().assertIsSelected().performClick()
+            assertEquals("chosen $name", emptyList<SeasonDisplayMode>(), sent)
+            for ((otherName, otherMode) in tiles.filter { it.second != mode }) {
+                word(group, otherName).performScrollTo().assertIsNotSelected().performClick()
+                assertEquals(listOf(otherMode), sent)
+                sent.clear()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonSliderNamesTheMode`() {
+        val sizes = mutableListOf<Int>()
+        var current by mutableStateOf(seasonAnime())
+        setSeasonSheet(anime = { current }, onDisplayGridSizeChanged = { sizes += it })
+        openTab(MR.strings.action_display)
+        val columns = text(MR.strings.pref_library_columns)
+        val rows = text(AYMR.strings.pref_library_rows)
+        fun slider(label: String) = composeRule.onNode(
+            hasContentDescription(label) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
+        )
+
+        slider(columns).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(MR.strings.label_auto)),
+        )
+        composeRule.onNodeWithText(text(MR.strings.label_auto)).assertExists()
+
+        current = seasonAnime(
+            gridFlags(SeasonDisplayMode.List) or (4L shl Anime.SEASON_GRID_DISPLAY_SIZE_BIT_OFFSET),
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(columns).assertDoesNotExist()
+        slider(rows).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "4"))
+        slider(rows).performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(7), sizes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonSwitchRowsToggle`() {
+        val changes = List(5) { mutableListOf<Boolean>() }
+        var current by mutableStateOf(seasonAnime())
+        setSeasonSheet(
+            anime = { current },
+            onOverlayDownloadedChanged = { changes[0] += it },
+            onOverlayUnseenChanged = { changes[1] += it },
+            onOverlayLocalChanged = { changes[2] += it },
+            onOverlayLangChanged = { changes[3] += it },
+            onOverlayContinueChanged = { changes[4] += it },
+        )
+        openTab(MR.strings.action_display)
+
+        seasonBadgeNames().forEachIndexed { index, name ->
+            for (on in listOf(false, true)) {
+                current = seasonAnime(if (on) seasonBadgeFlags[index] else 0L)
+                composeRule.waitForIdle()
+                switchRow(name).performScrollTo().assert(
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.ToggleableState,
+                        ToggleableState(on),
+                    ),
+                )
+                switchRow(name).performTouchInput { click(Offset(20f, centerY)) }
+                switchRow(name).performTouchInput { click(Offset(width - 20f, centerY)) }
+                composeRule.waitForIdle()
+            }
+
+            assertEquals("row $name", listOf(true, true, false, false), changes[index].toList())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonCardShowsTheChosenBadges`() {
+        var current by mutableStateOf(seasonAnime())
+        setSeasonSheet(anime = { current })
+        openTab(MR.strings.action_display)
+        val page = text(AYMR.strings.entry_sheet_name_seasons_by)
+        fun mark(name: String) = composeRule.onNode(
+            hasContentDescription(name) and inPageWith(page),
+            useUnmergedTree = true,
+        )
+        seasonBadgeNames().forEach { mark(it).assertDoesNotExist() }
+        composeRule.onNodeWithText("3").assertDoesNotExist()
+        composeRule.onNodeWithText("12").assertDoesNotExist()
+
+        seasonBadgeNames().forEachIndexed { index, name ->
+            current = seasonAnime(seasonBadgeFlags[index])
+            composeRule.waitForIdle()
+            mark(name).assertExists()
+            seasonBadgeNames().filter { it != name }.forEach { mark(it).assertDoesNotExist() }
+        }
+
+        current = seasonAnime(seasonBadgeFlags.reduce(Long::or))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("3", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("12", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonNameHalvesShowExamples`() {
+        val numbered = season(1, number = 2.0, title = "Last Train II")
+        val special = season(2, number = -1.0, title = "Special")
+        var visible by mutableStateOf(listOf(numbered))
+        setSeasonSheet(anime = { seasonAnime() }, seasons = listOf(numbered, special), visibleSeasons = { visible })
+        openTab(MR.strings.action_display)
+        val group = text(AYMR.strings.entry_sheet_name_seasons_by)
+        val titleName = text(MR.strings.show_title)
+        val numberName = text(AYMR.strings.show_season_number)
+
+        word(group, titleName).assertTextEquals(titleName, "Last Train II")
+        word(group, numberName).assertTextEquals(numberName, text(AYMR.strings.display_mode_season, "2"))
+
+        visible = listOf(special)
+        composeRule.waitForIdle()
+        word(group, titleName).assertTextEquals(titleName, "Special")
+        word(group, numberName).assertTextEquals(numberName)
+
+        visible = emptyList()
+        composeRule.waitForIdle()
+        word(group, titleName).assertTextEquals(titleName)
+        word(group, numberName).assertTextEquals(numberName)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonNameHalfSavesItsMode`() {
+        val modes = mutableListOf<Long>()
+        var current by mutableStateOf(seasonAnime())
+        setSeasonSheet(anime = { current }, onDisplayModeChanged = { modes += it })
+        openTab(MR.strings.action_display)
+        val group = text(AYMR.strings.entry_sheet_name_seasons_by)
+        val titleName = text(MR.strings.show_title)
+        val numberName = text(AYMR.strings.show_season_number)
+
+        word(group, titleName).performScrollTo().performClick()
+        word(group, numberName).performScrollTo().performClick()
+        assertEquals(listOf(Anime.SEASON_DISPLAY_MODE_NUMBER), modes)
+
+        current = seasonAnime(Anime.SEASON_DISPLAY_MODE_NUMBER)
+        composeRule.waitForIdle()
+        word(group, numberName).performScrollTo().performClick()
+        word(group, titleName).performScrollTo().performClick()
+
+        assertEquals(listOf(Anime.SEASON_DISPLAY_MODE_NUMBER, Anime.SEASON_DISPLAY_MODE_SOURCE), modes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonSetAsDefaultWritesOnlyOnConfirm`() {
+        val saved = mutableListOf<Boolean>()
+        setSeasonSheet(onSetAsDefault = { saved += it })
+        val box = text(AYMR.strings.also_set_episode_settings_for_library)
+
+        openSetAsDefault()
+        composeRule.onNodeWithText(box).performClick()
+        composeRule.onNodeWithText(text(MR.strings.action_cancel)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(emptyList<Boolean>(), saved)
+
+        openSetAsDefault()
+        composeRule.onNodeWithText(text(MR.strings.action_ok)).performClick()
+        composeRule.waitForIdle()
+        openSetAsDefault()
+        composeRule.onNodeWithText(box).performClick()
+        composeRule.onNodeWithText(text(MR.strings.action_ok)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(false, true), saved)
+    }
+
+    private fun setSeasonSheetAt(fontScale: Float) {
+        RuntimeEnvironment.setFontScale(fontScale)
+        var actual = 0f
+        setSeasonSheet(anime = { seasonAnime() }, onFontScale = { actual = it })
+        assertEquals(fontScale, actual, 0.001f)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h500dp")
+    fun `newUiSeasonFooterIsFixedAt14`() {
+        setSeasonSheetAt(1.4f)
+        assertFixedFooter(seasonCount(AYMR.plurals.entry_sheet_of_seasons, 0), lastRow = fillerRow)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h500dp")
+    fun `newUiSeasonFooterScrollsAt15`() {
+        setSeasonSheetAt(1.5f)
+        assertScrollingFooter(seasonCount(AYMR.plurals.entry_sheet_of_seasons, 0))
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonTextIsNotCutAt320dpAndScale2`() {
+        RuntimeEnvironment.setFontScale(2f)
+        val first = season(1, number = 2.0, title = "Last Train II")
+        setSeasonSheet(anime = { seasonAnime() }, seasons = listOf(first))
+        // The first title, its name example and the footer title end in an ellipsis by design.
+        val ellipsisByDesign = setOf("Last Train II", text(AYMR.strings.entry_sheet_only_for, anime.title))
+
+        listOf(
+            MR.strings.action_filter to bookmarkedRow,
+            MR.strings.action_sort to text(AYMR.strings.entry_sheet_sort_by),
+            MR.strings.action_display to text(AYMR.strings.entry_sheet_name_seasons_by),
+        ).forEach { (tab, marker) ->
+            openTab(tab)
+            assertNoTextIsCut(marker, ellipsisByDesign)
+            noLineEndsInsideAWord(marker)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `germanDownloadedPairKeepsWholeWords`() {
+        var width by mutableStateOf(320)
+        composeRule.setContent {
+            SeasonSheetPreview(germanDownloadedPair = true, sheetWidthDp = width)
+        }
+
+        for (sheetWidth in listOf(320, 360)) {
+            width = sheetWidth
+            composeRule.waitForIdle()
+            word("Heruntergeladen", "Heruntergeladen").assertExists()
+            word("Heruntergeladen", "Nicht heruntergeladen").assertExists()
+            noLineEndsInsideAWord("Heruntergeladen")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonGroupsHaveNames`() {
+        setSeasonSheet(anime = { seasonAnime() })
+        seasonPairNames().forEach { (first, _) ->
+            composeRule.onNode(hasContentDescription(first) and inPageWith(bookmarkedRow)).assertExists()
+        }
+        openTab(MR.strings.action_sort)
+        val sortBy = text(AYMR.strings.entry_sheet_sort_by)
+        composeRule.onNode(hasContentDescription(sortBy) and isSelectableGroup()).assertExists()
+        val reverse = text(AYMR.strings.entry_sheet_reverse_order)
+        word(sortBy, text(AYMR.strings.entry_sheet_sort_source)).assert(
+            SemanticsMatcher("click label is '$reverse'") {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label == reverse
+            },
+        )
+        openTab(MR.strings.action_display)
+        listOf(MR.strings.action_display_mode, AYMR.strings.entry_sheet_name_seasons_by).forEach {
+            composeRule.onNode(hasContentDescription(text(it)) and isSelectableGroup()).assertExists()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonTabRowStaysInPlace`() {
+        setSeasonSheet()
+        val tabTitle = text(MR.strings.action_filter)
+        val filterTabTop = top(tabTitle)
+
+        for (tab in listOf(MR.strings.action_sort, MR.strings.action_display)) {
+            openTab(tab)
+            assertEquals(filterTabTop, top(tabTitle))
+            composeRule.onNodeWithText(setAsDefaultWord).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonRowsHaveTheirMinimumHeight`() {
+        setSeasonSheet(anime = { seasonAnime() })
+        openTab(MR.strings.action_sort)
+        val sortBy = text(AYMR.strings.entry_sheet_sort_by)
+        seasonSortNames().forEach {
+            val bounds = word(sortBy, it).getUnclippedBoundsInRoot()
+            assertTrue("sort row $it", bounds.bottom - bounds.top >= 54.dp - 0.5.dp)
+        }
+        openTab(MR.strings.action_display)
+        seasonBadgeNames().forEach {
+            val bounds = switchRow(it).getUnclippedBoundsInRoot()
+            assertTrue("switch row $it", bounds.bottom - bounds.top >= 48.dp - 0.5.dp)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonCoverComesFromTheTitle`() {
+        val requests = CopyOnWriteArrayList<Any>()
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(context)
+                .components {
+                    add(
+                        Interceptor { chain ->
+                            requests += chain.request.data
+                            ErrorResult(null, chain.request, IOException("recorded"))
+                        },
+                    )
+                }
+                .build(),
+        )
+        val titled = seasonAnime().copy(thumbnailUrl = "https://example.org/cover.jpg")
+        setSeasonSheet(anime = { titled })
+        openTab(MR.strings.action_display)
+        composeRule.waitUntil { requests.isNotEmpty() }
+
+        assertEquals(setOf<Any>(titled.asAnimeCover()), requests.toSet())
+    }
+
+    @Test
+    fun `badgeColorsAreClearOnTheEmptyCover`() {
+        for (isDark in listOf(false, true)) {
+            val scheme = TachiyomiColorScheme.getColorScheme(isDark = isDark, isAmoled = false)
+            for ((name, color) in listOf("secondary" to scheme.secondary, "tertiary" to scheme.tertiary)) {
+                val ratio = contrastRatio(scheme.surfaceContainerHighest, color)
+                assertTrue("dark=$isDark $name is $ratio", ratio >= 3.0)
+            }
+        }
     }
 
     // The pixel in the middle of the top edge, where a 2 dp outline draws.
