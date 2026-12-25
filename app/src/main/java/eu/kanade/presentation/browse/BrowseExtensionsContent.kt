@@ -201,12 +201,7 @@ private fun BrowseUpdatesCard(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                FilledTonalButton(
-                    onClick = actions.onUpdateAll,
-                    modifier = Modifier.heightIn(min = 40.dp),
-                ) {
-                    Text(stringResource(MR.strings.ext_update_all))
-                }
+                BrowseExtensionUpdateAllButton(actions.onUpdateAll)
             }
             updates.forEach { row ->
                 key(row.key) { BrowseExtensionItem(row, media, actions) }
@@ -374,6 +369,9 @@ private fun InstallStep.labelRes() = when (this) {
     else -> MR.strings.ext_installing
 }
 
+// An icon button has space around its icon. A filled button needs this space to end below "Update all".
+private val filledButtonEndPadding = 8.dp
+
 @Composable
 private fun BrowseExtensionActionButtons(row: BrowseExtensionRow, actions: BrowseExtensionActions) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -395,7 +393,7 @@ private fun BrowseExtensionActionButtons(row: BrowseExtensionRow, actions: Brows
                     }
                 }
                 // One call site for every step, so the button keeps its state and can animate.
-                BrowseExtensionInstallButton(row, actions)
+                BrowseExtensionInstallButton(row, actions, Modifier.padding(end = filledButtonEndPadding))
             }
             else -> BrowseExtensionIdleActions(row, actions)
         }
@@ -405,7 +403,10 @@ private fun BrowseExtensionActionButtons(row: BrowseExtensionRow, actions: Brows
 @Composable
 private fun BrowseExtensionIdleActions(row: BrowseExtensionRow, actions: BrowseExtensionActions) {
     when {
-        row.isUntrusted -> FilledTonalButton(onClick = { actions.onTrust(row) }) {
+        row.isUntrusted -> FilledTonalButton(
+            onClick = { actions.onTrust(row) },
+            modifier = Modifier.padding(end = filledButtonEndPadding),
+        ) {
             Text(stringResource(MR.strings.ext_trust))
         }
         row.kind == BrowseExtensionKind.ACTION -> TextButton(onClick = { actions.onUninstall(row) }) {

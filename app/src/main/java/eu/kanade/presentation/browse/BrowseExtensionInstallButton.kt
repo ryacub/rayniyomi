@@ -79,12 +79,14 @@ internal fun extensionMotionEnabled(): Boolean = liveAnimatorDurationScale() != 
 
 /** Update or Install. While the install runs it is a ring with a cancel cross, then a check mark. */
 @Composable
-internal fun BrowseExtensionInstallButton(row: BrowseExtensionRow, actions: BrowseExtensionActions) {
-    val colors = MaterialTheme.colorScheme
-    val fill = colors.primary.copy(alpha = 0.17f).compositeOver(colors.surface)
-    val contentColor = colors.accentTextOn(background = fill, primaryShare = 0.7f)
+internal fun BrowseExtensionInstallButton(
+    row: BrowseExtensionRow,
+    actions: BrowseExtensionActions,
+    modifier: Modifier = Modifier,
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val isUpdate = row.kind == BrowseExtensionKind.UPDATE
+    val label = stringResource(if (isUpdate) MR.strings.ext_update else MR.strings.ext_install)
     val isIdle = row.installStep == InstallStep.Idle
     // A group composes all its buttons in one frame, so only a button that runs pays for the animation.
     val startsIdle = remember { isIdle }
@@ -106,8 +108,36 @@ internal fun BrowseExtensionInstallButton(row: BrowseExtensionRow, actions: Brow
                 .clickable(interactionSource, indication = null, role = Role.Button) { actions.onCancel(row) }
         }
     }
+    BrowseExtensionPill(interactionSource, modifier.then(action)) { color ->
+        if (hasRun) {
+            BrowseExtensionChangingLabel(row.installStep, label, startsIdle, color)
+        } else {
+            BrowseExtensionButtonLabel(label, color)
+        }
+    }
+}
+
+@Composable
+internal fun BrowseExtensionUpdateAllButton(onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    BrowseExtensionPill(
+        interactionSource = interactionSource,
+        modifier = Modifier.clickable(interactionSource, indication = null, role = Role.Button, onClick = onClick),
+    ) { color -> BrowseExtensionButtonLabel(stringResource(MR.strings.ext_update_all), color) }
+}
+
+/** The filled shape of a button. The touch target around it is at least 48 dp. */
+@Composable
+private fun BrowseExtensionPill(
+    interactionSource: MutableInteractionSource,
+    modifier: Modifier,
+    content: @Composable (Color) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val fill = colors.primary.copy(alpha = 0.17f).compositeOver(colors.surface)
+    val contentColor = colors.accentTextOn(background = fill, primaryShare = 0.7f)
     Box(
-        modifier = action.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -116,11 +146,7 @@ internal fun BrowseExtensionInstallButton(row: BrowseExtensionRow, actions: Brow
                 .background(fill)
                 .indication(interactionSource, ripple(color = contentColor)),
         ) {
-            if (hasRun) {
-                BrowseExtensionChangingLabel(row.installStep, isUpdate, startsIdle, contentColor)
-            } else {
-                BrowseExtensionButtonLabel(isUpdate, contentColor)
-            }
+            content(contentColor)
         }
     }
 }
@@ -129,7 +155,7 @@ internal fun BrowseExtensionInstallButton(row: BrowseExtensionRow, actions: Brow
 @Composable
 private fun BrowseExtensionChangingLabel(
     installStep: InstallStep,
-    isUpdate: Boolean,
+    label: String,
     startsIdle: Boolean,
     color: Color,
 ) {
@@ -154,7 +180,7 @@ private fun BrowseExtensionChangingLabel(
     ) { showsLabel ->
         if (showsLabel) {
             // The label that fades out is no longer the button.
-            BrowseExtensionButtonLabel(isUpdate, color, if (isIdle) Modifier else Modifier.clearAndSetSemantics {})
+            BrowseExtensionButtonLabel(label, color, if (isIdle) Modifier else Modifier.clearAndSetSemantics {})
         } else {
             BrowseExtensionProgressRing(
                 isFinished = ringStep.value == InstallStep.Installed,
@@ -165,9 +191,9 @@ private fun BrowseExtensionChangingLabel(
 }
 
 @Composable
-private fun BrowseExtensionButtonLabel(isUpdate: Boolean, color: Color, modifier: Modifier = Modifier) {
+private fun BrowseExtensionButtonLabel(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
-        text = stringResource(if (isUpdate) MR.strings.ext_update else MR.strings.ext_install),
+        text = text,
         modifier = modifier
             .heightIn(min = 36.dp)
             .wrapContentHeight()
