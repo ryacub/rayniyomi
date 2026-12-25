@@ -124,6 +124,9 @@ class CiWorkflowTieringTest(unittest.TestCase):
                 self.assertNotIn("continue-on-error", job)
                 self.assertNotIn("|| true", job)
 
+        pr_job = read_job(read_workflow("build_pull_request.yml"), "module_tests")
+        self.assertIn("    needs: [classify_pr_changes]\n", pr_job)
+
     def test_release_waits_for_module_unit_tests(self) -> None:
         release_job = read_job(read_workflow("build_push.yml"), "release")
         needs = re.search(r"\n    needs:\n((?:      - .*\n)+)", release_job)
