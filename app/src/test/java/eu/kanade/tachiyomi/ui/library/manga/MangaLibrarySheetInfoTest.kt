@@ -86,21 +86,21 @@ class MangaLibrarySheetInfoTest {
     }
 
     @Test
-    fun `an emptied default category keeps its own count`() {
-        val default = category(MangaLibrarySort.Type.Alphabetical)
-        val second = default.copy(id = 2L, name = "Second", order = 1L)
-        // A filter emptied Default, so it is gone from the shown categories.
-        val categories = listOf(second)
+    fun `an emptied default category keeps its own count and sort`() {
+        val opened = category(MangaLibrarySort.Type.Alphabetical)
+        val fresh = opened.copy(
+            flags = MangaLibrarySort(MangaLibrarySort.Type.TotalChapters, MangaLibrarySort.Direction.Descending).flag,
+        )
+        val second = opened.copy(id = 2L, name = "Second", order = 1L)
+        // A filter emptied Default: it is absent from library, but allCategories still holds it fresh.
         val state = MangaLibraryScreenModel.State(
             library = mapOf(second to listOf(item(2L))),
             categoryTotals = mapOf(1L to 9, 2L to 9),
+            allCategories = listOf(fresh, second),
         )
 
-        val kept = sheetCategory(categories, opened = default, index = 0, newUi = true)
-        assertEquals(default.id, kept?.id)
-        assertEquals(ShownCount(0, 9), state.sheetInfo(kept!!).count)
-
-        val old = sheetCategory(categories, opened = default, index = 0, newUi = false)
-        assertEquals(second.id, old?.id)
+        val found = state.allCategories.firstOrNull { it.id == opened.id }
+        assertEquals(fresh.flags, found?.flags)
+        assertEquals(ShownCount(0, 9), state.sheetInfo(found!!).count)
     }
 }

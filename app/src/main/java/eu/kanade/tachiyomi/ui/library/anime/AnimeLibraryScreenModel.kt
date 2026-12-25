@@ -206,6 +206,11 @@ class AnimeLibraryScreenModel(
             .launchIn(viewModelScope)
 
         uiPreferences.newUi().changes()
+            .flatMapLatest { newUi -> if (newUi) getCategories.subscribe() else flowOf(emptyList()) }
+            .onEach { categories -> mutableState.update { it.copy(allCategories = categories) } }
+            .launchIn(viewModelScope)
+
+        uiPreferences.newUi().changes()
             .flatMapLatest { newUi ->
                 if (newUi) {
                     combine(
@@ -589,7 +594,8 @@ class AnimeLibraryScreenModel(
     }
 
     fun showSettingsDialog(page: AllSettingsPage = AllSettingsPage.FILTER) {
-        mutableState.update { it.copy(dialog = Dialog.SettingsSheet(page)) }
+        val categoryId = state.value.categories.getOrNull(activeCategoryIndex)?.id ?: -1L
+        mutableState.update { it.copy(dialog = Dialog.SettingsSheet(page, categoryId)) }
     }
 
     fun showSearchHelp() {
@@ -716,7 +722,10 @@ class AnimeLibraryScreenModel(
     }
 
     sealed interface Dialog {
-        data class SettingsSheet(val page: AllSettingsPage = AllSettingsPage.FILTER) : Dialog
+        data class SettingsSheet(
+            val page: AllSettingsPage = AllSettingsPage.FILTER,
+            val categoryId: Long = -1L,
+        ) : Dialog
         data object SearchHelp : Dialog
         data class ChangeCategory(
             val anime: List<Anime>,
@@ -757,6 +766,7 @@ class AnimeLibraryScreenModel(
         val covers: ImmutableList<Any> = persistentListOf(),
         val trackerScores: Map<Long, Double> = emptyMap(),
         val dialog: Dialog? = null,
+        val allCategories: List<Category> = emptyList(),
     ) {
         val libraryCount by lazy {
             library.values

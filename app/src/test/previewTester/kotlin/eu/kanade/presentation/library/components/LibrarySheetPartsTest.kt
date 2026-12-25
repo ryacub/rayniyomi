@@ -4,8 +4,12 @@ import android.app.Application
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -37,11 +42,15 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -60,12 +69,14 @@ import eu.kanade.presentation.components.FilterRow3
 import eu.kanade.presentation.components.SheetLineHeader
 import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.components.SortChoiceList
+import eu.kanade.presentation.components.TabbedSettingsSheetContent
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -639,6 +650,43 @@ class LibrarySheetPartsTest {
                     )
                 }
             }
+        }
+    }
+
+    @Test
+    fun `tabbedSheetKeepsTheTallestPageHeightOnEveryTab`() {
+        val heights = listOf(100, 300, 200)
+        setSheet {
+            TabbedSettingsSheetContent(
+                tabTitles = persistentListOf("Filter", "Sort", "Display"),
+                pagerState = rememberPagerState { 3 },
+                hasFooter = false,
+                fixedHeight = true,
+                largeTextLayout = true,
+            ) { page ->
+                Box(Modifier.fillMaxWidth().height(heights[page].dp).testTag("page$page"))
+            }
+        }
+        fun pagerHeight(): Float {
+            val pager = composeRule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
+                .map { it.boundsInRoot }
+                .filter { it.right - it.left > 300f }
+                .minByOrNull { it.top }!!
+            return pager.bottom - pager.top
+        }
+
+        listOf("Filter", "Sort", "Display").forEachIndexed { index, title ->
+            if (index > 0) {
+                composeRule.onNodeWithText(title).performClick()
+                composeRule.waitForIdle()
+            }
+            assertEquals("page area on $title", 300f, pagerHeight(), 1f)
+            assertEquals(
+                "page $index box height",
+                heights[index].toFloat(),
+                (composeRule.onNodeWithTag("page$index").getUnclippedBoundsInRoot().let { it.bottom - it.top }).value,
+                1f,
+            )
         }
     }
 

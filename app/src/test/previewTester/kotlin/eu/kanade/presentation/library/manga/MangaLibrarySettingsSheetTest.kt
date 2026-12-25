@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -26,7 +27,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
@@ -48,6 +51,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,6 +64,7 @@ import org.robolectric.annotation.Config
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
+import tachiyomi.domain.category.manga.interactor.SetMangaDisplayMode
 import tachiyomi.domain.category.manga.interactor.SetSortModeForMangaCategory
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.manga.model.MangaLibrarySort
@@ -84,6 +90,7 @@ class MangaLibrarySettingsSheetTest {
     private var dialogSheetInfo by mutableStateOf(LibrarySheetInfo())
     private var shownMode by mutableStateOf<LibraryDisplayMode>(LibraryDisplayMode.CardGrid)
     private val sortWrites = mutableListOf<Pair<MangaLibrarySort.Type, MangaLibrarySort.Direction>>()
+    private val displayModeWrites = mutableListOf<LibraryDisplayMode>()
 
     private fun setDialog(
         page: Int,
@@ -102,10 +109,12 @@ class MangaLibrarySettingsSheetTest {
         coEvery { setSort.await(any<Category>(), any(), any()) } answers {
             sortWrites += secondArg<MangaLibrarySort.Type>() to thirdArg<MangaLibrarySort.Direction>()
         }
+        val setDisplayMode = mockk<SetMangaDisplayMode>()
+        every { setDisplayMode.await(any()) } answers { displayModeWrites += firstArg<LibraryDisplayMode>() }
         val screenModel = MangaLibrarySettingsScreenModel(
             preferences = BasePreferences(context, store),
             libraryPreferences = libraryPreferences,
-            setMangaDisplayMode = mockk(relaxed = true),
+            setMangaDisplayMode = setDisplayMode,
             setSortModeForCategory = setSort,
             trackerManager = trackerManager,
         )
@@ -162,7 +171,7 @@ class MangaLibrarySettingsSheetTest {
         MR.strings.action_sort_unread_count,
         MR.strings.action_sort_latest_chapter,
         MR.strings.action_sort_chapter_fetch_date,
-        AYMR.strings.action_sort_last_manga_update,
+        AYMR.strings.library_sheet_sort_last_manga_update,
         AYMR.strings.entry_sheet_sort_name,
         MR.strings.action_sort_total,
         MR.strings.action_sort_date_added,
@@ -185,6 +194,7 @@ class MangaLibrarySettingsSheetTest {
 
         composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
         composeRule.onAllNodesWithText(hide).assertCountEquals(6)
+        composeRule.onAllNodesWithText("0").assertCountEquals(0)
         word(context.stringResource(MR.strings.action_filter_unread), only).assertIsSelected()
     }
 
@@ -368,6 +378,7 @@ class MangaLibrarySettingsSheetTest {
         setDialog(page = 1)
 
         assertEquals(sortNames(withTracker = false), shownSortNames())
+        assertTrue("the last-update sort keeps its ticket name", shownSortNames().contains("Last manga update"))
     }
 
     @Test
@@ -544,9 +555,15 @@ class MangaLibrarySettingsSheetTest {
         assertEquals(filterTop, tabTop())
     }
 
-    private fun scrollingTabRows() = composeRule.onAllNodes(
-        hasScrollAction() and hasAnyDescendant(hasText(text(MR.strings.action_filter))),
-    )
+    // The tab row itself: scrollable, holding all three tab titles, and at the top of the sheet
+    // (the pager and the old dialog content column sit lower and hold the titles too).
+    private fun tabRowMatcher() = hasScrollAction() and
+        hasAnyDescendant(hasText(text(MR.strings.action_filter))) and
+        hasAnyDescendant(hasText(text(MR.strings.action_sort))) and
+        hasAnyDescendant(hasText(text(MR.strings.action_display))) and
+        SemanticsMatcher("tab row at the top") { it.boundsInRoot.top < 350f }
+
+    private fun scrollingTabRows() = composeRule.onAllNodes(tabRowMatcher())
 
     // The dialog window reads the font scale from the app resources, not from an outer density.
     private fun setFontScale(scale: Float) {
@@ -562,6 +579,27 @@ class MangaLibrarySettingsSheetTest {
         setFontScale(1.5f)
         setDialog(page = 0)
         scrollingTabRows().assertCountEquals(1)
+    }
+
+    @Test
+    @Config(qualifiers = "w240dp-h891dp-mdpi")
+    fun `tabRowMovesOnSwipeWhenItOverflows`() {
+        // The three tabs need about 270 dp, so they overflow this window and the row can scroll.
+        setFontScale(2f)
+        setDialog(page = 0)
+        val before = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
+        composeRule.onNode(tabRowMatcher()).performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        val after = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
+        assertTrue("the tab row scrolled", after.left < before.left)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    fun `tabRowDoesNotScrollWithOldUiAt15`() {
+        setFontScale(1.5f)
+        setDialog(page = 0, newUi = false)
+        scrollingTabRows().assertCountEquals(0)
     }
 
     @Test
@@ -625,6 +663,63 @@ class MangaLibrarySettingsSheetTest {
             listOf(MangaLibrarySort.Type.Alphabetical to MangaLibrarySort.Direction.Ascending),
             sortWrites,
         )
+    }
+
+    @Test
+    fun `newUiDisplayTilesWriteEachModeAndSliderWritesSize`() {
+        setDialog(page = 2)
+        val tiles = listOf(
+            AYMR.strings.entry_sheet_layout_compact to LibraryDisplayMode.CompactGrid,
+            AYMR.strings.entry_sheet_layout_comfortable to LibraryDisplayMode.ComfortableGrid,
+            AYMR.strings.entry_sheet_layout_cover_only to LibraryDisplayMode.CoverOnlyGrid,
+            MR.strings.action_display_list to LibraryDisplayMode.List,
+            AYMR.strings.library_sheet_layout_card to LibraryDisplayMode.CardGrid,
+        )
+
+        tiles.forEach { (name, mode) ->
+            composeRule.onNodeWithText(text(name)).performScrollTo().performClick()
+            composeRule.waitForIdle()
+            assertEquals(mode, displayModeWrites.last())
+            shownMode = mode
+            composeRule.waitForIdle()
+        }
+        assertEquals(tiles.map { it.second }, displayModeWrites)
+
+        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+        composeRule.waitForIdle()
+        assertEquals(3, libraryPreferences.mangaPortraitColumns().get())
+        composeRule.onNodeWithText("Card, 3 per row").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-land-mdpi")
+    fun `newUiDisplaySliderWritesLandscapeColumnsInLandscape`() {
+        setDialog(page = 2, shown = LibraryDisplayMode.ComfortableGrid)
+
+        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+        composeRule.waitForIdle()
+
+        assertEquals(7, libraryPreferences.mangaLandscapeColumns().get())
+        assertEquals(0, libraryPreferences.mangaPortraitColumns().get())
+        composeRule.onNodeWithText("Comfortable, 7 per row").assertExists()
+    }
+
+    @Test
+    fun `newUiShuffleAgainWritesTheSeedTwiceWithTheRealInteractor`() = runTest {
+        val seed = libraryPreferences.randomMangaSortSeed()
+        val writes = mutableListOf<Int>()
+        val job = CoroutineScope(Dispatchers.Unconfined).launch { seed.changes().collect { writes += it } }
+        writes.clear() // the flow first emits the current seed
+        val interactor = SetSortModeForMangaCategory(libraryPreferences, mockk(relaxed = true))
+
+        interactor.await(1L, MangaLibrarySort.Type.Random, MangaLibrarySort.Direction.Ascending)
+        interactor.await(1L, MangaLibrarySort.Type.Random, MangaLibrarySort.Direction.Ascending)
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(2, writes.size)
     }
 
     @Suppress("UNCHECKED_CAST")

@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import coil3.ColorImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
+import coil3.request.NullRequestData
 import eu.kanade.presentation.components.SettingsSheetBody
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
@@ -121,7 +123,10 @@ private fun LibrarySheetPreviewFrame(
         CompositionLocalProvider(
             LocalDensity provides Density(density.density * 320f / 411, fontScale),
             LocalInspectionMode provides true,
-            LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { ColorImage(coverColor) },
+            LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { request ->
+                // A missing cover draws nothing, not the flat cover color.
+                if (request.data == NullRequestData) ColorImage(Color.Transparent.toArgb()) else ColorImage(coverColor)
+            },
         ) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 // 78% of an 891 dp high screen, as the real sheet.

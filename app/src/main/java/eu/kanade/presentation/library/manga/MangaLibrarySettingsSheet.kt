@@ -225,7 +225,7 @@ internal fun mangaLibrarySortChoices(hasTracker: Boolean): List<SortChoice<Manga
     librarySortChoice(
         MangaLibrarySort.Type.LastUpdate,
         LibrarySortKind.DATE,
-        stringResource(AYMR.strings.action_sort_last_manga_update),
+        stringResource(AYMR.strings.library_sheet_sort_last_manga_update),
         Icons.Outlined.Update,
     ),
     librarySortChoice(

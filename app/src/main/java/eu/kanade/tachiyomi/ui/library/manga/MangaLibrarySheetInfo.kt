@@ -12,17 +12,6 @@ import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.library.manga.model.MangaLibrarySort
 import tachiyomi.domain.library.manga.model.sort
 
-/**
- * The category the sheet acts on. With the new UI it stays the category from when the sheet opened,
- * even when a filter hides it from the shown categories (for example an emptied Default).
- */
-internal fun sheetCategory(categories: List<Category>, opened: Category?, index: Int, newUi: Boolean): Category? =
-    if (newUi) {
-        categories.firstOrNull { it.id == opened?.id } ?: opened
-    } else {
-        categories.getOrNull(index)
-    }
-
 internal fun MangaLibraryScreenModel.State.sheetInfo(category: Category): LibrarySheetInfo {
     val shown = getLibraryItemsByCategoryId(category.id).orEmpty()
     return LibrarySheetInfo(

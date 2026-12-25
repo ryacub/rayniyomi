@@ -282,7 +282,7 @@ private fun sortExampleChoices(): List<SortChoice<Int>> {
         count(1, stringResource(MR.strings.action_sort_unread_count), Icons.Outlined.Visibility),
         date(2, stringResource(MR.strings.action_sort_latest_chapter), Icons.Outlined.NewReleases),
         date(3, stringResource(MR.strings.action_sort_chapter_fetch_date), Icons.Outlined.FileDownload),
-        date(4, stringResource(AYMR.strings.action_sort_last_manga_update), Icons.Outlined.Update),
+        date(4, stringResource(AYMR.strings.library_sheet_sort_last_manga_update), Icons.Outlined.Update),
         SortChoice(
             value = 5,
             name = stringResource(AYMR.strings.entry_sheet_sort_name),

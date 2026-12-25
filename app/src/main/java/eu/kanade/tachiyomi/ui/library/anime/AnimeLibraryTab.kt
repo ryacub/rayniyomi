@@ -428,10 +428,13 @@ data object AnimeLibraryTab : Tab {
         val onDismissRequest = screenModel::closeDialog
         when (val dialog = state.dialog) {
             is AnimeLibraryScreenModel.Dialog.SettingsSheet -> run {
-                val index = screenModel.activeCategoryIndex
-                val current = state.categories.getOrNull(index)
-                val opened = remember(dialog) { current }
-                val category = sheetCategory(state.categories, opened, index, newUi)
+                // With the new UI the sheet keeps the category it opened on, looked up fresh so
+                // sort changes show even while a filter hides that category (for example Default).
+                val category = if (newUi) {
+                    state.allCategories.firstOrNull { it.id == dialog.categoryId }
+                } else {
+                    state.categories.getOrNull(screenModel.activeCategoryIndex)
+                }
                 if (category == null) {
                     onDismissRequest()
                     return@run
