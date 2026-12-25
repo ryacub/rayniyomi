@@ -3,6 +3,7 @@ package eu.kanade.presentation.entries.components
 import aniyomi.domain.anime.SeasonAnime
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.entries.anime.seasonFilterSummary
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -475,6 +476,42 @@ class EntrySheetCountsTest {
     }
 
     @Test
+    fun `season summary gives the four header lines`() {
+        seasonSummary(shown = 0, unseen = TriState.ENABLED_IS, completed = TriState.ENABLED_NOT).line shouldBe
+            FilterHeaderLine.NoneMatches(
+                AYMR.strings.entry_sheet_word_unseen,
+                AYMR.strings.entry_sheet_word_not_completed,
+            )
+        seasonSummary(shown = 0, download = TriState.ENABLED_NOT, started = TriState.ENABLED_IS).line shouldBe
+            FilterHeaderLine.NoneMatches(
+                AYMR.strings.entry_sheet_word_not_downloaded,
+                AYMR.strings.entry_sheet_word_started,
+            )
+        seasonSummary(shown = 0, bookmarked = TriState.ENABLED_IS, filler = TriState.ENABLED_NOT).line shouldBe
+            FilterHeaderLine.NoneMatches(
+                AYMR.strings.entry_sheet_word_bookmarked,
+                AYMR.strings.entry_sheet_word_no_filler,
+            )
+        seasonSummary(shown = 3, download = TriState.ENABLED_IS, downloadedOnly = true).line shouldBe
+            FilterHeaderLine.DownloadedOnly
+        seasonSummary(shown = 7).line shouldBe FilterHeaderLine.AllShown
+        seasonSummary(shown = 3, started = TriState.ENABLED_IS).line shouldBe FilterHeaderLine.OfTotal
+    }
+
+    @Test
+    fun `season summary enables reset only for an unlocked pair`() {
+        seasonSummary(shown = 7).resetEnabled shouldBe false
+        seasonSummary(shown = 3, filler = TriState.ENABLED_NOT).resetEnabled shouldBe true
+        seasonSummary(shown = 3, download = TriState.ENABLED_IS, downloadedOnly = true).resetEnabled shouldBe false
+        seasonSummary(
+            shown = 3,
+            unseen = TriState.ENABLED_IS,
+            download = TriState.ENABLED_IS,
+            downloadedOnly = true,
+        ).resetEnabled shouldBe true
+    }
+
+    @Test
     fun `each season sort mode has its order words in both directions`() {
         val words = mapOf(
             Anime.SEASON_SORT_SEASON to
@@ -556,6 +593,26 @@ class EntrySheetCountsTest {
     }
 
     // 4 unseen, 3 downloaded, 5 started, 1 completed, 2 bookmarked, 6 filler: the two sides of each pair differ.
+    private fun seasonSummary(
+        shown: Int,
+        unseen: TriState = TriState.DISABLED,
+        download: TriState = TriState.DISABLED,
+        started: TriState = TriState.DISABLED,
+        completed: TriState = TriState.DISABLED,
+        bookmarked: TriState = TriState.DISABLED,
+        filler: TriState = TriState.DISABLED,
+        downloadedOnly: Boolean = false,
+    ) = seasonFilterSummary(
+        count = ShownCount(shown, 7),
+        unseenFilter = unseen,
+        downloadFilter = download,
+        startedFilter = started,
+        completedFilter = completed,
+        bookmarkedFilter = bookmarked,
+        fillermarkedFilter = filler,
+        downloadedOnly = downloadedOnly,
+    )
+
     private fun mixedSeasons() = (1L..7L).map { id ->
         val seen = when {
             id > 4L -> 2L
