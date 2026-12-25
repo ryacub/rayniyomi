@@ -9,72 +9,50 @@ class SetAnimeSeasonFlags(
     private val animeRepository: AnimeRepository,
 ) {
     suspend fun awaitSetDownloadedFilter(anime: Anime, flag: Long): Boolean {
-        return setFlag(anime, flag, Anime.SEASON_DOWNLOADED_MASK)
+        return updateFlags(anime, flag, Anime.SEASON_DOWNLOADED_MASK)
     }
 
     suspend fun awaitSetUnseenFilter(anime: Anime, flag: Long): Boolean {
-        return setFlag(anime, flag, Anime.SEASON_UNSEEN_MASK)
+        return updateFlags(anime, flag, Anime.SEASON_UNSEEN_MASK)
     }
 
     suspend fun awaitSetStartedFilter(anime: Anime, flag: Long): Boolean {
-        return setFlag(anime, flag, Anime.SEASON_STARTED_MASK)
+        return updateFlags(anime, flag, Anime.SEASON_STARTED_MASK)
     }
 
     suspend fun awaitSetCompletedFilter(anime: Anime, flag: Long): Boolean {
-        return setFlag(anime, flag, Anime.SEASON_COMPLETED_MASK)
+        return updateFlags(anime, flag, Anime.SEASON_COMPLETED_MASK)
     }
 
     suspend fun awaitSetBookmarkedFilter(anime: Anime, flag: Long): Boolean {
-        return setFlag(anime, flag, Anime.SEASON_BOOKMARKED_MASK)
+        return updateFlags(anime, flag, Anime.SEASON_BOOKMARKED_MASK)
     }
 
     suspend fun awaitSetFillermarkedFilter(anime: Anime, flag: Long): Boolean {
-        return setFlag(anime, flag, Anime.SEASON_FILLERMARKED_MASK)
+        return updateFlags(anime, flag, Anime.SEASON_FILLERMARKED_MASK)
     }
 
     suspend fun awaitSetSortingModeOrFlipOrder(anime: Anime, flag: Long): Boolean {
-        val newFlags = anime.seasonFlags.let {
-            if (anime.seasonSorting == flag) {
-                // Just flip the order
-                val orderFlag = if (anime.seasonSortDescending()) {
-                    Anime.SEASON_SORT_ASC
-                } else {
-                    Anime.SEASON_SORT_DESC
-                }
-                it.setFlag(orderFlag, Anime.SEASON_SORT_DIR_MASK)
-            } else {
-                // Set new flag with ascending order
-                it
-                    .setFlag(flag, Anime.SEASON_SORT_MASK)
-                    .setFlag(Anime.SEASON_SORT_ASC, Anime.SEASON_SORT_DIR_MASK)
-            }
+        if (anime.seasonSorting != flag) {
+            return updateFlags(
+                anime,
+                flag or Anime.SEASON_SORT_ASC,
+                Anime.SEASON_SORT_MASK or Anime.SEASON_SORT_DIR_MASK,
+            )
         }
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                seasonFlags = newFlags,
-            ),
-        )
+        // The title shows the order that the user tapped on.
+        val order = if (anime.seasonSortDescending()) Anime.SEASON_SORT_ASC else Anime.SEASON_SORT_DESC
+        return updateFlags(anime, order, Anime.SEASON_SORT_DIR_MASK)
     }
 
     suspend fun awaitSetGridMode(anime: Anime, mode: SeasonDisplayMode): Boolean {
         val flag = SeasonDisplayMode.toLong(mode) shl Anime.SEASON_GRID_DISPLAY_MODE_BIT_OFFSET
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                seasonFlags = anime.seasonFlags.setFlag(flag, Anime.SEASON_GRID_DISPLAY_MODE_MASK),
-            ),
-        )
+        return updateFlags(anime, flag, Anime.SEASON_GRID_DISPLAY_MODE_MASK)
     }
 
     suspend fun awaitSetGridSize(anime: Anime, size: Int): Boolean {
         val flag = size.toLong() shl Anime.SEASON_GRID_DISPLAY_SIZE_BIT_OFFSET
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                seasonFlags = anime.seasonFlags.setFlag(flag, Anime.SEASON_GRID_DISPLAY_SIZE_MASK),
-            ),
-        )
+        return updateFlags(anime, flag, Anime.SEASON_GRID_DISPLAY_SIZE_MASK)
     }
 
     suspend fun awaitSetDownloadedOverlay(anime: Anime, value: Boolean): Boolean {
@@ -98,7 +76,7 @@ class SetAnimeSeasonFlags(
     }
 
     suspend fun awaitSetDisplayMode(anime: Anime, flag: Long): Boolean {
-        return setFlag(anime, flag, Anime.SEASON_DISPLAY_MODE_MASK)
+        return updateFlags(anime, flag, Anime.SEASON_DISPLAY_MODE_MASK)
     }
 
     suspend fun awaitSetAllFlags(
@@ -161,23 +139,15 @@ class SetAnimeSeasonFlags(
         return animeRepository.updateAllAnime(animeIds.map { AnimeUpdate(id = it, seasonFlags = seasonFlags) })
     }
 
-    private suspend fun setFlag(anime: Anime, flag: Long, mask: Long): Boolean {
+    private suspend fun updateFlags(anime: Anime, flag: Long, mask: Long): Boolean {
+        val stored = animeRepository.getAnimeById(anime.id).seasonFlags
         return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                seasonFlags = anime.seasonFlags.setFlag(flag, mask),
-            ),
+            AnimeUpdate(id = anime.id, seasonFlags = stored.setFlag(flag, mask)),
         )
     }
 
     private suspend fun setBooleanFlag(anime: Anime, value: Boolean, mask: Long): Boolean {
-        val flag = if (value) mask else 0L
-        return animeRepository.updateAnime(
-            AnimeUpdate(
-                id = anime.id,
-                seasonFlags = anime.seasonFlags.setFlag(flag, mask),
-            ),
-        )
+        return updateFlags(anime, if (value) mask else 0L, mask)
     }
 
     private fun Long.setFlag(flag: Long, mask: Long): Long {

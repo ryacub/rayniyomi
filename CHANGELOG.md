@@ -23,6 +23,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ### Fixed
 
 - The icon of the selected navigation item, and the text of the selected media chip, selected updates and selected library cards, are readable in every built-in theme (#1660).
+- "Set as default" in the season settings now saves the Downloaded filter, and quick changes to different season settings are all saved. If you saved a Downloaded default before, set the filter and tap "Set as default" once more (#1716).
 
 ### Changed
 

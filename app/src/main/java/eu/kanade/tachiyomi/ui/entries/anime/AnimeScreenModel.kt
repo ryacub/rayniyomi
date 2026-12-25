@@ -1202,7 +1202,7 @@ class AnimeScreenModel(
             TriState.ENABLED_NOT -> Anime.SEASON_SHOW_NOT_DOWNLOADED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetDownloadedFilter(anime, flag)
         }
     }
@@ -1220,7 +1220,7 @@ class AnimeScreenModel(
             TriState.ENABLED_NOT -> Anime.SEASON_SHOW_SEEN
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetUnseenFilter(anime, flag)
         }
     }
@@ -1238,7 +1238,7 @@ class AnimeScreenModel(
             TriState.ENABLED_NOT -> Anime.SEASON_SHOW_NOT_STARTED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetStartedFilter(anime, flag)
         }
     }
@@ -1256,7 +1256,7 @@ class AnimeScreenModel(
             TriState.ENABLED_NOT -> Anime.SEASON_SHOW_NOT_BOOKMARKED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetBookmarkedFilter(anime, flag)
         }
     }
@@ -1274,7 +1274,7 @@ class AnimeScreenModel(
             TriState.ENABLED_NOT -> Anime.SEASON_SHOW_NOT_FILLERMARKED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetFillermarkedFilter(anime, flag)
         }
     }
@@ -1292,7 +1292,7 @@ class AnimeScreenModel(
             TriState.ENABLED_NOT -> Anime.SEASON_SHOW_NOT_COMPLETED
         }
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetCompletedFilter(anime, flag)
         }
     }
@@ -1304,7 +1304,7 @@ class AnimeScreenModel(
     fun setSeasonSorting(sort: Long) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetSortingModeOrFlipOrder(anime, sort)
         }
     }
@@ -1316,7 +1316,7 @@ class AnimeScreenModel(
     fun setSeasonDisplayGridMode(mode: SeasonDisplayMode) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetGridMode(anime, mode)
         }
     }
@@ -1328,7 +1328,7 @@ class AnimeScreenModel(
     fun setSeasonDisplayGridSize(size: Int) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetGridSize(anime, size)
         }
     }
@@ -1340,7 +1340,7 @@ class AnimeScreenModel(
     fun setSeasonDownloadOverlay(visible: Boolean) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetDownloadedOverlay(anime, visible)
         }
     }
@@ -1352,7 +1352,7 @@ class AnimeScreenModel(
     fun setSeasonUnseenOverlay(visible: Boolean) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetUnseenOverlay(anime, visible)
         }
     }
@@ -1364,7 +1364,7 @@ class AnimeScreenModel(
     fun setSeasonLocalOverlay(visible: Boolean) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetLocalOverlay(anime, visible)
         }
     }
@@ -1376,7 +1376,7 @@ class AnimeScreenModel(
     fun setSeasonLangOverlay(visible: Boolean) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetLangOverlay(anime, visible)
         }
     }
@@ -1388,7 +1388,7 @@ class AnimeScreenModel(
     fun setSeasonContinueOverlay(visible: Boolean) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetContinueOverlay(anime, visible)
         }
     }
@@ -1400,7 +1400,7 @@ class AnimeScreenModel(
     fun setSeasonDisplayMode(mode: Long) {
         val anime = successState?.anime ?: return
 
-        viewModelScope.launchNonCancellable {
+        launchFlagWrite {
             setAnimeSeasonFlags.awaitSetDisplayMode(anime, mode)
         }
     }
