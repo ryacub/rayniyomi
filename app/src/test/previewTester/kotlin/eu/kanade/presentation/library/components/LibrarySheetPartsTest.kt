@@ -1,8 +1,11 @@
 package eu.kanade.presentation.library.components
 
 import android.app.Application
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +26,12 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -41,12 +49,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.CoverStrip
 import eu.kanade.presentation.components.CoverStripItem
 import eu.kanade.presentation.components.FilterRow3
 import eu.kanade.presentation.components.SheetLineHeader
+import eu.kanade.presentation.components.SortChoice
+import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
@@ -64,6 +75,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.preference.TriState
@@ -75,6 +87,8 @@ class LibrarySheetPartsTest {
 
     private companion object {
         const val TITLES_SHOWN = "9 of 48 titles shown"
+        const val REVERSE = "reverse the order"
+        const val SHUFFLE = "Shuffle again"
     }
 
     @get:Rule
@@ -111,7 +125,7 @@ class LibrarySheetPartsTest {
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
                     LocalLayoutDirection provides layoutDirection,
                 ) {
-                    Column(Modifier.width(widthDp.dp)) { content() }
+                    Column(Modifier.requiredWidth(widthDp.dp)) { content() }
                 }
             }
         }
@@ -338,6 +352,252 @@ class LibrarySheetPartsTest {
         composeRule.waitForIdle()
 
         assertEquals(height, stripItem("Salt").height, 0f)
+    }
+
+    private var selected by mutableIntStateOf(5)
+    private var descending by mutableStateOf(false)
+    private var choices by mutableStateOf(sortChoices())
+    private val picked = mutableListOf<Int>()
+
+    private fun sortChoices(): List<SortChoice<Int>> {
+        fun choice(value: Int, name: String, ascending: String, descending: String) =
+            SortChoice(value, name, Icons.Outlined.Visibility, ascending, descending, REVERSE)
+        fun date(value: Int, name: String) = choice(value, name, "Oldest first", "Newest first")
+        fun count(value: Int, name: String) = choice(value, name, "Fewest first", "Most first")
+        return listOf(
+            date(0, "Last read"),
+            count(1, "Unread count"),
+            date(2, "Latest chapter"),
+            date(3, "Chapter fetch date"),
+            date(4, "Last manga update"),
+            choice(5, "Name", "A to Z", "Z to A"),
+            count(6, "Total chapters"),
+            date(7, "Date added"),
+            choice(8, "Tracker score", "Lowest first", "Highest first"),
+            choice(9, "Random", SHUFFLE, SHUFFLE)
+                .copy(actionLabel = "shuffle again", readSecondLine = false),
+        )
+    }
+
+    private fun setSortList() = setSheet {
+        SortChoiceList(
+            label = "Sort by",
+            choices = choices,
+            selected = selected,
+            descending = descending,
+            onSelect = { picked += it },
+        )
+    }
+
+    private fun choiceNode(name: String) =
+        composeRule.onNode(hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+
+    /** The place and size of each choice, also outside the screen. */
+    private fun choiceBounds(): List<Rect> = choices.map { choice ->
+        val node = choiceNode(choice.name).fetchSemanticsNode()
+        Rect(node.positionInRoot, node.size.toSize())
+    }
+
+    private fun columns(): Int = choiceBounds().map { it.left }.distinct().size
+
+    private fun assertNoTextIsCut(case: String) {
+        val texts = composeRule
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        assertTrue("texts at $case", texts.size >= choices.size)
+        texts.forEach { node ->
+            val results = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            val layout = results.single()
+            val text = layout.layoutInput.text
+            assertFalse("$text is cut at the bottom at $case", layout.didOverflowHeight)
+            assertTrue(
+                "$text is cut at the side at $case",
+                layout.multiParagraph.minIntrinsicWidth <= layout.size.width + 1f,
+            )
+            (0 until layout.lineCount - 1).forEach { line ->
+                assertEquals("$text breaks inside a word at $case", ' ', text[layout.getLineEnd(line) - 1])
+            }
+        }
+    }
+
+    @Test
+    fun `choosingEachSortMovesNoRow`() {
+        setSortList()
+
+        listOf(320, 390, 411).forEach { width ->
+            widthDp = width
+            selected = 5
+            composeRule.waitForIdle()
+            val expected = choiceBounds()
+
+            choices.indices.forEach { index ->
+                listOf(false, true).forEach { down ->
+                    selected = index
+                    descending = down
+                    composeRule.waitForIdle()
+
+                    assertEquals("choice $index at $width dp, descending $down", expected, choiceBounds())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `columnsFollowScaleAndWidth`() {
+        setSortList()
+        val cases = listOf(
+            Triple(390, 1f, 2),
+            Triple(390, 1.3f, 2),
+            Triple(320, 1f, 2),
+            Triple(320, 1.8f, 1),
+            Triple(390, 1.8f, 1),
+            Triple(411, 1.8f, 1),
+            Triple(800, 1.8f, 1),
+        )
+
+        cases.forEach { (width, scale, expected) ->
+            widthDp = width
+            fontScale = scale
+            choices.indices.forEach { index ->
+                selected = index
+                composeRule.waitForIdle()
+
+                val case = "$width dp, scale $scale, choice $index"
+                assertEquals("columns at $case", expected, columns())
+                assertNoTextIsCut(case)
+            }
+        }
+    }
+
+    @Test
+    fun `oneWordThatDoesNotFitGivesOneColumnToTheWholeList`() {
+        widthDp = 390
+        choices = sortChoices().map { if (it.value == 7) it.copy(name = "Abcdefghijklmnopqrstuvwxyzabcd") else it }
+        setSortList()
+
+        assertEquals(1, columns())
+        assertNoTextIsCut("a 30-letter word")
+    }
+
+    @Test
+    fun `aLastSingleChoiceKeepsHalfTheWidth`() {
+        choices = sortChoices().dropLast(1)
+        setSortList()
+
+        val bounds = choiceBounds()
+
+        assertEquals(bounds.first().width, bounds.last().width, 1f)
+        assertEquals(bounds.first().left, bounds.last().left, 0f)
+        assertEquals("12 dp at the side", 12f, bounds.first().left, 0f)
+        assertEquals("9 dp between the columns", 9f, bounds[1].left - bounds[0].right, 1f)
+        assertEquals("4 dp between the rows", 4f, bounds[2].top - bounds[0].bottom, 0f)
+        assertTrue("at least 54 dp high", bounds.all { it.height >= 54f })
+    }
+
+    @Test
+    fun `theCornerOfAChoiceTakesTouch`() {
+        setSortList()
+
+        choiceNode("Last read").performTouchInput { click(Offset(1f, 1f)) }
+        choiceNode("Unread count").performTouchInput { click(Offset(width - 1f, height - 1f)) }
+        choiceNode("Name").performTouchInput { click(Offset(1f, height - 1f)) }
+
+        assertEquals(listOf(0, 1, 5), picked)
+    }
+
+    @Test
+    fun `germanWordsAreNotCutOn320`() {
+        widthDp = 320
+        choices = listOf(
+            SortChoice(0, "Hochladedatum", Icons.Outlined.Visibility, "Älteste zuerst", "Neueste zuerst", REVERSE),
+            SortChoice(1, "Titel", Icons.Outlined.Visibility, "A bis Z", "Z bis A", REVERSE),
+        )
+        selected = 0
+        descending = true
+        setSortList()
+
+        assertNoTextIsCut("German, 320 dp")
+    }
+
+    @Test
+    fun `chosenChoiceSaysItsActionToAccessibility`() {
+        val manager = RuntimeEnvironment.getApplication().getSystemService(AccessibilityManager::class.java)
+        shadowOf(manager).setEnabled(true)
+        var provider: AccessibilityNodeProvider? = null
+        setSheet {
+            provider = LocalView.current.accessibilityNodeProvider
+            SortChoiceList(
+                label = "Sort by",
+                choices = choices,
+                selected = selected,
+                descending = descending,
+                onSelect = { picked += it },
+            )
+        }
+
+        choiceNode("Name").assertIsSelected().assert(hasText("A to Z"))
+        choiceNode("Last read").assertIsNotSelected()
+        composeRule.onNode(hasContentDescription("Sort by"))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Role)).assertCountEquals(0)
+
+        val node = choiceNode("Name").fetchSemanticsNode()
+        val info = provider?.createAccessibilityNodeInfo(node.id)
+        assertTrue("no accessibility node", info != null)
+        val click = info!!.actionList.singleOrNull { it.id == AccessibilityNodeInfo.ACTION_CLICK }
+        assertEquals(REVERSE, click?.label)
+        provider?.performAction(node.id, AccessibilityNodeInfo.ACTION_CLICK, null)
+        composeRule.waitForIdle()
+        assertEquals(listOf(5), picked)
+    }
+
+    @Test
+    fun `secondShuffleLineIsNotReadTwice`() {
+        selected = 9
+        setSortList()
+
+        composeRule.onNode(hasText(SHUFFLE), useUnmergedTree = true).assertDoesNotExist()
+        val node = choiceNode("Random").assertIsSelected().fetchSemanticsNode()
+        assertEquals("shuffle again", node.config[SemanticsActions.OnClick].label)
+    }
+
+    @Test
+    fun `checkMarkIsAtTheStartInRtl`() {
+        setSortList()
+        fun name() = composeRule.onNode(hasText("Name"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+        // 9 dp of padding, the 20 dp icon and 8 dp come before the name.
+        assertEquals(37f, name().left - choiceNode("Name").fetchSemanticsNode().boundsInRoot.left, 1f)
+        layoutDirection = LayoutDirection.Rtl
+        composeRule.waitForIdle()
+        assertEquals(37f, choiceNode("Name").fetchSemanticsNode().boundsInRoot.right - name().right, 1f)
+    }
+
+    @Test
+    fun `focusedChoiceHasAPrimaryOutline`() {
+        lateinit var inputModeManager: InputModeManager
+        setSheet {
+            inputModeManager = LocalInputModeManager.current
+            SortChoiceList(label = "Sort by", choices = choices, selected = 5, descending = false, onSelect = {})
+        }
+        // A clickable control does not take focus in touch mode.
+        composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+        fun secondRow(name: String): Int {
+            val pixels = choiceNode(name).captureToImage().toPixelMap()
+            return pixels[pixels.width / 2, 1].toArgb()
+        }
+
+        // "Name" is the chosen one and has a 1 dp outline. Only the focus gives it the second pixel row.
+        listOf("Name", "Total chapters").forEach { name ->
+            choiceNode("Last read").requestFocus()
+            composeRule.waitForIdle()
+            assertNotEquals("$name without focus", primary.toArgb(), secondRow(name))
+
+            choiceNode(name).requestFocus()
+            composeRule.waitForIdle()
+            assertEquals("$name with focus", primary.toArgb(), secondRow(name))
+        }
     }
 
     /** The second pixel row of the key, which only the 2 dp outline covers. */
