@@ -501,6 +501,21 @@ class AnimeScreenModelRangeTest {
     }
 
     @Test
+    fun `a grid tap before a season filter reset stays`() = runTest(vt.scheduler) {
+        val store = StoredTitle(anime.copy(seasonFlags = keptSeasonBits or chosenSeasonFilters))
+        val model = loadedModel(listOf(episode(1)), store.title, seasonFlags = SetAnimeSeasonFlags(store.repository))
+
+        model.setSeasonDisplayGridSize(7)
+        model.resetSeasonFilters(keepDownloaded = false)
+        advanceUntilIdle()
+
+        store.title.seasonFlags shouldBe (
+            (keptSeasonBits and Anime.SEASON_GRID_DISPLAY_SIZE_MASK.inv()) or
+                (7L shl Anime.SEASON_GRID_DISPLAY_SIZE_BIT_OFFSET)
+            )
+    }
+
+    @Test
     fun `a filter tap after a reset stays alone`() = runTest(vt.scheduler) {
         val kept = Anime.EPISODE_SORTING_NUMBER or Anime.EPISODE_SORT_ASC
         val title = anime.copy(episodeFlags = kept or Anime.EPISODE_SHOW_UNSEEN)
