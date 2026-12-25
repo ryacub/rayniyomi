@@ -475,10 +475,8 @@ private fun BrowseExtensionReposCard(repoCount: Int, onClick: () -> Unit) {
     }
 }
 
-@PreviewLightDark
-@Composable
-private fun BrowseExtensionsContentPreview() {
-    fun installed(name: String, hasUpdate: Boolean = false, isObsolete: Boolean = false) = MangaExtension.Installed(
+private fun previewInstalled(name: String, hasUpdate: Boolean = false, isObsolete: Boolean = false) =
+    MangaExtension.Installed(
         name = name,
         pkgName = "preview.$name",
         versionName = "1.4.2",
@@ -495,37 +493,81 @@ private fun BrowseExtensionsContentPreview() {
         signatureHash = "hash",
     )
 
+private fun previewAvailable(name: String) = MangaExtension.Available(
+    name = name,
+    pkgName = "preview.$name",
+    versionName = "1.4.2",
+    versionCode = 2,
+    libVersion = 1.4,
+    lang = "en",
+    isNsfw = false,
+    sources = emptyList(),
+    apkName = "preview.apk",
+    iconUrl = "",
+    repoUrl = "",
+    signingKeyFingerprint = "hash",
+)
+
+@PreviewLightDark
+@Composable
+private fun BrowseExtensionsContentPreview() {
     fun row(extension: MangaExtension, kind: BrowseExtensionKind) =
         BrowseExtensionRow.Manga(MangaExtensionUiModel.Item(extension, InstallStep.Idle), kind)
 
-    val available = MangaExtension.Available(
-        name = "Available",
-        pkgName = "preview.Available",
-        versionName = "1.4.2",
-        versionCode = 2,
-        libVersion = 1.4,
-        lang = "en",
-        isNsfw = false,
-        sources = emptyList(),
-        apkName = "preview.apk",
-        iconUrl = "",
-        repoUrl = "",
-        signingKeyFingerprint = "hash",
-    )
+    val updatable = previewInstalled("Updatable", hasUpdate = true)
+    val obsolete = previewInstalled("Obsolete", isObsolete = true)
 
     TachiyomiPreviewTheme {
         BrowseExtensionsContent(
             media = BrowseMedia.MANGA,
             groups = BrowseExtensionGroups(
-                updates = listOf(row(installed("Updatable", hasUpdate = true), BrowseExtensionKind.UPDATE)),
-                needsAction = listOf(row(installed("Obsolete", isObsolete = true), BrowseExtensionKind.ACTION)),
+                updates = listOf(row(updatable, BrowseExtensionKind.UPDATE)),
+                needsAction = listOf(row(obsolete, BrowseExtensionKind.ACTION)),
                 installed = emptyList(),
-                available = listOf("en" to listOf(row(available, BrowseExtensionKind.AVAILABLE))),
+                available = listOf("en" to listOf(row(previewAvailable("Available"), BrowseExtensionKind.AVAILABLE))),
                 isLoading = false,
                 isRefreshing = false,
             ),
             query = "",
             showPermissionBanner = true,
+            repoCount = 2,
+            contentPadding = PaddingValues(),
+            actions = BrowseExtensionActions(),
+        )
+    }
+}
+
+/** One available row in each install step. */
+@PreviewLightDark
+@Composable
+private fun BrowseExtensionsProgressPreview() {
+    val rows = listOf(
+        InstallStep.Idle,
+        InstallStep.Pending,
+        InstallStep.Downloading,
+        InstallStep.Installing,
+        InstallStep.Installed,
+        InstallStep.Error,
+    ).map { step ->
+        BrowseExtensionRow.Manga(
+            MangaExtensionUiModel.Item(previewAvailable(step.name), step),
+            BrowseExtensionKind.AVAILABLE,
+        )
+    }
+
+    TachiyomiPreviewTheme {
+        BrowseExtensionsContent(
+            media = BrowseMedia.MANGA,
+            groups = BrowseExtensionGroups(
+                updates = emptyList(),
+                needsAction = emptyList(),
+                installed = emptyList(),
+                available = listOf("en" to rows),
+                isLoading = false,
+                isRefreshing = false,
+            ),
+            query = "",
+            showPermissionBanner = false,
             repoCount = 2,
             contentPadding = PaddingValues(),
             actions = BrowseExtensionActions(),
