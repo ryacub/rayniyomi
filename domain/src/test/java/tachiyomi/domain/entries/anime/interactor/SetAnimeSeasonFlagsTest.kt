@@ -25,6 +25,15 @@ class SetAnimeSeasonFlagsTest {
             Anime.SEASON_OVERLAY_CONT_MASK,
     )
 
+    private val filterMask = Anime.SEASON_DOWNLOADED_MASK or
+        Anime.SEASON_UNSEEN_MASK or
+        Anime.SEASON_STARTED_MASK or
+        Anime.SEASON_COMPLETED_MASK or
+        Anime.SEASON_BOOKMARKED_MASK or
+        Anime.SEASON_FILLERMARKED_MASK
+
+    private val allBits = Anime.create().copy(id = 7L, seasonFlags = -1L)
+
     private var stored = shown
     private val repository = mockk<AnimeRepository>(relaxed = true) {
         coEvery { getAnimeById(shown.id) } answers { stored }
@@ -71,6 +80,67 @@ class SetAnimeSeasonFlagsTest {
 
         stored.seasonFlags shouldBe before
     }
+
+    @Test
+    fun `reset clears all six filters in one write and keeps every other bit`() = runTest {
+        val updates = mutableListOf<AnimeUpdate>()
+        val repository = capturingRepository(updates)
+
+        val result = SetAnimeSeasonFlags(repository).awaitResetFilters(allBits, keepDownloaded = false)
+
+        result shouldBe true
+        updates.size shouldBe 1
+        updates.single().id shouldBe allBits.id
+        updates.single().seasonFlags shouldBe (-1L and filterMask.inv())
+    }
+
+    @Test
+    fun `reset keeps the stored downloaded bits when asked`() = runTest {
+        val updates = mutableListOf<AnimeUpdate>()
+        val repository = capturingRepository(updates)
+
+        SetAnimeSeasonFlags(repository).awaitResetFilters(allBits, keepDownloaded = true)
+
+        updates.single().seasonFlags shouldBe
+            (-1L and (filterMask and Anime.SEASON_DOWNLOADED_MASK.inv()).inv())
+    }
+
+    @Test
+    fun `reset reads the stored flags, not the passed title`() = runTest {
+        val updates = mutableListOf<AnimeUpdate>()
+        val stored = allBits.copy(seasonFlags = Anime.SEASON_SORT_SOURCE or Anime.SEASON_SHOW_UNSEEN)
+        val repository = capturingRepository(updates, stored)
+
+        SetAnimeSeasonFlags(repository).awaitResetFilters(allBits, keepDownloaded = false)
+
+        updates.single().seasonFlags shouldBe Anime.SEASON_SORT_SOURCE
+    }
+
+    @Test
+    fun `sort reset writes mode and direction in one write and keeps every other bit`() = runTest {
+        val sortMask = Anime.SEASON_SORT_MASK or Anime.SEASON_SORT_DIR_MASK
+        val cases = listOf(
+            Anime.SEASON_SORT_SOURCE to Anime.SEASON_SORT_DESC,
+            Anime.SEASON_SORT_SEASON to Anime.SEASON_SORT_ASC,
+        )
+
+        cases.forEach { (mode, direction) ->
+            val updates = mutableListOf<AnimeUpdate>()
+            val repository = capturingRepository(updates)
+
+            val result = SetAnimeSeasonFlags(repository).awaitSetSortingModeAndOrder(allBits, mode, direction)
+
+            result shouldBe true
+            updates.size shouldBe 1
+            updates.single().seasonFlags shouldBe ((-1L and sortMask.inv()) or mode or direction)
+        }
+    }
+
+    private fun capturingRepository(updates: MutableList<AnimeUpdate>, item: Anime = allBits) =
+        mockk<AnimeRepository>(relaxed = true) {
+            coEvery { getAnimeById(any()) } returns item
+            coEvery { updateAnime(capture(updates)) } returns true
+        }
 
     enum class Setting(
         val mask: Long,
