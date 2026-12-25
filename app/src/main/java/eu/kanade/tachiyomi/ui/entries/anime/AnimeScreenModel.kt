@@ -1405,6 +1405,24 @@ class AnimeScreenModel(
         }
     }
 
+    fun resetSeasonFilters(keepDownloaded: Boolean) {
+        val anime = successState?.anime ?: return
+        launchFlagWrite {
+            setAnimeSeasonFlags.awaitResetFilters(anime, keepDownloaded)
+        }
+    }
+
+    fun resetSeasonSort() {
+        val anime = successState?.anime ?: return
+        launchFlagWrite {
+            setAnimeSeasonFlags.awaitSetSortingModeAndOrder(
+                anime = anime,
+                sortingMode = libraryPreferences.sortSeasonBySourceOrNumber().get(),
+                sortingDirection = libraryPreferences.sortSeasonByAscendingOrDescending().get(),
+            )
+        }
+    }
+
     fun setSeasonCurrentSettingsAsDefault(applyToExisting: Boolean) {
         val anime = successState?.anime ?: return
 

@@ -186,6 +186,57 @@ class AnimeScreenModelRangeTest {
         model.success().episodeRange shouldBe oneToHundred
     }
 
+    private val keptSeasonBits = Anime.SEASON_SORT_UPLOAD or Anime.SEASON_SORT_ASC or
+        Anime.SEASON_GRID_DISPLAY_MODE_MASK or Anime.SEASON_GRID_DISPLAY_SIZE_MASK or
+        Anime.SEASON_OVERLAY_DOWNLOADED_MASK or Anime.SEASON_DISPLAY_MODE_NUMBER
+    private val chosenSeasonFilters = Anime.SEASON_SHOW_UNSEEN or Anime.SEASON_SHOW_NOT_DOWNLOADED
+
+    @Test
+    fun `season reset clears the filters and keeps sort, grid, overlay and name bits`() = runTest(vt.scheduler) {
+        val title = anime.copy(seasonFlags = keptSeasonBits or chosenSeasonFilters)
+        val store = StoredTitle(title)
+        val model = loadedModel(listOf(episode(1)), title, seasonFlags = SetAnimeSeasonFlags(store.repository))
+
+        model.resetSeasonFilters(keepDownloaded = false)
+        advanceUntilIdle()
+
+        store.title.seasonFlags shouldBe keptSeasonBits
+        store.title.episodeFlags shouldBe title.episodeFlags
+    }
+
+    @Test
+    fun `season reset keeps the downloaded bits with downloaded only on`() = runTest(vt.scheduler) {
+        val title = anime.copy(seasonFlags = keptSeasonBits or chosenSeasonFilters)
+        val store = StoredTitle(title)
+        val model = loadedModel(listOf(episode(1)), title, seasonFlags = SetAnimeSeasonFlags(store.repository))
+
+        model.resetSeasonFilters(keepDownloaded = true)
+        advanceUntilIdle()
+
+        store.title.seasonFlags shouldBe (keptSeasonBits or Anime.SEASON_SHOW_NOT_DOWNLOADED)
+    }
+
+    @Test
+    fun `season sort reset writes the saved default in one update`() = runTest(vt.scheduler) {
+        val writes = mutableListOf<AnimeUpdate>()
+        val start = keptSeasonBits or chosenSeasonFilters
+        val title = anime.copy(seasonFlags = start)
+        val repository = mockk<AnimeRepository>(relaxed = true) {
+            coEvery { getAnimeById(any()) } returns title
+            coEvery { updateAnime(capture(writes)) } returns true
+        }
+        val model = loadedModel(listOf(episode(1)), title, seasonFlags = SetAnimeSeasonFlags(repository))
+
+        model.resetSeasonSort()
+        advanceUntilIdle()
+
+        // A new install saves Source order, descending.
+        writes.map { it.seasonFlags } shouldBe listOf(
+            (start and (Anime.SEASON_SORT_MASK or Anime.SEASON_SORT_DIR_MASK).inv()) or
+                Anime.SEASON_SORT_SOURCE or Anime.SEASON_SORT_DESC,
+        )
+    }
+
     @Test
     fun `set as default writes nothing about the range`() = runTest(vt.scheduler) {
         val model = loadedModel(listOf(episode(1), episode(101)))
