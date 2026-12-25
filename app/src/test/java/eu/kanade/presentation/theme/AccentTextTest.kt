@@ -22,19 +22,34 @@ class AccentTextTest {
     fun `accent text is readable in every static theme and mode`() {
         assertEquals(18, staticThemes.size)
 
-        val unreadable = staticThemes.flatMap { theme ->
+        assertEquals(emptyList<String>(), unreadable(0.7f) { fill() })
+    }
+
+    @Test
+    fun `pure accent text is readable on the card in every static theme and mode`() {
+        assertEquals(emptyList<String>(), unreadable(1f) { surfaceContainer })
+    }
+
+    @Test
+    fun `default theme keeps pure primary on the card`() {
+        listOf(false, true).forEach { isDark ->
+            val scheme = scheme(AppTheme.DEFAULT, isDark)
+            assertEquals(scheme.primary, scheme.accentTextOn(scheme.surfaceContainer, 1f))
+        }
+    }
+
+    private fun unreadable(primaryShare: Float, background: ColorScheme.() -> Color): List<String> =
+        staticThemes.flatMap { theme ->
             listOf(
                 "$theme light" to scheme(theme, isDark = false),
                 "$theme dark" to scheme(theme, isDark = true),
                 "$theme amoled" to scheme(theme, isDark = true, isAmoled = true),
             )
         }.mapNotNull { (name, scheme) ->
-            val ratio = contrastRatio(scheme.fill(), scheme.accentTextOn(scheme.fill(), 0.7f))
+            val backgroundColor = scheme.background()
+            val ratio = contrastRatio(backgroundColor, scheme.accentTextOn(backgroundColor, primaryShare))
             "$name $ratio".takeIf { ratio < 4.5 }
         }
-
-        assertEquals(emptyList<String>(), unreadable)
-    }
 
     @Test
     fun `default theme keeps the 70 percent mix`() {
