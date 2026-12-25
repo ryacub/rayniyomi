@@ -589,6 +589,26 @@ class BrowseExtensionProgressTest {
     }
 
     @Test
+    fun `a cancel in another row keeps the card open`() {
+        composeRule.mainClock.autoAdvance = false
+        val running = secondUpdate(InstallStep.Downloading)
+        changedGroups = groups().copy(updates = listOf(updatable(), running))
+        show()
+        composeRule.mainClock.advanceTimeBy(500)
+        val header = shownHeight(pending(2))
+        val leaving = updatable().withMove(BrowseExtensionMove.LEAVING)
+        changeGroups(groups().copy(updates = listOf(leaving, running)))
+        composeRule.mainClock.advanceTimeBy(80)
+
+        changeGroups(groups().copy(updates = listOf(leaving, secondUpdate())))
+        composeRule.mainClock.advanceTimeBy(400)
+
+        assertEquals("header", header, shownHeight(pending(1)), 1f)
+        assertEquals("row", with(composeRule.density) { 64.dp.toPx() }, shownHeight(SECOND), 1f)
+        composeRule.onNodeWithText(UPDATABLE).assertDoesNotExist()
+    }
+
+    @Test
     fun `a search removes a closing card at once`() {
         composeRule.mainClock.autoAdvance = false
         show()
@@ -693,6 +713,12 @@ class BrowseExtensionProgressTest {
 
         val steps = tops.zipWithNext { from, to -> abs(to - from) }
         val distance = abs(tops.last() - tops.first())
+        val opens = tops.last() > tops.first()
+        assertTrue(
+            "the list moved back: $tops",
+            tops.zipWithNext().all { (from, to) -> if (opens) to >= from - 1f else to <= from + 1f },
+        )
+        assertEquals("the slide is not done after 320 ms: $tops", tops.last(), tops[21], 1f)
         assertTrue("the rows below moved only $distance px", distance > with(composeRule.density) { 64.dp.toPx() })
         assertTrue("one step is ${steps.max()} of $distance px: $tops", steps.max() <= distance / 3)
         assertEquals("the list jumped when the move ended", 0f, steps.last(), 1f)
@@ -924,10 +950,10 @@ class BrowseExtensionProgressTest {
         BrowseExtensionKind.UPDATE,
     )
 
-    private fun secondUpdate() = BrowseExtensionRow.Manga(
+    private fun secondUpdate(step: InstallStep = InstallStep.Idle) = BrowseExtensionRow.Manga(
         MangaExtensionUiModel.Item(
             (updatable().item.extension as MangaExtension.Installed).copy(name = SECOND, pkgName = "m.second"),
-            InstallStep.Idle,
+            step,
         ),
         BrowseExtensionKind.UPDATE,
     )
