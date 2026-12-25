@@ -229,6 +229,17 @@ class LibrarySheetPartsTest {
     }
 
     @Test
+    fun `wordsFitOnOneLineAt320DpAndScale20`() {
+        widthDp = 320
+        fontScale = 2f
+        setFilterRow()
+
+        listOf("Any", "Only", "Hide").forEach { name ->
+            assertEquals("$name on one line at 320 dp and scale 2.0", 1, textLayout(name).lineCount)
+        }
+    }
+
+    @Test
     fun `wordsAreBesideAt10And12AndBelowFrom13`() {
         setFilterRow()
 
