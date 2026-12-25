@@ -5,6 +5,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import androidx.activity.ComponentDialog
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
@@ -69,9 +71,11 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasNoClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -108,6 +112,7 @@ import eu.kanade.presentation.components.ConnectedPair
 import eu.kanade.presentation.components.LayoutPicture
 import eu.kanade.presentation.components.LayoutTile
 import eu.kanade.presentation.components.LayoutTiles
+import eu.kanade.presentation.components.PlainCover
 import eu.kanade.presentation.components.SettingsSheetBody
 import eu.kanade.presentation.components.SheetNameChoice
 import eu.kanade.presentation.components.SheetNamePair
@@ -4107,14 +4112,83 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonFilterTabBadgeCountsTheActivePairs`() {
+        var current by mutableStateOf(seasonAnime())
+        setSeasonSheet(anime = { current })
+        val tab = composeRule.onNode(hasText(text(MR.strings.action_filter)) and hasClickAction())
+        tab.assert(hasTextExactly(text(MR.strings.action_filter)))
+
+        current = seasonAnime(Anime.SEASON_SHOW_UNSEEN or Anime.SEASON_SHOW_STARTED)
+        composeRule.waitForIdle()
+
+        tab.assert(hasTextExactly(text(MR.strings.action_filter), "2"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonFilterTabBadgeCountsTheLockedPair`() {
+        setDownloadedOnly(true)
+        setSeasonSheet(anime = { seasonAnime() })
+
+        composeRule.onNode(hasText(text(MR.strings.action_filter)) and hasClickAction())
+            .assert(hasTextExactly(text(MR.strings.action_filter), "1"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonFooterCutsALongTitle`() {
+        val long = "A season title that is very long ".repeat(4).take(120)
+        setSeasonSheet(anime = { seasonAnime().copy(title = long) })
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, long), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+
+        assertTrue("the title is cut with an ellipsis", layouts.single().isLineEllipsized(0))
+        composeRule.onNodeWithText(setAsDefaultWord).assertIsDisplayed()
+        composeRule.onNodeWithText(resetToDefaultsWord).assertDoesNotExist()
+    }
+
+    private fun assertSwitchRowsPlace(fontScale: Float, below: Boolean) {
+        RuntimeEnvironment.setFontScale(fontScale)
+        setSeasonSheet(anime = { seasonAnime(Anime.SEASON_OVERLAY_DOWNLOADED_MASK) })
+        openTab(MR.strings.action_display)
+        val page = text(AYMR.strings.entry_sheet_name_seasons_by)
+        val card = composeRule.onNode(hasContentDescription(downloadedRow) and inPageWith(page))
+            .getUnclippedBoundsInRoot()
+        val first = switchRow(downloadedRow).getUnclippedBoundsInRoot()
+
+        if (below) {
+            assertTrue("the row is below the card: $card, $first", first.top >= card.bottom)
+        } else {
+            assertTrue("the row is beside the card: $card, $first", first.left >= card.right)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonSwitchRowsAreBesideTheCard`() = assertSwitchRowsPlace(1f, below = false)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonSwitchRowsAreBelowTheCardAt13`() = assertSwitchRowsPlace(1.3f, below = true)
+
+    @Test
     @Config(qualifiers = "w320dp-h891dp")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `newUiSeasonTextIsNotCutAt320dpAndScale2`() {
-        RuntimeEnvironment.setFontScale(2f)
+    fun `newUiSeasonSwitchRowsAreBelowTheCardAtScale2`() = assertSwitchRowsPlace(2f, below = true)
+
+    private fun assertSeasonTextIsNotCut(fontScale: Float) {
+        RuntimeEnvironment.setFontScale(fontScale)
         val first = season(1, number = 2.0, title = "Last Train II")
-        setSeasonSheet(anime = { seasonAnime() }, seasons = listOf(first))
+        setSeasonSheet(anime = { seasonAnime(seasonBadgeFlags.reduce(Long::or)) }, seasons = listOf(first))
         // The first title, its name example and the footer title end in an ellipsis by design.
-        val ellipsisByDesign = setOf("Last Train II", text(AYMR.strings.entry_sheet_only_for, anime.title))
+        val footerTitle = text(AYMR.strings.entry_sheet_only_for, anime.title)
+        val ellipsisByDesign = setOf("Last Train II", footerTitle)
 
         listOf(
             MR.strings.action_filter to bookmarkedRow,
@@ -4125,7 +4199,38 @@ class EntrySettingsSheetPreviewTest {
             assertNoTextIsCut(marker, ellipsisByDesign)
             noLineEndsInsideAWord(marker)
         }
+        // The page check does not reach the tab row, or the footer while it is fixed.
+        val outside = listOf(MR.strings.action_filter, MR.strings.action_sort, MR.strings.action_display)
+            .map { text(it) } + if (fontScale < 1.5f) listOf(setAsDefaultWord) else emptyList()
+        for (value in outside) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNode(hasText(value) and hasNoClickAction(), useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertTrue("'$value' is ellipsized", !layout.isLineEllipsized(layout.lineCount - 1))
+            assertEquals("'$value' is on one line", 1, layout.lineCount)
+        }
     }
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonTextIsNotCutAt320dp`() = assertSeasonTextIsNotCut(1f)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonTextIsNotCutAt411dp`() = assertSeasonTextIsNotCut(1f)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonTextIsNotCutAtScale13`() = assertSeasonTextIsNotCut(1.3f)
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonTextIsNotCutAt320dpAndScale2`() = assertSeasonTextIsNotCut(2f)
 
     @Test
     @Config(qualifiers = "w320dp-h891dp")
@@ -4139,9 +4244,19 @@ class EntrySettingsSheetPreviewTest {
         for (sheetWidth in listOf(320, 360)) {
             width = sheetWidth
             composeRule.waitForIdle()
-            word("Heruntergeladen", "Heruntergeladen").assertExists()
-            word("Heruntergeladen", "Nicht heruntergeladen").assertExists()
             noLineEndsInsideAWord("Heruntergeladen")
+            val first = word("Heruntergeladen", "Heruntergeladen").getUnclippedBoundsInRoot()
+            val second = word("Heruntergeladen", "Nicht heruntergeladen").getUnclippedBoundsInRoot()
+            // The longest word fits half of a 360 dp sheet, but not half of a 320 dp sheet.
+            if (sheetWidth == 320) {
+                assertTrue("stacked: $first, $second", second.top >= first.bottom)
+                assertEquals("left edge", first.left, second.left)
+            } else {
+                assertEquals("side by side", first.top, second.top)
+            }
+            val unseen = word(unseenRow, unseenRow).getUnclippedBoundsInRoot()
+            val seen = word(unseenRow, seenHalf).getUnclippedBoundsInRoot()
+            assertEquals("a pair that fits stays on one line at $sheetWidth", unseen.top, seen.top)
         }
     }
 
@@ -4308,6 +4423,47 @@ class EntrySettingsSheetPreviewTest {
             val y = (5.5f * density).toInt()
             assertEquals("$name outline", primaryArgb, pixels[pixels.width / 2, y].toArgb())
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun layoutTileAndEmptyCoverUseTheThemeColors() {
+        lateinit var colors: ColorScheme
+        var density = 1f
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                colors = MaterialTheme.colorScheme
+                density = LocalDensity.current.density
+                Column(Modifier.background(colors.surfaceContainer)) {
+                    LayoutTiles(
+                        label = "Display mode",
+                        tiles = listOf(
+                            LayoutTile(0, "Compact", LayoutPicture.COMPACT),
+                            LayoutTile(1, "List", LayoutPicture.LIST),
+                        ),
+                        selected = 0,
+                        covers = emptyList(),
+                        onSelect = {},
+                    )
+                    PlainCover(null, Modifier.size(40.dp).testTag("empty cover"))
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // 30 dp left of the middle is inside the picture box and clear of the picture.
+        fun colorsOf(name: String): Pair<Int, Int> {
+            val pixels = composeRule.onNode(hasText(name) and hasClickAction()).captureToImage().toPixelMap()
+            val middle = pixels.width / 2
+            val fill = pixels[middle - (30 * density).toInt(), (33 * density).toInt()]
+            val outline = pixels[middle, (4 * density).toInt()]
+            return fill.toArgb() to outline.toArgb()
+        }
+        assertEquals(colors.secondaryContainer.toArgb() to colors.primary.toArgb(), colorsOf("Compact"))
+        assertEquals(colors.surfaceContainer.toArgb() to colors.surfaceContainer.toArgb(), colorsOf("List"))
+        val cover = composeRule.onNodeWithTag("empty cover").captureToImage().toPixelMap()
+        assertEquals(colors.surfaceContainerHighest.toArgb(), cover[cover.width / 2, cover.height / 2].toArgb())
     }
 
     @Test

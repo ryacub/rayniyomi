@@ -476,6 +476,31 @@ class AnimeScreenModelRangeTest {
     }
 
     @Test
+    fun `a season reset and the taps around it all stay`() = runTest(vt.scheduler) {
+        val title = anime.copy(seasonFlags = keptSeasonBits or chosenSeasonFilters)
+        val store = StoredTitle(title)
+        val model = loadedModel(listOf(episode(1)), title, seasonFlags = SetAnimeSeasonFlags(store.repository))
+
+        model.setSeasonStartedFilter(TriState.ENABLED_IS)
+        model.resetSeasonFilters(keepDownloaded = false)
+        model.setSeasonBookmarkedFilter(TriState.ENABLED_IS)
+        model.setSeasonSorting(Anime.SEASON_SORT_ALPHABET)
+        model.resetSeasonSort()
+        model.setSeasonDisplayGridSize(7)
+        advanceUntilIdle()
+
+        // A new install saves Source order, descending.
+        val changed = Anime.SEASON_SORT_MASK or Anime.SEASON_SORT_DIR_MASK or Anime.SEASON_GRID_DISPLAY_SIZE_MASK
+        store.title.seasonFlags shouldBe (
+            (keptSeasonBits and changed.inv()) or
+                Anime.SEASON_SORT_SOURCE or
+                Anime.SEASON_SORT_DESC or
+                (7L shl Anime.SEASON_GRID_DISPLAY_SIZE_BIT_OFFSET) or
+                Anime.SEASON_SHOW_BOOKMARKED
+            )
+    }
+
+    @Test
     fun `a filter tap after a reset stays alone`() = runTest(vt.scheduler) {
         val kept = Anime.EPISODE_SORTING_NUMBER or Anime.EPISODE_SORT_ASC
         val title = anime.copy(episodeFlags = kept or Anime.EPISODE_SHOW_UNSEEN)

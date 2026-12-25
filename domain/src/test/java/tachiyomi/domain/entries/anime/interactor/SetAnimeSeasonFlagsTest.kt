@@ -136,6 +136,42 @@ class SetAnimeSeasonFlagsTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = Setting::class, names = ["\\w+_OVERLAY"], mode = EnumSource.Mode.MATCH_ALL)
+    fun `a badge switch changes only its own flag, on and off`(setting: Setting) = runTest {
+        val writers: Map<Setting, suspend SetAnimeSeasonFlags.(Anime, Boolean) -> Boolean> = mapOf(
+            Setting.DOWNLOADED_OVERLAY to { title, on -> awaitSetDownloadedOverlay(title, on) },
+            Setting.UNSEEN_OVERLAY to { title, on -> awaitSetUnseenOverlay(title, on) },
+            Setting.LOCAL_OVERLAY to { title, on -> awaitSetLocalOverlay(title, on) },
+            Setting.LANG_OVERLAY to { title, on -> awaitSetLangOverlay(title, on) },
+            Setting.CONTINUE_OVERLAY to { title, on -> awaitSetContinueOverlay(title, on) },
+        )
+        val write = writers.getValue(setting)
+
+        for (before in listOf(0L, -1L)) {
+            for (on in listOf(true, false)) {
+                stored = shown.copy(seasonFlags = before)
+
+                SetAnimeSeasonFlags(repository).write(shown, on)
+
+                val expected = (before and setting.mask.inv()) or if (on) setting.mask else 0L
+                stored.seasonFlags shouldBe expected
+            }
+        }
+    }
+
+    @Test
+    fun `sort reset keeps the settings that were saved after the title was read`() = runTest {
+        val sortBits = Anime.SEASON_SORT_MASK or Anime.SEASON_SORT_DIR_MASK
+        stored = shown.copy(seasonFlags = -1L)
+
+        SetAnimeSeasonFlags(repository)
+            .awaitSetSortingModeAndOrder(shown, Anime.SEASON_SORT_SOURCE, Anime.SEASON_SORT_DESC)
+
+        stored.seasonFlags shouldBe
+            ((-1L and sortBits.inv()) or Anime.SEASON_SORT_SOURCE or Anime.SEASON_SORT_DESC)
+    }
+
     private fun capturingRepository(updates: MutableList<AnimeUpdate>, item: Anime = allBits) =
         mockk<AnimeRepository>(relaxed = true) {
             coEvery { getAnimeById(any()) } returns item

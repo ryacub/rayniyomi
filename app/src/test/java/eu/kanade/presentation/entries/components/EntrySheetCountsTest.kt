@@ -545,8 +545,12 @@ class EntrySheetCountsTest {
             val comparator = getSeasonSortComparator(Anime.create().copy(seasonFlags = kind.mode))
             for (descending in listOf(false, true)) {
                 val first = fixtures.sortedWith(if (descending) comparator.reversed() else comparator).first()
-                fun <T : Comparable<T>> isLowest(value: (SeasonAnime) -> T) =
-                    value(first) == fixtures.minOf(value)
+                fun <T : Comparable<T>> isLowest(value: (SeasonAnime) -> T): Boolean {
+                    val lowest = value(first) == fixtures.minOf(value)
+                    // The words describe an end of the list, so the first season must hold one.
+                    (lowest || value(first) == fixtures.maxOf(value)) shouldBe true
+                    return lowest
+                }
                 val expected: StringResource = when (kind) {
                     SeasonSortKind.NUMBER -> if (isLowest { it.anime.seasonNumber }) {
                         AYMR.strings.entry_sheet_number_ascending
@@ -592,7 +596,6 @@ class EntrySheetCountsTest {
         seasonSortKind(999L) shouldBe SeasonSortKind.SOURCE
     }
 
-    // 4 unseen, 3 downloaded, 5 started, 1 completed, 2 bookmarked, 6 filler: the two sides of each pair differ.
     private fun seasonSummary(
         shown: Int,
         unseen: TriState = TriState.DISABLED,
@@ -613,6 +616,7 @@ class EntrySheetCountsTest {
         downloadedOnly = downloadedOnly,
     )
 
+    // 4 unseen, 3 downloaded, 5 started, 1 completed, 2 bookmarked, 6 filler: the two sides of each pair differ.
     private fun mixedSeasons() = (1L..7L).map { id ->
         val seen = when {
             id > 4L -> 2L
@@ -645,23 +649,32 @@ class EntrySheetCountsTest {
         ),
     )
 
-    // Each value has its own order, so a mix-up of two fields changes the first season.
+    // Each field sorts the four seasons in its own order, so a mix-up of two fields changes the order.
     private fun seasonOrderFixtures(): List<SeasonAnime> {
-        fun season(id: Long, number: Double, order: Long, title: String, upload: Long, fetched: Long, seen: Long) =
-            seasonItem(id).seasonAnime.let {
-                it.copy(
-                    anime = it.anime.copy(seasonNumber = number, seasonSourceOrder = order, title = title),
-                    totalCount = 10L,
-                    seenCount = seen,
-                    latestUpload = upload,
-                    fetchedAt = fetched,
-                    lastSeen = 1_000L - upload,
-                )
-            }
+        fun season(
+            id: Long,
+            number: Double,
+            order: Long,
+            title: String,
+            upload: Long,
+            fetched: Long,
+            lastSeen: Long,
+            seen: Long,
+        ) = seasonItem(id).seasonAnime.let {
+            it.copy(
+                anime = it.anime.copy(seasonNumber = number, seasonSourceOrder = order, title = title),
+                totalCount = 10L,
+                seenCount = seen,
+                latestUpload = upload,
+                fetchedAt = fetched,
+                lastSeen = lastSeen,
+            )
+        }
         return listOf(
-            season(1L, number = 3.0, order = 0L, title = "Charlie", upload = 100L, fetched = 30L, seen = 5L),
-            season(2L, number = 1.0, order = 1L, title = "Alpha", upload = 300L, fetched = 20L, seen = 1L),
-            season(3L, number = 2.0, order = 2L, title = "Bravo", upload = 200L, fetched = 10L, seen = 9L),
+            season(1L, 4.0, order = 0L, title = "Delta", upload = 100L, fetched = 20L, lastSeen = 20L, seen = 1L),
+            season(2L, 1.0, order = 1L, title = "Bravo", upload = 400L, fetched = 40L, lastSeen = 10L, seen = 5L),
+            season(3L, 2.0, order = 2L, title = "Alpha", upload = 200L, fetched = 10L, lastSeen = 30L, seen = 3L),
+            season(4L, 3.0, order = 3L, title = "Charlie", upload = 300L, fetched = 30L, lastSeen = 40L, seen = 9L),
         )
     }
 
