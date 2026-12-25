@@ -71,6 +71,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -387,9 +388,9 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiSeasonSheetShowsItsTitle`() {
+    fun `newUiSeasonSheetHasNoTitleRow`() {
         setSeasonSheet()
-        composeRule.onNodeWithText(text(AYMR.strings.season_settings)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.season_settings)).assertDoesNotExist()
     }
 
     @Test
@@ -412,15 +413,16 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiSeasonSheetSetAsDefaultChipOpensTheDialogAndConfirmSaves`() {
-        var saved: Boolean? = null
-        setSeasonSheet(onSetAsDefault = { saved = it })
+    fun `newUiSeasonSheetSetAsDefaultInTheFooterOpensTheDialogAndConfirmSaves`() {
+        val saved = mutableListOf<Boolean>()
+        setSeasonSheet(onSetAsDefault = { saved += it })
 
-        composeRule.onNodeWithText(text(MR.strings.set_chapter_settings_as_default)).performClick()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, "Fixture Anime")).assertExists()
+        composeRule.onNodeWithText(setAsDefaultWord).performClick()
         composeRule.onNodeWithText(text(MR.strings.confirm_set_chapter_settings)).assertExists()
         composeRule.onNodeWithText(text(MR.strings.action_ok)).performClick()
 
-        assertEquals(false, saved)
+        assertEquals(listOf(false), saved)
     }
 
     @Test
@@ -445,7 +447,7 @@ class EntrySettingsSheetPreviewTest {
     @Test
     fun `newUiSeasonFooterNamesTheAnime`() {
         setSeasonSheet()
-        composeRule.onNodeWithText("Applies to Fixture Anime only").assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_only_for, "Fixture Anime")).assertExists()
     }
 
     @Test
@@ -474,9 +476,14 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiSeasonSheetHasNoReset`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonSheetHasResetOnFilterAndSortOnly`() {
         setSeasonSheet()
-        composeRule.onNodeWithText(text(MR.strings.action_reset)).assertDoesNotExist()
+
+        composeRule.onNode(hasText(resetWord) and inPageWith(bookmarkedRow)).assertExists()
+        composeRule.onNode(hasText(resetWord) and inPageWith(text(AYMR.strings.entry_sheet_sort_by))).assertExists()
+        // Two in total, so the Display page has none.
+        composeRule.onAllNodesWithText(resetWord).assertCountEquals(2)
     }
 
     @Test
@@ -514,12 +521,14 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
-    fun `newUiSeasonFilterTabShowsBadgesAndHint`() {
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonFilterTabShowsTheChosenHalves`() {
         setSeasonSheet()
 
-        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertExists()
-        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_included)).assertExists()
-        composeRule.onNodeWithText(text(MR.strings.updates_filter_state_excluded)).assertExists()
+        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
+        half(unseenRow, unseenRow).assertIsSelected()
+        half(downloadedRow, notDownloadedHalf).assertIsSelected()
+        composeRule.onAllNodes(isSelected() and inPageWith(bookmarkedRow)).assertCountEquals(2)
     }
 
     @Test
