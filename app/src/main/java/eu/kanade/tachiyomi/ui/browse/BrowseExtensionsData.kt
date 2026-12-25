@@ -31,6 +31,9 @@ internal sealed interface BrowseExtensionRow {
 
     fun withMove(move: BrowseExtensionMove): BrowseExtensionRow
 
+    val extensionPackage: String
+        get() = extensionPackageOf(pkgName)
+
     val versionLabel: String
         get() = newVersion?.takeIf { it != versionName }?.let { "$versionName → $it" } ?: versionName
 
@@ -147,25 +150,57 @@ internal fun browseExtensionGroups(
 }
 
 private fun AnimeExtensionsScreenModel.State?.browseRows(): List<BrowseExtensionRow> {
-    return this?.items.orEmpty().values.flatten().map { item ->
-        val kind = item.extension.browseKind()
-        val newVersion = this?.availableVersions?.get(item.extension.pkgName).takeIf {
-            kind ==
-                BrowseExtensionKind.UPDATE
-        }
-        BrowseExtensionRow.Anime(item, kind, newVersion)
+    val state = this ?: return emptyList()
+    val held = state.heldRows.values.map { held ->
+        state.browseRow(AnimeExtensionUiModel.Item(held.extension, held.installStep))
+            .withMove(held.phase.browseMove())
     }
+    return state.items.values.flatten().map(state::browseRow).withHeldRows(held)
 }
 
 private fun MangaExtensionsScreenModel.State?.browseRows(): List<BrowseExtensionRow> {
-    return this?.items.orEmpty().values.flatten().map { item ->
-        val kind = item.extension.browseKind()
-        val newVersion = this?.availableVersions?.get(item.extension.pkgName).takeIf {
-            kind ==
-                BrowseExtensionKind.UPDATE
-        }
-        BrowseExtensionRow.Manga(item, kind, newVersion)
+    val state = this ?: return emptyList()
+    val held = state.heldRows.values.map { held ->
+        state.browseRow(MangaExtensionUiModel.Item(held.extension, held.installStep))
+            .withMove(held.phase.browseMove())
     }
+    return state.items.values.flatten().map(state::browseRow).withHeldRows(held)
+}
+
+private fun AnimeExtensionsScreenModel.State.browseRow(item: AnimeExtensionUiModel.Item): BrowseExtensionRow {
+    val kind = item.extension.browseKind()
+    val newVersion = availableVersions[item.extension.pkgName].takeIf { kind == BrowseExtensionKind.UPDATE }
+    return BrowseExtensionRow.Anime(item, kind, newVersion)
+}
+
+private fun MangaExtensionsScreenModel.State.browseRow(item: MangaExtensionUiModel.Item): BrowseExtensionRow {
+    val kind = item.extension.browseKind()
+    val newVersion = availableVersions[item.extension.pkgName].takeIf { kind == BrowseExtensionKind.UPDATE }
+    return BrowseExtensionRow.Manga(item, kind, newVersion)
+}
+
+private fun HeldExtensionPhase.browseMove() =
+    if (this == HeldExtensionPhase.Leaving) BrowseExtensionMove.LEAVING else BrowseExtensionMove.NONE
+
+/** A held row stays in its old group. The rows of its result stay hidden until it leaves. */
+private fun List<BrowseExtensionRow>.withHeldRows(held: List<BrowseExtensionRow>): List<BrowseExtensionRow> {
+    if (held.isEmpty()) return this
+    val (leaving, staying) = held.partition { it.move == BrowseExtensionMove.LEAVING }
+    val stayingKeys = staying.mapTo(hashSetOf()) { it.key }
+    val stayingPackages = staying.mapTo(hashSetOf()) { it.extensionPackage }
+    val leavingKeys = leaving.mapTo(hashSetOf()) { it.key }
+    val leavingPackages = leaving.mapTo(hashSetOf()) { it.extensionPackage }
+    val listed = mapNotNull { row ->
+        when {
+            row.key in stayingKeys -> null
+            row.kind == BrowseExtensionKind.AVAILABLE || row.key in leavingKeys -> row
+            row.extensionPackage in stayingPackages -> null
+            row.extensionPackage in leavingPackages -> row.withMove(BrowseExtensionMove.ENTERING)
+            else -> row
+        }
+    }
+    val listedKeys = listed.mapTo(hashSetOf()) { it.key }
+    return listed + staying + leaving.filter { it.key !in listedKeys }
 }
 
 private fun AnimeExtension.browseKind(): BrowseExtensionKind = when (this) {
