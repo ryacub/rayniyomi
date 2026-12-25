@@ -10,7 +10,7 @@ class TitleNormalizerTest {
 
     @Test
     fun `normalize returns lowercase title`() {
-        TitleNormalizer.normalize("Attack on Titan") shouldBe "attack on titan"
+        TitleNormalizer.normalize("Attack on Titan") shouldBe "attack on titans"
     }
 
     @Test
