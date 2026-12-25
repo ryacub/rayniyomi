@@ -11,6 +11,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
+MODULE_TEST_COMMAND = (
+    "./gradlew :domain:testDebugUnitTest :core:common:testDebugUnitTest "
+    ":lightnovel-contract:testDebugUnitTest :presentation-widget:testDebugUnitTest "
+    ":lightnovel-plugin:testDebugUnitTest --continue --build-cache"
+)
+
 
 def read_workflow(name: str) -> str:
     return (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
@@ -102,6 +108,47 @@ class CiWorkflowTieringTest(unittest.TestCase):
             "      - name: Build app\n",
             job,
         )
+
+    def test_module_unit_tests_run_on_pull_requests_and_main(self) -> None:
+        job_condition = re.compile(r"^    if: .*$", re.MULTILINE)
+
+        for name in ("build_pull_request.yml", "build_push.yml"):
+            with self.subTest(workflow=name):
+                workflow = read_workflow(name)
+                job = read_job(workflow, "module_tests")
+                step = read_step(job, "Run module unit tests")
+
+                self.assertIn("    name: Run module unit tests\n", job)
+                self.assertEqual(job_condition.findall(read_job(workflow, "test")), job_condition.findall(job))
+                self.assertEqual(f"run: {MODULE_TEST_COMMAND}", step.strip())
+                self.assertNotIn("continue-on-error", job)
+                self.assertNotIn("|| true", job)
+
+    def test_release_waits_for_module_unit_tests(self) -> None:
+        release_job = read_job(read_workflow("build_push.yml"), "release")
+        needs = re.search(r"\n    needs:\n((?:      - .*\n)+)", release_job)
+
+        self.assertIsNotNone(needs)
+        self.assertIn("module_tests", re.findall(r"- (\w+)", needs.group(1)))
+
+    def test_every_module_with_unit_tests_is_in_a_pull_request_job(self) -> None:
+        tracked_files = subprocess.run(
+            ["git", "ls-files"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.splitlines()
+        test_file = re.compile(r"(.+?)/src/(?:test|androidHostTest)/.+\.(?:kt|java)")
+        matches = [test_file.fullmatch(path) for path in tracked_files]
+        modules = sorted({":" + match.group(1).replace("/", ":") for match in matches if match})
+
+        commands = re.findall(r"^ +run: (\./gradlew .*)$", read_workflow("build_pull_request.yml"), re.MULTILINE)
+        tasks = [word for command in commands for word in command.split()]
+        missing = [module for module in modules if not any(task.startswith(f"{module}:test") for task in tasks)]
+
+        self.assertGreaterEqual(len(modules), 12)
+        self.assertEqual([], missing)
 
     def test_release_checks_user_agent_freshness(self) -> None:
         release_job = read_job(read_workflow("build_push.yml"), "release")
