@@ -420,6 +420,8 @@ internal fun SideOrBelowRow(
     minStartWidth: Dp,
     forceBelow: Boolean,
     modifier: Modifier = Modifier,
+    belowIndent: Dp = 0.dp,
+    stretchEndBelow: Boolean = false,
     start: @Composable () -> Unit,
     end: @Composable () -> Unit,
 ) {
@@ -462,16 +464,21 @@ internal fun SideOrBelowRow(
                 endPlaceable.placeRelative(width - endPlaceable.width, (height - endPlaceable.height) / 2)
             }
         } else {
+            val indent = belowIndent.roundToPx()
+            val endMax = if (maxWidth == Constraints.Infinity) maxWidth else (maxWidth - indent).coerceAtLeast(0)
+            val stretch = stretchEndBelow && endMax != Constraints.Infinity
             val startPlaceable = startMeasurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-            val endPlaceable = endMeasurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val endPlaceable = endMeasurable.measure(
+                constraints.copy(minWidth = if (stretch) endMax else 0, minHeight = 0, maxWidth = endMax),
+            )
             val width = if (maxWidth == Constraints.Infinity) {
-                maxOf(startPlaceable.width, endPlaceable.width)
+                maxOf(startPlaceable.width, indent + endPlaceable.width)
             } else {
                 maxWidth
             }
             layout(width, startPlaceable.height + endPlaceable.height) {
                 startPlaceable.placeRelative(0, 0)
-                endPlaceable.placeRelative(width - endPlaceable.width, startPlaceable.height)
+                endPlaceable.placeRelative(if (stretch) indent else width - endPlaceable.width, startPlaceable.height)
             }
         }
     }
