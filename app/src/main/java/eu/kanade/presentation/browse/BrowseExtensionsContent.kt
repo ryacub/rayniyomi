@@ -291,6 +291,11 @@ private fun Modifier.openedBy(slidesUp: Boolean, openness: () -> Float): Modifie
         }
     }
 
+/** True for Update, Install and Trust, also while a step runs. A row with an error has only icon buttons. */
+private val BrowseExtensionRow.hasFilledButton: Boolean
+    get() = installStep != InstallStep.Error &&
+        (isUntrusted || kind == BrowseExtensionKind.UPDATE || kind == BrowseExtensionKind.AVAILABLE)
+
 @Composable
 private fun BrowseExtensionItemContent(
     row: BrowseExtensionRow,
@@ -309,10 +314,13 @@ private fun BrowseExtensionItemContent(
             )
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BrowseExtensionIcon(row, Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp, end = if (row.hasFilledButton) 8.dp else 12.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = row.name,
