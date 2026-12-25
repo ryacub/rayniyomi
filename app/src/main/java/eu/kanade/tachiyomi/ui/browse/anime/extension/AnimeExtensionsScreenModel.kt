@@ -198,10 +198,12 @@ class AnimeExtensionsScreenModel(
 
     fun updateAllExtensions() {
         viewModelScope.launch(installDispatcher) {
-            state.value.items.values.flatten()
+            val current = state.value
+            current.items.values.flatten()
                 .map { it.extension }
                 .filterIsInstance<AnimeExtension.Installed>()
-                .filter { it.hasUpdate }
+                // A finished update stays in the list until the manager reports the new version.
+                .filter { it.hasUpdate && it.pkgName !in current.heldRows }
                 .forEach(::updateExtension)
         }
     }
