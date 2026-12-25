@@ -192,6 +192,15 @@ class AnimeExtensionsScreenModelTest {
         installs.phase shouldBe HeldExtensionPhase.Leaving
         installs.advance(1)
         installs.phase shouldBe null
+        installs.distinctPhases() shouldBe listOf(
+            null,
+            HeldExtensionPhase.Running(InstallStep.Idle),
+            HeldExtensionPhase.Running(InstallStep.Downloading),
+            HeldExtensionPhase.Running(InstallStep.Installing),
+            HeldExtensionPhase.Finished,
+            HeldExtensionPhase.Leaving,
+            null,
+        )
     }
 
     @Test
@@ -211,6 +220,14 @@ class AnimeExtensionsScreenModelTest {
         installs.phase shouldBe HeldExtensionPhase.Leaving
         installs.advance(280)
         installs.phase shouldBe null
+        installs.distinctPhases() shouldBe listOf(
+            null,
+            HeldExtensionPhase.Running(InstallStep.Idle),
+            HeldExtensionPhase.Running(InstallStep.Installing),
+            HeldExtensionPhase.Finished,
+            HeldExtensionPhase.Leaving,
+            null,
+        )
     }
 
     @Test
@@ -353,6 +370,44 @@ class AnimeExtensionsScreenModelTest {
     }
 
     @Test
+    fun `a source row leaves when its package is installed`() = runTest {
+        val row = availableExtension().copy(pkgName = "$PKG-1")
+        val installs = installs(lists(available = listOf(row)))
+        installs.model.installExtension(row)
+        runCurrent()
+        installs.finish()
+        installs.publish(installedLists())
+
+        installs.advance(1020)
+
+        installs.model.state.value.heldRows["$PKG-1"]?.phase shouldBe HeldExtensionPhase.Leaving
+    }
+
+    @Test
+    fun `an untrusted result lets the row leave`() = runTest {
+        val installs = installs()
+        installs.install()
+        installs.finish()
+        installs.publish(lists(untrusted = listOf(untrustedExtension())))
+
+        installs.advance(1020)
+
+        installs.phase shouldBe HeldExtensionPhase.Leaving
+    }
+
+    @Test
+    fun `an update with the same version code lets the row leave`() = runTest {
+        val installs = installs(lists(updates = listOf(installedExtension())))
+        installs.update()
+        installs.finish()
+        installs.publish(installedLists())
+
+        installs.advance(1020)
+
+        installs.phase shouldBe HeldExtensionPhase.Leaving
+    }
+
+    @Test
     fun `items show the installer steps as before`() = runTest {
         val installs = installs()
         installs.install()
@@ -409,7 +464,17 @@ class AnimeExtensionsScreenModelTest {
         updates: List<AnimeExtension.Installed> = emptyList(),
         installed: List<AnimeExtension.Installed> = emptyList(),
         available: List<AnimeExtension.Available> = emptyList(),
-    ) = AnimeExtensions(updates = updates, installed = installed, available = available, untrusted = emptyList())
+        untrusted: List<AnimeExtension.Untrusted> = emptyList(),
+    ) = AnimeExtensions(updates = updates, installed = installed, available = available, untrusted = untrusted)
+
+    private fun untrustedExtension() = AnimeExtension.Untrusted(
+        name = "Extension",
+        pkgName = PKG,
+        versionName = "1.0",
+        versionCode = 1,
+        libVersion = 1.0,
+        signatureHash = "signature",
+    )
 
     private fun installedLists() = lists(installed = listOf(installedExtension().copy(hasUpdate = false)))
 
@@ -453,6 +518,10 @@ class AnimeExtensionsScreenModelTest {
             get() = model.state.value.items.values.flatten().single { it.extension.pkgName == PKG }.installStep
 
         fun phases() = states.map { it.heldRows[PKG]?.phase }
+
+        fun distinctPhases() = phases().fold(emptyList<HeldExtensionPhase?>()) { seen, next ->
+            if (seen.isNotEmpty() && seen.last() == next) seen else seen + next
+        }
 
         fun install() = act { model.installExtension(availableExtension()) }
 

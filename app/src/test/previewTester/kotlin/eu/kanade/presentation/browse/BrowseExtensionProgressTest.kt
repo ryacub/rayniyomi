@@ -65,8 +65,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
+import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
@@ -331,6 +333,9 @@ class BrowseExtensionProgressTest {
         composeRule.mainClock.advanceTimeByFrame()
 
         composeRule.onNodeWithText(UPDATABLE).assertDoesNotExist()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.browse_updates_pending, 1, 1),
+        ).assertDoesNotExist()
         assertEquals(with(composeRule.density) { 64.dp.toPx() }, shownHeight(FRESH), 1f)
     }
 
