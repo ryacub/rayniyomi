@@ -57,6 +57,15 @@ internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Bool
     val onSecondaryContainer =
         CoverThemeColorUtils.ensureReadable(cover.onSecondaryContainer, cover.secondaryContainer)
 
+    // The badges sit on the neutral cover box, so both of their colors must show on it.
+    val badges = if (
+        listOf(cover.secondary, cover.tertiary).all { contrastRatio(surfaceContainerHighest, it) >= 3.0 }
+    ) {
+        cover
+    } else {
+        app
+    }
+
     return cover.copy(
         primary = primary,
         onPrimary = onPrimary,
@@ -67,6 +76,10 @@ internal fun entrySheetScheme(app: ColorScheme, cover: ColorScheme, isDark: Bool
         surfaceContainerHigh = surfaceContainerHigh,
         surfaceContainerHighest = surfaceContainerHighest,
         outlineVariant = app.outlineVariant,
+        secondary = badges.secondary,
+        onSecondary = badges.onSecondary,
+        tertiary = badges.tertiary,
+        onTertiary = badges.onTertiary,
     )
 }
 

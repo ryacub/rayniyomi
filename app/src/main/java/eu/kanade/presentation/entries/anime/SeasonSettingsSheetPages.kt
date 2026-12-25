@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -500,7 +501,11 @@ internal fun SeasonSheetPreview(
         sheetWidthDp = sheetWidthDp,
     ) { current, footer ->
         // A flat color stands for the cover, so a preview makes no network call.
-        val coverColor = MaterialTheme.colorScheme.primaryContainer.toArgb()
+        val coverColor = if (missingCover) {
+            Color.Transparent.toArgb()
+        } else {
+            MaterialTheme.colorScheme.primaryContainer.toArgb()
+        }
         CompositionLocalProvider(
             LocalInspectionMode provides true,
             LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { ColorImage(coverColor) },
