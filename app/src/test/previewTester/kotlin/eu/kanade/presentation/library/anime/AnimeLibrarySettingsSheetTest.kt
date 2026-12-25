@@ -10,7 +10,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -47,6 +49,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -694,6 +697,22 @@ class AnimeLibrarySettingsSheetTest {
         composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("North Road").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp-mdpi")
+    fun `newUiSortStripScrollsToTheFifthCoverAt200Percent`() {
+        setFontScale(2f)
+        val strip = (1L..5L)
+            .map { LibraryStripItem(it, "cover", "Title $it", SortReason.None) }
+            .toPersistentList()
+        setDialog(page = 1, sheetInfo = LibrarySheetInfo(count = ShownCount(5, 5), strip = strip))
+        val fifth = composeRule.onNodeWithText("Title 5")
+        fifth.assertIsNotDisplayed()
+
+        fifth.performScrollTo()
+
+        fifth.assertIsDisplayed()
     }
 
     @Test

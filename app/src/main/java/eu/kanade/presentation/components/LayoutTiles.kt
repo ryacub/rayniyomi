@@ -151,17 +151,19 @@ private fun Picture(picture: LayoutPicture, covers: List<Any?>) {
             }
         }
         LayoutPicture.CARD -> Row(
-            modifier = Modifier
-                .size(width = 54.dp, height = 33.dp)
-                .border(1.dp, colorScheme.outlineVariant, RoundedCornerShape(6.dp))
-                .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            PlainCover(cover(0), Modifier.size(width = 17.dp, height = 25.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Line(width = 22, color = colorScheme.onSurfaceVariant)
-                Line(width = 14, color = colorScheme.onSurfaceVariant)
+            repeat(2) { index ->
+                Column(
+                    modifier = Modifier
+                        .border(1.dp, colorScheme.outline, RoundedCornerShape(5.dp))
+                        .padding(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    PlainCover(cover(index), Modifier.size(width = 17.dp, height = 23.dp))
+                    Line(width = 17, color = colorScheme.onSurfaceVariant)
+                    Line(width = 10, color = colorScheme.onSurfaceVariant)
+                }
             }
         }
         LayoutPicture.COMPACT, LayoutPicture.COMFORTABLE, LayoutPicture.COVER_ONLY -> Row(
