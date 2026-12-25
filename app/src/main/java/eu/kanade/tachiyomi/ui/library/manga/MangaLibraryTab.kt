@@ -454,6 +454,7 @@ data object MangaLibraryTab : Tab {
                     shownDisplayMode = shownDisplayMode,
                     initialPage = dialog.page.index,
                     newUi = newUi,
+                    sheetInfo = remember(state, category) { state.sheetInfo(category) },
                 )
             }
             is MangaLibraryScreenModel.Dialog.SearchHelp -> {

@@ -48,8 +48,8 @@ class MangaLibraryDisplayPageTest {
     fun `with the new interface the Card tile is selected and the category chips switch shows`() {
         setPage(LibraryDisplayMode.CardGrid, newUi = true)
 
-        composeRule.onNodeWithText("Card").assertIsSelected()
-        composeRule.onNodeWithText("Category chips").assertExists()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_layout_card)).assertIsSelected()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_category_chips)).assertExists()
     }
 
     @Test

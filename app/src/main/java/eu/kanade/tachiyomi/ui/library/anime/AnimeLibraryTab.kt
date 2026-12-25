@@ -440,6 +440,7 @@ data object AnimeLibraryTab : Tab {
                     shownDisplayMode = shownDisplayMode,
                     initialPage = dialog.page.index,
                     newUi = newUi,
+                    sheetInfo = remember(state, category) { state.sheetInfo(category) },
                 )
             }
             is AnimeLibraryScreenModel.Dialog.SearchHelp -> {
