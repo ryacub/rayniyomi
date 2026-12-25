@@ -1239,6 +1239,23 @@ class EntrySettingsSheetPreviewTest {
     }
 
     @Test
+    fun `badgeColorsAreClearWithAGrayCover`() {
+        listOf(false, true).forEach { isDark ->
+            val app = if (isDark) TachiyomiColorScheme.darkScheme else TachiyomiColorScheme.lightScheme
+            listOf(Color.LightGray, Color.Gray).forEach { seed ->
+                val cover = CoverThemeColorUtils.buildTokens(seed, isDark).applyTo(app)
+                val scheme = entrySheetScheme(app, cover, isDark)
+                listOf(scheme.secondary, scheme.tertiary).forEach { badge ->
+                    assertTrue(
+                        "badge $badge, seed $seed, dark=$isDark",
+                        contrastRatio(scheme.surfaceContainerHighest, badge) >= 3.0,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun `coverSheetTextStaysReadable`() {
         val bases = listOf(TachiyomiColorScheme, NordColorScheme, DoomColorScheme, MatrixColorScheme)
         for (base in bases) {
@@ -4359,7 +4376,7 @@ class EntrySettingsSheetPreviewTest {
         val titled = seasonAnime().copy(thumbnailUrl = null)
         setSeasonSheet(anime = { titled })
         openTab(MR.strings.action_display)
-        composeRule.waitForIdle()
+        composeRule.waitUntil { requests.isNotEmpty() }
 
         assertEquals(setOf<Any>(titled.asAnimeCover()), requests.toSet())
     }
