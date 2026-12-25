@@ -16,6 +16,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Changed
 
+- Show the Sort and Display tabs of the episode and chapter sheets as calm rows, reverse the order with a tap on the chosen sort, and add a sort Reset (new UI only) (#1707).
+
 ### Improved
 
 ### Fixed

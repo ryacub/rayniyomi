@@ -37,6 +37,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import tachiyomi.core.common.preference.InMemoryPreferenceStore.InMemoryPreference
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.download.service.DownloadPreferences
@@ -144,6 +145,43 @@ class AnimeScreenModelRangeTest {
 
         model.success().episodeRange shouldBe null
         writes.map { it.episodeFlags } shouldBe listOf(kept)
+    }
+
+    @Test
+    fun `reset sort writes the saved sort and direction once and keeps the range`() = runTest(vt.scheduler) {
+        val writes = mutableListOf<AnimeUpdate>()
+        val start = Anime.EPISODE_SORTING_ALPHABET or Anime.EPISODE_SORT_DESC or
+            Anime.EPISODE_SHOW_UNSEEN or Anime.EPISODE_DISPLAY_NUMBER
+        val title = anime.copy(episodeFlags = start)
+        val repository = mockk<AnimeRepository>(relaxed = true) {
+            coEvery { getAnimeById(any()) } returns title
+            coEvery { updateAnime(capture(writes)) } returns true
+        }
+        every { libraryPreferences.sortEpisodeBySourceOrNumber() } returns InMemoryPreference(
+            "default_episode_sort_by_source_or_number",
+            Anime.EPISODE_SORTING_NUMBER,
+            Anime.EPISODE_SORTING_SOURCE,
+        )
+        every { libraryPreferences.sortEpisodeByAscendingOrDescending() } returns InMemoryPreference(
+            "default_chapter_sort_by_ascending_or_descending",
+            Anime.EPISODE_SORT_ASC,
+            Anime.EPISODE_SORT_DESC,
+        )
+        val model = loadedModel(
+            episodes = listOf(episode(1), episode(101)),
+            anime = title,
+            episodeFlags = SetAnimeEpisodeFlags(repository),
+        )
+        model.setEpisodeRange(oneToHundred)
+
+        model.resetEpisodeSort()
+        advanceUntilIdle()
+
+        writes.map { it.episodeFlags } shouldBe listOf(
+            (start and (Anime.EPISODE_SORTING_MASK or Anime.EPISODE_SORT_DIR_MASK).inv()) or
+                Anime.EPISODE_SORTING_NUMBER or Anime.EPISODE_SORT_ASC,
+        )
+        model.success().episodeRange shouldBe oneToHundred
     }
 
     @Test

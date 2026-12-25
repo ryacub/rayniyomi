@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.automirrored.outlined.Subject
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.MaterialTheme
@@ -31,21 +35,21 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import eu.kanade.presentation.components.ConnectedPair
 import eu.kanade.presentation.components.FilterHalf
 import eu.kanade.presentation.components.FilterPair
-import eu.kanade.presentation.components.MultiChoiceChips
 import eu.kanade.presentation.components.RangeDraft
-import eu.kanade.presentation.components.SheetChip
-import eu.kanade.presentation.components.SingleChoiceChips
+import eu.kanade.presentation.components.SheetNameChoice
+import eu.kanade.presentation.components.SheetNamePair
+import eu.kanade.presentation.components.SheetSwitchRow
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.EntryFilterSummary
 import eu.kanade.presentation.entries.components.EntryKind
-import eu.kanade.presentation.entries.components.EntryOrderPair
 import eu.kanade.presentation.entries.components.EntryRangePage
 import eu.kanade.presentation.entries.components.EntryRangeRow
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
+import eu.kanade.presentation.entries.components.EntrySortKind
+import eu.kanade.presentation.entries.components.EntrySortPage
 import eu.kanade.presentation.entries.components.EpisodeHalfCounts
 import eu.kanade.presentation.entries.components.HalfCounts
 import eu.kanade.presentation.entries.components.RangeRows
@@ -57,7 +61,6 @@ import eu.kanade.presentation.entries.components.episodeSortKind
 import eu.kanade.presentation.entries.components.rememberCountFormat
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
-import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.i18n.MR
@@ -186,31 +189,30 @@ internal fun ColumnScope.EpisodeSheetSortPage(
     sortingMode: Long,
     sortDescending: Boolean,
     highestNumber: Double,
+    first: EpisodeSample?,
+    sortIsDefault: Boolean,
+    onResetSort: () -> Unit,
     onSortModeChanged: (Long) -> Unit,
 ) {
-    val modes = listOf(
-        Anime.EPISODE_SORTING_NUMBER,
-        Anime.EPISODE_SORTING_UPLOAD_DATE,
-        Anime.EPISODE_SORTING_SOURCE,
-        Anime.EPISODE_SORTING_ALPHABET,
-    )
-    SingleChoiceChips(
-        label = stringResource(AYMR.strings.entry_sheet_sort_by),
-        options = persistentListOf(
-            stringResource(AYMR.strings.show_episode_number),
-            stringResource(AYMR.strings.entry_sheet_sort_upload_date),
-            stringResource(AYMR.strings.entry_sheet_sort_source),
-            stringResource(AYMR.strings.entry_sheet_sort_name),
-        ),
-        selectedIndex = modes.indexOf(sortingMode).takeIf { it >= 0 }
-            ?: modes.indexOf(Anime.EPISODE_SORTING_SOURCE),
-        onSelect = { onSortModeChanged(modes[it]) },
-    )
-    EntryOrderPair(
-        kind = episodeSortKind(sortingMode),
+    EntrySortPage(
+        kind = EntryKind.EPISODE,
+        sortKind = episodeSortKind(sortingMode),
         sortDescending = sortDescending,
-        highestNumber = formatEpisodeNumber(highestNumber),
-        onFlip = { onSortModeChanged(sortingMode) },
+        highestNumber = highestNumber,
+        firstName = first?.name,
+        firstNumber = first?.number,
+        isDefault = sortIsDefault,
+        onReset = onResetSort,
+        onSelect = { kind ->
+            onSortModeChanged(
+                when (kind) {
+                    EntrySortKind.NUMBER -> Anime.EPISODE_SORTING_NUMBER
+                    EntrySortKind.DATE -> Anime.EPISODE_SORTING_UPLOAD_DATE
+                    EntrySortKind.SOURCE -> Anime.EPISODE_SORTING_SOURCE
+                    EntrySortKind.NAME -> Anime.EPISODE_SORTING_ALPHABET
+                },
+            )
+        },
     )
 }
 
@@ -228,10 +230,22 @@ internal fun ColumnScope.EpisodeSheetDisplayPage(
     if (sample != null) {
         SampleRow(sample = sample, byNumber = byNumber, showThumbnail = showPreviews)
     }
-    ConnectedPair(
+    SheetNamePair(
         label = stringResource(AYMR.strings.entry_sheet_name_episodes_by),
-        first = stringResource(MR.strings.show_title),
-        second = stringResource(AYMR.strings.show_episode_number),
+        first = SheetNameChoice(
+            name = stringResource(MR.strings.show_title),
+            icon = Icons.AutoMirrored.Outlined.Notes,
+            example = sample?.name?.takeIf { it.isNotBlank() },
+        ),
+        second = SheetNameChoice(
+            name = stringResource(AYMR.strings.show_episode_number),
+            icon = Icons.Outlined.Tag,
+            example = if (sample != null && sample.number >= 0.0) {
+                stringResource(AYMR.strings.display_mode_episode, formatEpisodeNumber(sample.number))
+            } else {
+                null
+            },
+        ),
         firstSelected = !byNumber,
         onSelect = { first ->
             onDisplayModeChanged(if (first) Anime.EPISODE_DISPLAY_NAME else Anime.EPISODE_DISPLAY_NUMBER)
@@ -239,20 +253,17 @@ internal fun ColumnScope.EpisodeSheetDisplayPage(
     )
     val showPreviewsFlag = if (showPreviews) Anime.EPISODE_SHOW_NOT_PREVIEWS else Anime.EPISODE_SHOW_PREVIEWS
     val showSummariesFlag = if (showSummaries) Anime.EPISODE_SHOW_NOT_SUMMARIES else Anime.EPISODE_SHOW_SUMMARIES
-    MultiChoiceChips(
-        label = stringResource(AYMR.strings.entry_sheet_show),
-        chips = persistentListOf(
-            SheetChip(
-                label = stringResource(AYMR.strings.entry_sheet_thumbnails),
-                selected = showPreviews,
-                onClick = { onShowPreviewsEnabled(showPreviewsFlag) },
-            ),
-            SheetChip(
-                label = stringResource(AYMR.strings.entry_sheet_summaries),
-                selected = showSummaries,
-                onClick = { onShowSummariesEnabled(showSummariesFlag) },
-            ),
-        ),
+    SheetSwitchRow(
+        name = stringResource(AYMR.strings.entry_sheet_thumbnails),
+        icon = Icons.Outlined.Image,
+        checked = showPreviews,
+        onToggle = { onShowPreviewsEnabled(showPreviewsFlag) },
+    )
+    SheetSwitchRow(
+        name = stringResource(AYMR.strings.entry_sheet_summaries),
+        icon = Icons.AutoMirrored.Outlined.Subject,
+        checked = showSummaries,
+        onToggle = { onShowSummariesEnabled(showSummariesFlag) },
     )
 }
 
@@ -341,6 +352,15 @@ internal fun EpisodeSheetPreview(
     fontScale: Float = 1f,
     lowContrastCover: Boolean = false,
     sheetWidthDp: Int = 411,
+    sortingMode: Long = Anime.EPISODE_SORTING_NUMBER,
+    sortDescending: Boolean = false,
+    sample: EpisodeSample? = EpisodeSample(
+        name = if (title == PREVIEW_TITLE) "Romance Dawn" else title,
+        number = 1.0,
+        previewUrl = null,
+    ).takeIf { total > 0 },
+    displayMode: Long = Anime.EPISODE_DISPLAY_NAME,
+    showSummaries: Boolean = false,
 ) {
     val episodes = (1..total).associateWith { PreviewEpisode(it) }
     val rows = RangeRows(
@@ -404,22 +424,21 @@ internal fun EpisodeSheetPreview(
                     onFillermarkedFilterChanged = {},
                 )
                 1 -> EpisodeSheetSortPage(
-                    sortingMode = Anime.EPISODE_SORTING_NUMBER,
-                    sortDescending = false,
-                    highestNumber = total.toDouble(),
+                    sortingMode = sortingMode,
+                    sortDescending = sortDescending,
+                    highestNumber = total.coerceAtLeast(1).toDouble(),
+                    first = sample,
+                    sortIsDefault = false,
+                    onResetSort = {},
                     onSortModeChanged = {},
                 )
                 2 -> EpisodeSheetDisplayPage(
-                    sample = EpisodeSample(
-                        name = if (title == PREVIEW_TITLE) "Romance Dawn" else title,
-                        number = 1.0,
-                        previewUrl = null,
-                    ).takeIf { total > 0 },
-                    displayMode = Anime.EPISODE_DISPLAY_NAME,
+                    sample = sample,
+                    displayMode = displayMode,
                     onDisplayModeChanged = {},
                     showPreviews = true,
                     onShowPreviewsEnabled = {},
-                    showSummaries = false,
+                    showSummaries = showSummaries,
                     onShowSummariesEnabled = {},
                 )
             }
@@ -471,6 +490,70 @@ private fun EpisodeSheetLockedPreview() {
 @Composable
 private fun EpisodeSheetSortPreview() {
     EpisodeSheetPreview(page = 1)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetSortDescendingPreview() {
+    EpisodeSheetPreview(
+        page = 1,
+        total = 1_100,
+        sortingMode = Anime.EPISODE_SORTING_NUMBER,
+        sortDescending = true,
+        sample = EpisodeSample("Romance Dawn", 1100.0, null),
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetSortEmptyPreview() {
+    EpisodeSheetPreview(page = 1, total = 0)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetSortLongNamePreview() {
+    EpisodeSheetPreview(page = 1, sample = EpisodeSample(previewLongTitle, -1.0, null))
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetSortLargeText13Preview() {
+    EpisodeSheetPreview(page = 1, fontScale = 1.3f)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetSortLargeText20Preview() {
+    EpisodeSheetPreview(page = 1, fontScale = 2.0f, sheetWidthDp = 320)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetDisplayNumberPreview() {
+    EpisodeSheetPreview(
+        page = 2,
+        displayMode = Anime.EPISODE_DISPLAY_NUMBER,
+        showSummaries = true,
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetDisplayEmptyPreview() {
+    EpisodeSheetPreview(page = 2, total = 0)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetDisplayLargeText13Preview() {
+    EpisodeSheetPreview(page = 2, fontScale = 1.3f)
+}
+
+@PreviewLightDark
+@Composable
+private fun EpisodeSheetDisplayLargeText20Preview() {
+    EpisodeSheetPreview(page = 2, fontScale = 2.0f, sheetWidthDp = 320)
 }
 
 @PreviewLightDark

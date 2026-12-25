@@ -2,6 +2,7 @@ package eu.kanade.presentation.entries.manga
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,10 +10,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.PeopleAlt
+import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
@@ -23,21 +26,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.components.ConnectedPair
 import eu.kanade.presentation.components.FilterHalf
 import eu.kanade.presentation.components.FilterPair
-import eu.kanade.presentation.components.SingleChoiceChips
+import eu.kanade.presentation.components.SheetNameChoice
+import eu.kanade.presentation.components.SheetNamePair
 import eu.kanade.presentation.components.focusRing
+import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.EntryFilterSummary
 import eu.kanade.presentation.entries.components.EntryKind
-import eu.kanade.presentation.entries.components.EntryOrderPair
 import eu.kanade.presentation.entries.components.EntryRangeRow
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
+import eu.kanade.presentation.entries.components.EntrySortKind
+import eu.kanade.presentation.entries.components.EntrySortPage
 import eu.kanade.presentation.entries.components.HalfCounts
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
@@ -212,53 +218,100 @@ internal fun scanlatorFilterValue(available: Set<String>, excluded: Set<String>)
     }
 }
 
+data class ChapterSample(val name: String, val number: Double, val dateUpload: Long)
+
 @Composable
 internal fun ColumnScope.ChapterSheetSortPage(
     sortingMode: Long,
     sortDescending: Boolean,
     highestNumber: Double,
+    first: ChapterSample?,
+    sortIsDefault: Boolean,
+    onResetSort: () -> Unit,
     onSortModeChanged: (Long) -> Unit,
 ) {
-    val modes = listOf(
-        Manga.CHAPTER_SORTING_NUMBER,
-        Manga.CHAPTER_SORTING_UPLOAD_DATE,
-        Manga.CHAPTER_SORTING_SOURCE,
-        Manga.CHAPTER_SORTING_ALPHABET,
-    )
-    SingleChoiceChips(
-        label = stringResource(AYMR.strings.entry_sheet_sort_by),
-        options = persistentListOf(
-            stringResource(MR.strings.show_chapter_number),
-            stringResource(AYMR.strings.entry_sheet_sort_upload_date),
-            stringResource(AYMR.strings.entry_sheet_sort_source),
-            stringResource(AYMR.strings.entry_sheet_sort_name),
-        ),
-        selectedIndex = modes.indexOf(sortingMode).takeIf { it >= 0 }
-            ?: modes.indexOf(Manga.CHAPTER_SORTING_SOURCE),
-        onSelect = { onSortModeChanged(modes[it]) },
-    )
-    EntryOrderPair(
-        kind = chapterSortKind(sortingMode),
+    EntrySortPage(
+        kind = EntryKind.CHAPTER,
+        sortKind = chapterSortKind(sortingMode),
         sortDescending = sortDescending,
-        highestNumber = formatChapterNumber(highestNumber),
-        onFlip = { onSortModeChanged(sortingMode) },
+        highestNumber = highestNumber,
+        firstName = first?.name,
+        firstNumber = first?.number,
+        isDefault = sortIsDefault,
+        onReset = onResetSort,
+        onSelect = { kind ->
+            onSortModeChanged(
+                when (kind) {
+                    EntrySortKind.NUMBER -> Manga.CHAPTER_SORTING_NUMBER
+                    EntrySortKind.DATE -> Manga.CHAPTER_SORTING_UPLOAD_DATE
+                    EntrySortKind.SOURCE -> Manga.CHAPTER_SORTING_SOURCE
+                    EntrySortKind.NAME -> Manga.CHAPTER_SORTING_ALPHABET
+                },
+            )
+        },
     )
 }
 
 @Composable
 internal fun ColumnScope.ChapterSheetDisplayPage(
+    sample: ChapterSample?,
     displayMode: Long,
     onDisplayModeChanged: (Long) -> Unit,
 ) {
-    ConnectedPair(
+    if (sample != null) {
+        ChapterSampleRow(sample = sample, displayMode = displayMode)
+    }
+    val byNumber = displayMode == Manga.CHAPTER_DISPLAY_NUMBER
+    SheetNamePair(
         label = stringResource(AYMR.strings.entry_sheet_name_chapters_by),
-        first = stringResource(MR.strings.show_title),
-        second = stringResource(MR.strings.show_chapter_number),
-        firstSelected = displayMode != Manga.CHAPTER_DISPLAY_NUMBER,
+        first = SheetNameChoice(
+            name = stringResource(MR.strings.show_title),
+            icon = Icons.AutoMirrored.Outlined.Notes,
+            example = sample?.name?.takeIf { it.isNotBlank() },
+        ),
+        second = SheetNameChoice(
+            name = stringResource(MR.strings.show_chapter_number),
+            icon = Icons.Outlined.Tag,
+            example = if (sample != null && sample.number >= 0.0) {
+                stringResource(MR.strings.display_mode_chapter, formatChapterNumber(sample.number))
+            } else {
+                null
+            },
+        ),
+        firstSelected = !byNumber,
         onSelect = { first ->
             onDisplayModeChanged(if (first) Manga.CHAPTER_DISPLAY_NAME else Manga.CHAPTER_DISPLAY_NUMBER)
         },
     )
+}
+
+@Composable
+private fun ChapterSampleRow(sample: ChapterSample, displayMode: Long) {
+    val numberText = stringResource(MR.strings.display_mode_chapter, formatChapterNumber(sample.number))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SettingsItemsPaddings.Horizontal, vertical = 8.dp),
+    ) {
+        Text(
+            text = if (displayMode == Manga.CHAPTER_DISPLAY_NUMBER || sample.name.isBlank()) {
+                numberText
+            } else {
+                sample.name
+            },
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (sample.dateUpload > 0L) {
+            Text(
+                text = relativeDateTimeText(sample.dateUpload),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
 }
 
 private const val PREVIEW_TITLE = "One Piece"
@@ -276,6 +329,7 @@ internal fun ChapterSheetPreview(
     fontScale: Float = 1f,
     lowContrastCover: Boolean = false,
     sheetWidthDp: Int = 411,
+    sample: ChapterSample? = if (total > 0) ChapterSample("Romance Dawn", 1.0, 1_704_542_400_000L) else null,
 ) {
     val scanlators = (1..hiddenScanlators).map { "Scanlator $it" }.toSet()
     val filters = listOf(unreadFilter, downloadFilter)
@@ -324,10 +378,14 @@ internal fun ChapterSheetPreview(
                 1 -> ChapterSheetSortPage(
                     sortingMode = Manga.CHAPTER_SORTING_NUMBER,
                     sortDescending = false,
-                    highestNumber = total.toDouble(),
+                    highestNumber = total.coerceAtLeast(1).toDouble(),
+                    first = sample,
+                    sortIsDefault = false,
+                    onResetSort = {},
                     onSortModeChanged = {},
                 )
                 2 -> ChapterSheetDisplayPage(
+                    sample = sample,
                     displayMode = Manga.CHAPTER_DISPLAY_NAME,
                     onDisplayModeChanged = {},
                 )
@@ -358,6 +416,18 @@ private fun ChapterSheetSortPreview() {
 @Composable
 private fun ChapterSheetDisplayPreview() {
     ChapterSheetPreview(page = 2)
+}
+
+@PreviewLightDark
+@Composable
+private fun ChapterSheetDisplayLargeText13Preview() {
+    ChapterSheetPreview(page = 2, fontScale = 1.3f)
+}
+
+@PreviewLightDark
+@Composable
+private fun ChapterSheetDisplayLargeText20Preview() {
+    ChapterSheetPreview(page = 2, fontScale = 2.0f, sheetWidthDp = 320)
 }
 
 @PreviewLightDark

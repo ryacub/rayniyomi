@@ -11,6 +11,7 @@ import kotlinx.collections.immutable.toImmutableList
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.source.local.entries.anime.isLocal
 import tachiyomi.source.local.entries.manga.isLocal
 import kotlin.math.floor
@@ -203,5 +204,13 @@ internal fun chapterSortKind(mode: Long): EntrySortKind = when (mode) {
     else -> EntrySortKind.SOURCE
 }
 
-internal fun isFirstOrderSelected(kind: EntrySortKind, sortDescending: Boolean): Boolean =
-    (kind == EntrySortKind.SOURCE || kind == EntrySortKind.DATE) == sortDescending
+internal fun sortOrderText(kind: EntrySortKind, sortDescending: Boolean): StringResource = when (kind) {
+    EntrySortKind.NUMBER ->
+        if (sortDescending) AYMR.strings.entry_sheet_number_descending else AYMR.strings.entry_sheet_number_ascending
+    EntrySortKind.DATE ->
+        if (sortDescending) AYMR.strings.entry_sheet_newest_first else AYMR.strings.entry_sheet_oldest_first
+    EntrySortKind.SOURCE ->
+        if (sortDescending) AYMR.strings.entry_sheet_first_to_last else AYMR.strings.entry_sheet_last_to_first
+    EntrySortKind.NAME ->
+        if (sortDescending) AYMR.strings.entry_sheet_z_to_a else AYMR.strings.entry_sheet_a_to_z
+}

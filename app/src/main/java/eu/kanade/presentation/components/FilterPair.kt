@@ -1,21 +1,14 @@
 package eu.kanade.presentation.components
 
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FileDownload
@@ -33,17 +26,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -51,9 +42,6 @@ import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.i18n.stringResource
-
-private const val STACK_FONT_SCALE = 1.3f
-private val HalfShape = RoundedCornerShape(27.dp)
 
 internal data class FilterHalf(
     val name: String,
@@ -75,47 +63,23 @@ internal fun FilterPair(
     onChange: ((TriState) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    Layout(
-        content = {
-            PairHalf(half = first, wanted = TriState.ENABLED_IS, state = state, onChange = onChange)
-            PairHalf(half = second, wanted = TriState.ENABLED_NOT, state = state, onChange = onChange)
-            if (state == TriState.DISABLED) {
-                Box(Modifier.size(width = 1.dp, height = 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            }
-        },
+    PairLayout(
         modifier = modifier
             .fillMaxWidth()
             .semantics {
                 contentDescription = first.name
                 isTraversalGroup = true
-            }
-            .padding(horizontal = 12.dp, vertical = 2.dp),
-    ) { measurables, constraints ->
-        val gap = 9.dp.roundToPx()
-        val halfWidth = (constraints.maxWidth - gap) / 2
-        val stacked = fontScale >= STACK_FONT_SCALE ||
-            measurables.take(2).maxOf { it.minIntrinsicWidth(Constraints.Infinity) } > halfWidth
-        if (stacked) {
-            val halfConstraints = Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth)
-            val (top, bottom) = measurables.take(2).map { it.measure(halfConstraints) }
-            val bottomY = top.height + 4.dp.roundToPx()
-            layout(constraints.maxWidth, bottomY + bottom.height) {
-                top.placeRelative(0, 0)
-                bottom.placeRelative(0, bottomY)
+            },
+        first = { PairHalf(half = first, wanted = TriState.ENABLED_IS, state = state, onChange = onChange) },
+        second = { PairHalf(half = second, wanted = TriState.ENABLED_NOT, state = state, onChange = onChange) },
+        divider = if (state == TriState.DISABLED) {
+            {
+                Box(Modifier.size(width = 1.dp, height = 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
             }
         } else {
-            val height = measurables.take(2).maxOf { it.maxIntrinsicHeight(halfWidth) }
-            val halfConstraints = Constraints(minWidth = halfWidth, maxWidth = halfWidth, minHeight = height)
-            val (start, end) = measurables.take(2).map { it.measure(halfConstraints) }
-            val line = measurables.getOrNull(2)?.measure(Constraints())
-            val rowHeight = maxOf(start.height, end.height)
-            layout(constraints.maxWidth, rowHeight) {
-                start.placeRelative(0, 0)
-                end.placeRelative(constraints.maxWidth - halfWidth, 0)
-                line?.placeRelative((constraints.maxWidth - line.width) / 2, (rowHeight - line.height) / 2)
-            }
-        }
-    }
+            null
+        },
+    )
 }
 
 @Composable
@@ -127,20 +91,14 @@ internal fun PairHalf(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
     val selected = state == wanted
     val locked = onChange == null
     val filled = selected && !locked
     val detailColor = if (filled) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant
-    val border = when {
-        focused -> Modifier.border(2.dp, colorScheme.primary, HalfShape)
-        filled -> Modifier.border(1.dp, colorScheme.primary, HalfShape)
-        selected -> Modifier.border(1.dp, colorScheme.outline, HalfShape)
-        else -> Modifier
-    }
-    Box(
-        modifier = Modifier
-            .heightIn(min = 54.dp)
+    PillBox(
+        interactionSource = interactionSource,
+        filled = filled,
+        action = Modifier
             .selectable(
                 selected = selected,
                 interactionSource = interactionSource,
@@ -151,49 +109,32 @@ internal fun PairHalf(
                 onChange?.invoke(if (selected) TriState.DISABLED else wanted)
             }
             .then(if (locked && !selected) Modifier.alpha(DISABLED_ALPHA) else Modifier),
-        contentAlignment = Alignment.CenterStart,
+        idleBorder = if (selected && locked) BorderStroke(1.dp, colorScheme.outline) else null,
     ) {
-        // The clip shapes the fill and the ripple only, so the whole rectangle takes touch.
-        Box(
-            Modifier
-                .matchParentSize()
-                .clip(HalfShape)
-                .then(border)
-                .background(if (filled) colorScheme.secondaryContainer else Color.Transparent)
-                .indication(interactionSource, LocalIndication.current),
+        CrossedIcon(
+            icon = when {
+                selected && locked -> Icons.Outlined.Lock
+                selected -> Icons.Outlined.Check
+                else -> half.icon
+            },
+            crossedOut = half.crossedOut && !selected,
+            tint = detailColor,
+            size = 20.dp,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CrossedIcon(
-                icon = when {
-                    selected && locked -> Icons.Outlined.Lock
-                    selected -> Icons.Outlined.Check
-                    else -> half.icon
-                },
-                crossedOut = half.crossedOut && !selected,
-                tint = detailColor,
-                size = 20.dp,
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = half.name,
+                color = if (filled) colorScheme.onSecondaryContainer else colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.bodyMedium,
             )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = half.name,
-                    color = if (filled) colorScheme.onSecondaryContainer else colorScheme.onSurface,
-                    fontWeight = FontWeight.Medium,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = half.count,
-                    color = detailColor,
-                    maxLines = 1,
-                    softWrap = false,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+            Text(
+                text = half.count,
+                color = detailColor,
+                maxLines = 1,
+                softWrap = false,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
@@ -212,6 +153,8 @@ internal fun FilterHeader(count: String, line: String, onReset: () -> Unit, rese
                     text = count,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Text(

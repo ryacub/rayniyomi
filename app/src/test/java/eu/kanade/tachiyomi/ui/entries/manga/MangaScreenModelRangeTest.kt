@@ -168,6 +168,46 @@ class MangaScreenModelRangeTest {
     }
 
     @Test
+    fun `reset sort writes the saved sort and direction once and keeps the range`() = runTest(vt.scheduler) {
+        val writes = mutableListOf<MangaUpdate>()
+        val start = Manga.CHAPTER_SORTING_ALPHABET or Manga.CHAPTER_SORT_DESC or
+            Manga.CHAPTER_SHOW_UNREAD or Manga.CHAPTER_DISPLAY_NUMBER
+        val title = manga.copy(chapterFlags = start)
+        val repository = mockk<MangaRepository>(relaxed = true) {
+            coEvery { getMangaById(any()) } returns title
+            coEvery { updateManga(capture(writes)) } returns true
+        }
+        every { libraryPreferences.sortChapterBySourceOrNumber() } returns InMemoryPreference(
+            "default_chapter_sort_by_source_or_number",
+            Manga.CHAPTER_SORTING_NUMBER,
+            Manga.CHAPTER_SORTING_SOURCE,
+        )
+        every { libraryPreferences.sortChapterByAscendingOrDescending() } returns InMemoryPreference(
+            "default_chapter_sort_by_ascending_or_descending",
+            Manga.CHAPTER_SORT_ASC,
+            Manga.CHAPTER_SORT_DESC,
+        )
+        val model = loadedModel(
+            chapters = listOf(chapter(1), chapter(101)),
+            manga = title,
+            chapterFlags = SetMangaChapterFlags(repository),
+            hiddenScanlators = setOf(HIDDEN_SCANLATOR),
+        )
+        model.setChapterRange(oneToHundred)
+
+        model.resetChapterSort()
+        advanceUntilIdle()
+
+        writes.map { it.chapterFlags } shouldBe listOf(
+            (start and (Manga.CHAPTER_SORTING_MASK or Manga.CHAPTER_SORT_DIR_MASK).inv()) or
+                Manga.CHAPTER_SORTING_NUMBER or Manga.CHAPTER_SORT_ASC,
+        )
+        model.success().chapterRange shouldBe oneToHundred
+        model.success().excludedScanlators shouldBe setOf(HIDDEN_SCANLATOR)
+        coVerify(exactly = 0) { setExcludedScanlators.await(any(), any()) }
+    }
+
+    @Test
     fun `set as default writes nothing about the range`() = runTest(vt.scheduler) {
         val model = loadedModel(listOf(chapter(1), chapter(101)))
         val loaded = model.success().manga

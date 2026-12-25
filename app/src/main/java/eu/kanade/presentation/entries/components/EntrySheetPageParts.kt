@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.components.ConnectedPair
 import eu.kanade.presentation.components.SettingsSheetBody
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
@@ -25,7 +24,6 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
-import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -41,40 +39,6 @@ internal fun EntrySheetPageColumn(
         content()
         footer?.invoke()
     }
-}
-
-@Composable
-internal fun EntryOrderPair(
-    kind: EntrySortKind,
-    sortDescending: Boolean,
-    highestNumber: String,
-    onFlip: () -> Unit,
-) {
-    val (first, second) = when (kind) {
-        EntrySortKind.SOURCE -> Pair(
-            stringResource(AYMR.strings.entry_sheet_first_to_last),
-            stringResource(AYMR.strings.entry_sheet_last_to_first),
-        )
-        EntrySortKind.NUMBER -> Pair(
-            stringResource(AYMR.strings.entry_sheet_number_ascending, highestNumber),
-            stringResource(AYMR.strings.entry_sheet_number_descending, highestNumber),
-        )
-        EntrySortKind.DATE -> Pair(
-            stringResource(AYMR.strings.entry_sheet_newest_first),
-            stringResource(AYMR.strings.entry_sheet_oldest_first),
-        )
-        EntrySortKind.NAME -> Pair(
-            stringResource(AYMR.strings.entry_sheet_a_to_z),
-            stringResource(AYMR.strings.entry_sheet_z_to_a),
-        )
-    }
-    ConnectedPair(
-        label = stringResource(AYMR.strings.entry_sheet_order),
-        first = first,
-        second = second,
-        firstSelected = isFirstOrderSelected(kind, sortDescending),
-        onSelect = { onFlip() },
-    )
 }
 
 @Composable

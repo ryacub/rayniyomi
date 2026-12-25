@@ -1428,6 +1428,17 @@ class MangaScreenModel(
         }
     }
 
+    fun resetChapterSort() {
+        val manga = successState?.manga ?: return
+        launchFlagWrite {
+            setMangaChapterFlags.awaitSetSortingModeAndOrder(
+                manga = manga,
+                sortingMode = libraryPreferences.sortChapterBySourceOrNumber().get(),
+                sortingDirection = libraryPreferences.sortChapterByAscendingOrDescending().get(),
+            )
+        }
+    }
+
     fun setCurrentSettingsAsDefault(applyToExisting: Boolean) {
         val manga = successState?.manga ?: return
         viewModelScope.launch(ioDispatcher) {

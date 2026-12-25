@@ -78,6 +78,9 @@ fun ChapterSettingsDialog(
     hiddenScanlators: Int = 0,
     range: EntryNumberRange? = null,
     onRangeChanged: (EntryNumberRange?) -> Unit = {},
+    firstChapter: ChapterSample? = null,
+    sortIsDefault: Boolean = true,
+    onResetSort: () -> Unit = {},
     newUi: Boolean = false,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
@@ -173,9 +176,13 @@ fun ChapterSettingsDialog(
                         sortingMode = manga?.sorting ?: 0,
                         sortDescending = manga?.sortDescending() ?: false,
                         highestNumber = highestChapterNumber,
+                        first = firstChapter,
+                        sortIsDefault = sortIsDefault,
+                        onResetSort = onResetSort,
                         onSortModeChanged = onSortModeChanged,
                     )
                     2 -> ChapterSheetDisplayPage(
+                        sample = firstChapter,
                         displayMode = manga?.displayMode ?: 0,
                         onDisplayModeChanged = onDisplayModeChanged,
                     )
