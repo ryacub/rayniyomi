@@ -336,6 +336,7 @@ private fun BrowseExtensionStatus(row: BrowseExtensionRow, media: BrowseMedia) {
     when {
         !row.installStep.isCompleted() -> Text(
             text = stringResource(row.installStep.labelRes()),
+            style = MaterialTheme.typography.bodySmall,
             fontSize = 13.sp,
             color = colors.onSurfaceVariant,
         )
