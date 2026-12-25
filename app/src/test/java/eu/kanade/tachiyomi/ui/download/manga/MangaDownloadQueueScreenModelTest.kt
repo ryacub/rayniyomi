@@ -108,6 +108,17 @@ class MangaDownloadQueueScreenModelTest {
     }
 
     @Test
+    fun `row progress never goes below zero`() = runTest(testDispatcher.scheduler) {
+        val download = createDownload(createSource(1L), 1L, 1L).apply {
+            pages = listOf(Page(index = 0).apply { progress = -1 })
+        }
+        val model = MangaDownloadQueueScreenModel(createManager(listOf(download)))
+        advanceUntilIdle()
+
+        model.state.value.single().downloads.single().progress shouldBe 0f
+    }
+
+    @Test
     fun `moveToTop moves download to first position within its source group`() = runTest {
         val source = createSource(1L)
         val d1 = createDownload(source, 1L, 1L)
