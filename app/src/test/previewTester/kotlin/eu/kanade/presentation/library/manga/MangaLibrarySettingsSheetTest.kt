@@ -3,11 +3,17 @@ package eu.kanade.presentation.library.manga
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -75,41 +81,46 @@ class MangaLibrarySettingsSheetTest {
         composeRule.waitForIdle()
     }
 
-    private fun hasState(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
+    private fun inPage(marker: String) = hasAnyAncestor(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+            hasAnyDescendant(hasText(marker) or hasContentDescription(marker)),
+    )
+
+    private fun word(row: String, word: String) =
+        composeRule.onNode(hasText(word) and hasAnyAncestor(hasContentDescription(row)))
 
     @Test
-    fun `newUiFilterTabShowsHintAndIncludedBadge`() {
+    fun `newUiFilterTabShowsThreeWordsAndNoHint`() {
         libraryPreferences.filterUnread().set(TriState.ENABLED_IS)
         setDialog(page = 0)
 
-        composeRule.onNodeWithText("Tap to include, tap again to exclude").assertExists()
-        composeRule.onNodeWithText(context.stringResource(MR.strings.updates_filter_state_included)).assertExists()
+        composeRule.onNodeWithText("Tap to include, tap again to exclude").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Hide").assertCountEquals(6)
+        word(context.stringResource(MR.strings.action_filter_unread), "Only").assertIsSelected()
     }
 
     @Test
-    fun `newUiFilterRowCyclesThreeStates`() {
+    fun `newUiFilterWordsSaveTheTappedState`() {
         setDialog(page = 0)
         val row = context.stringResource(MR.strings.action_filter_unread)
         val pref = libraryPreferences.filterUnread()
 
-        composeRule.onNodeWithText(row).performClick()
+        word(row, "Only").performScrollTo().performClick()
         assertEquals(TriState.ENABLED_IS, pref.get())
-        composeRule.onNodeWithText(row).assert(hasState("Included"))
 
-        composeRule.onNodeWithText(row).performClick()
+        word(row, "Hide").performScrollTo().performClick()
         assertEquals(TriState.ENABLED_NOT, pref.get())
-        composeRule.onNodeWithText(row).assert(hasState("Excluded"))
 
-        composeRule.onNodeWithText(row).performClick()
+        word(row, "Any").performScrollTo().performClick()
         assertEquals(TriState.DISABLED, pref.get())
     }
 
     @Test
-    fun `newUiSortTabShowsHintAndMarksActiveSelected`() {
+    fun `newUiSortTabMarksNameSelectedAndHasNoHint`() {
         setDialog(page = 1)
 
-        composeRule.onNodeWithText("Tap the active option to reverse the order").assertExists()
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_sort_alpha)).assertIsSelected()
+        composeRule.onNodeWithText("Name").assertIsSelected()
+        composeRule.onNodeWithText("Tap the active option to reverse the order").assertDoesNotExist()
     }
 
     @Test
@@ -118,7 +129,10 @@ class MangaLibrarySettingsSheetTest {
         libraryPreferences.filterStartedManga().set(TriState.ENABLED_NOT)
         setDialog(page = 0)
 
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
+        composeRule.onNode(
+            hasText(context.stringResource(MR.strings.action_reset)) and
+                inPage(context.stringResource(MR.strings.action_filter_bookmarked)),
+        ).performScrollTo().performClick()
 
         assertEquals(TriState.DISABLED, libraryPreferences.filterUnread().get())
         assertEquals(TriState.DISABLED, libraryPreferences.filterStartedManga().get())
@@ -134,7 +148,10 @@ class MangaLibrarySettingsSheetTest {
         libraryPreferences.categoryTabs().set(false)
         setDialog(page = 2, shown = LibraryDisplayMode.List)
 
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
+        composeRule.onNode(
+            hasText(context.stringResource(MR.strings.action_reset)) and
+                inPage(context.stringResource(MR.strings.action_display_language_badge)),
+        ).performScrollTo().performClick()
 
         assertFalse(libraryPreferences.displayMode().isSet())
         assertEquals(0, libraryPreferences.libraryListSize().get())
