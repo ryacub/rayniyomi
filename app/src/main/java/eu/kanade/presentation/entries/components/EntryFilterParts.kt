@@ -5,12 +5,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.text.BidiFormatter
 import androidx.core.text.TextDirectionHeuristicsCompat
+import dev.icerock.moko.resources.PluralsResource
 import eu.kanade.presentation.components.FilterHeader
 import eu.kanade.presentation.components.NumberRangePage
 import eu.kanade.presentation.components.NumberRangeRow
 import eu.kanade.presentation.components.RangeBlock
 import eu.kanade.presentation.components.RangeDraft
-import dev.icerock.moko.resources.PluralsResource
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import kotlinx.collections.immutable.toImmutableList
 import tachiyomi.i18n.MR

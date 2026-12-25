@@ -107,11 +107,7 @@ fun EpisodeSettingsDialog(
         }
         EntrySettingsSheet(
             onDismissRequest = onDismissRequest,
-            title = null,
-            appliesTo = anime?.title,
             tabTitles = tabTitles,
-            onSetAsDefaultClick = { showSetAsDefaultDialog = true },
-            trailing = null,
             footer = footer,
             tabBadgeCounts = persistentListOf(
                 activeFilterCount(
@@ -244,25 +240,21 @@ private fun ColumnScope.FilterPage(
     onFillermarkedFilterChanged: (TriState) -> Unit,
 ) {
     EntryFilterRow(
-        newUi = false,
         label = stringResource(MR.strings.label_downloaded),
         state = downloadFilter,
         onChange = onDownloadFilterChanged,
     )
     EntryFilterRow(
-        newUi = false,
         label = stringResource(AYMR.strings.action_filter_unseen),
         state = unseenFilter,
         onChange = onUnseenFilterChanged,
     )
     EntryFilterRow(
-        newUi = false,
         label = stringResource(MR.strings.action_filter_bookmarked),
         state = bookmarkedFilter,
         onChange = onBookmarkedFilterChanged,
     )
     EntryFilterRow(
-        newUi = false,
         label = stringResource(AYMR.strings.action_filter_fillermarked),
         state = fillermarkedFilter,
         onChange = onFillermarkedFilterChanged,

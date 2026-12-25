@@ -113,11 +113,7 @@ fun ChapterSettingsDialog(
         }
         EntrySettingsSheet(
             onDismissRequest = onDismissRequest,
-            title = null,
-            appliesTo = manga?.title,
             tabTitles = tabTitles,
-            onSetAsDefaultClick = { showSetAsDefaultDialog = true },
-            trailing = null,
             footer = footer,
             tabBadgeCounts = persistentListOf(
                 activeFilterCount(
@@ -249,19 +245,16 @@ private fun ColumnScope.FilterPage(
     onScanlatorFilterClicked: (() -> Unit),
 ) {
     EntryFilterRow(
-        newUi = false,
         label = stringResource(MR.strings.label_downloaded),
         state = downloadFilter,
         onChange = onDownloadFilterChanged,
     )
     EntryFilterRow(
-        newUi = false,
         label = stringResource(MR.strings.action_filter_unread),
         state = unreadFilter,
         onChange = onUnreadFilterChanged,
     )
     EntryFilterRow(
-        newUi = false,
         label = stringResource(MR.strings.action_filter_bookmarked),
         state = bookmarkedFilter,
         onChange = onBookmarkedFilterChanged,
