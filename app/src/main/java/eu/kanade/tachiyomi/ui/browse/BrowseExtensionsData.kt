@@ -184,8 +184,10 @@ private fun HeldExtensionPhase.browseMove() =
 
 /** A held row stays in its old group. The rows of its result stay hidden until it leaves. */
 private fun List<BrowseExtensionRow>.withHeldRows(held: List<BrowseExtensionRow>): List<BrowseExtensionRow> {
-    if (held.isEmpty()) return this
-    val (leaving, staying) = held.partition { it.move == BrowseExtensionMove.LEAVING }
+    // Before its first step a hold has nothing to show, so an error stays until the ring replaces it.
+    val (leaving, staying) = held.filter { it.installStep != InstallStep.Idle }
+        .partition { it.move == BrowseExtensionMove.LEAVING }
+    if (leaving.isEmpty() && staying.isEmpty()) return this
     val stayingKeys = staying.mapTo(hashSetOf()) { it.key }
     val stayingPackages = staying.mapTo(hashSetOf()) { it.extensionPackage }
     val leavingKeys = leaving.mapTo(hashSetOf()) { it.key }
