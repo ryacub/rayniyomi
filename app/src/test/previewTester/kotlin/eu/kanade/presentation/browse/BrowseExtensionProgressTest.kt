@@ -56,6 +56,7 @@ import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionUiModel
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.liveAnimatorDurationScale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -370,6 +371,27 @@ class BrowseExtensionProgressTest {
         composeRule.mainClock.advanceTimeByFrame()
 
         composeRule.onNodeWithText(UPDATABLE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a row that never moved has no layout around it`() {
+        show()
+
+        val pending = context.pluralStringResource(AYMR.plurals.browse_updates_pending, 1, 1)
+        val card = composeRule.onNodeWithText(pending).fetchSemanticsNode().layoutInfo.parentInfo?.parentInfo
+        val row = composeRule.onNodeWithText(UPDATABLE).fetchSemanticsNode().layoutInfo
+        assertSame("a layout is between the card and the row", card, row.parentInfo)
+    }
+
+    @Test
+    fun `a button that never ran has no animation layouts`() {
+        show()
+
+        listOf(MR.strings.ext_update, MR.strings.ext_install).forEach { label ->
+            val text = composeRule.onNodeWithText(label.text(), useUnmergedTree = true).fetchSemanticsNode().layoutInfo
+            val target = button(label).fetchSemanticsNode().layoutInfo
+            assertSame("more than the fill is between the button and its label", target, text.parentInfo?.parentInfo)
+        }
     }
 
     private fun show(fontScale: Float = 1f) {
