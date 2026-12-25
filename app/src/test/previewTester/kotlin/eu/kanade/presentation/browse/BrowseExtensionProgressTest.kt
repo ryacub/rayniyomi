@@ -355,6 +355,22 @@ class BrowseExtensionProgressTest {
     }
 
     @Test
+    fun `a new row keeps opening when the move ends`() {
+        composeRule.mainClock.autoAdvance = false
+        installStep = InstallStep.Installed
+        show()
+        changeGroups(movedGroups())
+        composeRule.mainClock.advanceTimeBy(60)
+        val before = shownHeight(FRESH)
+
+        changeGroups(groups().copy(updates = emptyList(), installed = listOf(fresh())))
+
+        val after = shownHeight(FRESH)
+        val full = with(composeRule.density) { 64.dp.toPx() }
+        assertTrue("the row went from $before to $after px", after >= before && after < full)
+    }
+
+    @Test
     fun `with animations off the row is in its new group at once`() {
         setAnimatorScale(0f)
         composeRule.mainClock.autoAdvance = false
