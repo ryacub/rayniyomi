@@ -180,12 +180,16 @@ class BrowseExtensionProgressTest {
     fun `rows keep one height in every state except Error`() {
         show()
 
-        InstallStep.entries.filter { it != InstallStep.Error }.forEach { step ->
-            setStep(step)
+        assertRowsStayInPlace()
+    }
 
-            composeRule.onNodeWithText(UPDATABLE).assertHeightIsEqualTo(64.dp)
-            composeRule.onNodeWithText(INSTALLABLE).assertHeightIsEqualTo(64.dp)
-        }
+    // On a narrow screen the version line can wrap at this text size, and that also changes the height.
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xhdpi")
+    fun `at 115 percent text rows keep one height in every state except Error`() {
+        show(fontScale = 1.15f)
+
+        assertRowsStayInPlace()
     }
 
     @Test
@@ -456,6 +460,23 @@ class BrowseExtensionProgressTest {
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeByFrame()
     }
+
+    private fun assertRowsStayInPlace() {
+        val names = listOf(UPDATABLE, INSTALLABLE)
+        val tops = names.map { nameTop(it) }
+
+        InstallStep.entries.filter { it != InstallStep.Error }.forEach { step ->
+            setStep(step)
+
+            names.forEachIndexed { index, name ->
+                composeRule.onNodeWithText(name).assertHeightIsEqualTo(64.dp)
+                assertEquals("top of $name at $step", tops[index], nameTop(name), 1f)
+            }
+        }
+    }
+
+    private fun nameTop(name: String) =
+        composeRule.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
 
     /** The height of the row that is on screen. A row that opens or closes is clipped. */
     private fun shownHeight(name: String) =
