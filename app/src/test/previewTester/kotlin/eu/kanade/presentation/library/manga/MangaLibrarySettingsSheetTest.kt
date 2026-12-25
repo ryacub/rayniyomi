@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
@@ -585,13 +586,25 @@ class MangaLibrarySettingsSheetTest {
     @Config(qualifiers = "w240dp-h891dp-mdpi")
     fun `tabRowMovesOnSwipeWhenItOverflows`() {
         // The three tabs need about 270 dp, so they overflow this window and the row can scroll.
-        setFontScale(2f)
+        setFontScale(1.5f)
         setDialog(page = 0)
         val before = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
         composeRule.onNode(tabRowMatcher()).performTouchInput { swipeLeft() }
         composeRule.waitForIdle()
         val after = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
         assertTrue("the tab row scrolled", after.left < before.left)
+    }
+
+    @Test
+    @Config(qualifiers = "w240dp-h891dp-mdpi")
+    fun `tabRowDoesNotMoveOnSwipeAt14WhenItOverflows`() {
+        setFontScale(1.4f)
+        setDialog(page = 0)
+        val before = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
+        composeRule.onNodeWithText(text(MR.strings.action_filter)).performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        val after = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
+        assertEquals("the tab row did not move at 1.4", before.left.value, after.left.value, 0f)
     }
 
     @Test
@@ -604,11 +617,44 @@ class MangaLibrarySettingsSheetTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-mdpi")
+    fun `tabRowDoesNotScrollWithOldUiAt14`() {
+        setFontScale(1.4f)
+        setDialog(page = 0, newUi = false)
+        scrollingTabRows().assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
     fun `tabRowDoesNotScrollAt14`() {
         setFontScale(1.4f)
         setDialog(page = 0)
         scrollingTabRows().assertCountEquals(0)
     }
+
+    private fun assertTabRowStaysAtTopWhenPageScrolls(scale: Float) {
+        setFontScale(scale)
+        setDialog(page = 0)
+        val tabBefore = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
+        val resetNode = composeRule.onNode(reset and inPage(text(MR.strings.action_filter_bookmarked)))
+        val resetBefore = resetNode.getUnclippedBoundsInRoot()
+
+        resetNode.performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+
+        val tabAfter = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
+        val resetAfter = composeRule.onNode(reset and inPage(text(MR.strings.action_filter_bookmarked)))
+            .getUnclippedBoundsInRoot()
+        assertEquals("the tab row stays at the top at $scale", tabBefore.top.value, tabAfter.top.value, 0f)
+        assertTrue("Reset moves up with the page at $scale", resetAfter.top < resetBefore.top)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h480dp-mdpi")
+    fun `tabRowStaysAtTopWhenPageScrollsAt14`() = assertTabRowStaysAtTopWhenPageScrolls(1.4f)
+
+    @Test
+    @Config(qualifiers = "w411dp-h480dp-mdpi")
+    fun `tabRowStaysAtTopWhenPageScrollsAt15`() = assertTabRowStaysAtTopWhenPageScrolls(1.5f)
 
     @Test
     fun `newUiDisplayHeaderNamesTheLayoutAndSize`() {
