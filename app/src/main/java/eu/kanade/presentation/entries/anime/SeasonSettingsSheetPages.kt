@@ -670,7 +670,7 @@ private fun SeasonSheetLargeText20Preview() {
 @PreviewLightDark
 @Composable
 private fun SeasonSheetSortDescendingPreview() {
-    SeasonSheetPreview(page = 1, sortDescending = true)
+    SeasonSheetPreview(page = 1, sortDescending = true, sample = SeasonSample("Last Train VIII", 8.0))
 }
 
 @PreviewLightDark
@@ -688,13 +688,18 @@ private fun SeasonSheetSortEmptyPreview() {
 @PreviewLightDark
 @Composable
 private fun SeasonSheetSortLargeText13Preview() {
-    SeasonSheetPreview(page = 1, fontScale = 1.3f)
+    SeasonSheetPreview(page = 1, fontScale = 1.3f, sample = SeasonSample("Last Train", 1.0))
 }
 
 @PreviewLightDark
 @Composable
 private fun SeasonSheetSortLargeText20Preview() {
-    SeasonSheetPreview(page = 1, fontScale = 2f, sheetWidthDp = 320)
+    SeasonSheetPreview(
+        page = 1,
+        fontScale = 2f,
+        sheetWidthDp = 320,
+        sample = SeasonSample("Last Train", 1.0),
+    )
 }
 
 @PreviewLightDark
