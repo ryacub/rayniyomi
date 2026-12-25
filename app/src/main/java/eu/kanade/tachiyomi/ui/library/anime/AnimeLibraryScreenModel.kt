@@ -784,6 +784,7 @@ class AnimeLibraryScreenModel(
 
         fun settingsCategory(dialog: Dialog.SettingsSheet): Category? =
             allCategories.firstOrNull { it.id == dialog.categoryId }
+                ?: categories.firstOrNull { it.id == dialog.categoryId }
 
         fun getAnimelibItemsByCategoryId(categoryId: Long): List<AnimeLibraryItem>? {
             return library.firstNotNullOfOrNull { (k, v) -> v.takeIf { k.id == categoryId } }

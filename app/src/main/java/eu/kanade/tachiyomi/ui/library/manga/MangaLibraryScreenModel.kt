@@ -768,6 +768,7 @@ class MangaLibraryScreenModel(
 
         fun settingsCategory(dialog: Dialog.SettingsSheet): Category? =
             allCategories.firstOrNull { it.id == dialog.categoryId }
+                ?: categories.firstOrNull { it.id == dialog.categoryId }
 
         fun getLibraryItemsByCategoryId(categoryId: Long): List<MangaLibraryItem>? {
             return library.firstNotNullOfOrNull { (k, v) -> v.takeIf { k.id == categoryId } }

@@ -16,7 +16,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -24,9 +23,17 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import coil3.ColorImage
+import coil3.ImageLoader
+import coil3.compose.AsyncImagePainter
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
+import coil3.compose.asPainter
+import coil3.decode.DataSource
+import coil3.request.ErrorResult
+import coil3.request.ImageRequest
 import coil3.request.NullRequestData
+import coil3.request.NullRequestDataException
+import coil3.request.SuccessResult
 import eu.kanade.presentation.components.SettingsSheetBody
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
@@ -123,9 +130,19 @@ private fun LibrarySheetPreviewFrame(
         CompositionLocalProvider(
             LocalDensity provides Density(density.density * 320f / 411, fontScale),
             LocalInspectionMode provides true,
-            LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { request ->
-                // A missing cover draws nothing, not the flat cover color.
-                if (request.data == NullRequestData) ColorImage(Color.Transparent.toArgb()) else ColorImage(coverColor)
+            LocalAsyncImagePreviewHandler provides object : AsyncImagePreviewHandler {
+                override suspend fun handle(imageLoader: ImageLoader, request: ImageRequest): AsyncImagePainter.State {
+                    // A missing cover is an error, so the card applies its badge correction as in the app.
+                    return if (request.data == NullRequestData) {
+                        AsyncImagePainter.State.Error(null, ErrorResult(null, request, NullRequestDataException()))
+                    } else {
+                        val image = ColorImage(coverColor)
+                        AsyncImagePainter.State.Success(
+                            image.asPainter(request.context),
+                            SuccessResult(image, request, DataSource.MEMORY),
+                        )
+                    }
+                }
             },
         ) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
