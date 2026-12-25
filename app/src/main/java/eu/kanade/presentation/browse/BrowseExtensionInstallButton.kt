@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,6 +103,9 @@ internal fun BrowseExtensionInstallButton(row: BrowseExtensionRow, actions: Brow
         modifier = action.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         contentAlignment = Alignment.Center,
     ) {
+        // The ring that fades out keeps its last step, so a check mark does not turn back into a cross.
+        val ringStep = remember { mutableStateOf(row.installStep) }
+        if (!isIdle) ringStep.value = row.installStep
         AnimatedContent(
             targetState = isIdle,
             modifier = Modifier
@@ -138,7 +142,7 @@ internal fun BrowseExtensionInstallButton(row: BrowseExtensionRow, actions: Brow
                 }
             } else {
                 BrowseExtensionProgressRing(
-                    isFinished = row.installStep == InstallStep.Installed,
+                    isFinished = ringStep.value == InstallStep.Installed,
                     color = contentColor,
                 )
             }

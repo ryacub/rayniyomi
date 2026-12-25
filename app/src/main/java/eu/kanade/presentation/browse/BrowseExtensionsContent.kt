@@ -91,6 +91,8 @@ internal fun BrowseExtensionsContent(
     actions: BrowseExtensionActions,
 ) {
     val context = LocalContext.current
+    // With animations off a leaving row is not drawn, so its card and header must not stay either.
+    val shown = if (extensionMotionEnabled()) groups else groups.withoutLeavingRows()
     PullRefresh(
         refreshing = groups.isRefreshing,
         onRefresh = actions.onRefresh,
@@ -108,11 +110,11 @@ internal fun BrowseExtensionsContent(
             }
             when {
                 groups.isLoading -> item(key = "loading") { LoadingScreen(Modifier.fillParentMaxHeight()) }
-                groups.isEmpty -> item(key = "empty") {
+                shown.isEmpty -> item(key = "empty") {
                     BrowseExtensionsEmpty(query, repoCount == 0, actions.onOpenRepos)
                 }
                 else -> {
-                    extensionGroups(media, groups, actions)
+                    extensionGroups(media, shown, actions)
                     item(key = "repos-entry") { BrowseExtensionReposCard(repoCount, actions.onOpenRepos) }
                     item(key = "extensions-hint") {
                         Text(
@@ -126,6 +128,14 @@ internal fun BrowseExtensionsContent(
             }
         }
     }
+}
+
+private fun BrowseExtensionGroups.withoutLeavingRows(): BrowseExtensionGroups {
+    fun List<BrowseExtensionRow>.staying() = filter { it.move != BrowseExtensionMove.LEAVING }
+    return copy(
+        updates = updates.staying(),
+        available = available.map { (lang, rows) -> lang to rows.staying() }.filter { it.second.isNotEmpty() },
+    )
 }
 
 private fun LazyListScope.extensionGroups(
