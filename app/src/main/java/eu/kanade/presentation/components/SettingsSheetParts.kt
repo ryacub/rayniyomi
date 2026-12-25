@@ -9,6 +9,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +33,10 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -71,6 +77,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import kotlinx.collections.immutable.ImmutableList
+import tachiyomi.core.common.preference.TriState
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
+import tachiyomi.presentation.core.i18n.stringResource
 
 internal data class FilterTrack(val color: Color, val bordered: Boolean)
 
@@ -401,6 +412,195 @@ private fun PairHalf(
                 .indication(interaction, LocalIndication.current),
         )
     }
+}
+
+private const val FILTER_WORDS_BELOW_SCALE = 1.3f
+private val FilterIconSize = 24.dp
+private val FilterNameGap = 12.dp
+private val FilterMinNameWidth = 96.dp
+
+private val filterWords = listOf(
+    TriState.DISABLED to AYMR.strings.entry_sheet_filter_any,
+    TriState.ENABLED_IS to AYMR.strings.entry_sheet_filter_only,
+    TriState.ENABLED_NOT to AYMR.strings.entry_sheet_filter_hide,
+)
+
+/** One filter with the words Any, Only and Hide. A null [onStateChange] locks the row. */
+@Composable
+internal fun FilterRow3(
+    icon: ImageVector,
+    name: String,
+    state: TriState,
+    onStateChange: ((TriState) -> Unit)?,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    SideOrBelowRow(
+        minStartWidth = FilterMinNameWidth + FilterIconSize + FilterNameGap,
+        forceBelow = LocalDensity.current.fontScale >= FILTER_WORDS_BELOW_SCALE,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .then(if (onStateChange == null) Modifier.alpha(DISABLED_ALPHA) else Modifier),
+        belowIndent = FilterIconSize + FilterNameGap,
+        stretchEndBelow = true,
+        start = {
+            // The group of words carries the name for screen readers.
+            Row(
+                modifier = Modifier.heightIn(min = 32.dp).clearAndSetSemantics {},
+                horizontalArrangement = Arrangement.spacedBy(FilterNameGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CrossedIcon(
+                    icon = icon,
+                    crossedOut = state == TriState.ENABLED_NOT,
+                    tint = if (state == TriState.ENABLED_IS) colorScheme.primary else colorScheme.onSurfaceVariant,
+                    size = FilterIconSize,
+                )
+                Text(
+                    text = name,
+                    color = if (state == TriState.ENABLED_NOT) colorScheme.onSurfaceVariant else colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        },
+        end = { FilterWords(name = name, state = state, onStateChange = onStateChange) },
+    )
+}
+
+@Composable
+private fun FilterWords(name: String, state: TriState, onStateChange: ((TriState) -> Unit)?) {
+    val colorScheme = MaterialTheme.colorScheme
+    val active = state != TriState.DISABLED
+    Box(Modifier.selectableGroup().semantics { contentDescription = name }) {
+        if (active) {
+            val track = filterTrack(colorScheme.surfaceContainer, colorScheme, isSystemInDarkTheme())
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .padding(vertical = 6.dp)
+                    .background(track.color, CircleShape)
+                    .then(
+                        if (track.bordered) {
+                            Modifier.border(1.dp, colorScheme.outlineVariant, CircleShape)
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+        }
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            filterWords.forEach { (value, text) ->
+                val selected = state == value
+                FilterWord(
+                    text = stringResource(text),
+                    selected = selected,
+                    onTrack = active,
+                    enabled = onStateChange != null,
+                    onClick = { if (!selected) onStateChange?.invoke(value) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterWord(
+    text: String,
+    selected: Boolean,
+    onTrack: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val border = focusedBorder(interactionSource)
+    Box(
+        modifier = modifier
+            .widthIn(min = 48.dp)
+            .heightIn(min = 48.dp)
+            .selectable(
+                selected = selected,
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        // The clip shapes the key and the ripple only, so the whole rectangle takes touch.
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(vertical = 6.dp)
+                .clip(CircleShape)
+                .background(if (selected && onTrack) colorScheme.secondaryContainer else Color.Transparent)
+                .then(border?.let { Modifier.border(it, CircleShape) } ?: Modifier)
+                .indication(interactionSource, LocalIndication.current),
+        )
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            color = when {
+                selected && onTrack -> colorScheme.onSecondaryContainer
+                selected -> colorScheme.onSurface
+                else -> colorScheme.onSurfaceVariant
+            },
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+@Composable
+private fun FilterRow3States(fontScale: Float) {
+    TachiyomiPreviewTheme {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density * 320f / 411, fontScale)) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    FilterRow3(
+                        icon = Icons.Outlined.Visibility,
+                        name = stringResource(MR.strings.action_filter_unread),
+                        state = TriState.DISABLED,
+                        onStateChange = {},
+                    )
+                    FilterRow3(
+                        icon = Icons.Outlined.PlayArrow,
+                        name = stringResource(MR.strings.label_started),
+                        state = TriState.ENABLED_IS,
+                        onStateChange = {},
+                    )
+                    FilterRow3(
+                        icon = Icons.Outlined.DoneAll,
+                        name = stringResource(MR.strings.completed),
+                        state = TriState.ENABLED_NOT,
+                        onStateChange = {},
+                    )
+                    FilterRow3(
+                        icon = Icons.Outlined.FileDownload,
+                        name = stringResource(MR.strings.label_downloaded),
+                        state = TriState.ENABLED_IS,
+                        onStateChange = null,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun FilterRow3StatesPreview() {
+    FilterRow3States(fontScale = 1f)
+}
+
+@PreviewLightDark
+@Composable
+private fun FilterRow3StatesLargeTextPreview() {
+    FilterRow3States(fontScale = 1.3f)
 }
 
 @Composable
