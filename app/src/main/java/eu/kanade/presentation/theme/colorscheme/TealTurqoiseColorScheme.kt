@@ -49,7 +49,7 @@ internal object TealTurqoiseColorScheme : BaseColorScheme() {
         secondary = Color(0xFF008080), // Unread badge text
         onSecondary = Color(0xFFFFFFFF), // Unread badge text
         secondaryContainer = Color(0xFFCFE5E4), // Navigation bar selector pill & progress indicator (remaining)
-        onSecondaryContainer = Color(0xFF008080), // Navigation bar selector icon
+        onSecondaryContainer = Color(0xFF000000), // Navigation bar selector icon
         tertiary = Color(0xFFFF7F7F), // Downloaded badge
         onTertiary = Color(0xFF000000), // Downloaded badge text
         tertiaryContainer = Color(0xFF2A1616),

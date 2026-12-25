@@ -52,7 +52,7 @@ internal object CloudflareColorScheme : BaseColorScheme() {
         secondary = Color(0xFFF38020),
         onSecondary = Color(0xFFEFF2F5),
         secondaryContainer = Color(0xFFF38020),
-        onSecondaryContainer = Color(0xFFEFF2F5),
+        onSecondaryContainer = Color(0xFF000000),
         tertiary = Color(0xFFEFF2F5),
         onTertiary = Color(0xFFF38020),
         tertiaryContainer = Color(0xFFEFF2F5),
