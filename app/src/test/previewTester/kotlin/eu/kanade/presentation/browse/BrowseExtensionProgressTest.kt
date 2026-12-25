@@ -1,0 +1,454 @@
+package eu.kanade.presentation.browse
+
+import android.animation.ValueAnimator
+import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.view.View
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.countOf
+import eu.kanade.presentation.pixelBounds
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.accentTextOn
+import eu.kanade.presentation.toBitmap
+import eu.kanade.tachiyomi.extension.InstallStep
+import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
+import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import eu.kanade.tachiyomi.ui.browse.BrowseExtensionActions
+import eu.kanade.tachiyomi.ui.browse.BrowseExtensionGroups
+import eu.kanade.tachiyomi.ui.browse.BrowseExtensionKind
+import eu.kanade.tachiyomi.ui.browse.BrowseExtensionRow
+import eu.kanade.tachiyomi.ui.browse.BrowseMedia
+import eu.kanade.tachiyomi.ui.browse.anime.extension.AnimeExtensionUiModel
+import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionUiModel
+import eu.kanade.tachiyomi.ui.reader.viewer.pager.liveAnimatorDurationScale
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.i18n.MR
+import kotlin.math.abs
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34], qualifiers = "w320dp-h891dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class BrowseExtensionProgressTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val opened = mutableListOf<String>()
+    private val longPressed = mutableListOf<String>()
+    private val acted = mutableListOf<String>()
+    private val cancelled = mutableListOf<String>()
+    private val retried = mutableListOf<String>()
+    private val dismissed = mutableListOf<String>()
+    private var installStep by mutableStateOf(InstallStep.Idle)
+    private lateinit var colors: ColorScheme
+    private lateinit var view: View
+
+    @Before
+    fun animationsOn() {
+        setAnimatorScale(1f)
+    }
+
+    @Test
+    fun `each running step shows its word and Cancel and no progress bar`() {
+        show()
+
+        RUNNING_STEPS.forEach { (step, word) ->
+            setStep(step)
+
+            val progressBars = composeRule
+                .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+                .fetchSemanticsNodes()
+            assertTrue("a progress bar exists", progressBars.isEmpty())
+            texts(word).assertCountEquals(2)
+            described(MR.strings.action_cancel).assertCountEquals(2)
+        }
+    }
+
+    @Test
+    fun `the cross cancels in each running step`() {
+        show()
+
+        RUNNING_STEPS.forEach { (step, _) ->
+            setStep(step)
+            cancelled.clear()
+
+            repeat(2) { described(MR.strings.action_cancel)[it].performTouchInput { click() } }
+            composeRule.waitForIdle()
+
+            assertEquals(listOf(UPDATABLE, INSTALLABLE), cancelled)
+        }
+        assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test
+    fun `a finished row ignores a tap and a long press`() {
+        installStep = InstallStep.Installed
+        show()
+
+        val finished = described(MR.strings.ext_installed)
+        assertEquals("no node with content description Installed", 2, finished.fetchSemanticsNodes().size)
+        composeRule.onAllNodesWithText("1.0", substring = true).assertCountEquals(2)
+        button(MR.strings.ext_update).assertDoesNotExist()
+        button(MR.strings.ext_install).assertDoesNotExist()
+        repeat(2) {
+            finished[it].performTouchInput { click() }
+            finished[it].performTouchInput { longClick() }
+        }
+        listOf(UPDATABLE, INSTALLABLE).forEach { name ->
+            composeRule.onNodeWithText(name).performTouchInput { click() }
+            composeRule.onNodeWithText(name).performTouchInput { longClick() }
+        }
+        composeRule.waitForIdle()
+
+        val calls = opened + longPressed + acted + cancelled + retried + dismissed
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun `the ring cross and check mark use the accent text color`() {
+        show()
+
+        listOf(
+            InstallStep.Downloading to MR.strings.action_cancel,
+            InstallStep.Installed to MR.strings.ext_installed,
+        ).forEach { (step, description) ->
+            setStep(step)
+            val bitmap = bitmap()
+            val color = accentColor()
+
+            repeat(2) { index ->
+                val button = described(description)[index].pixelBounds()
+                val center = bitmap.countOf(color, button.centeredSquare(18))
+                val ring = bitmap.countOf(color, button.centeredSquare(32)) - center
+
+                assertTrue("no accent pixel in the center at $step", center > 0)
+                assertTrue("no accent pixel in the ring at $step", ring > 0)
+            }
+        }
+    }
+
+    @Test
+    fun `rows keep one height in every state except Error`() {
+        show()
+
+        InstallStep.entries.filter { it != InstallStep.Error }.forEach { step ->
+            setStep(step)
+
+            composeRule.onNodeWithText(UPDATABLE).assertHeightIsEqualTo(64.dp)
+            composeRule.onNodeWithText(INSTALLABLE).assertHeightIsEqualTo(64.dp)
+        }
+    }
+
+    @Test
+    fun `at 200 percent text the step is not cut off and the ring is round`() {
+        show(fontScale = 2f)
+
+        RUNNING_STEPS.forEach { (step, word) ->
+            setStep(step)
+
+            repeat(2) { index ->
+                val layout = textLayout(composeRule.onAllNodesWithText(word.text(), useUnmergedTree = true)[index])
+                assertFalse("the step is cut off", layout.didOverflowHeight)
+                repeat(layout.lineCount) { line ->
+                    val lineWidth = layout.multiParagraph.getLineWidth(line)
+                    assertTrue("line $line of the step is cut off", lineWidth <= layout.size.width + 1f)
+                }
+            }
+            val bitmap = bitmap()
+            repeat(2) { index ->
+                val fill = bitmap.boundsOf(fillColor(), described(MR.strings.action_cancel)[index].pixelBounds())
+                val expected = with(composeRule.density) { 36.dp.toPx() }
+                assertEquals("fill width", expected, fill.width().toFloat(), 1f)
+                assertEquals("fill height", expected, fill.height().toFloat(), 1f)
+            }
+        }
+    }
+
+    @Test
+    fun `a tap 4 dp above the visible ring cancels`() {
+        installStep = InstallStep.Downloading
+        show()
+
+        repeat(2) { index ->
+            val cancel = described(MR.strings.action_cancel)[index]
+            cancel.assertHeightIsEqualTo(48.dp)
+            cancel.performTouchInput { click(Offset(centerX, 2.dp.toPx())) }
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(UPDATABLE, INSTALLABLE), cancelled)
+        assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test
+    fun `retry brings the ring back`() {
+        installStep = InstallStep.Error
+        show()
+
+        described(MR.strings.action_close).assertCountEquals(2)
+        described(MR.strings.action_retry).assertCountEquals(2)
+        repeat(2) { described(MR.strings.action_retry)[it].performTouchInput { click() } }
+        composeRule.waitForIdle()
+        assertEquals(listOf(UPDATABLE, INSTALLABLE), retried)
+
+        setStep(InstallStep.Downloading)
+
+        described(MR.strings.action_cancel).assertCountEquals(2)
+    }
+
+    @Test
+    fun `the button shrinks to the ring in 200 ms`() {
+        composeRule.mainClock.autoAdvance = false
+        show()
+        val ring = with(composeRule.density) { 48.dp.toPx() }
+        val labelWidth = button(MR.strings.ext_update).fetchSemanticsNode().size.width
+        assertTrue("the label is not wider than the ring", labelWidth > ring)
+
+        changeStep(InstallStep.Downloading)
+        composeRule.mainClock.advanceTimeBy(100)
+        val midway = described(MR.strings.action_cancel)[0].fetchSemanticsNode().size.width
+        assertTrue("width $midway at 100 ms", midway > ring && midway < labelWidth)
+
+        composeRule.mainClock.advanceTimeBy(150)
+        val settled = described(MR.strings.action_cancel)[0].fetchSemanticsNode().size.width
+        assertEquals(ring, settled.toFloat(), 0.5f)
+    }
+
+    @Test
+    fun `the arc turns only with animations on`() {
+        composeRule.mainClock.autoAdvance = false
+        installStep = InstallStep.Downloading
+        show()
+        composeRule.mainClock.advanceTimeBy(500)
+        val turning = bitmap()
+        composeRule.mainClock.advanceTimeBy(137)
+        assertFalse("the arc does not turn", turning.sameAs(bitmap()))
+
+        setAnimatorScale(0f)
+        changeStep(InstallStep.Idle)
+        composeRule.mainClock.advanceTimeBy(500)
+        changeStep(InstallStep.Downloading)
+        composeRule.mainClock.advanceTimeBy(500)
+        val still = bitmap()
+        composeRule.mainClock.advanceTimeBy(137)
+        assertTrue("the arc turns with animations off", still.sameAs(bitmap()))
+    }
+
+    @Test
+    fun `with animations off the ring and check mark show at once`() {
+        setAnimatorScale(0f)
+        composeRule.mainClock.autoAdvance = false
+        show()
+
+        listOf(InstallStep.Downloading, InstallStep.Installed).forEach { step ->
+            changeStep(step)
+            composeRule.mainClock.advanceTimeByFrame()
+            val atOnce = bitmap()
+            composeRule.mainClock.advanceTimeBy(500)
+
+            assertTrue("$step still changes after two frames", atOnce.sameAs(bitmap()))
+        }
+    }
+
+    private fun show(fontScale: Float = 1f) {
+        composeRule.setContent {
+            view = LocalView.current
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+                TachiyomiPreviewTheme {
+                    colors = MaterialTheme.colorScheme
+                    BrowseExtensionsContent(
+                        media = BrowseMedia.ALL,
+                        groups = groups(),
+                        query = "",
+                        showPermissionBanner = false,
+                        repoCount = 1,
+                        contentPadding = PaddingValues(),
+                        actions = BrowseExtensionActions(
+                            onOpen = { opened += it.name },
+                            onLongClick = { longPressed += it.name },
+                            onUpdate = { acted += it.name },
+                            onInstall = { acted += it.name },
+                            onCancel = { cancelled += it.name },
+                            onRetry = { retried += it.name },
+                            onDismissError = { dismissed += it.name },
+                        ),
+                    )
+                }
+            }
+        }
+        if (composeRule.mainClock.autoAdvance) {
+            composeRule.waitForIdle()
+        } else {
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+    }
+
+    private fun setStep(step: InstallStep) {
+        composeRule.runOnIdle { installStep = step }
+        composeRule.waitForIdle()
+    }
+
+    /** For tests that drive the clock: changes the step and composes one frame. */
+    private fun changeStep(step: InstallStep) {
+        composeRule.runOnIdle { installStep = step }
+        // Lets the recomposer see the write. It does not advance the clock.
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeByFrame()
+    }
+
+    private fun setAnimatorScale(scale: Float) {
+        ReflectionHelpers.callStaticMethod<Void>(
+            ValueAnimator::class.java,
+            "setDurationScale",
+            ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, scale),
+        )
+        assertEquals(scale, liveAnimatorDurationScale(), 0f)
+    }
+
+    private fun StringResource.text() = context.stringResource(this)
+
+    private fun button(label: StringResource) = composeRule.onNodeWithText(label.text())
+
+    private fun texts(label: StringResource): SemanticsNodeInteractionCollection =
+        composeRule.onAllNodesWithText(label.text())
+
+    private fun described(label: StringResource): SemanticsNodeInteractionCollection =
+        composeRule.onAllNodesWithContentDescription(label.text())
+
+    private fun textLayout(node: SemanticsNodeInteraction): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        val action = node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!
+        check(action(results)) { "No text layout" }
+        return results.single()
+    }
+
+    private fun bitmap(): Bitmap = composeRule.runOnIdle { view.toBitmap() }
+
+    private fun fillColor(): Color = colors.primary.copy(alpha = 0.17f).compositeOver(colors.surface)
+
+    private fun accentColor(): Color = colors.accentTextOn(background = fillColor(), primaryShare = 0.7f)
+
+    private fun Rect.centeredSquare(sizeDp: Int): Rect {
+        val half = with(composeRule.density) { sizeDp.dp.roundToPx() } / 2
+        return Rect(centerX() - half, centerY() - half, centerX() + half, centerY() + half)
+    }
+
+    /** The smallest rectangle in [area] that holds all pixels of [color]. */
+    private fun Bitmap.boundsOf(color: Color, area: Rect): Rect {
+        val found = Rect()
+        for (x in area.left until area.right) {
+            for (y in area.top until area.bottom) {
+                if (countOf(color, Rect(x, y, x + 1, y + 1)) > 0) found.union(Rect(x, y, x + 1, y + 1))
+            }
+        }
+        assertTrue("no fill behind the ring", abs(found.width()) > 0)
+        return found
+    }
+
+    private fun groups() = BrowseExtensionGroups(
+        updates = listOf(updatable()),
+        needsAction = emptyList(),
+        installed = emptyList(),
+        available = listOf("en" to listOf(installable())),
+        isLoading = false,
+        isRefreshing = false,
+    )
+
+    private fun updatable() = BrowseExtensionRow.Manga(
+        MangaExtensionUiModel.Item(
+            MangaExtension.Installed(
+                name = UPDATABLE,
+                pkgName = "m.updatable",
+                versionName = "1.0",
+                versionCode = 1,
+                libVersion = 1.0,
+                lang = "en",
+                isNsfw = false,
+                pkgFactory = null,
+                sources = emptyList(),
+                icon = null,
+                hasUpdate = true,
+                isShared = false,
+                signatureHash = "hash",
+            ),
+            installStep,
+        ),
+        BrowseExtensionKind.UPDATE,
+    )
+
+    private fun installable() = BrowseExtensionRow.Anime(
+        AnimeExtensionUiModel.Item(
+            AnimeExtension.Available(
+                name = INSTALLABLE,
+                pkgName = "a.installable",
+                versionName = "1.0",
+                versionCode = 1,
+                libVersion = 1.0,
+                lang = "en",
+                isNsfw = false,
+                sources = emptyList(),
+                apkName = "a.installable.apk",
+                iconUrl = "",
+                repoUrl = "https://example.test",
+                signingKeyFingerprint = "hash",
+            ),
+            installStep,
+        ),
+        BrowseExtensionKind.AVAILABLE,
+    )
+
+    private companion object {
+        const val UPDATABLE = "Updatable"
+        const val INSTALLABLE = "Installable"
+        val RUNNING_STEPS = listOf(
+            InstallStep.Pending to MR.strings.ext_pending,
+            InstallStep.Downloading to MR.strings.ext_downloading,
+            InstallStep.Installing to MR.strings.ext_installing,
+        )
+    }
+}
