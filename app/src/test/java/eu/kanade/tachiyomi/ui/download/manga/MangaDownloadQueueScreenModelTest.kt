@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.download.manga
 import androidx.lifecycle.ViewModelStore
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
+import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.test.create
 import io.kotest.matchers.collections.shouldContainExactly
@@ -14,7 +15,9 @@ import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -62,6 +65,7 @@ class MangaDownloadQueueScreenModelTest {
         mockk<MangaDownloadManager>(relaxed = true).also {
             every { it.queueState } returns MutableStateFlow(downloads)
             every { it.isDownloaderRunning } returns flowOf(false)
+            every { it.progressFlow() } returns emptyFlow()
         }
 
     @Test
@@ -84,6 +88,23 @@ class MangaDownloadQueueScreenModelTest {
         model.state.value.size shouldBe 2
         model.state.value[0].downloads.size shouldBe 2
         model.state.value[1].downloads.size shouldBe 1
+    }
+
+    @Test
+    fun `row progress follows the download`() = runTest(testDispatcher.scheduler) {
+        val download = createDownload(createSource(1L), 1L, 1L)
+        val progressUpdates = MutableSharedFlow<MangaDownload>()
+        val manager = createManager(listOf(download))
+        every { manager.progressFlow() } returns progressUpdates
+        val model = MangaDownloadQueueScreenModel(manager)
+        advanceUntilIdle()
+        model.state.value.single().downloads.single().progress shouldBe 0f
+
+        download.pages = listOf(Page(index = 0).apply { progress = 68 })
+        progressUpdates.emit(download)
+        advanceUntilIdle()
+
+        model.state.value.single().downloads.single().progress shouldBe 0.68f
     }
 
     @Test
