@@ -20,7 +20,7 @@ internal object YinYangColorScheme : BaseColorScheme() {
         secondary = Color(0xFFFFFFFF), // Unread badge
         onSecondary = Color(0xFF5A5A5A), // Unread badge text
         secondaryContainer = Color(0xFF717171), // Navigation bar selector pill & progress indicator (remaining)
-        onSecondaryContainer = Color(0xFFE4E4E4), // Navigation bar selector icon
+        onSecondaryContainer = Color(0xFFFFFFFF), // Navigation bar selector icon
         tertiary = Color(0xFF000000), // Downloaded badge
         onTertiary = Color(0xFFFFFFFF), // Downloaded badge text
         tertiaryContainer = Color(0xFF00419E),

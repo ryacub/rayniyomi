@@ -22,6 +22,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Fixed
 
+- The icon of the selected navigation item, and the text of the selected media chip, selected updates and selected library cards, are readable in every built-in theme (#1660).
+
 ### Changed
 
 ### Removed

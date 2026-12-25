@@ -52,7 +52,7 @@ internal object MonochromeColorScheme : BaseColorScheme() {
         secondary = Color(0xFF000000),
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(0xFF888888),
-        onSecondaryContainer = Color(0xFFFFFFFF),
+        onSecondaryContainer = Color(0xFF000000),
         tertiary = Color(0xFF888888),
         onTertiary = Color(0xFFFFFFFF),
         tertiaryContainer = Color(0xFF000000),
