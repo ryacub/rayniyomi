@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.FilterHeader
 import eu.kanade.presentation.components.SheetSortRow
 import eu.kanade.presentation.util.formatChapterNumber
@@ -41,33 +42,94 @@ internal fun ColumnScope.EntrySortPage(
 ) {
     val itemFormat = rememberItemNumberFormat()
     val isEpisode = kind == EntryKind.EPISODE
-    val count: String
-    val line: String
-    if (firstName == null || firstNumber == null) {
-        count = rememberCountFormat().format(0)
-        val emptyLine = if (isEpisode) {
+    val title = if (firstName == null || firstNumber == null) {
+        null
+    } else {
+        sortHeaderTitle(
+            name = firstName,
+            number = firstNumber,
+            numberName = if (isEpisode) AYMR.strings.display_mode_episode else MR.strings.display_mode_chapter,
+            plainNumber = if (isEpisode) formatEpisodeNumber(firstNumber) else formatChapterNumber(firstNumber),
+        )
+    }
+    EntrySortHeader(
+        title = title,
+        emptyLine = if (isEpisode) {
             AYMR.strings.entry_sheet_no_episodes_to_show
         } else {
             AYMR.strings.entry_sheet_no_chapters_to_show
+        },
+        isDefault = isDefault,
+        onReset = onReset,
+    )
+    val rows = listOf(
+        EntrySortKind.NUMBER,
+        EntrySortKind.DATE,
+        EntrySortKind.SOURCE,
+        EntrySortKind.NAME,
+    ).map { rowKind ->
+        val rowName = when (rowKind) {
+            EntrySortKind.NUMBER -> stringResource(
+                if (isEpisode) AYMR.strings.show_episode_number else MR.strings.show_chapter_number,
+            )
+            EntrySortKind.DATE -> stringResource(AYMR.strings.entry_sheet_sort_upload_date)
+            EntrySortKind.SOURCE -> stringResource(AYMR.strings.entry_sheet_sort_source)
+            EntrySortKind.NAME -> stringResource(AYMR.strings.entry_sheet_sort_name)
         }
-        line = stringResource(emptyLine)
-    } else if (firstNumber >= 0) {
-        count = stringResource(
-            if (isEpisode) AYMR.strings.display_mode_episode else MR.strings.display_mode_chapter,
-            itemFormat.format(firstNumber),
+        val icon: ImageVector = when (rowKind) {
+            EntrySortKind.NUMBER -> Icons.Outlined.Tag
+            EntrySortKind.DATE -> Icons.Outlined.CalendarToday
+            EntrySortKind.SOURCE -> Icons.AutoMirrored.Outlined.FormatListBulleted
+            EntrySortKind.NAME -> Icons.Outlined.SortByAlpha
+        }
+        val orderText = when (rowKind) {
+            EntrySortKind.NUMBER -> stringResource(
+                sortOrderText(rowKind, sortDescending),
+                itemFormat.format(highestNumber),
+            )
+            EntrySortKind.DATE, EntrySortKind.SOURCE, EntrySortKind.NAME ->
+                stringResource(sortOrderText(rowKind, sortDescending))
+        }
+        EntrySortRow(
+            name = rowName,
+            icon = icon,
+            orderText = orderText,
+            chosen = rowKind == sortKind,
+            onSelect = { onSelect(rowKind) },
         )
-        line = stringResource(AYMR.strings.entry_sheet_first_in_list)
-    } else if (firstName.isNotBlank()) {
-        count = firstName
-        line = stringResource(AYMR.strings.entry_sheet_first_in_list)
-    } else {
-        count = stringResource(
-            if (isEpisode) AYMR.strings.display_mode_episode else MR.strings.display_mode_chapter,
-            if (isEpisode) formatEpisodeNumber(firstNumber) else formatChapterNumber(firstNumber),
-        )
-        line = stringResource(AYMR.strings.entry_sheet_first_in_list)
     }
-    FilterHeader(count = count, line = line, onReset = onReset, resetEnabled = !isDefault)
+    EntrySortRows(rows)
+}
+
+/** A null [title] means that the list is empty. */
+@Composable
+internal fun EntrySortHeader(title: String?, emptyLine: StringResource, isDefault: Boolean, onReset: () -> Unit) {
+    FilterHeader(
+        count = title ?: rememberCountFormat().format(0),
+        line = stringResource(if (title == null) emptyLine else AYMR.strings.entry_sheet_first_in_list),
+        onReset = onReset,
+        resetEnabled = !isDefault,
+    )
+}
+
+@Composable
+internal fun sortHeaderTitle(name: String, number: Double, numberName: StringResource, plainNumber: String): String =
+    when {
+        number >= 0 -> stringResource(numberName, rememberItemNumberFormat().format(number))
+        name.isNotBlank() -> name
+        else -> stringResource(numberName, plainNumber)
+    }
+
+internal data class EntrySortRow(
+    val name: String,
+    val icon: ImageVector,
+    val orderText: String,
+    val chosen: Boolean,
+    val onSelect: () -> Unit,
+)
+
+@Composable
+internal fun EntrySortRows(rows: List<EntrySortRow>) {
     val reverseLabel = stringResource(AYMR.strings.entry_sheet_reverse_order)
     val sortBy = stringResource(AYMR.strings.entry_sheet_sort_by)
     Column(
@@ -75,42 +137,14 @@ internal fun ColumnScope.EntrySortPage(
             .selectableGroup()
             .semantics { contentDescription = sortBy },
     ) {
-        val kinds = listOf(
-            EntrySortKind.NUMBER,
-            EntrySortKind.DATE,
-            EntrySortKind.SOURCE,
-            EntrySortKind.NAME,
-        )
-        kinds.forEach { rowKind ->
-            val rowName = when (rowKind) {
-                EntrySortKind.NUMBER -> stringResource(
-                    if (isEpisode) AYMR.strings.show_episode_number else MR.strings.show_chapter_number,
-                )
-                EntrySortKind.DATE -> stringResource(AYMR.strings.entry_sheet_sort_upload_date)
-                EntrySortKind.SOURCE -> stringResource(AYMR.strings.entry_sheet_sort_source)
-                EntrySortKind.NAME -> stringResource(AYMR.strings.entry_sheet_sort_name)
-            }
-            val icon: ImageVector = when (rowKind) {
-                EntrySortKind.NUMBER -> Icons.Outlined.Tag
-                EntrySortKind.DATE -> Icons.Outlined.CalendarToday
-                EntrySortKind.SOURCE -> Icons.AutoMirrored.Outlined.FormatListBulleted
-                EntrySortKind.NAME -> Icons.Outlined.SortByAlpha
-            }
-            val orderText = when (rowKind) {
-                EntrySortKind.NUMBER -> stringResource(
-                    sortOrderText(rowKind, sortDescending),
-                    itemFormat.format(highestNumber),
-                )
-                EntrySortKind.DATE, EntrySortKind.SOURCE, EntrySortKind.NAME ->
-                    stringResource(sortOrderText(rowKind, sortDescending))
-            }
+        rows.forEach { row ->
             SheetSortRow(
-                name = rowName,
-                icon = icon,
-                chosen = rowKind == sortKind,
-                orderText = orderText,
+                name = row.name,
+                icon = row.icon,
+                chosen = row.chosen,
+                orderText = row.orderText,
                 reverseLabel = reverseLabel,
-                onClick = { onSelect(rowKind) },
+                onClick = row.onSelect,
             )
         }
     }
@@ -132,4 +166,13 @@ internal fun chapterSortIsDefault(manga: Manga, preferences: LibraryPreferences)
         preferences.sortChapterByAscendingOrDescending()
     }.collectAsStateWithLifecycle()
     return manga.sorting == mode && manga.sortDescending() == (direction == Manga.CHAPTER_SORT_DESC)
+}
+
+@Composable
+internal fun seasonSortIsDefault(anime: Anime, preferences: LibraryPreferences): Boolean {
+    val mode by remember(preferences) { preferences.sortSeasonBySourceOrNumber() }.collectAsStateWithLifecycle()
+    val direction by remember(preferences) {
+        preferences.sortSeasonByAscendingOrDescending()
+    }.collectAsStateWithLifecycle()
+    return anime.seasonSorting == mode && anime.seasonSortDescending() == (direction == Anime.SEASON_SORT_DESC)
 }
