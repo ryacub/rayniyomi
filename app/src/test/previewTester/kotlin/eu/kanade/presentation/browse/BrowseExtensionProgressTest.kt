@@ -265,6 +265,24 @@ class BrowseExtensionProgressTest {
     }
 
     @Test
+    fun `the ring stays closed while it fades back to the button`() {
+        composeRule.mainClock.autoAdvance = false
+        installStep = InstallStep.Installed
+        show()
+        composeRule.mainClock.advanceTimeBy(500)
+
+        changeStep(InstallStep.Idle)
+        composeRule.mainClock.advanceTimeBy(50)
+
+        val button = button(MR.strings.ext_update).pixelBounds()
+        // The upper left of the ring. An arc that opens again leaves it empty, and the label does not reach it.
+        val offset = with(composeRule.density) { 10.5.dp.roundToPx() }
+        val x = button.centerX() - offset
+        val y = button.centerY() - offset
+        assertEquals("the ring opened", 0, bitmap().countOf(fillColor(), Rect(x - 1, y - 1, x + 1, y + 1)))
+    }
+
+    @Test
     fun `the arc turns only with animations on`() {
         composeRule.mainClock.autoAdvance = false
         installStep = InstallStep.Downloading
@@ -329,13 +347,16 @@ class BrowseExtensionProgressTest {
         show()
         composeRule.mainClock.advanceTimeBy(500)
 
-        changeGroups(movedGroups())
+        val leaving = installable().withMove(BrowseExtensionMove.LEAVING)
+        changeGroups(movedGroups().copy(available = listOf("en" to listOf(leaving))))
         composeRule.mainClock.advanceTimeByFrame()
 
         composeRule.onNodeWithText(UPDATABLE).assertDoesNotExist()
         composeRule.onNodeWithText(
             context.pluralStringResource(AYMR.plurals.browse_updates_pending, 1, 1),
         ).assertDoesNotExist()
+        composeRule.onNodeWithText(INSTALLABLE).assertDoesNotExist()
+        composeRule.onNodeWithText("Available ·", substring = true, ignoreCase = true).assertDoesNotExist()
         assertEquals(with(composeRule.density) { 64.dp.toPx() }, shownHeight(FRESH), 1f)
     }
 
