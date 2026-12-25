@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
@@ -44,15 +46,19 @@ import androidx.compose.ui.layout.LayoutModifier
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import tachiyomi.presentation.core.components.material.Slider
 import androidx.compose.ui.semantics.onClick as semanticsOnClick
 
 private const val STACK_FONT_SCALE = 1.3f
@@ -65,6 +71,7 @@ internal fun PillBox(
     action: Modifier,
     modifier: Modifier = Modifier,
     idleBorder: BorderStroke? = null,
+    minHeight: Dp = 54.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -74,7 +81,7 @@ internal fun PillBox(
         filled -> BorderStroke(1.dp, colorScheme.primary)
         else -> idleBorder
     }
-    Box(modifier = modifier.heightIn(min = 54.dp).then(action), contentAlignment = Alignment.CenterStart) {
+    Box(modifier = modifier.heightIn(min = minHeight).then(action), contentAlignment = Alignment.CenterStart) {
         // The clip shapes the fill and the ripple only, so the whole rectangle takes touch.
         Box(
             Modifier
@@ -319,7 +326,14 @@ private object IgnoreMinWidth : LayoutModifier {
 }
 
 @Composable
-internal fun SheetSwitchRow(name: String, icon: ImageVector, checked: Boolean, onToggle: () -> Unit) {
+internal fun SheetSwitchRow(
+    name: String,
+    icon: ImageVector?,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+    minHeight: Dp = 54.dp,
+) {
     val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     PillBox(
@@ -331,14 +345,17 @@ internal fun SheetSwitchRow(name: String, icon: ImageVector, checked: Boolean, o
             indication = null,
             role = Role.Switch,
         ) { onToggle() },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+        modifier = modifier,
+        minHeight = minHeight,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         Text(
             text = name,
             color = colorScheme.onSurface,
@@ -349,6 +366,50 @@ internal fun SheetSwitchRow(name: String, icon: ImageVector, checked: Boolean, o
         Switch(
             checked = checked,
             onCheckedChange = null,
+        )
+    }
+}
+
+@Composable
+internal fun SheetSlider(
+    label: String,
+    valueText: String,
+    value: Int,
+    valueRange: IntProgression,
+    onValueChange: (Int) -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = label,
+                color = colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(text = valueText, color = colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+        }
+        Slider(
+            value = value,
+            onValueChange = {
+                if (it != value) {
+                    onValueChange(it)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            },
+            valueRange = valueRange,
+            modifier = Modifier.semantics {
+                contentDescription = label
+                stateDescription = valueText
+            },
+            colors = SliderDefaults.colors(
+                thumbColor = colorScheme.primary,
+                activeTrackColor = colorScheme.primary,
+                inactiveTrackColor = colorScheme.outlineVariant,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
         )
     }
 }

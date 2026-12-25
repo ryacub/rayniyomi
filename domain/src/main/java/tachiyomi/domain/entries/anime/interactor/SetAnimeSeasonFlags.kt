@@ -45,6 +45,20 @@ class SetAnimeSeasonFlags(
         return updateFlags(anime, order, Anime.SEASON_SORT_DIR_MASK)
     }
 
+    suspend fun awaitResetFilters(anime: Anime, keepDownloaded: Boolean): Boolean {
+        val filters = Anime.SEASON_UNSEEN_MASK or Anime.SEASON_STARTED_MASK or
+            Anime.SEASON_COMPLETED_MASK or Anime.SEASON_BOOKMARKED_MASK or Anime.SEASON_FILLERMARKED_MASK
+        val mask = if (keepDownloaded) filters else filters or Anime.SEASON_DOWNLOADED_MASK
+        return updateFlags(anime, Anime.SHOW_ALL, mask)
+    }
+
+    suspend fun awaitSetSortingModeAndOrder(anime: Anime, sortingMode: Long, sortingDirection: Long): Boolean =
+        updateFlags(
+            anime,
+            sortingMode or sortingDirection,
+            Anime.SEASON_SORT_MASK or Anime.SEASON_SORT_DIR_MASK,
+        )
+
     suspend fun awaitSetGridMode(anime: Anime, mode: SeasonDisplayMode): Boolean {
         val flag = SeasonDisplayMode.toLong(mode) shl Anime.SEASON_GRID_DISPLAY_MODE_BIT_OFFSET
         return updateFlags(anime, flag, Anime.SEASON_GRID_DISPLAY_MODE_MASK)

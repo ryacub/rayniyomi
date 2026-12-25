@@ -2,14 +2,12 @@ package eu.kanade.presentation.entries.anime
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,19 +21,23 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import aniyomi.domain.anime.SeasonDisplayMode
 import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
-import eu.kanade.presentation.components.SettingsSheetTitleRow
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
-import eu.kanade.presentation.entries.components.EntryFilterHint
+import eu.kanade.presentation.components.isLargeTextSheet
 import eu.kanade.presentation.entries.components.EntryFilterRow
-import eu.kanade.presentation.entries.components.EntrySettingsFooter
+import eu.kanade.presentation.entries.components.EntryOnlyForFooter
 import eu.kanade.presentation.entries.components.EntrySettingsSheet
-import eu.kanade.presentation.entries.components.SetAsDefaultChip
-import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.entries.components.EntrySheetPageColumn
+import eu.kanade.presentation.entries.components.ShownCount
+import eu.kanade.presentation.entries.components.activeFilterCount
+import eu.kanade.presentation.entries.components.highestNumber
+import eu.kanade.presentation.entries.components.seasonHalfCounts
 import eu.kanade.tachiyomi.di.appGraph
+import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.HeadingItem
@@ -75,6 +77,11 @@ fun SeasonSettingsDialog(
 
     // Overflow action
     onSetAsDefault: (applyToExistingAnime: Boolean) -> Unit,
+    seasons: List<AnimeSeasonItem> = emptyList(),
+    visibleSeasons: List<AnimeSeasonItem> = emptyList(),
+    onResetFilters: (keepDownloaded: Boolean) -> Unit = {},
+    sortIsDefault: Boolean = true,
+    onResetSort: () -> Unit = {},
     newUi: Boolean = false,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
@@ -102,7 +109,6 @@ fun SeasonSettingsDialog(
             when (page) {
                 0 -> {
                     SeasonFilterPage(
-                        newUi = newUi,
                         downloadFilter = anime?.seasonDownloadedFilter ?: TriState.DISABLED,
                         onDownloadFilterChanged = onDownloadFilterChanged
                             .takeUnless { downloadedOnly },
@@ -149,14 +155,105 @@ fun SeasonSettingsDialog(
         }
     }
     if (newUi) {
+        val downloadFilter = anime?.seasonDownloadedFilter ?: TriState.DISABLED
+        val unseenFilter = anime?.seasonUnseenFilter ?: TriState.DISABLED
+        val startedFilter = anime?.seasonStartedFilter ?: TriState.DISABLED
+        val completedFilter = anime?.seasonCompletedFilter ?: TriState.DISABLED
+        val bookmarkedFilter = anime?.seasonBookmarkedFilter ?: TriState.DISABLED
+        val fillermarkedFilter = anime?.seasonFillermarkedFilter ?: TriState.DISABLED
+        // The counts come from every season, so a filter does not change them.
+        val halfCounts = remember(seasons) { seasonHalfCounts(seasons) }
+        val sample = visibleSeasons.firstOrNull()?.seasonAnime?.anime?.let {
+            SeasonSample(title = it.title, number = it.seasonNumber)
+        }
+        val cover = anime?.asAnimeCover()
+        val footer: @Composable () -> Unit = {
+            EntryOnlyForFooter(title = anime?.title, onSetAsDefault = { showSetAsDefaultDialog = true })
+        }
         EntrySettingsSheet(
             onDismissRequest = onDismissRequest,
-            title = stringResource(AYMR.strings.season_settings),
-            appliesTo = anime?.title,
             tabTitles = tabTitles,
-            onSetAsDefaultClick = { showSetAsDefaultDialog = true },
-            content = pageContent,
-        )
+            footer = footer,
+            tabBadgeCounts = persistentListOf(
+                activeFilterCount(
+                    listOf(
+                        downloadFilter,
+                        unseenFilter,
+                        startedFilter,
+                        completedFilter,
+                        bookmarkedFilter,
+                        fillermarkedFilter,
+                    ),
+                ),
+                null,
+                null,
+            ),
+            unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            fixedHeight = true,
+            largeTextLayout = true,
+        ) { page ->
+            EntrySheetPageColumn(footer.takeIf { isLargeTextSheet() }) {
+                when (page) {
+                    0 -> SeasonSheetFilterPage(
+                        summary = seasonFilterSummary(
+                            count = ShownCount(shown = visibleSeasons.size, total = seasons.size),
+                            unseenFilter = unseenFilter,
+                            downloadFilter = downloadFilter,
+                            startedFilter = startedFilter,
+                            completedFilter = completedFilter,
+                            bookmarkedFilter = bookmarkedFilter,
+                            fillermarkedFilter = fillermarkedFilter,
+                            downloadedOnly = downloadedOnly,
+                        ),
+                        counts = halfCounts,
+                        onResetFilters = { onResetFilters(downloadedOnly) },
+                        unseenFilter = unseenFilter,
+                        onUnseenFilterChanged = onUnseenFilterChanged,
+                        downloadFilter = downloadFilter,
+                        onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
+                        startedFilter = startedFilter,
+                        onStartedFilterChanged = onStartedFilterChanged,
+                        completedFilter = completedFilter,
+                        onCompletedFilterChanged = onCompletedFilterChanged,
+                        bookmarkedFilter = bookmarkedFilter,
+                        onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                        fillermarkedFilter = fillermarkedFilter,
+                        onFillermarkedFilterChanged = onFillermarkedFilterChanged,
+                    )
+                    1 -> SeasonSheetSortPage(
+                        sortingMode = anime?.seasonSorting ?: 0,
+                        sortDescending = anime?.seasonSortDescending() ?: false,
+                        highestNumber = remember(seasons) {
+                            highestNumber(seasons.map { it.seasonAnime.anime.seasonNumber })
+                        },
+                        sample = sample,
+                        isDefault = sortIsDefault,
+                        onReset = onResetSort,
+                        onSortModeChanged = onSortModeChanged,
+                    )
+                    2 -> SeasonSheetDisplayPage(
+                        cover = cover,
+                        gridMode = anime?.seasonDisplayGridMode ?: SeasonDisplayMode.CompactGrid,
+                        onGridModeChanged = onDisplayGridModeChanged,
+                        gridSize = anime?.seasonDisplayGridSize ?: 0,
+                        onGridSizeChanged = onDisplayGridSizeChanged,
+                        overlayDownloaded = anime?.seasonDownloadedOverlay ?: false,
+                        onOverlayDownloadedChanged = onOverlayDownloadedChanged,
+                        overlayUnseen = anime?.seasonUnseenOverlay ?: true,
+                        onOverlayUnseenChanged = onOverlayUnseenChanged,
+                        overlayLocal = anime?.seasonLocalOverlay ?: true,
+                        onOverlayLocalChanged = onOverlayLocalChanged,
+                        overlayLang = anime?.seasonLangOverlay ?: false,
+                        onOverlayLangChanged = onOverlayLangChanged,
+                        overlayContinue = anime?.seasonContinueOverlay ?: true,
+                        onOverlayContinueChanged = onOverlayContinueChanged,
+                        displayMode = anime?.seasonDisplayMode ?: 0L,
+                        onDisplayModeChanged = onDisplayModeChanged,
+                        sample = sample,
+                    )
+                }
+            }
+        }
     } else {
         TabbedDialog(
             onDismissRequest = onDismissRequest,
@@ -177,7 +274,6 @@ fun SeasonSettingsDialog(
 
 @Composable
 private fun ColumnScope.SeasonFilterPage(
-    newUi: Boolean,
     downloadFilter: TriState,
     onDownloadFilterChanged: ((TriState) -> Unit)?,
     unseenFilter: TriState,
@@ -191,39 +287,32 @@ private fun ColumnScope.SeasonFilterPage(
     fillermarkedFilter: TriState,
     onFillermarkedFilterChanged: (TriState) -> Unit,
 ) {
-    EntryFilterHint(newUi)
     EntryFilterRow(
-        newUi = newUi,
         label = stringResource(MR.strings.label_downloaded),
         state = downloadFilter,
         onChange = onDownloadFilterChanged,
     )
     EntryFilterRow(
-        newUi = newUi,
         label = stringResource(AYMR.strings.action_filter_unseen),
         state = unseenFilter,
         onChange = onUnseenFilterChanged,
     )
     EntryFilterRow(
-        newUi = newUi,
         label = stringResource(MR.strings.label_started),
         state = startedFilter,
         onChange = onStartedFilterChanged,
     )
     EntryFilterRow(
-        newUi = newUi,
         label = stringResource(MR.strings.completed),
         state = completedFilter,
         onChange = onCompletedFilterChanged,
     )
     EntryFilterRow(
-        newUi = newUi,
         label = stringResource(MR.strings.action_filter_bookmarked),
         state = bookmarkedFilter,
         onChange = onBookmarkedFilterChanged,
     )
     EntryFilterRow(
-        newUi = newUi,
         label = stringResource(AYMR.strings.action_filter_fillermarked),
         state = fillermarkedFilter,
         onChange = onFillermarkedFilterChanged,
@@ -375,27 +464,5 @@ private fun ColumnScope.SeasonDisplayPage(
 @PreviewLightDark
 @Composable
 private fun SeasonSettingsSheetPreview() {
-    TachiyomiPreviewTheme {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column {
-                SettingsSheetTitleRow(title = "Season settings", trailing = { SetAsDefaultChip(onClick = {}) })
-                SeasonFilterPage(
-                    newUi = true,
-                    downloadFilter = TriState.ENABLED_NOT,
-                    onDownloadFilterChanged = {},
-                    unseenFilter = TriState.ENABLED_IS,
-                    onUnseenFilterChanged = {},
-                    startedFilter = TriState.DISABLED,
-                    onStartedFilterChanged = {},
-                    completedFilter = TriState.DISABLED,
-                    onCompletedFilterChanged = {},
-                    bookmarkedFilter = TriState.DISABLED,
-                    onBookmarkedFilterChanged = {},
-                    fillermarkedFilter = TriState.DISABLED,
-                    onFillermarkedFilterChanged = {},
-                )
-                EntrySettingsFooter(appliesTo = "One Piece", onReset = null)
-            }
-        }
-    }
+    SeasonSheetPreview(unseenFilter = TriState.ENABLED_IS, downloadFilter = TriState.ENABLED_NOT)
 }

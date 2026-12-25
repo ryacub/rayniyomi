@@ -37,6 +37,7 @@ import eu.kanade.presentation.entries.components.DuplicateEntryDialog
 import eu.kanade.presentation.entries.components.EntrySheetCoverTheme
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.components.episodeSortIsDefault
+import eu.kanade.presentation.entries.components.seasonSortIsDefault
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
 import eu.kanade.presentation.theme.cover.animeCoverThemeKey
 import eu.kanade.presentation.util.AssistContentScreen
@@ -335,27 +336,42 @@ class AnimeScreen(
                     )
                 }
             }
-            AnimeScreenModel.Dialog.SeasonSettingsSheet -> SeasonSettingsDialog(
-                onDismissRequest = onDismissRequest,
-                anime = successState.anime,
-                onDownloadFilterChanged = screenModel::setSeasonDownloadedFilter,
-                onUnseenFilterChanged = screenModel::setSeasonUnseenFilter,
-                onStartedFilterChanged = screenModel::setSeasonStartedFilter,
-                onCompletedFilterChanged = screenModel::setSeasonCompletedFilter,
-                onBookmarkedFilterChanged = screenModel::setSeasonBookmarkedFilter,
-                onFillermarkedFilterChanged = screenModel::setSeasonFillermarkedFilter,
-                onSortModeChanged = screenModel::setSeasonSorting,
-                onDisplayGridModeChanged = screenModel::setSeasonDisplayGridMode,
-                onDisplayGridSizeChanged = screenModel::setSeasonDisplayGridSize,
-                onOverlayDownloadedChanged = screenModel::setSeasonDownloadOverlay,
-                onOverlayUnseenChanged = screenModel::setSeasonUnseenOverlay,
-                onOverlayLocalChanged = screenModel::setSeasonLocalOverlay,
-                onOverlayLangChanged = screenModel::setSeasonLangOverlay,
-                onOverlayContinueChanged = screenModel::setSeasonContinueOverlay,
-                onDisplayModeChanged = screenModel::setSeasonDisplayMode,
-                onSetAsDefault = screenModel::setSeasonCurrentSettingsAsDefault,
-                newUi = appGraph.uiPreferences.newUi().get(),
-            )
+            AnimeScreenModel.Dialog.SeasonSettingsSheet -> {
+                val newUi = appGraph.uiPreferences.newUi().get()
+                val libraryPreferences = remember { appGraph.libraryPreferences }
+                EntrySheetCoverTheme(
+                    enabled = newUi && appGraph.uiPreferences.dynamicEntryCoverTheming().get(),
+                    coverData = successState.anime,
+                    cacheKey = animeCoverThemeKey(successState.anime),
+                ) {
+                    SeasonSettingsDialog(
+                        onDismissRequest = onDismissRequest,
+                        anime = successState.anime,
+                        onDownloadFilterChanged = screenModel::setSeasonDownloadedFilter,
+                        onUnseenFilterChanged = screenModel::setSeasonUnseenFilter,
+                        onStartedFilterChanged = screenModel::setSeasonStartedFilter,
+                        onCompletedFilterChanged = screenModel::setSeasonCompletedFilter,
+                        onBookmarkedFilterChanged = screenModel::setSeasonBookmarkedFilter,
+                        onFillermarkedFilterChanged = screenModel::setSeasonFillermarkedFilter,
+                        onSortModeChanged = screenModel::setSeasonSorting,
+                        onDisplayGridModeChanged = screenModel::setSeasonDisplayGridMode,
+                        onDisplayGridSizeChanged = screenModel::setSeasonDisplayGridSize,
+                        onOverlayDownloadedChanged = screenModel::setSeasonDownloadOverlay,
+                        onOverlayUnseenChanged = screenModel::setSeasonUnseenOverlay,
+                        onOverlayLocalChanged = screenModel::setSeasonLocalOverlay,
+                        onOverlayLangChanged = screenModel::setSeasonLangOverlay,
+                        onOverlayContinueChanged = screenModel::setSeasonContinueOverlay,
+                        onDisplayModeChanged = screenModel::setSeasonDisplayMode,
+                        onSetAsDefault = screenModel::setSeasonCurrentSettingsAsDefault,
+                        seasons = successState.seasons,
+                        visibleSeasons = successState.processedSeasons,
+                        onResetFilters = screenModel::resetSeasonFilters,
+                        sortIsDefault = seasonSortIsDefault(successState.anime, libraryPreferences),
+                        onResetSort = screenModel::resetSeasonSort,
+                        newUi = newUi,
+                    )
+                }
+            }
             AnimeScreenModel.Dialog.TrackSheet -> {
                 NavigatorAdaptiveSheet(
                     screen = TrackInfoDialogHomeScreen(

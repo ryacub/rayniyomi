@@ -2,6 +2,8 @@ package eu.kanade.presentation.entries.components
 
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.items.chapter.model.applyFilters
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
@@ -37,6 +39,15 @@ data class ChapterHalfCounts(
     val bookmarked: HalfCounts = HalfCounts(),
 )
 
+data class SeasonHalfCounts(
+    val unseen: HalfCounts = HalfCounts(),
+    val downloaded: HalfCounts = HalfCounts(),
+    val started: HalfCounts = HalfCounts(),
+    val completed: HalfCounts = HalfCounts(),
+    val bookmarked: HalfCounts = HalfCounts(),
+    val filler: HalfCounts = HalfCounts(),
+)
+
 /** The number of each row of the title, and of each row that the other filters show. */
 data class RangeRows(val all: List<Double> = emptyList(), val beforeRange: List<Double> = emptyList())
 
@@ -62,6 +73,48 @@ internal data class EntryFilterSummary(
 )
 
 internal enum class EntrySortKind { SOURCE, NUMBER, DATE, NAME }
+
+internal enum class SeasonSortKind(val mode: Long) {
+    NUMBER(Anime.SEASON_SORT_SEASON),
+    UPLOAD(Anime.SEASON_SORT_UPLOAD),
+    SOURCE(Anime.SEASON_SORT_SOURCE),
+    NAME(Anime.SEASON_SORT_ALPHABET),
+    UNSEEN(Anime.SEASON_SORT_COUNT),
+    LAST_SEEN(Anime.SEASON_SORT_LAST_SEEN),
+    FETCHED(Anime.SEASON_SORT_FETCHED),
+}
+
+internal fun seasonHalfCounts(seasons: List<AnimeSeasonItem>): SeasonHalfCounts {
+    fun halves(first: (AnimeSeasonItem) -> Boolean): HalfCounts {
+        val count = seasons.count(first)
+        return HalfCounts(first = count, second = seasons.size - count)
+    }
+    return SeasonHalfCounts(
+        unseen = halves { !it.seasonAnime.seen },
+        downloaded = halves { it.downloadCount > 0 || it.seasonAnime.anime.isLocal() },
+        started = halves { it.seasonAnime.hasStarted },
+        completed = halves { it.seasonAnime.anime.status.toInt() == SAnime.COMPLETED },
+        bookmarked = halves { it.seasonAnime.hasBookmarks },
+        filler = halves { it.seasonAnime.hasFillermarks },
+    )
+}
+
+internal fun seasonSortKind(mode: Long): SeasonSortKind =
+    SeasonSortKind.entries.firstOrNull { it.mode == mode } ?: SeasonSortKind.SOURCE
+
+/** Season sources are not reversed, so Source order reads the other way round than for episodes. */
+internal fun seasonSortOrderText(kind: SeasonSortKind, sortDescending: Boolean): StringResource = when (kind) {
+    SeasonSortKind.NUMBER ->
+        if (sortDescending) AYMR.strings.entry_sheet_number_descending else AYMR.strings.entry_sheet_number_ascending
+    SeasonSortKind.UPLOAD, SeasonSortKind.LAST_SEEN, SeasonSortKind.FETCHED ->
+        if (sortDescending) AYMR.strings.entry_sheet_newest_first else AYMR.strings.entry_sheet_oldest_first
+    SeasonSortKind.SOURCE ->
+        if (sortDescending) AYMR.strings.entry_sheet_last_to_first else AYMR.strings.entry_sheet_first_to_last
+    SeasonSortKind.NAME ->
+        if (sortDescending) AYMR.strings.entry_sheet_z_to_a else AYMR.strings.entry_sheet_a_to_z
+    SeasonSortKind.UNSEEN ->
+        if (sortDescending) AYMR.strings.entry_sheet_most_first else AYMR.strings.entry_sheet_fewest_first
+}
 
 internal fun activeFilterCount(
     filters: List<TriState>,

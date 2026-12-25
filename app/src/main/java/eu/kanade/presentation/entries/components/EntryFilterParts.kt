@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.text.BidiFormatter
 import androidx.core.text.TextDirectionHeuristicsCompat
+import dev.icerock.moko.resources.PluralsResource
 import eu.kanade.presentation.components.FilterHeader
 import eu.kanade.presentation.components.NumberRangePage
 import eu.kanade.presentation.components.NumberRangeRow
@@ -52,8 +53,27 @@ internal fun rangeText(range: EntryNumberRange?): String {
 
 @Composable
 internal fun EntryFilterHeader(kind: EntryKind, summary: EntryFilterSummary, onReset: () -> Unit) {
-    val format = rememberCountFormat()
     val isEpisode = kind == EntryKind.EPISODE
+    EntryFilterHeader(
+        summary = summary,
+        allShown = if (isEpisode) {
+            AYMR.plurals.entry_sheet_episodes_all_shown
+        } else {
+            AYMR.plurals.entry_sheet_chapters_all_shown
+        },
+        ofTotal = if (isEpisode) AYMR.plurals.entry_sheet_of_episodes else AYMR.plurals.entry_sheet_of_chapters,
+        onReset = onReset,
+    )
+}
+
+@Composable
+internal fun EntryFilterHeader(
+    summary: EntryFilterSummary,
+    allShown: PluralsResource,
+    ofTotal: PluralsResource,
+    onReset: () -> Unit,
+) {
+    val format = rememberCountFormat()
     FilterHeader(
         count = format.format(summary.shown),
         line = when (val line = summary.line) {
@@ -68,19 +88,8 @@ internal fun EntryFilterHeader(kind: EntryKind, summary: EntryFilterSummary, onR
                 line.count,
                 format.format(line.count),
             )
-            FilterHeaderLine.AllShown -> pluralStringResource(
-                if (isEpisode) {
-                    AYMR.plurals.entry_sheet_episodes_all_shown
-                } else {
-                    AYMR.plurals.entry_sheet_chapters_all_shown
-                },
-                summary.shown,
-            )
-            FilterHeaderLine.OfTotal -> pluralStringResource(
-                if (isEpisode) AYMR.plurals.entry_sheet_of_episodes else AYMR.plurals.entry_sheet_of_chapters,
-                summary.total,
-                format.format(summary.total),
-            )
+            FilterHeaderLine.AllShown -> pluralStringResource(allShown, summary.shown)
+            FilterHeaderLine.OfTotal -> pluralStringResource(ofTotal, summary.total, format.format(summary.total))
         },
         onReset = onReset,
         resetEnabled = summary.resetEnabled,

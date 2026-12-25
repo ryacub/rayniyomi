@@ -5,3 +5,4 @@ i18n/src/commonMain/moko-resources/.*/strings-aniyomi\.xml\t\bi18n-aniyomi\b\tCo
 README\.md\tCopyright .+ Aniyomi Open Source Project\tRequired upstream attribution
 app/src/main/java/eu/kanade/presentation/more/settings/screen/browse/ExtensionReposSectionsScreen\.kt\t"aniyomi"\taniyomi://add-repo deep-link scheme kept for repo links from upstream
 ^app/src/main/java/eu/kanade/tachiyomi/ui/browse/RedesignedMigrateTab\.kt$\t"https://aniyomi\.org/help/guides/source-migration/"\tExisting upstream source migration guide for the redesigned Browse tab
+app/src/main/java/eu/kanade/presentation/entries/anime/SeasonSettingsSheetPages\.kt\t^import aniyomi\.domain\.anime\.SeasonDisplayMode$\tCompatibility package name of the season display mode type
