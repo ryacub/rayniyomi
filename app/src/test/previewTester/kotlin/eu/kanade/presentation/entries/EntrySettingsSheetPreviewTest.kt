@@ -100,15 +100,21 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import aniyomi.domain.anime.SeasonAnime
 import aniyomi.domain.anime.SeasonDisplayMode
+import coil3.ColorImage
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.decode.DataSource
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
+import coil3.request.ImageRequest
+import coil3.request.ImageResult
+import coil3.request.SuccessResult
 import dev.icerock.moko.resources.PluralsResource
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.ConnectedPair
+import eu.kanade.presentation.components.CoverCard
 import eu.kanade.presentation.components.LayoutPicture
 import eu.kanade.presentation.components.LayoutTile
 import eu.kanade.presentation.components.LayoutTiles
@@ -143,12 +149,16 @@ import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.ChapterSheetSortPage
 import eu.kanade.presentation.entries.manga.scanlatorFilterValue
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.colorscheme.CloudflareColorScheme
+import eu.kanade.presentation.theme.colorscheme.CottoncandyColorScheme
 import eu.kanade.presentation.theme.colorscheme.DoomColorScheme
 import eu.kanade.presentation.theme.colorscheme.LavenderColorScheme
 import eu.kanade.presentation.theme.colorscheme.MatrixColorScheme
 import eu.kanade.presentation.theme.colorscheme.NordColorScheme
+import eu.kanade.presentation.theme.colorscheme.SapphireColorScheme
 import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
 import eu.kanade.presentation.theme.colorscheme.TakoColorScheme
+import eu.kanade.presentation.theme.colorscheme.TealTurqoiseColorScheme
 import eu.kanade.presentation.theme.colorscheme.TidalWaveColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.contrastRatio
@@ -163,6 +173,11 @@ import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.every
 import io.mockk.mockk
+import java.io.IOException
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -191,11 +206,6 @@ import tachiyomi.domain.items.episode.service.getEpisodeSort
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import java.io.IOException
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.util.concurrent.CopyOnWriteArrayList
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -1269,6 +1279,107 @@ class EntrySettingsSheetPreviewTest {
                     }
                 }
             }
+        }
+    }
+
+    private val badgeRiskThemes = listOf(
+        CloudflareColorScheme,
+        CottoncandyColorScheme,
+        LavenderColorScheme,
+        NordColorScheme,
+        SapphireColorScheme,
+        TidalWaveColorScheme,
+        TakoColorScheme,
+        TealTurqoiseColorScheme,
+        YinYangColorScheme,
+    )
+
+    private fun answerCovers(answer: (ImageRequest) -> ImageResult): List<Any> {
+        val requests = CopyOnWriteArrayList<Any>()
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(context)
+                .components {
+                    add(
+                        Interceptor { chain ->
+                            requests += chain.request.data
+                            answer(chain.request)
+                        },
+                    )
+                }
+                .build(),
+        )
+        return requests
+    }
+
+    /** Shows one card for each theme, mode and cover. Gives the app colors and the badge colors of each card. */
+    private fun setThemedCards(covers: List<String?>): Map<String, Pair<ColorScheme, ColorScheme>> {
+        val schemes = mutableMapOf<String, Pair<ColorScheme, ColorScheme>>()
+        composeRule.setContent {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for (base in badgeRiskThemes) {
+                    for (isDark in listOf(false, true)) {
+                        for (cover in covers) {
+                            val name = "${base::class.simpleName} dark=$isDark cover=$cover"
+                            val app = remember { base.getColorScheme(isDark = isDark, isAmoled = false) }
+                            MaterialTheme(colorScheme = app) {
+                                CoverCard(
+                                    cover = cover,
+                                    startBadges = { schemes[name] = app to MaterialTheme.colorScheme },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return schemes
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `badgeColorsAreClearWithNoCoverAndNoCoverTheme`() {
+        val requests = answerCovers { ErrorResult(null, it, IOException("recorded")) }
+        val schemes = setThemedCards(covers = listOf(null, "failed"))
+        composeRule.waitUntil(timeoutMillis = 5_000) { requests.size >= 18 }
+        composeRule.waitForIdle()
+
+        val failures = mutableListOf<String>()
+        for ((name, colors) in schemes) {
+            val (app, card) = colors
+            val badges = listOf(
+                Triple("secondary", app.secondary, card.secondary to card.onSecondary),
+                Triple("tertiary", app.tertiary, card.tertiary to card.onTertiary),
+            )
+            for ((badge, appColor, shown) in badges) {
+                val (color, textColor) = shown
+                val ratio = contrastRatio(card.surfaceContainerHighest, color)
+                if (ratio < 3.0) failures += "$name $badge is $ratio"
+                val textRatio = contrastRatio(color, textColor)
+                if (color != appColor && textRatio < 4.5) failures += "$name $badge text is $textRatio"
+            }
+        }
+        assertEquals(36, schemes.size)
+        assertEquals("", failures.joinToString("\n"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `badgeColorsStayTheThemeColorsOnALoadedCover`() {
+        val requests = answerCovers {
+            SuccessResult(image = ColorImage(Color.White.toArgb()), request = it, dataSource = DataSource.MEMORY)
+        }
+        val schemes = setThemedCards(covers = listOf("loaded"))
+        composeRule.waitUntil(timeoutMillis = 5_000) { requests.size >= 18 }
+        composeRule.waitForIdle()
+
+        assertEquals(18, schemes.size)
+        for ((name, colors) in schemes) {
+            val (app, card) = colors
+            assertEquals(
+                name,
+                listOf(app.secondary, app.onSecondary, app.tertiary, app.onTertiary),
+                listOf(card.secondary, card.onSecondary, card.tertiary, card.onTertiary),
+            )
         }
     }
 
@@ -4498,6 +4609,65 @@ class EntrySettingsSheetPreviewTest {
         assertEquals(colors.surfaceContainer.toArgb() to colors.surfaceContainer.toArgb(), colorsOf("List"))
         val cover = composeRule.onNodeWithTag("empty cover").captureToImage().toPixelMap()
         assertEquals(colors.surfaceContainerHighest.toArgb(), cover[cover.width / 2, cover.height / 2].toArgb())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun compactTileTitleLineIsClearOnEveryCover() {
+        val coverColors = mapOf("white" to Color.White, "black" to Color.Black)
+        val requests = answerCovers {
+            SuccessResult(
+                image = ColorImage(coverColors.getValue(it.data as String).toArgb()),
+                request = it,
+                dataSource = DataSource.MEMORY,
+            )
+        }
+        val covers = listOf(null, "white", "black")
+        val apps = listOf(false, true).associateWith {
+            TachiyomiColorScheme.getColorScheme(isDark = it, isAmoled = false)
+        }
+        var density = 1f
+        composeRule.setContent {
+            density = LocalDensity.current.density
+            Column {
+                for ((isDark, app) in apps) {
+                    for (cover in covers) {
+                        MaterialTheme(colorScheme = app) {
+                            LayoutTiles(
+                                label = "Display mode",
+                                tiles = listOf(LayoutTile(0, "dark=$isDark $cover", LayoutPicture.COMPACT)),
+                                selected = 0,
+                                covers = listOf(cover),
+                                onSelect = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) { requests.size >= 8 }
+        composeRule.waitForIdle()
+
+        val failures = mutableListOf<String>()
+        for ((isDark, app) in apps) {
+            for (cover in covers) {
+                val name = "dark=$isDark $cover"
+                val pixels = composeRule.onNode(hasText(name) and hasClickAction()).captureToImage().toPixelMap()
+
+                // Offsets from the middle of the tile. The left cover is 24 to 2 dp left of it.
+                fun at(left: Int, top: Int) =
+                    pixels[pixels.width / 2 - (left * density).toInt(), (top * density).toInt()]
+                val coverColor = coverColors[cover] ?: app.surfaceContainerHighest
+                assertEquals("$name cover", coverColor.toArgb(), at(left = 13, top = 25).toArgb())
+                val line = at(left = 13, top = 45)
+                val beside = at(left = 22, top = 45)
+                if (line.toArgb() != Color.White.toArgb()) failures += "$name line is $line"
+                val ratio = contrastRatio(beside, line)
+                if (ratio < 3.0) failures += "$name line contrast is $ratio"
+            }
+        }
+        assertEquals("", failures.joinToString("\n"))
     }
 
     @Test
