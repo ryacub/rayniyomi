@@ -198,7 +198,7 @@ class MangaExtensionsScreenModel(
     }
 
     fun updateAllExtensions() {
-        viewModelScope.launchIO {
+        viewModelScope.launch(installDispatcher) {
             state.value.items.values.flatten()
                 .map { it.extension }
                 .filterIsInstance<MangaExtension.Installed>()

@@ -197,7 +197,7 @@ class AnimeExtensionsScreenModel(
     }
 
     fun updateAllExtensions() {
-        viewModelScope.launchIO {
+        viewModelScope.launch(installDispatcher) {
             state.value.items.values.flatten()
                 .map { it.extension }
                 .filterIsInstance<AnimeExtension.Installed>()
