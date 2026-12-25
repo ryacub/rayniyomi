@@ -474,6 +474,32 @@ class LibrarySheetPartsTest {
     }
 
     @Test
+    fun `first sort row keeps its place when the sort reason changes`() {
+        var reason by mutableStateOf<SortReason>(SortReason.Date(0))
+        setSheet {
+            LibrarySortPage(
+                strip = listOf(LibraryStripItem(1L, "cover", "Salt", reason)),
+                choices = choices,
+                selected = selected,
+                descending = descending,
+                resetEnabled = true,
+                onReset = {},
+                onSelect = {},
+            )
+        }
+        val expectedTop = choiceBounds().first().top
+
+        val cases = listOf(SortReason.Date(0) to 0, SortReason.None to 5, SortReason.Score(7.5) to 8)
+        cases.forEach { (newReason, choice) ->
+            reason = newReason
+            selected = choice
+            composeRule.waitForIdle()
+
+            assertEquals("first row top for $newReason", expectedTop, choiceBounds().first().top, 0f)
+        }
+    }
+
+    @Test
     fun `columnsFollowScaleAndWidth`() {
         setSortList()
         val cases = listOf(
@@ -606,6 +632,28 @@ class LibrarySheetPartsTest {
         layoutDirection = LayoutDirection.Rtl
         composeRule.waitForIdle()
         assertEquals(37f, choiceNode("Name").fetchSemanticsNode().boundsInRoot.right - name().right, 1f)
+    }
+
+    @Test
+    fun `first choice of each row is at the right in RTL`() {
+        layoutDirection = LayoutDirection.Rtl
+        setSortList()
+
+        choiceBounds().chunked(2).filter { it.size == 2 }
+            .forEach { (first, second) ->
+                assertTrue("first choice $first is right of $second", first.left > second.right)
+            }
+    }
+
+    @Test
+    fun `display switches are at the left in RTL`() {
+        layoutDirection = LayoutDirection.Rtl
+        val preferences = LibraryPreferences(InMemoryPreferenceStore())
+        preferences.downloadBadge().set(true)
+        setDisplayPage(preferences)
+
+        val row = composeRule.onNode(isToggleable() and hasText("Downloaded")).fetchSemanticsNode().boundsInRoot
+        assertTrue("switch row $row is left of the card", row.right <= cardBounds().left + 1f)
     }
 
     @Test

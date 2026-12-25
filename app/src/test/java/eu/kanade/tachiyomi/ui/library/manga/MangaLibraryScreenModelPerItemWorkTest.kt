@@ -292,6 +292,7 @@ class MangaLibraryScreenModelPerItemWorkTest {
         libraryFlow.value = listOf(secondItem)
         categoriesFlow.value = listOf(fresh, second)
         awaitAssert({ model.state.value.allCategories.firstOrNull { it.id == 0L }?.flags }) { it == fresh.flags }
+        awaitAssert({ model.state.value.categories }) { list -> list.none { it.id == 0L } }
 
         assertEquals(fresh, model.state.value.settingsCategory(dialog))
     }

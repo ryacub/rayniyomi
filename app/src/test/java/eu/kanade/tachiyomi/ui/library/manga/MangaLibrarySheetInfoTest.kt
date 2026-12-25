@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.library.manga
 
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.library.components.SortReason
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -99,8 +100,25 @@ class MangaLibrarySheetInfoTest {
             allCategories = listOf(fresh, second),
         )
 
-        val found = state.allCategories.firstOrNull { it.id == opened.id }
+        val found = state.settingsCategory(
+            MangaLibraryScreenModel.Dialog.SettingsSheet(AllSettingsPage.FILTER, categoryId = opened.id),
+        )
         assertEquals(fresh.flags, found?.flags)
         assertEquals(ShownCount(0, 9), state.sheetInfo(found!!).count)
+    }
+
+    @Test
+    fun `settings category falls back to the shown categories while allCategories loads`() {
+        val opened = category(MangaLibrarySort.Type.Alphabetical)
+        // allCategories starts empty and loads from its own flow. The shown category is already there.
+        val state = MangaLibraryScreenModel.State(
+            library = mapOf(opened to listOf(item(1L))),
+        )
+
+        val found = state.settingsCategory(
+            MangaLibraryScreenModel.Dialog.SettingsSheet(AllSettingsPage.FILTER, categoryId = opened.id),
+        )
+
+        assertEquals(opened, found)
     }
 }
