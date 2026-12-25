@@ -105,6 +105,9 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.ConnectedPair
+import eu.kanade.presentation.components.LayoutPicture
+import eu.kanade.presentation.components.LayoutTile
+import eu.kanade.presentation.components.LayoutTiles
 import eu.kanade.presentation.components.SettingsSheetBody
 import eu.kanade.presentation.components.SheetNameChoice
 import eu.kanade.presentation.components.SheetNamePair
@@ -4219,6 +4222,92 @@ class EntrySettingsSheetPreviewTest {
         composeRule.waitUntil { requests.isNotEmpty() }
 
         assertEquals(setOf<Any>(titled.asAnimeCover()), requests.toSet())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `newUiSeasonCoverIsRequestedWithoutAUrl`() {
+        val requests = CopyOnWriteArrayList<Any>()
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(context)
+                .components {
+                    add(
+                        Interceptor { chain ->
+                            requests += chain.request.data
+                            ErrorResult(null, chain.request, IOException("recorded"))
+                        },
+                    )
+                }
+                .build(),
+        )
+        // A custom cover loads for a title that has no thumbnail URL.
+        val titled = seasonAnime().copy(thumbnailUrl = null)
+        setSeasonSheet(anime = { titled })
+        openTab(MR.strings.action_display)
+        composeRule.waitForIdle()
+
+        assertEquals(setOf<Any>(titled.asAnimeCover()), requests.toSet())
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `newUiSeasonCardBadgesDoNotOverlapAtScale2`() {
+        RuntimeEnvironment.setFontScale(2f)
+        setSeasonSheet(anime = { seasonAnime(seasonBadgeFlags.reduce(Long::or)) })
+        openTab(MR.strings.action_display)
+        val page = text(AYMR.strings.entry_sheet_name_seasons_by)
+        val marks = seasonBadgeNames().map { name ->
+            name to composeRule.onNode(hasContentDescription(name) and inPageWith(page), useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        }
+
+        for ((index, mark) in marks.withIndex()) {
+            val (name, a) = mark
+            for ((otherName, b) in marks.drop(index + 1)) {
+                val apart = a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
+                assertTrue("$name covers $otherName: $a and $b", apart)
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun layoutTileShowsTheFocusOutlineOnItsPicture() {
+        lateinit var inputModeManager: InputModeManager
+        var primaryArgb = 0
+        var density = 1f
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                inputModeManager = LocalInputModeManager.current
+                primaryArgb = MaterialTheme.colorScheme.primary.toArgb()
+                density = LocalDensity.current.density
+                LayoutTiles(
+                    label = "Display mode",
+                    tiles = listOf(
+                        LayoutTile(0, "Compact", LayoutPicture.COMPACT),
+                        LayoutTile(1, "List", LayoutPicture.LIST),
+                    ),
+                    selected = 0,
+                    covers = emptyList(),
+                    onSelect = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+
+        for (name in listOf("List", "Compact")) {
+            val node = composeRule.onNode(hasText(name) and hasClickAction())
+            node.requestFocus()
+            composeRule.waitForIdle()
+            node.assertIsFocused()
+            val pixels = node.captureToImage().toPixelMap()
+            // The picture box starts 4 dp down. Only a 2 dp outline reaches 1.5 dp into it.
+            val y = (5.5f * density).toInt()
+            assertEquals("$name outline", primaryArgb, pixels[pixels.width / 2, y].toArgb())
+        }
     }
 
     @Test
