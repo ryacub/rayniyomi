@@ -27,6 +27,8 @@ import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.library.components.LibraryHero
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
+import eu.kanade.presentation.library.components.TILE_COVERS
+import eu.kanade.presentation.library.components.shownTrackerScores
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
@@ -87,6 +89,7 @@ import tachiyomi.domain.category.model.prefixedDisplayName
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
@@ -190,6 +193,33 @@ class AnimeLibraryScreenModel(
             .onEach { hero -> mutableState.update { it.copy(hero = hero) } }
             .launchIn(viewModelScope)
 
+        uiPreferences.newUi().changes()
+            .flatMapLatest { newUi -> if (newUi) getLibraryAnime.subscribe(LibraryFilter()) else flowOf(emptyList()) }
+            .map { animes ->
+                val totals = animes.groupingBy { it.category }.eachCount()
+                val covers = animes.asSequence().distinctBy { it.id }.take(TILE_COVERS)
+                    .map<LibraryAnime, Any> { it.anime.asAnimeCover() }.toImmutableList()
+                totals to covers
+            }
+            .flowOn(ioDispatcher)
+            .onEach { (totals, covers) -> mutableState.update { it.copy(categoryTotals = totals, covers = covers) } }
+            .launchIn(viewModelScope)
+
+        uiPreferences.newUi().changes()
+            .flatMapLatest { newUi ->
+                if (newUi) {
+                    combine(
+                        getTracksPerAnime.subscribe(),
+                        getTrackingFilterFlow().map { it.keys }.distinctUntilChanged(),
+                    ) { tracks, trackerIds -> shownTrackerScores(meanScores(tracks, trackerIds)) }
+                } else {
+                    flowOf(emptyMap())
+                }
+            }
+            .flowOn(ioDispatcher)
+            .onEach { scores -> mutableState.update { it.copy(trackerScores = scores) } }
+            .launchIn(viewModelScope)
+
         combine(
             libraryPreferences.unreadBadge().changes(),
             libraryPreferences.downloadBadge().changes(),
@@ -290,6 +320,20 @@ class AnimeLibraryScreenModel(
         return mapValues { (_, value) -> value.fastFilter(filterFn) }
     }
 
+    /** The mean 10-point score of each tracked title. A title with no score has null or NaN. */
+    private fun meanScores(trackMap: Map<Long, List<AnimeTrack>>, loggedInTrackerIds: Set<Long>): Map<Long, Double?> {
+        val trackerMap = trackerManager.getAll(loggedInTrackerIds).associateBy { e -> e.id }
+        return trackMap.mapValues { entry ->
+            when {
+                entry.value.isEmpty() -> null
+                else ->
+                    entry.value
+                        .mapNotNull { trackerMap[it.trackerId]?.animeService?.get10PointScore(it) }
+                        .average()
+            }
+        }
+    }
+
     private fun AnimeLibraryMap.applySort(
         trackMap: Map<Long, List<AnimeTrack>>,
         loggedInTrackerIds: Set<Long>,
@@ -299,18 +343,7 @@ class AnimeLibraryScreenModel(
         }
 
         val defaultTrackerScoreSortValue = -1.0
-        val trackerScores by lazy {
-            val trackerMap = trackerManager.getAll(loggedInTrackerIds).associateBy { e -> e.id }
-            trackMap.mapValues { entry ->
-                when {
-                    entry.value.isEmpty() -> null
-                    else ->
-                        entry.value
-                            .mapNotNull { trackerMap[it.trackerId]?.animeService?.get10PointScore(it) }
-                            .average()
-                }
-            }
-        }
+        val trackerScores by lazy { meanScores(trackMap, loggedInTrackerIds) }
 
         fun AnimeLibrarySort.comparator(): Comparator<AnimeLibraryItem> = Comparator { i1, i2 ->
             when (this.type) {
@@ -720,6 +753,9 @@ class AnimeLibraryScreenModel(
         ),
         val showAnimeCount: Boolean = false,
         val hero: LibraryHero? = null,
+        val categoryTotals: Map<Long, Int> = emptyMap(),
+        val covers: ImmutableList<Any> = persistentListOf(),
+        val trackerScores: Map<Long, Double> = emptyMap(),
         val dialog: Dialog? = null,
     ) {
         val libraryCount by lazy {

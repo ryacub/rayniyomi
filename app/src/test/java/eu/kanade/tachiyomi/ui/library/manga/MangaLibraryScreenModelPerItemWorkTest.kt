@@ -7,10 +7,13 @@ import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
+import eu.kanade.presentation.entries.components.ShownCount
+import eu.kanade.presentation.library.components.TILE_COVERS
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.BaseTracker
+import eu.kanade.tachiyomi.data.track.MangaTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.testAppGraph
 import eu.kanade.tachiyomi.source.MangaSource
@@ -43,7 +46,9 @@ import tachiyomi.domain.history.manga.interactor.GetNextChapters
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.library.manga.LibraryManga
+import tachiyomi.domain.library.manga.model.MangaLibrarySort
 import tachiyomi.domain.library.model.LibraryDisplayMode
+import tachiyomi.domain.library.model.LibraryFilter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetTracksPerManga
@@ -280,6 +285,81 @@ class MangaLibraryScreenModelPerItemWorkTest {
         assertEquals(null, model.heroNextChapter())
     }
 
+    @Test
+    fun `totals ignore the filters and the search`() = runTest(vt.scheduler) {
+        val model = createModel(
+            prefs = listOf(newUiOn, pref("pref_filter_library_unread_v2", TriState.ENABLED_IS, TriState.DISABLED)),
+            library = libraryMangas.take(4),
+            unfiltered = libraryMangas,
+        )
+        awaitAssert({ model.state.value.categoryTotals }) { it.isNotEmpty() }
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 4 }
+
+        assertEquals(ShownCount(4, 10), model.state.value.sheetInfo(category).count)
+        assertEquals(TILE_COVERS, model.state.value.covers.size)
+
+        model.search("Title 2")
+        advanceTimeBy(SEARCH_DEBOUNCE_MILLIS + 1)
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
+
+        assertEquals(ShownCount(1, 10), model.state.value.sheetInfo(category).count)
+    }
+
+    @Test
+    fun `without the new interface there are no totals, covers or scores`() = runTest(vt.scheduler) {
+        val model = createModel(
+            tracks = mapOf(1L to listOf(track(1L).copy(score = 8.0))),
+            trackers = listOf(scoringTracker()),
+        )
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == ITEM_COUNT.toInt() }
+        advanceUntilIdle()
+
+        assertEquals(emptyMap<Long, Int>(), model.state.value.categoryTotals)
+        assertEquals(emptyList<Any>(), model.state.value.covers)
+        assertEquals(emptyMap<Long, Double>(), model.state.value.trackerScores)
+    }
+
+    @Test
+    fun `each sort order matches its words`() = runTest(vt.scheduler) {
+        // Title 1 has no unread chapter, Title 2 has no chapter, and only Title 3 has a score.
+        val library = listOf(
+            libraryMangas[0].copy(totalChapters = 5L, readCount = 5L),
+            libraryMangas[1].copy(totalChapters = 0L, readCount = 0L),
+            libraryMangas[2].copy(totalChapters = 8L, readCount = 1L),
+        )
+
+        suspend fun firstAndLast(type: MangaLibrarySort.Type): Pair<Long, Long> {
+            val sorted = category.copy(flags = MangaLibrarySort(type, MangaLibrarySort.Direction.Ascending).flag)
+            val model = createModel(
+                prefs = listOf(newUiOn),
+                tracks = mapOf(3L to listOf(track(3L).copy(score = 8.0))),
+                trackers = listOf(scoringTracker()),
+                library = library,
+                category = sorted,
+            )
+            awaitAssert({ model.state.value.library[sorted].orEmpty() }) { it.size == 3 }
+            awaitAssert({ model.state.value.trackerScores }) { it == mapOf(3L to 8.0) }
+            val items = model.state.value.library[sorted].orEmpty()
+            return items.first().libraryManga.id to items.last().libraryManga.id
+        }
+
+        // Titles with no unread chapter go last under "Fewest first".
+        assertEquals(3L, firstAndLast(MangaLibrarySort.Type.UnreadCount).first)
+        // A title with no chapter comes first under "Fewest first".
+        assertEquals(2L to 3L, firstAndLast(MangaLibrarySort.Type.TotalChapters))
+        // An unscored title comes first under "Lowest first".
+        assertEquals(3L, firstAndLast(MangaLibrarySort.Type.TrackerMean).second)
+    }
+
+    private fun scoringTracker(): BaseTracker {
+        val service = mockk<MangaTracker>()
+        every { service.get10PointScore(any()) } answers { firstArg<MangaTrack>().score }
+        return mockk<BaseTracker> {
+            every { id } returns TRACKER_ID
+            every { mangaService } returns service
+        }
+    }
+
     private val nextChapter = Chapter.create().copy(id = 5L, mangaId = 1L, name = "Next one", chapterNumber = 2.0)
 
     private class CountingMap<K, V>(private val delegate: Map<K, V>) : Map<K, V> by delegate {
@@ -319,9 +399,12 @@ class MangaLibraryScreenModelPerItemWorkTest {
         tracks: Map<Long, List<MangaTrack>> = emptyMap(),
         trackers: List<BaseTracker> = emptyList(),
         library: List<LibraryManga> = libraryMangas,
+        unfiltered: List<LibraryManga> = library,
+        category: Category = this.category,
     ): MangaLibraryScreenModel {
         val getLibraryManga = mockk<GetLibraryManga>()
         every { getLibraryManga.subscribe(any()) } returns flowOf(library)
+        every { getLibraryManga.subscribe(LibraryFilter()) } returns flowOf(unfiltered)
 
         val getCategories = mockk<GetVisibleMangaCategories>()
         every { getCategories.subscribe() } returns flowOf(listOf(category))
@@ -331,7 +414,7 @@ class MangaLibraryScreenModelPerItemWorkTest {
 
         val trackerManager = mockk<TrackerManager>()
         every { trackerManager.loggedInTrackersFlow() } returns flowOf(trackers)
-        every { trackerManager.getAll(any()) } returns emptyList()
+        every { trackerManager.getAll(any()) } returns trackers
 
         val downloadCache = mockk<MangaDownloadCache>()
         every { downloadCache.changes } returns downloadChanges

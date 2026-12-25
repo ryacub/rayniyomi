@@ -7,12 +7,15 @@ import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
+import eu.kanade.presentation.entries.components.ShownCount
+import eu.kanade.presentation.library.components.TILE_COVERS
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.track.AnimeTracker
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.testAppGraph
@@ -45,7 +48,9 @@ import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
+import tachiyomi.domain.library.anime.model.AnimeLibrarySort
 import tachiyomi.domain.library.model.LibraryDisplayMode
+import tachiyomi.domain.library.model.LibraryFilter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime
@@ -307,6 +312,81 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         assertEquals(null, model.heroNextEpisode())
     }
 
+    @Test
+    fun `totals ignore the filters and the search`() = runTest(vt.scheduler) {
+        val model = createModel(
+            prefs = listOf(newUiOn, pref("pref_filter_animelib_unread_v2", TriState.ENABLED_IS, TriState.DISABLED)),
+            library = libraryAnimes.take(4),
+            unfiltered = libraryAnimes,
+        )
+        awaitAssert({ model.state.value.categoryTotals }) { it.isNotEmpty() }
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 4 }
+
+        assertEquals(ShownCount(4, 10), model.state.value.sheetInfo(category).count)
+        assertEquals(TILE_COVERS, model.state.value.covers.size)
+
+        model.search("Title 2")
+        advanceTimeBy(SEARCH_DEBOUNCE_MILLIS + 1)
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
+
+        assertEquals(ShownCount(1, 10), model.state.value.sheetInfo(category).count)
+    }
+
+    @Test
+    fun `without the new interface there are no totals, covers or scores`() = runTest(vt.scheduler) {
+        val model = createModel(
+            tracks = mapOf(1L to listOf(track(1L).copy(score = 8.0))),
+            trackers = listOf(scoringTracker()),
+        )
+        awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == ITEM_COUNT.toInt() }
+        advanceUntilIdle()
+
+        assertEquals(emptyMap<Long, Int>(), model.state.value.categoryTotals)
+        assertEquals(emptyList<Any>(), model.state.value.covers)
+        assertEquals(emptyMap<Long, Double>(), model.state.value.trackerScores)
+    }
+
+    @Test
+    fun `each sort order matches its words`() = runTest(vt.scheduler) {
+        // Title 1 has no unseen episode, Title 2 has no episode, and only Title 3 has a score.
+        val library = listOf(
+            libraryAnimes[0].copy(totalCount = 5L, seenCount = 5L),
+            libraryAnimes[1].copy(totalCount = 0L, seenCount = 0L),
+            libraryAnimes[2].copy(totalCount = 8L, seenCount = 1L),
+        )
+
+        suspend fun firstAndLast(type: AnimeLibrarySort.Type): Pair<Long, Long> {
+            val sorted = category.copy(flags = AnimeLibrarySort(type, AnimeLibrarySort.Direction.Ascending).flag)
+            val model = createModel(
+                prefs = listOf(newUiOn),
+                tracks = mapOf(3L to listOf(track(3L).copy(score = 8.0))),
+                trackers = listOf(scoringTracker()),
+                library = library,
+                category = sorted,
+            )
+            awaitAssert({ model.state.value.library[sorted].orEmpty() }) { it.size == 3 }
+            awaitAssert({ model.state.value.trackerScores }) { it == mapOf(3L to 8.0) }
+            val items = model.state.value.library[sorted].orEmpty()
+            return items.first().libraryAnime.id to items.last().libraryAnime.id
+        }
+
+        // Titles with no unseen episode go last under "Fewest first".
+        assertEquals(3L, firstAndLast(AnimeLibrarySort.Type.UnseenCount).first)
+        // A title with no episode comes first under "Fewest first".
+        assertEquals(2L to 3L, firstAndLast(AnimeLibrarySort.Type.TotalEpisodes))
+        // An unscored title comes first under "Lowest first".
+        assertEquals(3L, firstAndLast(AnimeLibrarySort.Type.TrackerMean).second)
+    }
+
+    private fun scoringTracker(): BaseTracker {
+        val service = mockk<AnimeTracker>()
+        every { service.get10PointScore(any()) } answers { firstArg<AnimeTrack>().score }
+        return mockk<BaseTracker> {
+            every { id } returns TRACKER_ID
+            every { animeService } returns service
+        }
+    }
+
     private val nextEpisode = Episode.create().copy(id = 5L, animeId = 1L, name = "Next one", episodeNumber = 2.0)
 
     private fun seasonParent() = libraryAnimes[0].anime.copy(fetchType = FetchType.Seasons)
@@ -348,9 +428,12 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         tracks: Map<Long, List<AnimeTrack>> = emptyMap(),
         trackers: List<BaseTracker> = emptyList(),
         library: List<LibraryAnime> = libraryAnimes,
+        unfiltered: List<LibraryAnime> = library,
+        category: Category = this.category,
     ): AnimeLibraryScreenModel {
         val getLibraryAnime = mockk<GetLibraryAnime>()
         every { getLibraryAnime.subscribe(any()) } returns flowOf(library)
+        every { getLibraryAnime.subscribe(LibraryFilter()) } returns flowOf(unfiltered)
 
         val getCategories = mockk<GetVisibleAnimeCategories>()
         every { getCategories.subscribe() } returns flowOf(listOf(category))
@@ -360,7 +443,7 @@ class AnimeLibraryScreenModelPerItemWorkTest {
 
         val trackerManager = mockk<TrackerManager>()
         every { trackerManager.loggedInTrackersFlow() } returns flowOf(trackers)
-        every { trackerManager.getAll(any()) } returns emptyList()
+        every { trackerManager.getAll(any()) } returns trackers
 
         val downloadCache = mockk<AnimeDownloadCache>()
         every { downloadCache.changes } returns downloadChanges
