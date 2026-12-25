@@ -428,7 +428,10 @@ data object AnimeLibraryTab : Tab {
         val onDismissRequest = screenModel::closeDialog
         when (val dialog = state.dialog) {
             is AnimeLibraryScreenModel.Dialog.SettingsSheet -> run {
-                val category = state.categories.getOrNull(screenModel.activeCategoryIndex)
+                val index = screenModel.activeCategoryIndex
+                val current = state.categories.getOrNull(index)
+                val opened = remember(dialog) { current }
+                val category = sheetCategory(state.categories, opened, index, newUi)
                 if (category == null) {
                     onDismissRequest()
                     return@run

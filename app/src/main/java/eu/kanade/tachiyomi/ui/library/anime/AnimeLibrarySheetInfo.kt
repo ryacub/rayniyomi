@@ -12,6 +12,17 @@ import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.library.anime.model.AnimeLibrarySort
 import tachiyomi.domain.library.anime.model.sort
 
+/**
+ * The category the sheet acts on. With the new UI it stays the category from when the sheet opened,
+ * even when a filter hides it from the shown categories (for example an emptied Default).
+ */
+internal fun sheetCategory(categories: List<Category>, opened: Category?, index: Int, newUi: Boolean): Category? =
+    if (newUi) {
+        categories.firstOrNull { it.id == opened?.id } ?: opened
+    } else {
+        categories.getOrNull(index)
+    }
+
 internal fun AnimeLibraryScreenModel.State.sheetInfo(category: Category): LibrarySheetInfo {
     val shown = getAnimelibItemsByCategoryId(category.id).orEmpty()
     return LibrarySheetInfo(

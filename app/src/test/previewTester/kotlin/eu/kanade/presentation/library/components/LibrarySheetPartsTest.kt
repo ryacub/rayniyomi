@@ -612,6 +612,36 @@ class LibrarySheetPartsTest {
         }
     }
 
+    @Test
+    fun `switchNamesBreakOnlyAtSpacesAt14And15`() {
+        setDisplayPage(LibraryPreferences(InMemoryPreferenceStore()))
+        val names = listOf(
+            "Downloaded",
+            "Unread",
+            "Local",
+            "Language",
+            "Continue button",
+            "Category chips",
+            "Item counts",
+        )
+
+        listOf(1.4f, 1.5f).forEach { scale ->
+            fontScale = scale
+            composeRule.waitForIdle()
+            names.forEach { name ->
+                val layout = textLayout(name)
+                val text = layout.layoutInput.text.text
+                (0 until layout.lineCount).forEach { line ->
+                    val end = layout.getLineEnd(line)
+                    assertTrue(
+                        "$name at $scale line $line",
+                        end == text.length || text[end - 1] == ' ' || text[end] == ' ',
+                    )
+                }
+            }
+        }
+    }
+
     private fun setDisplayPage(preferences: LibraryPreferences) = setSheet {
         LibraryDisplayPage(
             libraryPreferences = preferences,
@@ -731,11 +761,14 @@ class LibrarySheetPartsTest {
             daysAgo(10),
             SortReason.Unread(1),
             SortReason.Unread(12),
+            SortReason.Unseen(1),
+            SortReason.Unseen(12),
             SortReason.Chapters(1),
             SortReason.Chapters(12),
             SortReason.Episodes(1),
             SortReason.Episodes(12),
             SortReason.Score(7.5),
+            SortReason.None,
         )
         var texts = emptyList<String>()
 
@@ -745,7 +778,8 @@ class LibrarySheetPartsTest {
         assertEquals(
             listOf(
                 "N/A", "Today", "Yesterday", "3 days ago", date, "1 unread", "12 unread",
-                "1 chapter", "12 chapters", "1 episode", "12 episodes", "7.5",
+                "1 unseen", "12 unseen",
+                "1 chapter", "12 chapters", "1 episode", "12 episodes", "7.5", "",
             ),
             texts,
         )

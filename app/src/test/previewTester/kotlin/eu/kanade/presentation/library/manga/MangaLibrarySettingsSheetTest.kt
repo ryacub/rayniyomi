@@ -2,17 +2,17 @@ package eu.kanade.presentation.library.manga
 
 import android.app.Application
 import android.content.res.Configuration
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -26,7 +26,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
@@ -280,10 +280,10 @@ class MangaLibrarySettingsSheetTest {
     fun `oldUiStillUsesTabbedDialog`() {
         setDialog(page = 0, newUi = false)
 
+        composeRule.onNodeWithText("Tap to include, tap again to exclude").assertDoesNotExist()
         composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertDoesNotExist()
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_filter_unread)).assertExists()
-        composeRule.onNodeWithText("Tap to include, tap again to exclude").assertDoesNotExist()
     }
 
     @Test
@@ -474,7 +474,16 @@ class MangaLibrarySettingsSheetTest {
                 }
                 assertMark()
                 val before = store.getAll()
-                composeRule.onNode(switch).performScrollTo().performClick()
+                val node = composeRule.onNode(switch).performScrollTo()
+                val bounds = node.fetchSemanticsNode().boundsInRoot
+                node.performTouchInput {
+                    // First tap the name (left), then the switch (right).
+                    if (it == 0) {
+                        click(Offset(24f, bounds.height / 2))
+                    } else {
+                        click(Offset(bounds.width - 24f, bounds.height / 2))
+                    }
+                }
                 composeRule.waitForIdle()
                 val changed = store.getAll().filter { (key, value) -> before[key] != value }
                 assertEquals("$name, tap ${it + 1}", setOf(pref.key()), changed.keys)
@@ -520,6 +529,7 @@ class MangaLibrarySettingsSheetTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
     fun `allTabsHaveTheHeightOfTheTallest`() {
         setDialog(page = 0)
         fun tabTop() = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot().top

@@ -246,6 +246,26 @@ private fun LibrarySheetEmptyFilterPreview() {
 
 @PreviewLightDark
 @Composable
+private fun LibrarySheetEmptyDisplayPreview() {
+    LibrarySheetPreview(
+        page = 2,
+        count = ShownCount(shown = 0, total = 0),
+        covers = persistentListOf(),
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun LibrarySheetZeroResultsPreview() {
+    LibrarySheetPreview(
+        page = 0,
+        filters = previewFilters(unread = TriState.ENABLED_IS),
+        count = ShownCount(shown = 0, total = 48),
+    )
+}
+
+@PreviewLightDark
+@Composable
 private fun LibrarySheetEmptySortPreview() {
     LibrarySheetPreview(page = 1, count = ShownCount(shown = 0, total = 0), covers = persistentListOf()) {
         MangaSortPreviewPage(
