@@ -79,6 +79,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.preference.TriState
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34], qualifiers = "w411dp-h891dp-mdpi")
@@ -598,6 +602,30 @@ class LibrarySheetPartsTest {
             composeRule.waitForIdle()
             assertEquals("$name with focus", primary.toArgb(), secondRow(name))
         }
+    }
+
+    @Test
+    fun `sortReasonTextSaysTheReason`() {
+        val today = LocalDate.now()
+        fun daysAgo(days: Long) = SortReason.Date(
+            today.minusDays(days).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+        )
+        val reasons = listOf(
+            SortReason.Date(0),
+            daysAgo(0),
+            daysAgo(1),
+            daysAgo(3),
+            daysAgo(10),
+            SortReason.Unread(1),
+            SortReason.Unread(12),
+            SortReason.Score(7.5),
+        )
+        var texts = emptyList<String>()
+
+        setSheet { texts = reasons.map { sortReasonText(it) } }
+
+        val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).format(today.minusDays(10))
+        assertEquals(listOf("N/A", "Today", "Yesterday", "3 days ago", date, "1 unread", "12 unread", "7.5"), texts)
     }
 
     /** The second pixel row of the key, which only the 2 dp outline covers. */
