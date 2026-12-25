@@ -408,6 +408,29 @@ class AnimeExtensionsScreenModelTest {
     }
 
     @Test
+    fun `Update all skips an update that just finished`() = runTest {
+        val finished = installedExtension()
+        val waiting = installedExtension().copy(name = "Other", pkgName = "$PKG.other")
+        val installs = installs(lists(updates = listOf(finished, waiting)))
+        installs.update()
+        installs.finish()
+        installs.phase shouldBe HeldExtensionPhase.Finished
+
+        installs.updateAll()
+
+        verify(exactly = 1) { installs.manager.updateExtension(finished) }
+        verify(exactly = 1) { installs.manager.updateExtension(waiting) }
+        installs.phase shouldBe HeldExtensionPhase.Finished
+
+        installs.advance(5000)
+        installs.phase shouldBe null
+        installs.updateAll()
+
+        verify(exactly = 2) { installs.manager.updateExtension(finished) }
+        verify(exactly = 1) { installs.manager.updateExtension(waiting) }
+    }
+
+    @Test
     fun `items show the installer steps as before`() = runTest {
         val installs = installs()
         installs.install()
@@ -526,6 +549,7 @@ class AnimeExtensionsScreenModelTest {
         fun install() = act { model.installExtension(availableExtension()) }
 
         fun update() = act { model.updateExtension(installedExtension()) }
+        fun updateAll() = act { model.updateAllExtensions() }
 
         fun retry() = act { model.retryInstallUpdateExtension(availableExtension()) }
 
