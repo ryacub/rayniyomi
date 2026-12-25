@@ -109,6 +109,8 @@ android {
     testOptions {
         unitTests {
             isReturnDefaultValues = true
+            // The full suite with the preview tests needs about 1.2 GB; Gradle's default is 512 MB.
+            all { it.maxHeapSize = "2g" }
         }
     }
 
