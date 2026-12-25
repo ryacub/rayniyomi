@@ -453,6 +453,32 @@ class BrowseExtensionProgressTest {
     }
 
     @Test
+    fun `the text ends 8 dp before a filled button and 12 dp before an icon button`() {
+        show()
+
+        inEachLayout { layout ->
+            listOf(InstallStep.Idle, InstallStep.Downloading, InstallStep.Installed).forEach { step ->
+                composeRule.runOnIdle {
+                    installStep = step
+                    changedGroups = longNamedGroups()
+                }
+                composeRule.waitForIdle()
+
+                assertTextGap("Update at $step, $layout", 8, LONG_UPDATE, stepButton(step, 0))
+                if (step == InstallStep.Idle) {
+                    // The web view icon is before Install. It is 24 dp wide in a 48 dp touch target.
+                    val webView = icon(MR.strings.action_open_in_web_view)
+                    assertTextGap("web view icon, $layout", 8 + 12, LONG_INSTALL, webView)
+                } else {
+                    assertTextGap("Install at $step, $layout", 8, LONG_INSTALL, stepButton(step, 1))
+                }
+                assertTextGap("Trust, $layout", 8, LONG_VERSION, button(MR.strings.ext_trust))
+                assertTextGap("gear, $layout", 12 + 12, LONG_INSTALLED, icon(MR.strings.action_settings))
+            }
+        }
+    }
+
+    @Test
     fun `Update all looks like Update`() {
         show()
 
@@ -699,6 +725,17 @@ class BrowseExtensionProgressTest {
         assertEquals(message, with(composeRule.density) { expectedDp.dp.toPx() }, gap.toFloat(), 1f)
     }
 
+    /** Checks the space between [text] and [control]. The text must be long enough to fill its column. */
+    private fun assertTextGap(message: String, expectedDp: Int, text: String, control: SemanticsNodeInteraction) {
+        val words = composeRule.onNodeWithText(text, substring = true, useUnmergedTree = true).pixelBounds()
+        val bounds = control.pixelBounds()
+        val gap = if (direction == LayoutDirection.Ltr) bounds.left - words.right else words.left - bounds.right
+        assertEquals(message, with(composeRule.density) { expectedDp.dp.toPx() }, gap.toFloat(), 1f)
+    }
+
+    private fun icon(label: StringResource) =
+        composeRule.onNodeWithContentDescription(label.text(), useUnmergedTree = true)
+
     private fun stepButton(step: InstallStep, index: Int): SemanticsNodeInteraction = when (step) {
         InstallStep.Idle -> button(if (index == 0) MR.strings.ext_update else MR.strings.ext_install)
         InstallStep.Installed -> described(MR.strings.ext_installed)[index]
@@ -798,6 +835,39 @@ class BrowseExtensionProgressTest {
         isRefreshing = false,
     )
 
+    private fun longNamedGroups(): BrowseExtensionGroups {
+        val update = updatable().item.extension as MangaExtension.Installed
+        val install = installable().item.extension as AnimeExtension.Available
+        val installed = fresh().item.extension as MangaExtension.Installed
+        val shady = untrusted().item.extension as MangaExtension.Untrusted
+        val source = AnimeExtension.Available.AnimeSource(1L, "en", "Source", "https://example.test")
+        return groups().copy(
+            updates = listOf(
+                updatable().copy(item = MangaExtensionUiModel.Item(update.copy(name = LONG_UPDATE), installStep)),
+            ),
+            needsAction = listOf(
+                untrusted().copy(
+                    item = MangaExtensionUiModel.Item(shady.copy(versionName = LONG_VERSION), InstallStep.Idle),
+                ),
+            ),
+            installed = listOf(
+                fresh().copy(
+                    item = MangaExtensionUiModel.Item(installed.copy(name = LONG_INSTALLED), InstallStep.Idle),
+                ),
+            ),
+            available = listOf(
+                "en" to listOf(
+                    installable().copy(
+                        item = AnimeExtensionUiModel.Item(
+                            install.copy(name = LONG_INSTALL, sources = listOf(source)),
+                            installStep,
+                        ),
+                    ),
+                ),
+            ),
+        )
+    }
+
     private fun movedGroups() = groups().copy(
         updates = listOf(updatable().withMove(BrowseExtensionMove.LEAVING)),
         installed = listOf(fresh().withMove(BrowseExtensionMove.ENTERING)),
@@ -884,6 +954,10 @@ class BrowseExtensionProgressTest {
     )
 
     private companion object {
+        const val LONG_UPDATE = "Update with a very long extension name"
+        const val LONG_INSTALL = "Install with a very long extension name"
+        const val LONG_INSTALLED = "Installed with a very long extension name"
+        const val LONG_VERSION = "1.0 with a very long version text that needs more than one line"
         const val UPDATABLE = "Updatable"
         const val INSTALLABLE = "Installable"
         const val FRESH = "Fresh"
