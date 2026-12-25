@@ -313,6 +313,16 @@ class BrowseExtensionProgressTest {
             changeStep(step)
             composeRule.mainClock.advanceTimeByFrame()
             val atOnce = bitmap()
+            val isClosed = step == InstallStep.Installed
+            val label = if (isClosed) MR.strings.ext_installed else MR.strings.action_cancel
+            val button = described(label)[0].pixelBounds()
+            val ring = with(composeRule.density) { 36.dp.toPx() }
+            assertEquals("no ring at $step", ring, atOnce.boundsOf(fillColor(), button).width().toFloat(), 1f)
+            val offset = with(composeRule.density) { 10.5.dp.roundToPx() }
+            val x = button.centerX() - offset
+            val y = button.centerY() - offset
+            val open = atOnce.countOf(fillColor(), Rect(x - 1, y - 1, x + 1, y + 1)) > 0
+            assertEquals("ring closed at $step", isClosed, !open)
             composeRule.mainClock.advanceTimeBy(500)
 
             assertTrue("$step still changes after two frames", atOnce.sameAs(bitmap()))
