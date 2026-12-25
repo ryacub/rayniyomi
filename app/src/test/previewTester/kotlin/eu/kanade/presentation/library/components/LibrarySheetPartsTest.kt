@@ -23,6 +23,7 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -32,14 +33,20 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.components.CoverStrip
+import eu.kanade.presentation.components.CoverStripItem
 import eu.kanade.presentation.components.FilterRow3
+import eu.kanade.presentation.components.SheetLineHeader
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
@@ -48,6 +55,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -64,6 +72,10 @@ import tachiyomi.core.common.preference.TriState
 @Config(application = Application::class, sdk = [34], qualifiers = "w411dp-h891dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LibrarySheetPartsTest {
+
+    private companion object {
+        const val TITLES_SHOWN = "9 of 48 titles shown"
+    }
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -252,6 +264,80 @@ class LibrarySheetPartsTest {
             composeRule.waitForIdle()
             assertEquals("outline with focus", primary.toArgb(), edgeColor("Only"))
         }
+    }
+
+    private var resets = 0
+
+    private fun setHeader() = setSheet {
+        SheetLineHeader(text = TITLES_SHOWN, onReset = { resets++ })
+    }
+
+    private fun textLayout(text: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        word(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        return results.single()
+    }
+
+    @Test
+    fun `resetIsBesideAt10On411`() {
+        setHeader()
+        val line = wordBounds(TITLES_SHOWN)
+        val reset = wordBounds("Reset")
+
+        assertTrue("Reset is after the line", reset.left > line.right)
+        assertTrue("Reset shares the line", reset.top < line.bottom && line.top < reset.bottom)
+        word("Reset").performClick()
+        assertEquals(1, resets)
+    }
+
+    @Test
+    fun `resetIsBelowAt20On320WithoutEllipsisOrOverlap`() {
+        widthDp = 320
+        fontScale = 2f
+        var onSurfaceVariant = Color.Unspecified
+        var bodyMedium = TextStyle.Default
+        setSheet {
+            onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+            bodyMedium = MaterialTheme.typography.bodyMedium
+            SheetLineHeader(text = TITLES_SHOWN, onReset = {})
+        }
+
+        assertTrue("Reset is below the line", wordBounds("Reset").top >= wordBounds(TITLES_SHOWN).bottom)
+        val layout = textLayout(TITLES_SHOWN)
+        assertEquals(2f, layout.layoutInput.density.fontScale, 0f)
+        assertEquals(onSurfaceVariant, layout.layoutInput.style.color)
+        assertEquals(bodyMedium.fontSize, layout.layoutInput.style.fontSize)
+        assertTrue("no ellipsis", (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+        assertFalse("no cut", layout.didOverflowHeight)
+    }
+
+    private val longTitle = "A very long title of an entry that keeps going ".repeat(3).take(120)
+
+    private fun strip(title: String, reason: String) = listOf(CoverStripItem(1, null, title, reason))
+
+    private fun stripItem(title: String): Rect = wordBounds(title)
+
+    @Test
+    fun `longTitleStaysOnOneLine`() {
+        setSheet { CoverStrip(strip(longTitle, "today")) }
+
+        val layout = composeRule.onNode(hasText(longTitle), useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        layout.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        assertEquals(1, results.single().lineCount)
+        assertEquals("the item keeps its width", 72f, stripItem(longTitle).width, 0f)
+    }
+
+    @Test
+    fun `emptyReasonKeepsTheHeight`() {
+        var reason by mutableStateOf("today")
+        setSheet { CoverStrip(strip("Salt", reason)) }
+        val height = stripItem("Salt").height
+
+        reason = ""
+        composeRule.waitForIdle()
+
+        assertEquals(height, stripItem("Salt").height, 0f)
     }
 
     /** The second pixel row of the key, which only the 2 dp outline covers. */
