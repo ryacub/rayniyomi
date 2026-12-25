@@ -144,9 +144,13 @@ import eu.kanade.presentation.entries.manga.ChapterSheetSortPage
 import eu.kanade.presentation.entries.manga.scanlatorFilterValue
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.theme.colorscheme.DoomColorScheme
+import eu.kanade.presentation.theme.colorscheme.LavenderColorScheme
 import eu.kanade.presentation.theme.colorscheme.MatrixColorScheme
 import eu.kanade.presentation.theme.colorscheme.NordColorScheme
 import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
+import eu.kanade.presentation.theme.colorscheme.TidalWaveColorScheme
+import eu.kanade.presentation.theme.colorscheme.TakoColorScheme
+import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.contrastRatio
 import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -1240,16 +1244,29 @@ class EntrySettingsSheetPreviewTest {
 
     @Test
     fun `badgeColorsAreClearWithAGrayCover`() {
-        listOf(false, true).forEach { isDark ->
-            val app = if (isDark) TachiyomiColorScheme.darkScheme else TachiyomiColorScheme.lightScheme
-            listOf(Color.LightGray, Color.Gray).forEach { seed ->
-                val cover = CoverThemeColorUtils.buildTokens(seed, isDark).applyTo(app)
-                val scheme = entrySheetScheme(app, cover, isDark)
-                listOf(scheme.secondary, scheme.tertiary).forEach { badge ->
-                    assertTrue(
-                        "badge $badge, seed $seed, dark=$isDark",
-                        contrastRatio(scheme.surfaceContainerHighest, badge) >= 3.0,
-                    )
+        val bases = listOf(
+            TachiyomiColorScheme,
+            NordColorScheme,
+            DoomColorScheme,
+            MatrixColorScheme,
+            LavenderColorScheme,
+            TidalWaveColorScheme,
+            YinYangColorScheme,
+            TakoColorScheme,
+        )
+        for (base in bases) {
+            for (isDark in listOf(false, true)) {
+                val app = base.getColorScheme(isDark = isDark, isAmoled = false)
+                listOf(Color.LightGray, Color.Gray).forEach { seed ->
+                    val cover = CoverThemeColorUtils.buildTokens(seed, isDark).applyTo(app)
+                    val scheme = entrySheetScheme(app, cover, isDark)
+                    listOf(scheme.secondary, scheme.tertiary).forEach { badge ->
+                        assertTrue(
+                            "${base::class.simpleName} badge $badge, seed $seed, dark=$isDark " +
+                                "is ${contrastRatio(scheme.surfaceContainerHighest, badge)}",
+                            contrastRatio(scheme.surfaceContainerHighest, badge) >= 3.0,
+                        )
+                    }
                 }
             }
         }
