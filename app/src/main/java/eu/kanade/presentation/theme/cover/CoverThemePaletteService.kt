@@ -25,11 +25,7 @@ object CoverThemePaletteService {
     private val cacheMutex = Mutex()
     private val cache = linkedMapOf<String, CoverThemeTokens?>()
     private const val MAX_CACHE_SIZE = 128
-    private val hueCache = linkedMapOf<String, HueResult>()
-
-    private sealed interface HueResult {
-        data class Ready(val hue: Float?) : HueResult
-    }
+    private val hueCache = linkedMapOf<String, HueLookup.Ready>()
 
     sealed interface HueLookup {
         data object Missing : HueLookup
@@ -37,17 +33,14 @@ object CoverThemePaletteService {
     }
 
     @Synchronized
-    fun cachedHue(cacheKey: String): HueLookup = when (val result = hueCache[cacheKey]) {
-        null -> HueLookup.Missing
-        is HueResult.Ready -> HueLookup.Ready(result.hue)
-    }
+    fun cachedHue(cacheKey: String): HueLookup = hueCache[cacheKey] ?: HueLookup.Missing
 
     suspend fun hueFor(
         context: Context,
         data: Any,
         cacheKey: String,
         pixelDispatcher: CoroutineDispatcher = Dispatchers.Default,
-        bitmapLoader: suspend (Context, Any) -> Bitmap? = ::loadBitmap,
+        bitmapLoader: suspend (Context, Any) -> Bitmap? = { context, data -> loadBitmap(context, data) },
     ): Float? {
         when (val cached = cachedHue(cacheKey)) {
             HueLookup.Missing -> Unit
@@ -69,7 +62,7 @@ object CoverThemePaletteService {
 
     @Synchronized
     internal fun putHue(cacheKey: String, hue: Float?) {
-        hueCache[cacheKey] = HueResult.Ready(hue)
+        hueCache[cacheKey] = HueLookup.Ready(hue)
         while (hueCache.size > MAX_CACHE_SIZE) hueCache.remove(hueCache.entries.first().key)
     }
 
@@ -105,8 +98,12 @@ object CoverThemePaletteService {
         return value
     }
 
-    private suspend fun loadBitmap(context: Context, data: Any): Bitmap? {
-        return withContext(Dispatchers.IO) {
+    private suspend fun loadBitmap(
+        context: Context,
+        data: Any,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ): Bitmap? {
+        return withContext(ioDispatcher) {
             val request = ImageRequest.Builder(context)
                 .data(data)
                 .size(Size(128, 128))

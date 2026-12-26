@@ -69,8 +69,9 @@ class StrongestHuePaletteTest {
         assertTrue(angleDistance(StrongestHuePalette.strongestHueFromOklab(equalBins)!!, 5f) < 2f)
 
         val neutral = sample(0.5, 0.0, 0f)
-        val weak = List(80) { neutral } + sample(0.6, 0.1, 120f)
-        val strong = List(80) { neutral } + sample(0.6, 0.2, 120f)
+        val weak = List(249) { neutral } + sample(0.6, 0.25, 0f)
+        val strong = weak.drop(1)
+        assertEquals(null, StrongestHuePalette.strongestHue(listOf(0x00FF0000)))
         assertEquals(null, StrongestHuePalette.strongestHueFromOklab(weak))
         assertTrue(StrongestHuePalette.strongestHueFromOklab(strong) != null)
         assertEquals(null, StrongestHuePalette.strongestHueFromOklab(listOf(neutral, sample(0.6, 0.2, 0f, 127))))
@@ -118,6 +119,8 @@ class StrongestHuePaletteTest {
         )
         assertEquals(Color.Black, corrected)
         assertTrue(ColorUtils.calculateContrast(corrected.toArgb(), Color.White.toArgb()) >= 4.5)
+
+        assertEquals(Color.DarkGray, StrongestHuePalette.readableOutline(Color.White, Color.White, Color.DarkGray))
 
         val lightApp = lightColorScheme(error = Color(0xFFFFEEEE))
         val light = StrongestHuePalette.colorScheme(220f, false, false, lightApp)

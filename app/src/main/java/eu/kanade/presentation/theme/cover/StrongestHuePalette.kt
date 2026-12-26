@@ -60,7 +60,7 @@ internal object StrongestHuePalette {
         val containerLowest = oklch(if (dark) 0.175 else 0.985, if (dark) 0.025 else 0.01, hue)
         val containerLow = oklch(if (dark) 0.225 else 0.95, if (dark) 0.03 else 0.02, hue)
         val container = oklch(if (dark) 0.24 else 0.935, if (dark) 0.03 else 0.022, hue)
-        val containerHigh = oklch(if (dark) 0.285 else 0.915, if (dark) 0.035 else 0.035, hue)
+        val containerHigh = oklch(if (dark) 0.285 else 0.915, 0.035, hue)
         val containerHighest = oklch(if (dark) 0.31 else 0.90, if (dark) 0.035 else 0.03, hue)
         val outline = oklch(0.58, if (dark) 0.04 else 0.05, hue)
         val softOutline = oklch(if (dark) 0.38 else 0.82, 0.03, hue)
@@ -76,13 +76,7 @@ internal object StrongestHuePalette {
         val readablePrimary = ensureReadableAcross(primary, surfaces)
         val readableOnPrimary = ensureReadableAcross(textOnPrimary, listOf(readablePrimary))
         val readableOnSelected = ensureReadableAcross(textOnSelected, listOf(selected))
-        val readableOutline = if (ColorUtils.calculateContrast(outline.toArgb(), paperColor.toArgb()) >=
-            3.0
-        ) {
-            outline
-        } else {
-            readableSoftText
-        }
+        val readableOutline = readableOutline(outline, paperColor, readableSoftText)
         val errorNeedsCorrection = surfaces.any { ColorUtils.calculateContrast(app.error.toArgb(), it.toArgb()) < 4.5 }
         val error = if (!errorNeedsCorrection) {
             app.error
@@ -131,26 +125,14 @@ internal object StrongestHuePalette {
         )
     }
 
-    internal fun ensureReadableAcross(foreground: Color, backgrounds: List<Color>, minimum: Double = 4.5): Color {
-        if (backgrounds.all {
-                ColorUtils.calculateContrast(foreground.toArgb(), it.toArgb()) >= minimum
-            }
-        ) {
-            return foreground
-        }
+    internal fun readableOutline(outline: Color, paper: Color, softText: Color): Color {
+        val contrast = ColorUtils.calculateContrast(outline.toArgb(), paper.toArgb())
+        return if (contrast >= 3.0) outline else softText
+    }
+
+    internal fun ensureReadableAcross(foreground: Color, backgrounds: List<Color>): Color {
         val worstBackground = backgrounds.minBy { ColorUtils.calculateContrast(foreground.toArgb(), it.toArgb()) }
-        val corrected = CoverThemeColorUtils.ensureReadable(foreground, worstBackground)
-        if (backgrounds.all {
-                ColorUtils.calculateContrast(corrected.toArgb(), it.toArgb()) >= minimum
-            }
-        ) {
-            return corrected
-        }
-        val black = Color.Black
-        val white = Color.White
-        val blackFloor = backgrounds.minOf { ColorUtils.calculateContrast(black.toArgb(), it.toArgb()) }
-        val whiteFloor = backgrounds.minOf { ColorUtils.calculateContrast(white.toArgb(), it.toArgb()) }
-        return if (whiteFloor >= blackFloor) white else black
+        return CoverThemeColorUtils.ensureReadable(foreground, worstBackground)
     }
 
     private fun oklch(lightness: Double, chroma: Double, hue: Float): Color {
@@ -196,17 +178,13 @@ internal object StrongestHuePalette {
         )
     }
 
-    private fun srgbToLinear(value: Double): Double = if (value <=
-        0.04045
-    ) {
+    private fun srgbToLinear(value: Double): Double = if (value <= 0.04045) {
         value / 12.92
     } else {
         ((value + 0.055) / 1.055).pow(2.4)
     }
 
-    private fun srgbFromLinear(value: Double): Double = if (value <=
-        0.0031308
-    ) {
+    private fun srgbFromLinear(value: Double): Double = if (value <= 0.0031308) {
         value * 12.92
     } else {
         1.055 * value.pow(1.0 / 2.4) - 0.055

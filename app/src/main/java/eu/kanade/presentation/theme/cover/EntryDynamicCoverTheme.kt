@@ -25,9 +25,7 @@ fun EntryDynamicCoverTheme(
     content: @Composable () -> Unit,
 ) {
     if (enabled && strongestHue && coverData != null && !cacheKey.isNullOrBlank()) {
-        key(cacheKey, coverData) {
-            StrongestHueEntryTheme(coverData, cacheKey, amoled, content)
-        }
+        StrongestHueEntryTheme(coverData, cacheKey, amoled, content)
         return
     }
     if (!enabled || coverData == null || cacheKey.isNullOrBlank()) {
@@ -77,14 +75,15 @@ private fun StrongestHueEntryTheme(
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
     val appScheme = MaterialTheme.colorScheme
-    val initialLookup = remember(cacheKey) { CoverThemePaletteService.cachedHue(cacheKey) }
-    val hueLookup by produceState(initialValue = initialLookup, coverData, cacheKey, context) {
-        if (initialLookup == CoverThemePaletteService.HueLookup.Missing) {
-            CoverThemePaletteService.hueFor(context, coverData, cacheKey)
-            value = CoverThemePaletteService.cachedHue(cacheKey)
+    val hue by key(cacheKey) {
+        val cached = remember { CoverThemePaletteService.cachedHue(cacheKey) }
+        val initialHue = (cached as? CoverThemePaletteService.HueLookup.Ready)?.hue
+        produceState(initialValue = initialHue, context) {
+            if (cached == CoverThemePaletteService.HueLookup.Missing) {
+                value = CoverThemePaletteService.hueFor(context, coverData, cacheKey)
+            }
         }
     }
-    val hue = (hueLookup as? CoverThemePaletteService.HueLookup.Ready)?.hue
     val themedScheme = remember(appScheme, hue, isDark, amoled) {
         hue?.let { StrongestHuePalette.colorScheme(it, isDark, amoled, appScheme) } ?: appScheme
     }
