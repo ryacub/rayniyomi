@@ -32,6 +32,35 @@ class UiPreferencesTest {
     }
 
     @Test
+    fun `dynamic cover theming defaults to the new interface without saving a value`() {
+        val store = MutablePreferenceStore(mapOf("pref_new_ui" to true))
+        val preferences = UiPreferences(store)
+
+        assertEquals(true, preferences.dynamicEntryCoverTheming().get())
+        assertEquals(false, preferences.dynamicEntryCoverTheming().isSet())
+        assertEquals(false, UiPreferences(store).apply { newUi().set(false) }.dynamicEntryCoverTheming().get())
+        assertEquals(false, preferences.dynamicEntryCoverTheming().isSet())
+    }
+
+    @Test
+    fun `saved dynamic cover theming choice overrides the interface default`() {
+        for (newUi in listOf(false, true)) {
+            for (savedChoice in listOf(false, true)) {
+                val preferences = UiPreferences(
+                    MutablePreferenceStore(
+                        mapOf(
+                            "pref_new_ui" to newUi,
+                            "pref_dynamic_entry_cover_theming" to savedChoice,
+                        ),
+                    ),
+                )
+
+                assertEquals(savedChoice, preferences.dynamicEntryCoverTheming().get())
+            }
+        }
+    }
+
+    @Test
     fun `library media chip is an app state preference that defaults to All`() {
         val preference = UiPreferences(MutablePreferenceStore()).libraryMediaChip()
 
