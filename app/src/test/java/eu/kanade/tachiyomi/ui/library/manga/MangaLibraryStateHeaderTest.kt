@@ -54,6 +54,10 @@ class MangaLibraryStateHeaderTest {
         )
         assertEquals(
             CatalogHeader(categoryName = "First", count = null),
+            state(showCategoryTabs = false, showCount = false, searchQuery = "Title").collectionHeader(0, "First"),
+        )
+        assertEquals(
+            CatalogHeader(categoryName = "First", count = null),
             state(showCategoryTabs = false, showCount = false, searchQuery = null).collectionHeader(0, "First"),
         )
     }
