@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -26,6 +27,7 @@ import eu.kanade.presentation.entries.components.EntryActionRow
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.toBitmap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -172,6 +174,7 @@ class EntryDynamicCoverThemeTest {
         CoverThemePaletteService.clearHueCache()
         CoverThemePaletteService.putHue("first", 220f)
         var key by mutableStateOf("first")
+        val pageStates = CopyOnWriteArrayList<Any>()
         val observed = CopyOnWriteArrayList<Color>()
         lateinit var appScheme: ColorScheme
 
@@ -183,7 +186,10 @@ class EntryDynamicCoverThemeTest {
                     coverData = key,
                     cacheKey = key,
                     strongestHue = true,
-                ) { observed += MaterialTheme.colorScheme.primary }
+                ) {
+                    pageStates += remember { Any() }
+                    observed += MaterialTheme.colorScheme.primary
+                }
             }
         }
         composeRule.runOnIdle {
@@ -194,6 +200,7 @@ class EntryDynamicCoverThemeTest {
         composeRule.waitForIdle()
         composeRule.runOnIdle {
             assertEquals(appScheme.primary, observed[beforeCoverChange])
+            assertSame(pageStates.first(), pageStates.last())
         }
     }
 }
