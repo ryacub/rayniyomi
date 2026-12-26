@@ -12,6 +12,7 @@
  */
 package eu.kanade.presentation.entries.components
 
+import android.content.res.Configuration
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -22,6 +23,7 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,6 +96,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -103,6 +106,9 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.cover.LocalStrongestHueTheme
+import eu.kanade.presentation.theme.cover.StrongestHuePalette
 import eu.kanade.presentation.util.LibraryTransitionCover
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -223,6 +229,11 @@ fun EntryActionRow(
     modifier: Modifier = Modifier,
 ) {
     val defaultActionButtonColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
+    val mutedLabelColor = if (LocalStrongestHueTheme.current) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        defaultActionButtonColor
+    }
     val libraryIconScale = rememberLibraryChangeFeedback(libraryConfirmations)
 
     val nextUpdateDays = remember(nextUpdate) {
@@ -257,6 +268,7 @@ fun EntryActionRow(
             },
             icon = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
             color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
+            labelColor = if (favorite) null else mutedLabelColor,
             onClick = onAddToLibraryClicked,
             onLongClick = onEditCategory,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -271,6 +283,7 @@ fun EntryActionRow(
             title = intervalTitle,
             icon = Icons.Default.HourglassEmpty,
             color = if (isUserIntervalMode) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
+            labelColor = if (isUserIntervalMode) null else mutedLabelColor,
             onClick = { onEditIntervalClicked?.invoke() },
         )
         if (onTrackingClicked != null) {
@@ -282,6 +295,7 @@ fun EntryActionRow(
                 },
                 icon = if (trackingCount == 0) Icons.Outlined.Sync else Icons.Outlined.Done,
                 color = if (trackingCount == 0) defaultActionButtonColor else MaterialTheme.colorScheme.primary,
+                labelColor = if (trackingCount == 0) mutedLabelColor else null,
                 onClick = onTrackingClicked,
             )
         }
@@ -291,6 +305,7 @@ fun EntryActionRow(
                 title = stringResource(MR.strings.action_web_view),
                 icon = Icons.Outlined.Public,
                 color = defaultActionButtonColor,
+                labelColor = mutedLabelColor,
                 onClick = onWebViewClicked,
                 onLongClick = onWebViewLongClicked,
             )
@@ -767,6 +782,7 @@ fun RowScope.EntryActionButton(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     iconModifier: Modifier = Modifier,
+    labelColor: Color? = null,
 ) {
     TextButton(
         onClick = onClick,
@@ -783,7 +799,7 @@ fun RowScope.EntryActionButton(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = title,
-                color = color,
+                color = labelColor ?: color,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
             )
@@ -807,6 +823,50 @@ private fun EntryInfoBoxPreview() {
         onCoverClick = {},
         doSearch = { _, _ -> },
     )
+}
+
+@PreviewLightDark
+@Composable
+private fun EntryCoverHueHeaderPreview() {
+    EntryCoverHueHeaderPreviewContent(amoled = false, strongestHue = true)
+}
+
+@Preview(name = "Entry cover hue AMOLED", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EntryCoverHueAmoledHeaderPreview() {
+    EntryCoverHueHeaderPreviewContent(amoled = true, strongestHue = true)
+}
+
+@Preview(name = "Entry gray cover")
+@Composable
+private fun EntryGrayCoverHeaderPreview() {
+    EntryCoverHueHeaderPreviewContent(amoled = false, strongestHue = false)
+}
+
+@Composable
+private fun EntryCoverHueHeaderPreviewContent(amoled: Boolean, strongestHue: Boolean) {
+    TachiyomiPreviewTheme(isAmoled = amoled) {
+        val scheme = if (strongestHue) {
+            StrongestHuePalette.colorScheme(220f, isSystemInDarkTheme(), amoled, MaterialTheme.colorScheme)
+        } else {
+            MaterialTheme.colorScheme
+        }
+        MaterialTheme(colorScheme = scheme) {
+            EntryInfoBox(
+                isTabletUi = false,
+                appBarPadding = 0.dp,
+                coverData = null,
+                title = "Colorful cover title",
+                author = "Author name",
+                artist = "Artist name",
+                status = 1L,
+                sourceName = "Sample source",
+                isStubSource = false,
+                onCoverClick = {},
+                doSearch = { _, _ -> },
+            )
+        }
+    }
 }
 
 @PreviewLightDark

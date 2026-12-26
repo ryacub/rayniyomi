@@ -12,6 +12,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.size.Size
 import eu.kanade.tachiyomi.util.system.getBitmapOrNull
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -24,6 +25,56 @@ object CoverThemePaletteService {
     private val cacheMutex = Mutex()
     private val cache = linkedMapOf<String, CoverThemeTokens?>()
     private const val MAX_CACHE_SIZE = 128
+    private val hueCache = linkedMapOf<String, HueResult>()
+
+    private sealed interface HueResult {
+        data class Ready(val hue: Float?) : HueResult
+    }
+
+    sealed interface HueLookup {
+        data object Missing : HueLookup
+        data class Ready(val hue: Float?) : HueLookup
+    }
+
+    @Synchronized
+    fun cachedHue(cacheKey: String): HueLookup = when (val result = hueCache[cacheKey]) {
+        null -> HueLookup.Missing
+        is HueResult.Ready -> HueLookup.Ready(result.hue)
+    }
+
+    suspend fun hueFor(
+        context: Context,
+        data: Any,
+        cacheKey: String,
+        pixelDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        bitmapLoader: suspend (Context, Any) -> Bitmap? = ::loadBitmap,
+    ): Float? {
+        when (val cached = cachedHue(cacheKey)) {
+            HueLookup.Missing -> Unit
+            is HueLookup.Ready -> return cached.hue
+        }
+        val bitmap = bitmapLoader(context, data) ?: return null
+        val hue = withContext(pixelDispatcher) {
+            val source = bitmap.asSoftwareBitmap() ?: return@withContext null
+            val pixels = buildList(source.width * source.height) {
+                for (y in 0 until source.height) {
+                    for (x in 0 until source.width) add(source.getPixel(x, y))
+                }
+            }
+            StrongestHuePalette.strongestHue(pixels)
+        }
+        putHue(cacheKey, hue)
+        return hue
+    }
+
+    @Synchronized
+    internal fun putHue(cacheKey: String, hue: Float?) {
+        hueCache[cacheKey] = HueResult.Ready(hue)
+        while (hueCache.size > MAX_CACHE_SIZE) hueCache.remove(hueCache.entries.first().key)
+    }
+
+    @Synchronized
+    internal fun clearHueCache() = hueCache.clear()
 
     suspend fun tokensFor(
         context: Context,

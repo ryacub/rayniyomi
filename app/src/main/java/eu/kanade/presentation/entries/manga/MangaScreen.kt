@@ -186,6 +186,8 @@ fun MangaScreen(
     }.takeIf { state.source is ConfigurableSource }
     val uiPreferences = remember { appGraph.uiPreferences }
     val dynamicCoverThemeEnabled by uiPreferences.dynamicEntryCoverTheming().collectAsStateWithLifecycle()
+    val strongestHueTheme by uiPreferences.newUi().collectAsStateWithLifecycle()
+    val amoledTheme by uiPreferences.themeDarkAmoled().collectAsStateWithLifecycle()
     val coverThemeCacheKey = remember(state.manga) {
         mangaCoverThemeKey(state.manga)
     }
@@ -195,6 +197,8 @@ fun MangaScreen(
             enabled = dynamicCoverThemeEnabled,
             coverData = state.manga,
             cacheKey = coverThemeCacheKey,
+            strongestHue = strongestHueTheme,
+            amoled = amoledTheme,
         ) {
             if (!isTabletUi) {
                 MangaScreenSmallImpl(
