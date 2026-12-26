@@ -51,13 +51,19 @@ class CoverThemeHueServiceTest {
             null
         }
         assertEquals(CoverThemePaletteService.HueLookup.Missing, CoverThemePaletteService.cachedHue("retry-key"))
+        val unreadable = mockk<Bitmap>()
+        every { unreadable.config } returns Bitmap.Config.HARDWARE
+        every { unreadable.copy(Bitmap.Config.ARGB_8888, false) } returns null
+        CoverThemePaletteService.hueFor(context, "cover", "retry-key") { _, _ -> unreadable }
+        assertEquals(CoverThemePaletteService.HueLookup.Missing, CoverThemePaletteService.cachedHue("retry-key"))
         CoverThemePaletteService.hueFor(context, "cover", "retry-key") { _, _ ->
             loads++
             bitmapOfBlue {}
         }
 
         assertEquals(2, loads)
-        assertTrue(CoverThemePaletteService.cachedHue("retry-key") is CoverThemePaletteService.HueLookup.Ready)
+        val ready = CoverThemePaletteService.cachedHue("retry-key") as CoverThemePaletteService.HueLookup.Ready
+        assertTrue(ready.hue != null)
     }
 
     private fun bitmapOfBlue(onPixelRead: () -> Unit): Bitmap {
