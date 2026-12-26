@@ -256,6 +256,154 @@ class BrowseExtensionsDataTest {
         coVerify(timeout = 5_000, exactly = 2) { fixture.mangaManager.findAvailableExtensions() }
     }
 
+    @Test
+    fun `a finished update stays in updates and hides the installed row`() {
+        val manga = mangaGroups(
+            mapOf(held("m.x", mangaInstalled("X", "m.x", hasUpdate = true), HeldExtensionPhase.Finished)),
+            MR.strings.ext_installed to listOf(mangaInstalled("X", "m.x")),
+        )
+        val anime = animeGroups(
+            mapOf(held("a.x", animeInstalled("X", "a.x", hasUpdate = true), HeldExtensionPhase.Finished)),
+            MR.strings.ext_installed to listOf(animeInstalled("X", "a.x")),
+        )
+
+        listOf(manga, anime).forEach { groups ->
+            assertEquals(listOf(InstallStep.Installed), groups.updates.map { it.installStep })
+            assertTrue(groups.installed.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a held available row hides the installed row until it leaves`() {
+        fun manga(phase: HeldExtensionPhase) = mangaGroups(
+            mapOf(held("m.x-1", mangaAvailable("X", "m.x-1", lang = "en"), phase)),
+            MR.strings.ext_installed to listOf(mangaInstalled("X", "m.x")),
+        )
+        fun anime(phase: HeldExtensionPhase) = animeGroups(
+            mapOf(held("a.x-1", animeAvailable("X", "a.x-1", lang = "en"), phase)),
+            MR.strings.ext_installed to listOf(animeInstalled("X", "a.x")),
+        )
+
+        listOf(manga(HeldExtensionPhase.Finished), anime(HeldExtensionPhase.Finished)).forEach { groups ->
+            assertEquals(listOf("x-1"), groups.availableRows().map { it.pkgName.substringAfter('.') })
+            assertTrue(groups.installed.isEmpty())
+        }
+        listOf(manga(HeldExtensionPhase.Leaving), anime(HeldExtensionPhase.Leaving)).forEach { groups ->
+            assertEquals(listOf(BrowseExtensionMove.LEAVING), groups.availableRows().map { it.move })
+            assertEquals(listOf(BrowseExtensionMove.ENTERING), groups.installed.map { it.move })
+        }
+    }
+
+    @Test
+    fun `a held row shows once while the list still has it`() {
+        val step = HeldExtensionPhase.Running(InstallStep.Downloading)
+        val manga = mangaGroups(
+            mapOf(held("m.x-1", mangaAvailable("X 1", "m.x-1", lang = "en"), step)),
+            "en" to listOf(mangaAvailable("X 1", "m.x-1", lang = "en"), mangaAvailable("X 2", "m.x-2", lang = "en")),
+        )
+        val anime = animeGroups(
+            mapOf(held("a.x-1", animeAvailable("X 1", "a.x-1", lang = "en"), step)),
+            "en" to listOf(animeAvailable("X 1", "a.x-1", lang = "en"), animeAvailable("X 2", "a.x-2", lang = "en")),
+        )
+
+        listOf(manga, anime).forEach { groups ->
+            val rows = groups.availableRows()
+            assertEquals(listOf("X 1", "X 2"), rows.map { it.name })
+            assertEquals(listOf(InstallStep.Downloading, InstallStep.Idle), rows.map { it.installStep })
+        }
+    }
+
+    @Test
+    fun `an untrusted result enters under needs action`() {
+        fun manga(phase: HeldExtensionPhase) = mangaGroups(
+            mapOf(held("m.x-1", mangaAvailable("X", "m.x-1", lang = "en"), phase)),
+            MR.strings.ext_installed to listOf(mangaUntrusted("X", "m.x")),
+        )
+        fun anime(phase: HeldExtensionPhase) = animeGroups(
+            mapOf(held("a.x-1", animeAvailable("X", "a.x-1", lang = "en"), phase)),
+            MR.strings.ext_installed to listOf(animeUntrusted("X", "a.x")),
+        )
+
+        listOf(manga(HeldExtensionPhase.Finished), anime(HeldExtensionPhase.Finished)).forEach { groups ->
+            assertTrue(groups.needsAction.isEmpty())
+        }
+        listOf(manga(HeldExtensionPhase.Leaving), anime(HeldExtensionPhase.Leaving)).forEach { groups ->
+            assertEquals(listOf(BrowseExtensionMove.ENTERING), groups.needsAction.map { it.move })
+        }
+    }
+
+    @Test
+    fun `an update that still has an update stays in place`() {
+        val manga = mangaGroups(
+            mapOf(held("m.x", mangaInstalled("X", "m.x", hasUpdate = true), HeldExtensionPhase.Leaving)),
+            MR.strings.ext_updates_pending to listOf(mangaInstalled("X", "m.x", hasUpdate = true)),
+        )
+        val anime = animeGroups(
+            mapOf(held("a.x", animeInstalled("X", "a.x", hasUpdate = true), HeldExtensionPhase.Leaving)),
+            MR.strings.ext_updates_pending to listOf(animeInstalled("X", "a.x", hasUpdate = true)),
+        )
+
+        listOf(manga, anime).forEach { groups ->
+            assertEquals(listOf(InstallStep.Idle), groups.updates.map { it.installStep })
+            assertEquals(listOf(BrowseExtensionMove.NONE), groups.updates.map { it.move })
+        }
+    }
+
+    @Test
+    fun `a second held source keeps the installed row hidden`() {
+        val running = HeldExtensionPhase.Running(InstallStep.Downloading)
+        val manga = mangaGroups(
+            mapOf(
+                held("m.x-1", mangaAvailable("X 1", "m.x-1", lang = "en"), HeldExtensionPhase.Leaving),
+                held("m.x-2", mangaAvailable("X 2", "m.x-2", lang = "en"), running),
+            ),
+            MR.strings.ext_installed to listOf(mangaInstalled("X", "m.x")),
+        )
+        val anime = animeGroups(
+            mapOf(
+                held("a.x-1", animeAvailable("X 1", "a.x-1", lang = "en"), HeldExtensionPhase.Leaving),
+                held("a.x-2", animeAvailable("X 2", "a.x-2", lang = "en"), running),
+            ),
+            MR.strings.ext_installed to listOf(animeInstalled("X", "a.x")),
+        )
+
+        listOf(manga, anime).forEach { groups ->
+            assertEquals(listOf("X 1", "X 2"), groups.availableRows().map { it.name })
+            assertTrue(groups.installed.isEmpty())
+        }
+    }
+
+    @Test
+    fun `an error stays until the retry has a step`() {
+        val step = HeldExtensionPhase.Running(InstallStep.Idle)
+        val available = mangaAvailable("X", "m.x-1", lang = "en")
+        val manga = browseExtensionGroups(
+            anime = null,
+            manga = mangaState("en" to listOf(available)).copy(
+                items = mutableMapOf(
+                    MangaExtensionUiModel.Header.Text("en") to
+                        listOf(MangaExtensionUiModel.Item(available, InstallStep.Error)),
+                ),
+                heldRows = mapOf(held("m.x-1", available, step)),
+            ),
+        )
+        val other = animeAvailable("X", "a.x-1", lang = "en")
+        val anime = browseExtensionGroups(
+            anime = animeState("en" to listOf(other)).copy(
+                items = mutableMapOf(
+                    AnimeExtensionUiModel.Header.Text("en") to
+                        listOf(AnimeExtensionUiModel.Item(other, InstallStep.Error)),
+                ),
+                heldRows = mapOf(held("a.x-1", other, step)),
+            ),
+            manga = null,
+        )
+
+        listOf(manga, anime).forEach { groups ->
+            assertEquals(listOf(InstallStep.Error), groups.availableRows().map { it.installStep })
+        }
+    }
+
     private class Fixture(
         animeUpdates: List<AnimeExtension.Installed> = emptyList(),
         mangaUpdates: List<MangaExtension.Installed> = emptyList(),
@@ -299,6 +447,30 @@ class BrowseExtensionsDataTest {
             }
         }
     }
+
+    private fun <T> held(rowPkgName: String, extension: T, phase: HeldExtensionPhase) =
+        rowPkgName to HeldExtension(extension, phase)
+
+    private fun mangaGroups(
+        held: Map<String, HeldExtension<MangaExtension>>,
+        vararg sections: Pair<Any, List<MangaExtension>>,
+    ) = browseExtensionGroups(anime = null, manga = mangaState(*sections).copy(heldRows = held))
+
+    private fun animeGroups(
+        held: Map<String, HeldExtension<AnimeExtension>>,
+        vararg sections: Pair<Any, List<AnimeExtension>>,
+    ) = browseExtensionGroups(anime = animeState(*sections).copy(heldRows = held), manga = null)
+
+    private fun BrowseExtensionGroups.availableRows() = available.flatMap { it.second }
+
+    private fun animeUntrusted(name: String, pkgName: String) = AnimeExtension.Untrusted(
+        name = name,
+        pkgName = pkgName,
+        versionName = "1.0",
+        versionCode = 1,
+        libVersion = 1.0,
+        signatureHash = "hash",
+    )
 
     private fun animeState(vararg sections: Pair<Any, List<AnimeExtension>>) = AnimeExtensionsScreenModel.State(
         isLoading = false,

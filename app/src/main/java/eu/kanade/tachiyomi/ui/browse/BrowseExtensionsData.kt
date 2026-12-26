@@ -11,6 +11,8 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 
 internal enum class BrowseExtensionKind { UPDATE, ACTION, INSTALLED, AVAILABLE }
 
+internal enum class BrowseExtensionMove { NONE, LEAVING, ENTERING }
+
 internal sealed interface BrowseExtensionRow {
     val media: BrowseMedia
     val name: String
@@ -25,6 +27,12 @@ internal sealed interface BrowseExtensionRow {
     val newVersion: String?
     val installStep: InstallStep
     val kind: BrowseExtensionKind
+    val move: BrowseExtensionMove
+
+    fun withMove(move: BrowseExtensionMove): BrowseExtensionRow
+
+    val extensionPackage: String
+        get() = extensionPackageOf(pkgName)
 
     val versionLabel: String
         get() = newVersion?.takeIf { it != versionName }?.let { "$versionName → $it" } ?: versionName
@@ -36,7 +44,10 @@ internal sealed interface BrowseExtensionRow {
         val item: AnimeExtensionUiModel.Item,
         override val kind: BrowseExtensionKind,
         override val newVersion: String? = null,
+        override val move: BrowseExtensionMove = BrowseExtensionMove.NONE,
     ) : BrowseExtensionRow {
+        override fun withMove(move: BrowseExtensionMove) = copy(move = move)
+
         override val media get() = BrowseMedia.ANIME
         override val name get() = item.extension.name
         override val pkgName get() = item.extension.pkgName
@@ -59,7 +70,10 @@ internal sealed interface BrowseExtensionRow {
         val item: MangaExtensionUiModel.Item,
         override val kind: BrowseExtensionKind,
         override val newVersion: String? = null,
+        override val move: BrowseExtensionMove = BrowseExtensionMove.NONE,
     ) : BrowseExtensionRow {
+        override fun withMove(move: BrowseExtensionMove) = copy(move = move)
+
         override val media get() = BrowseMedia.MANGA
         override val name get() = item.extension.name
         override val pkgName get() = item.extension.pkgName
@@ -136,25 +150,59 @@ internal fun browseExtensionGroups(
 }
 
 private fun AnimeExtensionsScreenModel.State?.browseRows(): List<BrowseExtensionRow> {
-    return this?.items.orEmpty().values.flatten().map { item ->
-        val kind = item.extension.browseKind()
-        val newVersion = this?.availableVersions?.get(item.extension.pkgName).takeIf {
-            kind ==
-                BrowseExtensionKind.UPDATE
-        }
-        BrowseExtensionRow.Anime(item, kind, newVersion)
+    val state = this ?: return emptyList()
+    val held = state.heldRows.values.map { held ->
+        state.browseRow(AnimeExtensionUiModel.Item(held.extension, held.installStep))
+            .withMove(held.phase.browseMove())
     }
+    return state.items.values.flatten().map(state::browseRow).withHeldRows(held)
 }
 
 private fun MangaExtensionsScreenModel.State?.browseRows(): List<BrowseExtensionRow> {
-    return this?.items.orEmpty().values.flatten().map { item ->
-        val kind = item.extension.browseKind()
-        val newVersion = this?.availableVersions?.get(item.extension.pkgName).takeIf {
-            kind ==
-                BrowseExtensionKind.UPDATE
-        }
-        BrowseExtensionRow.Manga(item, kind, newVersion)
+    val state = this ?: return emptyList()
+    val held = state.heldRows.values.map { held ->
+        state.browseRow(MangaExtensionUiModel.Item(held.extension, held.installStep))
+            .withMove(held.phase.browseMove())
     }
+    return state.items.values.flatten().map(state::browseRow).withHeldRows(held)
+}
+
+private fun AnimeExtensionsScreenModel.State.browseRow(item: AnimeExtensionUiModel.Item): BrowseExtensionRow {
+    val kind = item.extension.browseKind()
+    val newVersion = availableVersions[item.extension.pkgName].takeIf { kind == BrowseExtensionKind.UPDATE }
+    return BrowseExtensionRow.Anime(item, kind, newVersion)
+}
+
+private fun MangaExtensionsScreenModel.State.browseRow(item: MangaExtensionUiModel.Item): BrowseExtensionRow {
+    val kind = item.extension.browseKind()
+    val newVersion = availableVersions[item.extension.pkgName].takeIf { kind == BrowseExtensionKind.UPDATE }
+    return BrowseExtensionRow.Manga(item, kind, newVersion)
+}
+
+private fun HeldExtensionPhase.browseMove() =
+    if (this == HeldExtensionPhase.Leaving) BrowseExtensionMove.LEAVING else BrowseExtensionMove.NONE
+
+/** A held row stays in its old group. The rows of its result stay hidden until it leaves. */
+private fun List<BrowseExtensionRow>.withHeldRows(held: List<BrowseExtensionRow>): List<BrowseExtensionRow> {
+    // Before its first step a hold has nothing to show, so an error stays until the ring replaces it.
+    val (leaving, staying) = held.filter { it.installStep != InstallStep.Idle }
+        .partition { it.move == BrowseExtensionMove.LEAVING }
+    if (leaving.isEmpty() && staying.isEmpty()) return this
+    val stayingKeys = staying.mapTo(hashSetOf()) { it.key }
+    val stayingPackages = staying.mapTo(hashSetOf()) { it.extensionPackage }
+    val leavingKeys = leaving.mapTo(hashSetOf()) { it.key }
+    val leavingPackages = leaving.mapTo(hashSetOf()) { it.extensionPackage }
+    val listed = mapNotNull { row ->
+        when {
+            row.key in stayingKeys -> null
+            row.kind == BrowseExtensionKind.AVAILABLE || row.key in leavingKeys -> row
+            row.extensionPackage in stayingPackages -> null
+            row.extensionPackage in leavingPackages -> row.withMove(BrowseExtensionMove.ENTERING)
+            else -> row
+        }
+    }
+    val listedKeys = listed.mapTo(hashSetOf()) { it.key }
+    return listed + staying + leaving.filter { it.key !in listedKeys }
 }
 
 private fun AnimeExtension.browseKind(): BrowseExtensionKind = when (this) {

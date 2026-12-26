@@ -1,13 +1,14 @@
 package eu.kanade.presentation.browse
 
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,20 +32,23 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -57,14 +61,15 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.browse.anime.components.AnimeExtensionIcon
 import eu.kanade.presentation.browse.manga.components.MangaExtensionIcon
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
-import eu.kanade.presentation.theme.accentTextOn
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionActions
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionGroups
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionKind
+import eu.kanade.tachiyomi.ui.browse.BrowseExtensionMove
 import eu.kanade.tachiyomi.ui.browse.BrowseExtensionRow
 import eu.kanade.tachiyomi.ui.browse.BrowseMedia
+import eu.kanade.tachiyomi.ui.browse.EXTENSION_MOVE_MILLIS
 import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionUiModel
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
@@ -75,6 +80,7 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.plus
+import kotlin.math.roundToInt
 
 @Composable
 internal fun BrowseExtensionsContent(
@@ -87,29 +93,40 @@ internal fun BrowseExtensionsContent(
     actions: BrowseExtensionActions,
 ) {
     val context = LocalContext.current
+    // With animations off a leaving row is not drawn, so its card and header must not stay either.
+    val shown = if (extensionMotionEnabled()) groups else groups.withoutLeavingRows()
     PullRefresh(
         refreshing = groups.isRefreshing,
         onRefresh = actions.onRefresh,
         enabled = !groups.isLoading,
     ) {
+        // Each item has the gap below it, so the gap can close with its group.
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding + PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(browseCardGap),
         ) {
             if (showPermissionBanner) {
                 item(key = "permission-banner") {
-                    BrowsePermissionBanner(onClick = { context.launchRequestPackageInstallsPermission() })
+                    BrowsePermissionBanner(
+                        onClick = { context.launchRequestPackageInstallsPermission() },
+                        modifier = Modifier.padding(bottom = browseCardGap),
+                    )
                 }
             }
             when {
                 groups.isLoading -> item(key = "loading") { LoadingScreen(Modifier.fillParentMaxHeight()) }
-                groups.isEmpty -> item(key = "empty") {
+                shown.isEmpty -> item(key = "empty") {
                     BrowseExtensionsEmpty(query, repoCount == 0, actions.onOpenRepos)
                 }
                 else -> {
-                    extensionGroups(media, groups, actions)
-                    item(key = "repos-entry") { BrowseExtensionReposCard(repoCount, actions.onOpenRepos) }
+                    extensionGroups(media, shown, actions)
+                    item(key = "repos-entry") {
+                        BrowseExtensionReposCard(
+                            repoCount,
+                            actions.onOpenRepos,
+                            Modifier.padding(bottom = browseCardGap),
+                        )
+                    }
                     item(key = "extensions-hint") {
                         Text(
                             text = stringResource(AYMR.strings.browse_extensions_hint),
@@ -124,6 +141,14 @@ internal fun BrowseExtensionsContent(
     }
 }
 
+private fun BrowseExtensionGroups.withoutLeavingRows(): BrowseExtensionGroups {
+    fun List<BrowseExtensionRow>.staying() = filter { it.move != BrowseExtensionMove.LEAVING }
+    return copy(
+        updates = updates.staying(),
+        available = available.map { (lang, rows) -> lang to rows.staying() }.filter { it.second.isNotEmpty() },
+    )
+}
+
 private fun LazyListScope.extensionGroups(
     media: BrowseMedia,
     groups: BrowseExtensionGroups,
@@ -131,7 +156,7 @@ private fun LazyListScope.extensionGroups(
 ) {
     if (groups.updates.isNotEmpty()) {
         item(key = "updates", contentType = "browse-updates") {
-            BrowseUpdatesCard(media, groups.updates, actions)
+            BrowseUpdatesCard(media, groups.updates, actions, Modifier.extensionGroup(groups.updates))
         }
     }
     if (groups.needsAction.isNotEmpty()) {
@@ -140,6 +165,7 @@ private fun LazyListScope.extensionGroups(
             header = { stringResource(AYMR.strings.browse_needs_action) },
             rows = groups.needsAction,
             rowKey = BrowseExtensionRow::key,
+            itemModifier = { Modifier.extensionGroup(it) },
         ) { row -> BrowseExtensionItem(row, media, actions) }
     }
     if (groups.installed.isNotEmpty()) {
@@ -149,6 +175,7 @@ private fun LazyListScope.extensionGroups(
             rows = groups.installed,
             rowKey = BrowseExtensionRow::key,
             shape = BrowseSectionShape.JOINED,
+            itemModifier = { Modifier.extensionGroup(it) },
         ) { row -> BrowseExtensionItem(row, media, actions) }
     }
     groups.available.forEach { (lang, rows) ->
@@ -158,6 +185,7 @@ private fun LazyListScope.extensionGroups(
             rows = rows,
             rowKey = BrowseExtensionRow::key,
             shape = BrowseSectionShape.JOINED,
+            itemModifier = { Modifier.extensionGroup(it) },
         ) { row -> BrowseExtensionItem(row, media, actions) }
     }
 }
@@ -173,25 +201,23 @@ private fun BrowseUpdatesCard(
     media: BrowseMedia,
     updates: List<BrowseExtensionRow>,
     actions: BrowseExtensionActions,
+    modifier: Modifier,
 ) {
-    BrowseGroupCard {
+    // A row that leaves is done, so it no longer counts. The last one keeps its text while the card closes.
+    val pendingCount = updates.count { it.move != BrowseExtensionMove.LEAVING }.coerceAtLeast(1)
+    BrowseGroupCard(modifier) {
         Column {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = pluralStringResource(AYMR.plurals.browse_updates_pending, updates.size, updates.size),
+                    text = pluralStringResource(AYMR.plurals.browse_updates_pending, pendingCount, pendingCount),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                FilledTonalButton(
-                    onClick = actions.onUpdateAll,
-                    modifier = Modifier.heightIn(min = 40.dp),
-                ) {
-                    Text(stringResource(MR.strings.ext_update_all))
-                }
+                BrowseExtensionUpdateAllButton(actions.onUpdateAll)
             }
             updates.forEach { row ->
                 key(row.key) { BrowseExtensionItem(row, media, actions) }
@@ -200,23 +226,101 @@ private fun BrowseUpdatesCard(
     }
 }
 
+private val moveSpec = tween<Float>(EXTENSION_MOVE_MILLIS, easing = browseExtensionEasing)
+
+/** The open share of a row or a group that has moved, from 0 to 1. */
+private class BrowseExtensionSlide(
+    private val visibility: MutableTransitionState<Boolean>,
+    val openness: State<Float>,
+) {
+    val isClosed get() = visibility.isIdle && !visibility.currentState
+}
+
+/** Returns null until the first move. */
+@Composable
+private fun rememberExtensionSlide(move: BrowseExtensionMove): BrowseExtensionSlide? {
+    // A group composes all its rows in one frame, so only what moves pays for the animation.
+    val startsOpen = remember { move != BrowseExtensionMove.ENTERING }
+    var hasMoved by remember { mutableStateOf(false) }
+    if (move != BrowseExtensionMove.NONE) hasMoved = true
+    if (!hasMoved) return null
+    val animates = extensionMotionEnabled()
+    val visibility = remember { MutableTransitionState(!animates || startsOpen) }
+    visibility.targetState = move != BrowseExtensionMove.LEAVING
+    val openness = rememberTransition(visibility, label = "extension move").animateFloat(
+        transitionSpec = { if (animates) moveSpec else snap() },
+        label = "extension openness",
+    ) { isShown -> if (isShown) 1f else 0f }
+    return BrowseExtensionSlide(visibility, openness)
+}
+
+/** A row that moves closes at its old place while it opens in its new group. */
 @Composable
 private fun BrowseExtensionItem(
     row: BrowseExtensionRow,
     media: BrowseMedia,
     actions: BrowseExtensionActions,
 ) {
+    val slide = rememberExtensionSlide(row.move)
+    if (slide?.isClosed == true) return
+    val modifier = if (slide == null) Modifier else Modifier.openedBy(slidesUp = false) { slide.openness.value }
+    BrowseExtensionItemContent(row, media, actions, modifier)
+}
+
+/** A group opens with its first row and closes with its last one. The gap below it is part of the group. */
+@Composable
+private fun Modifier.extensionGroup(rows: List<BrowseExtensionRow>): Modifier {
+    val slide = rememberExtensionSlide(rows.sharedMove())
+    val moved = if (slide == null) this else openedBy(slidesUp = true) { slide.openness.value }
+    return moved.padding(bottom = browseCardGap)
+}
+
+/** A group moves only when all its rows make the same move. */
+private fun List<BrowseExtensionRow>.sharedMove(): BrowseExtensionMove {
+    val first = firstOrNull()?.move ?: BrowseExtensionMove.NONE
+    return if (all { it.move == first }) first else BrowseExtensionMove.NONE
+}
+
+/** Shows a part of the content and fades it by the same share. With [slidesUp] it shows the lower part. */
+private fun Modifier.openedBy(slidesUp: Boolean, openness: () -> Float): Modifier =
+    clipToBounds().layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val shown = (placeable.height * openness()).roundToInt()
+        layout(placeable.width, shown) {
+            placeable.placeWithLayer(0, if (slidesUp) shown - placeable.height else 0) { alpha = openness() }
+        }
+    }
+
+/** True for Update, Install and Trust, also while a step runs. A row with an error has only icon buttons. */
+private val BrowseExtensionRow.hasFilledButton: Boolean
+    get() = installStep != InstallStep.Error &&
+        (isUntrusted || kind == BrowseExtensionKind.UPDATE || kind == BrowseExtensionKind.AVAILABLE)
+
+@Composable
+private fun BrowseExtensionItemContent(
+    row: BrowseExtensionRow,
+    media: BrowseMedia,
+    actions: BrowseExtensionActions,
+    modifier: Modifier,
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .combinedClickable(onClick = { actions.onOpen(row) }, onLongClick = { actions.onLongClick(row) })
+            .combinedClickable(
+                enabled = row.installStep != InstallStep.Installed,
+                onClick = { actions.onOpen(row) },
+                onLongClick = { actions.onLongClick(row) },
+            )
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BrowseExtensionIcon(row, Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp, end = if (row.hasFilledButton) 8.dp else 12.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = row.name,
@@ -277,18 +381,12 @@ private fun BrowseExtensionTag(text: String, color: Color, textColor: Color = co
 private fun BrowseExtensionStatus(row: BrowseExtensionRow, media: BrowseMedia) {
     val colors = MaterialTheme.colorScheme
     when {
-        !row.installStep.isCompleted() -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = stringResource(row.installStep.labelRes()),
-                fontSize = 13.sp,
-                color = colors.onSurfaceVariant,
-            )
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = colors.primary,
-                trackColor = colors.surfaceContainerHighest,
-            )
-        }
+        !row.installStep.isCompleted() -> Text(
+            text = stringResource(row.installStep.labelRes()),
+            style = MaterialTheme.typography.bodySmall,
+            fontSize = 13.sp,
+            color = colors.onSurfaceVariant,
+        )
         row.installStep == InstallStep.Error -> {
             Text(
                 text = stringResource(installFailureText(row.kind != BrowseExtensionKind.AVAILABLE)),
@@ -323,13 +421,13 @@ private fun InstallStep.labelRes() = when (this) {
     else -> MR.strings.ext_installing
 }
 
+// An icon button has space around its icon. A filled button needs this space to end below "Update all".
+private val filledButtonEndPadding = 8.dp
+
 @Composable
 private fun BrowseExtensionActionButtons(row: BrowseExtensionRow, actions: BrowseExtensionActions) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         when {
-            !row.installStep.isCompleted() -> IconButton(onClick = { actions.onCancel(row) }) {
-                Icon(Icons.Outlined.Close, stringResource(MR.strings.action_cancel))
-            }
             row.installStep == InstallStep.Error -> {
                 IconButton(onClick = { actions.onDismissError(row) }) {
                     Icon(Icons.Outlined.Close, stringResource(MR.strings.action_close))
@@ -340,6 +438,15 @@ private fun BrowseExtensionActionButtons(row: BrowseExtensionRow, actions: Brows
                     }
                 }
             }
+            row.kind == BrowseExtensionKind.UPDATE || row.kind == BrowseExtensionKind.AVAILABLE -> {
+                if (row.installStep == InstallStep.Idle && row.hasWebView) {
+                    IconButton(onClick = { actions.onWebView(row) }) {
+                        Icon(Icons.Outlined.Public, stringResource(MR.strings.action_open_in_web_view))
+                    }
+                }
+                // One call site for every step, so the button keeps its state and can animate.
+                BrowseExtensionInstallButton(row, actions, Modifier.padding(end = filledButtonEndPadding))
+            }
             else -> BrowseExtensionIdleActions(row, actions)
         }
     }
@@ -348,67 +455,27 @@ private fun BrowseExtensionActionButtons(row: BrowseExtensionRow, actions: Brows
 @Composable
 private fun BrowseExtensionIdleActions(row: BrowseExtensionRow, actions: BrowseExtensionActions) {
     when {
-        row.kind == BrowseExtensionKind.UPDATE -> BrowseExtensionTintedButton(stringResource(MR.strings.ext_update)) {
-            actions.onUpdate(row)
-        }
-        row.isUntrusted -> FilledTonalButton(onClick = { actions.onTrust(row) }) {
+        row.isUntrusted -> FilledTonalButton(
+            onClick = { actions.onTrust(row) },
+            modifier = Modifier.padding(end = filledButtonEndPadding),
+        ) {
             Text(stringResource(MR.strings.ext_trust))
         }
         row.kind == BrowseExtensionKind.ACTION -> TextButton(onClick = { actions.onUninstall(row) }) {
             Text(stringResource(MR.strings.ext_uninstall))
         }
-        row.kind == BrowseExtensionKind.INSTALLED -> IconButton(onClick = { actions.onDetails(row) }) {
+        else -> IconButton(onClick = { actions.onDetails(row) }) {
             Icon(Icons.Outlined.Settings, stringResource(MR.strings.action_settings))
         }
-        else -> {
-            if (row.hasWebView) {
-                IconButton(onClick = { actions.onWebView(row) }) {
-                    Icon(Icons.Outlined.Public, stringResource(MR.strings.action_open_in_web_view))
-                }
-            }
-            BrowseExtensionTintedButton(stringResource(MR.strings.ext_install)) { actions.onInstall(row) }
-        }
-    }
-}
-
-private val browseActionButtonShape = RoundedCornerShape(24.dp)
-
-@Composable
-private fun BrowseExtensionTintedButton(text: String, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val fill = colors.primary.copy(alpha = 0.17f).compositeOver(colors.surface)
-    val textColor = colors.accentTextOn(background = fill, primaryShare = 0.7f)
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .clickable(interactionSource, indication = null, role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .heightIn(min = 36.dp)
-                .clip(browseActionButtonShape)
-                .background(fill)
-                .indication(interactionSource, ripple(color = textColor))
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = text,
-                color = textColor,
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = TextAlign.Center,
-            )
-        }
     }
 }
 
 @Composable
-private fun BrowsePermissionBanner(onClick: () -> Unit) {
+private fun BrowsePermissionBanner(onClick: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
+        modifier = modifier,
         shape = browseCardShape,
         color = colors.errorContainer,
         contentColor = colors.onErrorContainer,
@@ -458,8 +525,8 @@ private fun BrowseExtensionsEmpty(query: String, noRepos: Boolean, onOpenRepos: 
 }
 
 @Composable
-private fun BrowseExtensionReposCard(repoCount: Int, onClick: () -> Unit) {
-    BrowseGroupCard {
+private fun BrowseExtensionReposCard(repoCount: Int, onClick: () -> Unit, modifier: Modifier) {
+    BrowseGroupCard(modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -484,10 +551,8 @@ private fun BrowseExtensionReposCard(repoCount: Int, onClick: () -> Unit) {
     }
 }
 
-@PreviewLightDark
-@Composable
-private fun BrowseExtensionsContentPreview() {
-    fun installed(name: String, hasUpdate: Boolean = false, isObsolete: Boolean = false) = MangaExtension.Installed(
+private fun previewInstalled(name: String, hasUpdate: Boolean = false, isObsolete: Boolean = false) =
+    MangaExtension.Installed(
         name = name,
         pkgName = "preview.$name",
         versionName = "1.4.2",
@@ -504,37 +569,81 @@ private fun BrowseExtensionsContentPreview() {
         signatureHash = "hash",
     )
 
+private fun previewAvailable(name: String) = MangaExtension.Available(
+    name = name,
+    pkgName = "preview.$name",
+    versionName = "1.4.2",
+    versionCode = 2,
+    libVersion = 1.4,
+    lang = "en",
+    isNsfw = false,
+    sources = emptyList(),
+    apkName = "preview.apk",
+    iconUrl = "",
+    repoUrl = "",
+    signingKeyFingerprint = "hash",
+)
+
+@PreviewLightDark
+@Composable
+private fun BrowseExtensionsContentPreview() {
     fun row(extension: MangaExtension, kind: BrowseExtensionKind) =
         BrowseExtensionRow.Manga(MangaExtensionUiModel.Item(extension, InstallStep.Idle), kind)
 
-    val available = MangaExtension.Available(
-        name = "Available",
-        pkgName = "preview.Available",
-        versionName = "1.4.2",
-        versionCode = 2,
-        libVersion = 1.4,
-        lang = "en",
-        isNsfw = false,
-        sources = emptyList(),
-        apkName = "preview.apk",
-        iconUrl = "",
-        repoUrl = "",
-        signingKeyFingerprint = "hash",
-    )
+    val updatable = previewInstalled("Updatable", hasUpdate = true)
+    val obsolete = previewInstalled("Obsolete", isObsolete = true)
 
     TachiyomiPreviewTheme {
         BrowseExtensionsContent(
             media = BrowseMedia.MANGA,
             groups = BrowseExtensionGroups(
-                updates = listOf(row(installed("Updatable", hasUpdate = true), BrowseExtensionKind.UPDATE)),
-                needsAction = listOf(row(installed("Obsolete", isObsolete = true), BrowseExtensionKind.ACTION)),
+                updates = listOf(row(updatable, BrowseExtensionKind.UPDATE)),
+                needsAction = listOf(row(obsolete, BrowseExtensionKind.ACTION)),
                 installed = emptyList(),
-                available = listOf("en" to listOf(row(available, BrowseExtensionKind.AVAILABLE))),
+                available = listOf("en" to listOf(row(previewAvailable("Available"), BrowseExtensionKind.AVAILABLE))),
                 isLoading = false,
                 isRefreshing = false,
             ),
             query = "",
             showPermissionBanner = true,
+            repoCount = 2,
+            contentPadding = PaddingValues(),
+            actions = BrowseExtensionActions(),
+        )
+    }
+}
+
+/** One available row in each install step. */
+@PreviewLightDark
+@Composable
+private fun BrowseExtensionsProgressPreview() {
+    val rows = listOf(
+        InstallStep.Idle,
+        InstallStep.Pending,
+        InstallStep.Downloading,
+        InstallStep.Installing,
+        InstallStep.Installed,
+        InstallStep.Error,
+    ).map { step ->
+        BrowseExtensionRow.Manga(
+            MangaExtensionUiModel.Item(previewAvailable(step.name), step),
+            BrowseExtensionKind.AVAILABLE,
+        )
+    }
+
+    TachiyomiPreviewTheme {
+        BrowseExtensionsContent(
+            media = BrowseMedia.MANGA,
+            groups = BrowseExtensionGroups(
+                updates = emptyList(),
+                needsAction = emptyList(),
+                installed = emptyList(),
+                available = listOf("en" to rows),
+                isLoading = false,
+                isRefreshing = false,
+            ),
+            query = "",
+            showPermissionBanner = false,
             repoCount = 2,
             contentPadding = PaddingValues(),
             actions = BrowseExtensionActions(),
