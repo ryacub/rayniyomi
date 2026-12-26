@@ -14,6 +14,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Added
 
+- Title pages in the new interface use the strongest cover hue for readable colors.
 ### Changed
 
 - Update the selected colors, icons, and unselected choice styling of Browse, global search, migration search, and source browse chips in the new interface (#1661).

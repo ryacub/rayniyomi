@@ -189,6 +189,8 @@ fun AnimeScreen(
     }.takeIf { state.source is ConfigurableAnimeSource }
     val uiPreferences = remember { appGraph.uiPreferences }
     val dynamicCoverThemeEnabled by uiPreferences.dynamicEntryCoverTheming().collectAsStateWithLifecycle()
+    val strongestHueTheme by uiPreferences.newUi().collectAsStateWithLifecycle()
+    val amoledTheme by uiPreferences.themeDarkAmoled().collectAsStateWithLifecycle()
     val coverThemeCacheKey = remember(state.anime) {
         animeCoverThemeKey(state.anime)
     }
@@ -197,6 +199,8 @@ fun AnimeScreen(
         enabled = dynamicCoverThemeEnabled,
         coverData = state.anime,
         cacheKey = coverThemeCacheKey,
+        strongestHue = strongestHueTheme,
+        amoled = amoledTheme,
     ) {
         if (!isTabletUi) {
             AnimeScreenSmallImpl(
