@@ -70,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
@@ -82,10 +83,12 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.browse.BrowseChipKind
 import eu.kanade.presentation.browse.BrowseRedesignChip
 import eu.kanade.presentation.browse.BrowseSourceIcon
 import eu.kanade.presentation.browse.InLibraryBadge
 import eu.kanade.presentation.browse.browseCardShape
+import eu.kanade.presentation.browse.icon
 import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -93,6 +96,7 @@ import eu.kanade.presentation.util.LibraryTransitionCover
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.browse.BrowseMedia
 import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
 import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchScreenModel
 import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchSourceFilter
@@ -316,17 +320,23 @@ private fun GlobalSearchChipRows(
                     AYMR.strings.label_all,
                     AYMR.strings.global_search_media_all,
                     media == GlobalSearchMedia.ALL,
-                ) { onChangeMedia(GlobalSearchMedia.ALL) }
+                    icon = BrowseMedia.ALL.icon(),
+                    onClick = { onChangeMedia(GlobalSearchMedia.ALL) },
+                )
                 MediaChip(
                     AYMR.strings.label_anime,
                     AYMR.strings.global_search_media_anime,
                     media == GlobalSearchMedia.ANIME,
-                ) { onChangeMedia(GlobalSearchMedia.ANIME) }
+                    icon = BrowseMedia.ANIME.icon(),
+                    onClick = { onChangeMedia(GlobalSearchMedia.ANIME) },
+                )
                 MediaChip(
                     AYMR.strings.label_manga,
                     AYMR.strings.global_search_media_manga,
                     media == GlobalSearchMedia.MANGA,
-                ) { onChangeMedia(GlobalSearchMedia.MANGA) }
+                    icon = BrowseMedia.MANGA.icon(),
+                    onClick = { onChangeMedia(GlobalSearchMedia.MANGA) },
+                )
             }
         }
         ChipRow {
@@ -334,14 +344,22 @@ private fun GlobalSearchChipRows(
                 AYMR.strings.global_search_pinned_sources,
                 AYMR.strings.global_search_pinned_sources_only,
                 sourceFilter == GlobalSearchSourceFilter.PinnedOnly,
-            ) { onChangeSourceFilter(GlobalSearchSourceFilter.PinnedOnly) }
+                onClick = { onChangeSourceFilter(GlobalSearchSourceFilter.PinnedOnly) },
+            )
             MediaChip(
                 AYMR.strings.global_search_all_sources,
                 AYMR.strings.global_search_all_sources,
                 sourceFilter == GlobalSearchSourceFilter.All,
-            ) { onChangeSourceFilter(GlobalSearchSourceFilter.All) }
+                onClick = { onChangeSourceFilter(GlobalSearchSourceFilter.All) },
+            )
             VerticalDivider(modifier = Modifier.height(32.dp))
-            MediaChip(MR.strings.has_results, MR.strings.has_results, onlyShowHasResults, onToggleResults)
+            MediaChip(
+                MR.strings.has_results,
+                MR.strings.has_results,
+                onlyShowHasResults,
+                onClick = onToggleResults,
+                kind = BrowseChipKind.TOGGLE,
+            )
         }
     }
 }
@@ -366,6 +384,8 @@ private fun MediaChip(
     description: StringResource,
     selected: Boolean,
     onClick: () -> Unit,
+    icon: ImageVector? = null,
+    kind: BrowseChipKind = BrowseChipKind.CHOICE,
 ) {
     val talkBackName = stringResource(description)
     BrowseRedesignChip(
@@ -373,6 +393,8 @@ private fun MediaChip(
         selected = selected,
         onClick = onClick,
         modifier = Modifier.semantics { contentDescription = talkBackName },
+        icon = icon,
+        kind = kind,
     )
 }
 

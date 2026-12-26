@@ -16,6 +16,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Changed
 
+- Update the selected colors, icons, and unselected choice styling of Browse, global search, migration search, and source browse chips in the new interface (#1661).
 - With "Use new interface" on, Update and Install on the Extensions tab turn into a ring with a cancel cross. The row says Pending, Downloading and Installing, shows a check mark, and then moves to its new group (#1672).
 - "Update all" on the Extensions tab skips an update that just finished (#1672).
 - "Update all" on the Extensions tab has the size and color of Update, and the filled buttons end on one line (new UI only) (#1672).
