@@ -20,8 +20,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.asImage
+import coil3.decode.DataSource
 import coil3.intercept.Interceptor
-import coil3.request.ErrorResult
+import coil3.request.SuccessResult
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.entries.components.EntryActionRow
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -37,7 +39,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
 @RunWith(RobolectricTestRunner::class)
@@ -75,10 +76,12 @@ class EntryDynamicCoverThemeTest {
     @Test
     fun `dark light and AMOLED changes reuse the cached hue`() {
         CoverThemePaletteService.clearHueCache()
-        CoverThemePaletteService.putHue("mode-key", 220f)
+        val blue = 0xFF0050FF.toInt()
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply { eraseColor(blue) }
+        val hue = requireNotNull(StrongestHuePalette.strongestHue(listOf(blue)))
         var isDark by mutableStateOf(false)
         var amoled by mutableStateOf(false)
-        val observed = CopyOnWriteArrayList<Color>()
+        val observed = CopyOnWriteArrayList<ColorScheme>()
         lateinit var appScheme: ColorScheme
         val requests = CopyOnWriteArrayList<Any>()
         SingletonImageLoader.setUnsafe(
@@ -87,7 +90,7 @@ class EntryDynamicCoverThemeTest {
                     add(
                         Interceptor { chain ->
                             requests += chain.request.data
-                            ErrorResult(null, chain.request, IOException("unexpected"))
+                            SuccessResult(bitmap.asImage(), chain.request, DataSource.MEMORY)
                         },
                     )
                 }
@@ -108,21 +111,25 @@ class EntryDynamicCoverThemeTest {
                         cacheKey = "mode-key",
                         strongestHue = true,
                         amoled = amoled,
-                    ) { observed += MaterialTheme.colorScheme.primary }
+                    ) { observed += MaterialTheme.colorScheme }
                 }
             }
         }
-        composeRule.waitForIdle()
-        composeRule.runOnIdle { isDark = true }
-        composeRule.waitForIdle()
-        composeRule.runOnIdle { amoled = true }
-        composeRule.waitForIdle()
-
-        composeRule.runOnIdle {
-            val darkScheme = StrongestHuePalette.colorScheme(220f, true, true, appScheme)
-            assertEquals(darkScheme.primary, observed.last())
-            assertEquals(emptyList<Any>(), requests.toList())
+        fun checkMode(dark: Boolean, black: Boolean) {
+            composeRule.runOnIdle {
+                val expected = StrongestHuePalette.colorScheme(hue, dark, black, appScheme)
+                assertEquals(expected.primary, observed.last().primary)
+                assertEquals(expected.surface, observed.last().surface)
+                assertEquals(listOf("cover"), requests.toList())
+            }
         }
+        val light = StrongestHuePalette.colorScheme(hue, false, false, appScheme)
+        composeRule.waitUntil(5000) { observed.lastOrNull()?.primary == light.primary }
+        checkMode(false, false)
+        composeRule.runOnIdle { isDark = true }
+        checkMode(true, false)
+        composeRule.runOnIdle { amoled = true }
+        checkMode(true, true)
     }
 
     @Test

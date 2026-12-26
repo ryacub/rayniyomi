@@ -47,17 +47,17 @@ object CoverThemePaletteService {
             is HueLookup.Ready -> return cached.hue
         }
         val bitmap = bitmapLoader(context, data) ?: return null
-        val hue = withContext(pixelDispatcher) {
+        val result = withContext(pixelDispatcher) {
             val source = bitmap.asSoftwareBitmap() ?: return@withContext null
             val pixels = buildList(source.width * source.height) {
                 for (y in 0 until source.height) {
                     for (x in 0 until source.width) add(source.getPixel(x, y))
                 }
             }
-            StrongestHuePalette.strongestHue(pixels)
-        }
-        putHue(cacheKey, hue)
-        return hue
+            HueLookup.Ready(StrongestHuePalette.strongestHue(pixels))
+        } ?: return null
+        putHue(cacheKey, result.hue)
+        return result.hue
     }
 
     @Synchronized

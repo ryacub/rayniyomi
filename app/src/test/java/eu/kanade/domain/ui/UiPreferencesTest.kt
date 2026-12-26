@@ -33,9 +33,11 @@ class UiPreferencesTest {
 
     @Test
     fun `dynamic cover theming defaults to the new interface without saving a value`() {
-        val store = MutablePreferenceStore(mapOf("pref_new_ui" to true))
+        val store = MutablePreferenceStore()
         val preferences = UiPreferences(store)
 
+        assertEquals(false, preferences.dynamicEntryCoverTheming().get())
+        preferences.newUi().set(true)
         assertEquals(true, preferences.dynamicEntryCoverTheming().get())
         assertEquals(false, preferences.dynamicEntryCoverTheming().isSet())
         assertEquals(false, UiPreferences(store).apply { newUi().set(false) }.dynamicEntryCoverTheming().get())

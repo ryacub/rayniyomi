@@ -90,6 +90,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -102,7 +103,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.ColorImage
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePreviewHandler
+import coil3.compose.LocalAsyncImagePreviewHandler
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.components.DropdownMenu
@@ -459,7 +463,7 @@ private fun EntryAndSourceTitlesLarge(
             data = coverData,
             model = ImageRequest.Builder(LocalContext.current)
                 .data(coverData)
-                .crossfade(true)
+                .crossfade(!LocalInspectionMode.current)
                 .build(),
             contentDescription = stringResource(MR.strings.manga_cover),
             onClick = onCoverClick,
@@ -507,7 +511,7 @@ private fun EntryAndSourceTitlesSmall(
             data = coverData,
             model = ImageRequest.Builder(LocalContext.current)
                 .data(coverData)
-                .crossfade(true)
+                .crossfade(!LocalInspectionMode.current)
                 .build(),
             contentDescription = stringResource(MR.strings.manga_cover),
             onClick = onCoverClick,
@@ -851,20 +855,26 @@ private fun EntryCoverHueHeaderPreviewContent(amoled: Boolean, strongestHue: Boo
         } else {
             MaterialTheme.colorScheme
         }
-        MaterialTheme(colorScheme = scheme) {
-            EntryInfoBox(
-                isTabletUi = false,
-                appBarPadding = 0.dp,
-                coverData = null,
-                title = "Colorful cover title",
-                author = "Author name",
-                artist = "Artist name",
-                status = 1L,
-                sourceName = "Sample source",
-                isStubSource = false,
-                onCoverClick = {},
-                doSearch = { _, _ -> },
-            )
+        val cover = if (strongestHue) 0xFF178DA9.toInt() else 0xFF888888.toInt()
+        CompositionLocalProvider(
+            LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { ColorImage(cover) },
+        ) {
+            MaterialTheme(colorScheme = scheme) {
+                EntryInfoBox(
+                    isTabletUi = false,
+                    modifier = Modifier.background(scheme.surface),
+                    appBarPadding = 0.dp,
+                    coverData = cover,
+                    title = "Colorful cover title",
+                    author = "Author name",
+                    artist = "Artist name",
+                    status = 1L,
+                    sourceName = "Sample source",
+                    isStubSource = false,
+                    onCoverClick = {},
+                    doSearch = { _, _ -> },
+                )
+            }
         }
     }
 }
