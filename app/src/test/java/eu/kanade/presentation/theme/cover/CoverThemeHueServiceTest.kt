@@ -4,12 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import io.mockk.every
 import io.mockk.mockk
-import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.concurrent.Executors
 
 class CoverThemeHueServiceTest {
     @Test

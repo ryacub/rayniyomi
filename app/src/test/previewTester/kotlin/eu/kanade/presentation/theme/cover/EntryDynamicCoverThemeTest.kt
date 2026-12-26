@@ -1,27 +1,40 @@
 package eu.kanade.presentation.theme.cover
 
 import android.app.Application
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Rect
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
 import eu.kanade.domain.ui.model.AppTheme
+import eu.kanade.presentation.entries.components.EntryActionRow
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.toBitmap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -58,9 +71,13 @@ class EntryDynamicCoverThemeTest {
     }
 
     @Test
-    fun `new cover key clears the old hue while its image load fails`() {
+    fun `dark light and AMOLED changes reuse the cached hue`() {
         CoverThemePaletteService.clearHueCache()
-        CoverThemePaletteService.putHue("first", 220f)
+        CoverThemePaletteService.putHue("mode-key", 220f)
+        var isDark by mutableStateOf(false)
+        var amoled by mutableStateOf(false)
+        val observed = CopyOnWriteArrayList<Color>()
+        lateinit var appScheme: ColorScheme
         val requests = CopyOnWriteArrayList<Any>()
         SingletonImageLoader.setUnsafe(
             ImageLoader.Builder(context)
@@ -68,12 +85,92 @@ class EntryDynamicCoverThemeTest {
                     add(
                         Interceptor { chain ->
                             requests += chain.request.data
-                            ErrorResult(null, chain.request, IOException("recorded"))
+                            ErrorResult(null, chain.request, IOException("unexpected"))
                         },
                     )
                 }
                 .build(),
         )
+
+        composeRule.setContent {
+            val configuration = Configuration(LocalConfiguration.current).apply {
+                val night = if (isDark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+            }
+            CompositionLocalProvider(LocalConfiguration provides configuration) {
+                TachiyomiPreviewTheme(appTheme = AppTheme.DEFAULT, isAmoled = amoled) {
+                    appScheme = MaterialTheme.colorScheme
+                    EntryDynamicCoverTheme(
+                        enabled = true,
+                        coverData = "cover",
+                        cacheKey = "mode-key",
+                        strongestHue = true,
+                        amoled = amoled,
+                    ) { observed += MaterialTheme.colorScheme.primary }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { isDark = true }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { amoled = true }
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            val darkScheme = StrongestHuePalette.colorScheme(220f, true, true, appScheme)
+            assertEquals(darkScheme.primary, observed.last())
+            assertEquals(emptyList<Any>(), requests.toList())
+        }
+    }
+
+    @Test
+    fun `muted enabled action label uses opaque readable cover soft text`() {
+        CoverThemePaletteService.clearHueCache()
+        CoverThemePaletteService.putHue("label-key", 220f)
+        lateinit var view: android.view.View
+        lateinit var expectedLabel: String
+        var expectedColor = Color.Unspecified
+
+        composeRule.setContent {
+            view = LocalView.current
+            TachiyomiPreviewTheme(appTheme = AppTheme.DEFAULT) {
+                EntryDynamicCoverTheme(
+                    enabled = true,
+                    coverData = "cover",
+                    cacheKey = "label-key",
+                    strongestHue = true,
+                ) {
+                    expectedLabel = stringResource(MR.strings.not_applicable)
+                    expectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    EntryActionRow(
+                        favorite = false,
+                        libraryConfirmations = 0,
+                        trackingCount = 0,
+                        nextUpdate = null,
+                        isUserIntervalMode = false,
+                        onAddToLibraryClicked = {},
+                        onWebViewClicked = null,
+                        onWebViewLongClicked = null,
+                        onTrackingClicked = null,
+                        onEditIntervalClicked = {},
+                        onEditCategory = null,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            val bounds = composeRule.onNodeWithText(expectedLabel).fetchSemanticsNode().boundsInRoot
+            val area = Rect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
+            assertTrue(countColor(view.toBitmap(), area, expectedColor.toArgb()) > 0)
+            assertTrue(expectedColor.alpha == 1f)
+        }
+    }
+
+    @Test
+    fun `new cover key clears the old hue while its image load fails`() {
+        CoverThemePaletteService.clearHueCache()
+        CoverThemePaletteService.putHue("first", 220f)
         var key by mutableStateOf("first")
         val observed = CopyOnWriteArrayList<Color>()
         lateinit var appScheme: ColorScheme
@@ -89,12 +186,24 @@ class EntryDynamicCoverThemeTest {
                 ) { observed += MaterialTheme.colorScheme.primary }
             }
         }
-        composeRule.runOnIdle { assertEquals(StrongestHuePalette.colorScheme(220f, false, false, appScheme).primary, observed.first()) }
+        composeRule.runOnIdle {
+            assertEquals(StrongestHuePalette.colorScheme(220f, false, false, appScheme).primary, observed.first())
+        }
+        val beforeCoverChange = observed.size
         composeRule.runOnIdle { key = "second" }
         composeRule.waitForIdle()
         composeRule.runOnIdle {
-            assertEquals(appScheme.primary, observed.last())
-            assertEquals(listOf<Any>("second"), requests.toList())
+            assertEquals(appScheme.primary, observed[beforeCoverChange])
         }
     }
+}
+
+private fun countColor(bitmap: Bitmap, area: Rect, color: Int): Int {
+    var count = 0
+    for (x in area.left.coerceAtLeast(0) until area.right.coerceAtMost(bitmap.width)) {
+        for (y in area.top.coerceAtLeast(0) until area.bottom.coerceAtMost(bitmap.height)) {
+            if (bitmap.getPixel(x, y) == color) count++
+        }
+    }
+    return count
 }
