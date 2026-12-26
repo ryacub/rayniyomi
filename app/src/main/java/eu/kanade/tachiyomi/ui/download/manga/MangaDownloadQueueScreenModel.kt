@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -33,23 +35,26 @@ class MangaDownloadQueueScreenModel(
 
     init {
         viewModelScope.launch {
-            downloadManager.queueState
-                .combine(collapsedSources) { downloads, collapsedIds ->
-                    downloads
-                        .groupBy { it.source }
-                        .map { (source, sourceDownloads) ->
-                            MangaDownloadUiHeaderItem(
-                                source = source,
-                                downloads = sourceDownloads.map { download ->
-                                    MangaDownloadUiItem(
-                                        download = download,
-                                        progress = download.progress / 100f,
-                                    )
-                                },
-                                isExpanded = !collapsedIds.contains(source.id),
-                            )
-                        }
-                }
+            combine(
+                downloadManager.queueState,
+                collapsedSources,
+                downloadManager.progressFlow().map { }.onStart { emit(Unit) },
+            ) { downloads, collapsedIds, _ ->
+                downloads
+                    .groupBy { it.source }
+                    .map { (source, sourceDownloads) ->
+                        MangaDownloadUiHeaderItem(
+                            source = source,
+                            downloads = sourceDownloads.map { download ->
+                                MangaDownloadUiItem(
+                                    download = download,
+                                    progress = download.progress.coerceAtLeast(0) / 100f,
+                                )
+                            },
+                            isExpanded = !collapsedIds.contains(source.id),
+                        )
+                    }
+            }
                 .distinctUntilChanged()
                 .collect { newList -> _state.update { newList } }
         }
@@ -144,7 +149,6 @@ class MangaDownloadQueueScreenModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     fun getDownloadStatusFlow() = downloadManager.statusFlow()
-    fun getDownloadProgressFlow() = downloadManager.progressFlow()
 
     fun startDownloads() {
         downloadManager.startDownloads()

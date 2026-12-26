@@ -22,6 +22,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - When an install or update finishes, the groups on the Extensions tab slide open and closed with their first or last row (new UI only) (#1672).
 - Show the Sort and Display tabs of the episode and chapter sheets as calm rows, reverse the order with a tap on the chosen sort, and add a sort Reset (new UI only) (#1707).
 - Show the season settings sheet with filter pairs, season counts, calm sort rows, layout tiles and a live cover card (new UI only) (#1658).
+- The download queue shows color only on the item that runs. An item that has not started has no bar, and messages are on the percentage line, so rows keep one height (new UI only) (#1669).
 
 ### Improved
 
@@ -29,12 +30,15 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 - The icon of the selected navigation item, and the text of the selected media chip, selected updates and selected library cards, are readable in every built-in theme (#1660).
 - "Set as default" in the season settings now saves the Downloaded filter, and quick changes to different season settings are all saved. If you saved a Downloaded default before, set the filter and tap "Set as default" once more (#1716).
+- The percentage and the bar in the download queue now update while an item downloads, in both the old and the new interface (#1669).
 
 ### Changed
 
 ### Removed
 
 ### CI
+
+- Pull requests and main now run the unit tests of the domain, core common, light novel contract, light novel plugin and widget modules in a separate job. A failed test in these modules stops a release (#1719).
 
 ### Other
 

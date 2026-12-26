@@ -215,7 +215,7 @@ jobs:
         run: python3 scripts/check_preview_determinism.py
 
       - name: Run hand-written preview tests
-        run: ./gradlew :app:testStableDebugUnitTest --tests '*BrowseRedesignRecentSearchesTest' --tests '*BrowseSourceKeyboardLayoutTest' --tests '*DeepLinkNoResultsTest' --tests '*MigrationJobQueueTest' --tests '*MigrateSeasonSelectSnackbarTest' --tests '*ExtensionDetailsSourceTitleTest' --tests '*CollapsingHeaderColumnTest' --tests '*ContinueRowFadeMaskTest' --tests '*LibraryCategoryChipsTest' --tests '*LibraryDisplayPageTest' --tests '*LibrarySettingsSheetTest' --tests '*LibraryBadgesTest' --tests '*MediaChipRowTest' --tests '*LibraryChipRowTest' --tests '*UpdatesCategoryFilterContentTest' --tests '*UpcomingCategoryFilterSheetTest' --tests '*EntrySettingsSheetPreviewTest' --tests '*SettingsSheetTitleRowTest' --tests '*UpdatesMediaScaffoldTest' --tests '*HistoryMediaScreenTest' --tests '*BrowseExtensionButtonsTest' --tests '*BrowseExtensionProgressTest' --tests '*SelectedItemColorsTest' --tests '*RecoverySelectedRowColorsTest' --tests '*SmallNoteColorsTest' --tests '*SeekBarReadAheadTest' --tests '*DoomMatrixXmlThemeTest' --tests '*FilterPairTest' --tests '*.NumberRangeTest' --tests '*ContinueButtonTest' --tests '*SettingsLightNovelScreenTest' -Prayniyomi.previewScreenshots=true --build-cache
+        run: ./gradlew :app:testStableDebugUnitTest --tests '*BrowseRedesignRecentSearchesTest' --tests '*BrowseSourceKeyboardLayoutTest' --tests '*DeepLinkNoResultsTest' --tests '*MigrationJobQueueTest' --tests '*MigrateSeasonSelectSnackbarTest' --tests '*ExtensionDetailsSourceTitleTest' --tests '*CollapsingHeaderColumnTest' --tests '*ContinueRowFadeMaskTest' --tests '*LibraryCategoryChipsTest' --tests '*LibraryDisplayPageTest' --tests '*LibrarySettingsSheetTest' --tests '*LibraryBadgesTest' --tests '*MediaChipRowTest' --tests '*LibraryChipRowTest' --tests '*UpdatesCategoryFilterContentTest' --tests '*UpcomingCategoryFilterSheetTest' --tests '*EntrySettingsSheetPreviewTest' --tests '*SettingsSheetTitleRowTest' --tests '*UpdatesMediaScaffoldTest' --tests '*HistoryMediaScreenTest' --tests '*BrowseExtensionButtonsTest' --tests '*BrowseExtensionProgressTest' --tests '*SelectedItemColorsTest' --tests '*RecoverySelectedRowColorsTest' --tests '*SmallNoteColorsTest' --tests '*SeekBarReadAheadTest' --tests '*DoomMatrixXmlThemeTest' --tests '*FilterPairTest' --tests '*.NumberRangeTest' --tests '*ContinueButtonTest' --tests '*SettingsLightNovelScreenTest' --tests '*DownloadQueueRowTest' -Prayniyomi.previewScreenshots=true --build-cache
 
       - name: Verify shared and preview screenshots
         run: ./gradlew :presentation-core:testDebugUnitTest :app:testStableDebugUnitTest --tests '*RoborazziPreviewParameterizedTests*' -Prayniyomi.previewScreenshots=true -Proborazzi.test.verify=true --continue --build-cache
@@ -255,3 +255,25 @@ jobs:
 
       - name: Check Android lint
         run: ./gradlew :app:lintStableDebug --build-cache
+
+  module_tests:
+    name: Run module unit tests
+    runs-on: 'ubuntu-24.04'
+    needs: [classify_pr_changes]
+    if: needs.classify_pr_changes.outputs.android_changed == 'true'
+
+    steps:
+      - name: Clone repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up JDK
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
+        with:
+          java-version: 21
+          distribution: temurin
+
+      - name: Set up gradle
+        uses: gradle/actions/setup-gradle@94baf225fe0a508e581a564467443d0e2379123b # v4.3.0
+
+      - name: Run module unit tests
+        run: ./gradlew :domain:testDebugUnitTest :core:common:testDebugUnitTest :lightnovel-contract:testDebugUnitTest :presentation-widget:testDebugUnitTest :lightnovel-plugin:testDebugUnitTest --continue --build-cache
