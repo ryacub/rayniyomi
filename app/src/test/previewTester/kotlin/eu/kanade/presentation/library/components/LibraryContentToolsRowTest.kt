@@ -36,10 +36,10 @@ import eu.kanade.presentation.library.manga.MangaLibraryContent
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.all.CardOptions
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.junit.Assert.assertEquals
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tachiyomi.domain.library.model.LibraryDisplayMode
