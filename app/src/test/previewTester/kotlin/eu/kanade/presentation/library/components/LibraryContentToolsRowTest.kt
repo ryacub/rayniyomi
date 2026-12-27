@@ -3,9 +3,15 @@ package eu.kanade.presentation.library.components
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -18,10 +24,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.library.all.AllLibraryContent
 import eu.kanade.presentation.library.anime.AnimeLibraryContent
 import eu.kanade.presentation.library.manga.MangaLibraryContent
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import org.junit.Rule
@@ -30,6 +39,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tachiyomi.domain.library.model.LibraryDisplayMode
+import tachiyomi.presentation.core.components.material.Scaffold
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34], qualifiers = "w360dp-h800dp")
@@ -100,6 +110,52 @@ class LibraryContentToolsRowTest {
 
         composeRule.onNodeWithText("Media chips").assertIsNotDisplayed()
         composeRule.onNodeWithContentDescription("Filter, 2 active").assertIsDisplayed()
+    }
+
+    @Test
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Config(application = Application::class, sdk = [34], qualifiers = "w360dp-h800dp")
+    fun regularLibraryToolbarLeavesTheScreenWhenContentScrolls() {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
+                Scaffold(
+                    topBarScrollBehavior = scrollBehavior,
+                    topBar = { behavior ->
+                        LibraryToolbar(
+                            hasActiveFilters = false,
+                            selectedCount = 0,
+                            title = LibraryToolbarTitle("Library"),
+                            onClickUnselectAll = {},
+                            onClickSelectAll = {},
+                            onClickInvertSelection = {},
+                            onClickFilter = {},
+                            onClickSearchHelp = {},
+                            onClickRefresh = {},
+                            onClickGlobalUpdate = {},
+                            onClickOpenRandomEntry = {},
+                            searchQuery = null,
+                            onSearchQueryChange = {},
+                            scrollBehavior = behavior,
+                        )
+                    },
+                ) { contentPadding ->
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize().padding(contentPadding).testTag("library"),
+                    ) {
+                        items(20) { index ->
+                            Box(Modifier.fillMaxWidth().height(80.dp)) {
+                                Text("Library entry $index")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Library").assertIsDisplayed()
+        composeRule.onNodeWithTag("library").performTouchInput { swipeUp() }
+        composeRule.onNodeWithText("Library").assertIsNotDisplayed()
     }
 
     @Test
