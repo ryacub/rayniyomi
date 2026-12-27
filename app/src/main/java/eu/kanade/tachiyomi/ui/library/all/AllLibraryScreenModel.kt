@@ -193,7 +193,8 @@ class AllLibraryScreenModel(
                 prefs.completed,
                 prefs.intervalCustom,
             )
-            val activeFilters = listOf(prefs.downloaded) + nonDownloadedFilters + animeFilter.values + mangaFilter.values
+            val activeFilters =
+                listOf(prefs.downloaded) + nonDownloadedFilters + animeFilter.values + mangaFilter.values
             activeFilters.any { it != TriState.DISABLED } to libraryFilterCount(
                 downloadedOnly = prefs.downloadedOnly,
                 downloaded = prefs.downloaded,
@@ -572,7 +573,6 @@ class AllLibraryScreenModel(
         val completed: TriState,
         val intervalCustom: TriState,
     ) {
-        val activeFilters get() = listOf(downloaded, unviewed, started, bookmarked, completed, intervalCustom)
     }
 
     @Immutable
