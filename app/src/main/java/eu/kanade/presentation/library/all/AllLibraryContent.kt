@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -30,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.library.components.LibraryToolsRow
 import eu.kanade.presentation.library.components.PillMedia
@@ -48,6 +51,7 @@ import eu.kanade.tachiyomi.ui.library.all.showCountPills
 import eu.kanade.tachiyomi.ui.library.all.title
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -84,7 +88,6 @@ fun AllLibraryContent(
         ),
     ) {
         updateStatus()
-        chipRow?.invoke()
 
         val pagerState = rememberPagerState(currentPage().coerceAtMost(categories.lastIndex).coerceAtLeast(0)) {
             categories.size
@@ -105,8 +108,11 @@ fun AllLibraryContent(
         val names = categories.map { if (it.key == ALL_DEFAULT_CATEGORY_KEY) defaultName else it.name }
         val page = pagerState.currentPage.coerceIn(0, categories.lastIndex.coerceAtLeast(0))
         val pageScrollStates = remember { mutableStateMapOf<Int, ScrollableState>() }
-        val isPageScrolled by remember(pagerState.currentPage) {
-            derivedStateOf { pageScrollStates[pagerState.currentPage]?.canScrollBackward == true }
+        val isPageScrolled by remember(pagerState.currentPage, state.library) {
+            derivedStateOf {
+                state.itemsForPage(pagerState.currentPage).isNotEmpty() &&
+                    pageScrollStates[pagerState.currentPage]?.canScrollBackward == true
+            }
         }
 
         PullRefresh(
@@ -124,6 +130,7 @@ fun AllLibraryContent(
         ) {
             CollapsingHeaderColumn(
                 header = {
+                    chipRow?.invoke()
                     if (tabsVisible) {
                         AllLibraryTabs(
                             tabs = categories.mapIndexed { index, _ ->
@@ -155,13 +162,13 @@ fun AllLibraryContent(
                         itemCount = state.itemsForPage(page).size,
                         showCount = showCounts,
                     )?.let { name ->
-                        androidx.compose.material3.Text(
+                        Text(
                             text = name,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                            style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },
@@ -197,9 +204,7 @@ fun AllLibraryContent(
                         }
                         val listState = rememberLazyListState()
                         val gridState = rememberLazyGridState()
-                        val pageScrollState: ScrollableState = if (state.displayMode ==
-                            tachiyomi.domain.library.model.LibraryDisplayMode.List
-                        ) {
+                        val pageScrollState: ScrollableState = if (state.displayMode == LibraryDisplayMode.List) {
                             listState
                         } else {
                             gridState

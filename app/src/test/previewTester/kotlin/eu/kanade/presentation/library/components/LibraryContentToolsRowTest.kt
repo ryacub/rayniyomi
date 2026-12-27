@@ -1,11 +1,24 @@
 package eu.kanade.presentation.library.components
 
 import android.app.Application
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.library.all.AllLibraryContent
 import eu.kanade.presentation.library.anime.AnimeLibraryContent
 import eu.kanade.presentation.library.manga.MangaLibraryContent
@@ -50,6 +63,43 @@ class LibraryContentToolsRowTest {
             )
         }
         assertToolsAreDisplayed()
+    }
+
+    @Test
+    @Config(application = Application::class, sdk = [34], qualifiers = "w360dp-h320dp")
+    fun allMediaChipsScrollAwayWhileToolsStayPinnedOnAnEmptyPage() {
+        composeRule.setContent {
+            AllLibraryContent(
+                state = AllLibraryScreenModel.State(isLoading = false, activeFilterCount = 2),
+                contentPadding = PaddingValues(),
+                chipRow = {
+                    Box(Modifier.fillMaxWidth().height(360.dp).testTag("media chips")) {
+                        Text("Media chips")
+                    }
+                },
+                updateStatus = {},
+                currentPage = { 0 },
+                onChangeCurrentPage = {},
+                columnsFor = { 1 },
+                onClickItem = {},
+                onToggleSelection = {},
+                onToggleRangeSelection = {},
+                onClickContinueEntry = {},
+                onClickCoverContinue = {},
+                onOpenHistory = {},
+                onRefresh = { false },
+                onGlobalSearchClicked = {},
+                onClickSort = {},
+                onClickFilter = {},
+                onClickLayout = {},
+            )
+        }
+
+        composeRule.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("media chips")))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1000f) }
+
+        composeRule.onNodeWithText("Media chips").assertIsNotDisplayed()
+        composeRule.onNodeWithContentDescription("Filter, 2 active").assertIsDisplayed()
     }
 
     @Test

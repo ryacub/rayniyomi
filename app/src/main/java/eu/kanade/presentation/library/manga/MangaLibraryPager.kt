@@ -67,15 +67,15 @@ fun MangaLibraryPager(
             val listState = rememberLazyListState()
             val gridState = rememberLazyGridState()
             val pageScrollState: ScrollableState = if (displayMode == LibraryDisplayMode.List) listState else gridState
-            DisposableEffect(page, pageScrollState) {
-                onPageScrollState(page, pageScrollState)
-                onDispose { onPageScrollState(page, null) }
-            }
             if (page !in ((state.currentPage - 1)..(state.currentPage + 1))) {
                 // To make sure only one offscreen page is being composed
                 return@HorizontalPager
             }
             val library = getLibraryForPage(page)
+            DisposableEffect(page, pageScrollState, library.isNotEmpty()) {
+                if (library.isNotEmpty()) onPageScrollState(page, pageScrollState) else onPageScrollState(page, null)
+                onDispose { onPageScrollState(page, null) }
+            }
 
             if (library.isEmpty()) {
                 LibraryPagerEmptyScreen(
