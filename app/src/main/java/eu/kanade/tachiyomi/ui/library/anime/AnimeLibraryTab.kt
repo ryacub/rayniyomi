@@ -356,7 +356,7 @@ data object AnimeLibraryTab : Tab {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         ) { scaffoldPadding ->
             val hasActiveFilters = if (newUi) state.activeFilterCount > 0 else state.hasActiveFilters
-            val showEmptyLibrary = state.searchQuery.isNullOrEmpty() && state.isLibraryEmpty && !hasActiveFilters
+            val showEmptyLibrary = state.searchQuery.isNullOrEmpty() && state.isLibraryEmpty && !state.hasActiveFilters
             val body: @Composable (PaddingValues) -> Unit = { contentPadding ->
                 when {
                     state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))

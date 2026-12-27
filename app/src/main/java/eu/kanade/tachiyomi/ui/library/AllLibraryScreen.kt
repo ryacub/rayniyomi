@@ -279,7 +279,7 @@ internal fun AllLibraryTabContent(
     ) { scaffoldPadding ->
         when {
             state.isLoading -> LoadingScreen(Modifier.padding(scaffoldPadding))
-            state.searchQuery.isNullOrEmpty() && state.activeFilterCount == 0 && state.isLibraryEmpty -> {
+            state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
                 val handler = LocalUriHandler.current
                 val layoutDirection = LocalLayoutDirection.current
                 Column(modifier = Modifier.padding(top = scaffoldPadding.calculateTopPadding())) {

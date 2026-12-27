@@ -186,11 +186,18 @@ class AllLibraryScreenModel(
             trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.ANIME, it) },
             trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.MANGA, it) },
         ) { prefs, animeFilter, mangaFilter ->
-            val activeFilters = prefs.activeFilters + animeFilter.values + mangaFilter.values
+            val nonDownloadedFilters = listOf(
+                prefs.unviewed,
+                prefs.started,
+                prefs.bookmarked,
+                prefs.completed,
+                prefs.intervalCustom,
+            )
+            val activeFilters = listOf(prefs.downloaded) + nonDownloadedFilters + animeFilter.values + mangaFilter.values
             activeFilters.any { it != TriState.DISABLED } to libraryFilterCount(
                 downloadedOnly = prefs.downloadedOnly,
                 downloaded = prefs.downloaded,
-                filters = prefs.activeFilters.drop(1),
+                filters = nonDownloadedFilters,
                 trackedFilters = animeFilter.values + mangaFilter.values,
             )
         }
