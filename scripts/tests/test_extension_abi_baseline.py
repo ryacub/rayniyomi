@@ -72,6 +72,26 @@ class ExtensionAbiBaselineTest(unittest.TestCase):
 
         self.assertEqual(rows, [])
 
+    def test_ignores_members_with_r8_synthesized_parameter_types(self) -> None:
+        signature = (
+            "Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;"
+            "-><init>(Ljava/lang/String;Lokhttp3/CertificatePinner$$ExternalSyntheticLambda1;)V"
+        )
+
+        rows = baseline_rows({signature: ACC_PUBLIC})
+
+        self.assertEqual(rows, [])
+
+    def test_keeps_members_with_ordinary_parameter_types(self) -> None:
+        signature = (
+            "Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;"
+            "-><init>(Ljava/lang/String;Lokhttp3/CertificatePinner;)V"
+        )
+
+        rows = baseline_rows({signature: ACC_PUBLIC})
+
+        self.assertEqual(rows, [f"{signature} [PUBLIC]"])
+
     def test_keeps_kotlin_compiler_generated_classes(self) -> None:
         """`$$serializer` and `$$inlined` names come from the source, so they are stable."""
         serializer = (
