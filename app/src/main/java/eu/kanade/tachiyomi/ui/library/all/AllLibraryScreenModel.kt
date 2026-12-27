@@ -572,8 +572,7 @@ class AllLibraryScreenModel(
         val bookmarked: TriState,
         val completed: TriState,
         val intervalCustom: TriState,
-    ) {
-    }
+    )
 
     @Immutable
     data class State(
