@@ -1,5 +1,6 @@
 package eu.kanade.presentation.library.anime
 
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -9,7 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,6 +59,7 @@ fun AnimeLibraryContent(
     libraryListSize: Int,
     newLayout: LibraryNewLayout? = null,
     cardOptions: CardOptions,
+    chipRow: (@Composable () -> Unit)? = null,
     getAnimeLibraryForPage: (Int) -> List<AnimeLibraryItem>,
 ) {
     Column(
@@ -65,8 +69,12 @@ fun AnimeLibraryContent(
             end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
         ),
     ) {
-        val coercedCurrentPage = remember { currentPage().coerceAtMost(categories.lastIndex) }
+        val coercedCurrentPage = remember { currentPage().coerceIn(0, categories.lastIndex.coerceAtLeast(0)) }
         val pagerState = rememberPagerState(coercedCurrentPage) { categories.size }
+        val pageScrollStates = remember { mutableStateMapOf<Int, ScrollableState>() }
+        val isPageScrolled by remember(pagerState.currentPage) {
+            derivedStateOf { pageScrollStates[pagerState.currentPage]?.canScrollBackward == true }
+        }
 
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
@@ -99,7 +107,7 @@ fun AnimeLibraryContent(
         PullRefresh(
             refreshing = isRefreshing,
             onRefresh = {
-                val started = onRefresh(categories[currentPage()])
+                val started = onRefresh(categories.getOrNull(currentPage()))
                 if (!started) return@PullRefresh
                 scope.launch {
                     // Fake refresh status but hide it after a second as it's a long running task
@@ -121,6 +129,9 @@ fun AnimeLibraryContent(
                     displayMode = displayMode,
                     getColumnsForOrientation = getColumnsForOrientation,
                     libraryListSize = libraryListSize,
+                    onPageScrollState = { page, scrollState ->
+                        if (scrollState == null) pageScrollStates.remove(page) else pageScrollStates[page] = scrollState
+                    },
                     getLibraryForPage = getAnimeLibraryForPage,
                     onClickAnime = onClickAnime,
                     onLongClickAnime = onToggleRangeSelection,
@@ -136,6 +147,7 @@ fun AnimeLibraryContent(
                 val page = pagerState.currentPage.coerceIn(0, categories.lastIndex.coerceAtLeast(0))
                 CollapsingHeaderColumn(
                     header = {
+                        chipRow?.invoke()
                         if (showChips) {
                             LibraryCategoryChips(
                                 chips = categories.map {
@@ -149,9 +161,11 @@ fun AnimeLibraryContent(
                             )
                         }
                         newLayout.hero()
-                        newLayout.collectionHeader(page)
+                        newLayout.categoryNameLine(page)
                     },
                     modifier = Modifier.fillMaxSize(),
+                    isContentScrolled = isPageScrolled,
+                    pinned = { isListScrolled -> newLayout.toolsRow(page, isListScrolled) },
                 ) {
                     pager()
                 }

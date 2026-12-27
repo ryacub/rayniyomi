@@ -1,6 +1,8 @@
 package eu.kanade.presentation.library.manga
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
@@ -28,12 +30,14 @@ fun MangaLibraryCardGrid(
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
     cardOptions: CardOptions,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val selectedIds = remember(selection) { selection.mapTo(HashSet()) { it.id } }
 
     LibraryCardGrid(
         items = items,
         columnsPref = columns,
+        state = gridState,
         itemKey = { it.libraryManga.id },
         contentPadding = contentPadding + PaddingValues(top = 8.dp),
         leading = { globalSearchItem(searchQuery, onGlobalSearchClicked) },

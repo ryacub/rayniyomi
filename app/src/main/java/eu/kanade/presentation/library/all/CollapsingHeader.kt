@@ -53,6 +53,8 @@ private class HeaderScrollState {
 fun CollapsingHeaderColumn(
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    isContentScrolled: Boolean = false,
+    pinned: (@Composable (isContentScrolled: Boolean) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val scroll = remember { HeaderScrollState() }
@@ -78,6 +80,7 @@ fun CollapsingHeaderColumn(
         ) {
             header()
         }
+        pinned?.invoke(isContentScrolled)
         content()
     }
 }

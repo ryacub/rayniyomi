@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +57,8 @@ fun AllLibraryPage(
     onLongClick: (AllLibraryItem) -> Unit,
     onClickContinue: ((AllLibraryItem) -> Unit)?,
     onGlobalSearchClicked: () -> Unit,
+    listState: LazyListState,
+    gridState: LazyGridState,
 ) {
     if (items.isEmpty()) {
         AllLibraryEmptyPage(searchQuery, hasActiveFilters, contentPadding, onGlobalSearchClicked)
@@ -73,6 +77,7 @@ fun AllLibraryPage(
         LibraryDisplayMode.CardGrid -> LibraryCardGrid(
             items = items,
             columnsPref = columnsPref,
+            state = gridState,
             itemKey = { it.key },
             contentPadding = contentPadding + PaddingValues(top = 8.dp),
             leading = { allGlobalSearchItem(searchQuery, onGlobalSearchClicked, horizontalMargin = 0.dp) },
@@ -95,6 +100,7 @@ fun AllLibraryPage(
             modifier = Modifier.fillMaxSize(),
             columns = columnsPref,
             contentPadding = contentPadding,
+            state = gridState,
         ) {
             allGlobalSearchItem(searchQuery, onGlobalSearchClicked, horizontalMargin = 8.dp)
             items(
@@ -140,6 +146,7 @@ fun AllLibraryPage(
 
         LibraryDisplayMode.List -> FastScrollLazyColumn(
             modifier = Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = contentPadding + PaddingValues(vertical = 8.dp),
         ) {
             item {

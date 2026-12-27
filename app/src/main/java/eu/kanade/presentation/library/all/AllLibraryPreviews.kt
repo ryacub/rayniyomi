@@ -74,35 +74,3 @@ private fun ContinueRowBoard(scrollState: ScrollState = rememberScrollState()) {
         }
     }
 }
-
-@BoardWidthPreview
-@Composable
-private fun CatalogHeaderPreview() {
-    TachiyomiPreviewTheme {
-        Surface {
-            Column(modifier = Modifier.width(390.dp).padding(vertical = 8.dp)) {
-                CatalogHeader(
-                    title = null,
-                    count = 42,
-                    sortLabel = "Sort: Title",
-                    showsListIcon = true,
-                    onClickSort = {},
-                    onClickLayout = {},
-                )
-                CatalogHeader(
-                    title = "Favorites",
-                    count = null,
-                    sortLabel = "Sort: Last viewed",
-                    showsListIcon = false,
-                    onClickSort = {},
-                    onClickLayout = {},
-                )
-                AllLibraryTabs(
-                    tabs = listOf(AllTab("Default", 30), AllTab("Favorites", 12), AllTab("Weekly", null)),
-                    selectedIndex = 1,
-                    onClickTab = {},
-                )
-            }
-        }
-    }
-}

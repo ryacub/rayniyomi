@@ -2,50 +2,35 @@ package eu.kanade.tachiyomi.ui.library.all
 
 import eu.kanade.tachiyomi.data.library.LibraryUpdateProgress
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
+import eu.kanade.tachiyomi.ui.library.libraryFilterCount
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.TriState
 import kotlin.random.Random
 
 class AllLibraryRulesTest {
 
     @Test
-    fun `header shows the library count when the tabs are on screen`() {
-        assertEquals(
-            CatalogHeader(categoryName = null, count = 42),
-            catalogHeader(
-                tabsVisible = true,
-                showCount = true,
-                libraryCount = 42,
-                categoryName = "Action",
-                categoryCount = 7,
-            ),
-        )
+    fun categoryLineFollowsTheVisibleSelectorAndCategoryCount() {
+        assertNull(categoryNameLine(true, 2, "Action", 7, true))
+        assertEquals("Action · 7", categoryNameLine(false, 2, "Action", 7, true))
+        assertEquals("Action", categoryNameLine(false, 2, "Action", 7, false))
+        assertNull(categoryNameLine(false, 1, "Action", 7, true))
     }
 
     @Test
-    fun `header shows the category name and count when the tabs are not on screen`() {
+    fun filterCountCombinesEffectiveDownloadOtherAndTrackerFilters() {
+        assertEquals(0, libraryFilterCount(false, TriState.DISABLED, emptyList(), emptyList()))
+        assertEquals(1, libraryFilterCount(false, TriState.DISABLED, listOf(TriState.ENABLED_IS), emptyList()))
         assertEquals(
-            CatalogHeader(categoryName = "Action", count = 7),
-            catalogHeader(
-                tabsVisible = false,
-                showCount = true,
-                libraryCount = 42,
-                categoryName = "Action",
-                categoryCount = 7,
-            ),
+            2,
+            libraryFilterCount(false, TriState.DISABLED, listOf(TriState.ENABLED_IS), listOf(TriState.ENABLED_NOT)),
         )
-    }
-
-    @Test
-    fun `header hides the count when the option is off`() {
-        assertNull(catalogHeader(true, false, 42, "Action", 7).count)
-        assertEquals(
-            CatalogHeader("Action", null),
-            catalogHeader(false, false, 42, "Action", 7),
-        )
+        assertEquals(1, libraryFilterCount(true, TriState.DISABLED, emptyList(), emptyList()))
+        assertEquals(1, libraryFilterCount(true, TriState.ENABLED_IS, emptyList(), emptyList()))
     }
 
     @Test

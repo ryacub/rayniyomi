@@ -10,12 +10,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +35,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkManager
@@ -44,13 +51,13 @@ import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
-import eu.kanade.presentation.library.components.LibraryCollectionHeader
 import eu.kanade.presentation.library.components.LibraryHeroCard
 import eu.kanade.presentation.library.components.LibraryNewLayout
 import eu.kanade.presentation.library.components.LibrarySearchHelpDialog
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.components.LibraryToolbarProgress
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
+import eu.kanade.presentation.library.components.LibraryToolsRow
 import eu.kanade.presentation.library.components.LibraryUpdateSummarySheet
 import eu.kanade.presentation.library.components.heroVisible
 import eu.kanade.presentation.library.manga.MangaLibraryContent
@@ -237,19 +244,31 @@ data object MangaLibraryTab : Tab {
                         )
                     }
                 },
-                collectionHeader = { page ->
+                categoryNameLine = { page ->
                     val categories = state.categories
                     val categoriesById = categories.associateBy { it.id }
-                    val category = categories.getOrNull(page)
-                    val categoryName = category?.visualName(categoriesById, context).orEmpty()
-                    val header = state.collectionHeader(page, categoryName)
-                    LibraryCollectionHeader(
-                        title = header.categoryName ?: stringResource(AYMR.strings.library_manga_collection),
-                        count = header.count,
+                    val categoryName = categories.getOrNull(page)?.visualName(categoriesById, context).orEmpty()
+                    state.collectionHeader(page, categoryName)?.let { name ->
+                        Text(
+                            text = name,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                toolsRow = { page, isListScrolled ->
+                    val category = state.categories.getOrNull(page)
+                    LibraryToolsRow(
                         sortLabel = stringResource(mangaSortShortLabel(category.sort.type)),
-                        hasActiveFilters = state.hasActiveFilters,
+                        activeFilterCount = state.activeFilterCount,
+                        showsListIcon = layoutButtonShowsList(shownDisplayMode),
+                        isListScrolled = isListScrolled,
                         onClickSort = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
                         onClickFilter = { screenModel.showSettingsDialog(AllSettingsPage.FILTER) },
+                        onClickLayout = { libraryPreferences.displayMode().set(layoutToggleTarget(shownDisplayMode)) },
                     )
                 },
             )
@@ -257,7 +276,16 @@ data object MangaLibraryTab : Tab {
             null
         }
 
+        val topBarScrollBehavior = if (newUi && state.searchQuery == null && !state.selectionMode) {
+            TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
+        } else {
+            TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+        }
+        LaunchedEffect(state.searchQuery, state.selectionMode) {
+            topBarScrollBehavior.state.heightOffset = 0f
+        }
         Scaffold(
+            topBarScrollBehavior = topBarScrollBehavior,
             topBar = { scrollBehavior ->
                 val title = if (newUi) {
                     LibraryToolbarTitle(stringResource(MR.strings.label_library))
@@ -270,7 +298,7 @@ data object MangaLibraryTab : Tab {
                 }
                 val tabVisible = state.showCategoryTabs && state.categories.size > 1
                 LibraryToolbar(
-                    hasActiveFilters = state.hasActiveFilters,
+                    hasActiveFilters = state.hasActiveFilters || state.activeFilterCount > 0,
                     selectedCount = state.selection.size,
                     title = title,
                     onClickUnselectAll = screenModel::clearSelection,
@@ -282,10 +310,6 @@ data object MangaLibraryTab : Tab {
                     },
                     onClickFilter = screenModel::showSettingsDialog,
                     showFilterAction = !newUi,
-                    onClickLayout = {
-                        libraryPreferences.displayMode().set(layoutToggleTarget(shownDisplayMode))
-                    }.takeIf { newUi },
-                    layoutShowsList = layoutButtonShowsList(shownDisplayMode),
                     onClickSearchHelp = screenModel::showSearchHelp,
                     onClickRefresh = {
                         onClickRefresh(
@@ -307,7 +331,7 @@ data object MangaLibraryTab : Tab {
                     },
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = screenModel::search,
-                    scrollBehavior = scrollBehavior.takeIf { !tabVisible }, // For scroll overlay when no tab
+                    scrollBehavior = scrollBehavior.takeIf { newUi || !tabVisible }, // For scroll overlay when no tab
                     navigateUp = navigateUp,
                     updateProgress = updateProgress?.let {
                         LibraryToolbarProgress(it.activeTitles, it.completed, it.total)
@@ -338,10 +362,12 @@ data object MangaLibraryTab : Tab {
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         ) { scaffoldPadding ->
+            val showEmptyLibrary = state.searchQuery.isNullOrEmpty() && state.isLibraryEmpty &&
+                if (newUi) state.activeFilterCount == 0 else !state.hasActiveFilters
             val body: @Composable (PaddingValues) -> Unit = { contentPadding ->
                 when {
                     state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
-                    state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
+                    showEmptyLibrary -> {
                         val handler = LocalUriHandler.current
                         EmptyScreen(
                             stringRes = MR.strings.information_empty_library,
@@ -357,13 +383,14 @@ data object MangaLibraryTab : Tab {
                     }
                     else -> {
                         MangaLibraryContent(
+                            chipRow = chipRow.takeIf { newUi && !state.selectionMode },
                             categories = state.categories,
                             searchQuery = state.searchQuery,
                             selection = state.selection,
                             contentPadding = contentPadding,
                             currentPage = { screenModel.activeCategoryIndex },
-                            hasActiveFilters = state.hasActiveFilters,
-                            showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
+                            hasActiveFilters = state.hasActiveFilters || state.activeFilterCount > 0,
+                            showPageTabs = state.showCategoryTabs || (!newUi && !state.searchQuery.isNullOrEmpty()),
                             onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
                             onMangaClicked = {
                                 val detail = MangaScreen(it)
@@ -421,7 +448,9 @@ data object MangaLibraryTab : Tab {
                     }
                 }
             }
-            val visibleChipRow = chipRow?.takeIf { !state.selectionMode }
+            val visibleChipRow = chipRow?.takeIf {
+                !state.selectionMode && (!newUi || state.isLoading || showEmptyLibrary)
+            }
             if (visibleChipRow == null) {
                 body(scaffoldPadding)
             } else {

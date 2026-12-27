@@ -4,10 +4,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FlipToBack
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -56,8 +54,6 @@ internal fun LibraryToolbar(
     onClickCancelUpdate: () -> Unit = {},
     onClickUpdateSummaryInfo: () -> Unit = {},
     onClickCloseUpdateSummary: () -> Unit = {},
-    onClickLayout: (() -> Unit)? = null,
-    layoutShowsList: Boolean = true,
     showFilterAction: Boolean = true,
 ) {
     Column {
@@ -82,8 +78,6 @@ internal fun LibraryToolbar(
                     onClickOpenRandomEntry = onClickOpenRandomEntry,
                     scrollBehavior = scrollBehavior,
                     navigateUp = navigateUp,
-                    onClickLayout = onClickLayout,
-                    layoutShowsList = layoutShowsList,
                     showFilterAction = showFilterAction,
                 )
             }
@@ -116,8 +110,6 @@ private fun LibraryRegularToolbar(
     onClickOpenRandomEntry: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
     navigateUp: (() -> Unit)?,
-    onClickLayout: (() -> Unit)?,
-    layoutShowsList: Boolean,
     showFilterAction: Boolean,
 ) {
     val pillAlpha = if (isSystemInDarkTheme()) 0.12f else 0.08f
@@ -145,23 +137,6 @@ private fun LibraryRegularToolbar(
             val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current
             AppBarActions(
                 listOfNotNull(
-                    onClickLayout?.let {
-                        AppBar.Action(
-                            title = stringResource(
-                                if (layoutShowsList) {
-                                    AYMR.strings.all_switch_to_list
-                                } else {
-                                    AYMR.strings.all_switch_to_grid
-                                },
-                            ),
-                            icon = if (layoutShowsList) {
-                                Icons.AutoMirrored.Outlined.ViewList
-                            } else {
-                                Icons.Outlined.GridView
-                            },
-                            onClick = it,
-                        )
-                    },
                     AppBar.Action(
                         title = stringResource(MR.strings.action_filter),
                         icon = Icons.Outlined.FilterList,
@@ -247,8 +222,6 @@ private fun LibraryToolbarPreview(newInterface: Boolean) {
                 searchQuery = null,
                 onSearchQueryChange = {},
                 scrollBehavior = null,
-                onClickLayout = if (newInterface) ({}) else null,
-                layoutShowsList = true,
                 showFilterAction = !newInterface,
             )
         }

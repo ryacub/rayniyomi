@@ -77,6 +77,26 @@ class CollapsingHeaderColumnTest {
         composeRule.onNodeWithTag("row 0").assertTopPositionInRootIsEqualTo(50.dp)
     }
 
+    @Test
+    fun pinnedToolsStayVisibleAfterHeaderCollapse() {
+        composeRule.setContent {
+            Box(Modifier.height(320.dp).testTag("viewport")) {
+                CollapsingHeaderColumn(
+                    header = { Box(Modifier.fillMaxWidth().height(600.dp).testTag("header")) },
+                    pinned = { Box(Modifier.fillMaxWidth().height(48.dp).testTag("tools")) },
+                ) {
+                    LazyColumn {
+                        items(20) { index -> Box(Modifier.fillMaxWidth().height(80.dp).testTag("row $index")) }
+                    }
+                }
+            }
+        }
+        composeRule.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("header")))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 2000f) }
+        composeRule.onNodeWithTag("tools").assertIsDisplayed().assertTopPositionInRootIsEqualTo(0.dp)
+        composeRule.onNodeWithTag("row 0").assertIsDisplayed()
+    }
+
     private fun setTallHeader(headerHeight: State<Dp> = mutableStateOf(600.dp)) {
         composeRule.setContent {
             Box(Modifier.height(400.dp).testTag("viewport")) {

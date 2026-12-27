@@ -63,6 +63,29 @@ class SelectedColorContrastTest {
         assertEquals(emptyList<String>(), unreadable)
     }
 
+    @Test
+    fun `library tool pill text is readable in every static theme mode`() {
+        val unreadable = staticSchemes.flatMap { (name, scheme) ->
+            listOf(
+                "light" to scheme.getColorScheme(isDark = false, isAmoled = false),
+                "dark" to scheme.getColorScheme(isDark = true, isAmoled = false),
+                "amoled" to scheme.getColorScheme(isDark = true, isAmoled = true),
+            ).flatMap { (mode, colors) ->
+                listOf(
+                    "sort" to (colors.onSurface to colors.surface),
+                    "inactive filter" to (colors.onSurface to colors.surface),
+                    "active filter" to (colors.onSecondaryContainer to colors.secondaryContainer),
+                ).mapNotNull { (label, pair) ->
+                    val (foreground, background) = pair
+                    val contrast = contrastRatio(background, foreground.compositeOver(background))
+                    "$name $mode $label $contrast".takeIf { contrast < 4.5 }
+                }
+            }
+        }
+
+        assertEquals(emptyList<String>(), unreadable)
+    }
+
     private fun ColorScheme.selectedRatio(): Double = contrastRatio(secondaryContainer, onSecondaryContainer)
 
     private fun ColorScheme.ratioText(): String = "%.2f".format(Locale.ROOT, selectedRatio())
