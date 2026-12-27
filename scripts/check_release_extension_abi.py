@@ -599,8 +599,7 @@ def is_synthetic_signature(signature: str, flags: int) -> bool:
     """
     if flags & ACC_SYNTHETIC:
         return True
-    class_name = signature.split(";->", 1)[0]
-    return "$$ExternalSynthetic" in class_name
+    return "$$ExternalSynthetic" in signature
 
 
 def baseline_rows(method_flags: dict[str, int]) -> list[str]:
