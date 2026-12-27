@@ -588,18 +588,18 @@ def render_flags(flags: int) -> str:
 def is_synthetic_signature(signature: str, flags: int) -> bool:
     """Report whether a member is a compiler artifact rather than exported API.
 
-    Two forms exist and only one carries ACC_SYNTHETIC. R8 also emits whole
-    classes, such as `LocaleHelper$$ExternalSyntheticLambda0`, whose members are
-    ordinary public interface methods with no synthetic flag. Those class names
-    hold an index that R8 assigns per class, so an unrelated change elsewhere
-    renumbers or drops one and fails the check for no reason. Match them by name.
+    R8 emits external synthetic lambda classes with unstable indexed names.
+    Ignore those names only in the declaring class and parameter descriptors.
+    Method names and return types remain part of the stable signature.
 
     Kotlin's own `$$serializer` and `$$inlined` classes are named by the compiler
     from the source, so they stay stable and remain part of the surface.
     """
     if flags & ACC_SYNTHETIC:
         return True
-    return "$$ExternalSynthetic" in signature
+    owner, _, member = signature.partition(";->")
+    parameters = member.partition("(")[2].partition(")")[0]
+    return "$$ExternalSynthetic" in owner or "$$ExternalSynthetic" in parameters
 
 
 def baseline_rows(method_flags: dict[str, int]) -> list[str]:
