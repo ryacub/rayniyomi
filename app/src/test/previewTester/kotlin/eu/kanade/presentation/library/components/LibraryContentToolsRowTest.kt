@@ -25,6 +25,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -38,6 +39,7 @@ import eu.kanade.tachiyomi.ui.library.all.CardOptions
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.Assert.assertEquals
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -52,6 +54,7 @@ class LibraryContentToolsRowTest {
 
     @Test
     fun allContentShowsThePinnedToolsRow() {
+        val clicked = mutableListOf<String>()
         composeRule.setContent {
             AllLibraryContent(
                 state = AllLibraryScreenModel.State(isLoading = false, activeFilterCount = 2),
@@ -69,12 +72,16 @@ class LibraryContentToolsRowTest {
                 onOpenHistory = {},
                 onRefresh = { false },
                 onGlobalSearchClicked = {},
-                onClickSort = {},
-                onClickFilter = {},
-                onClickLayout = {},
+                onClickSort = { clicked += "sort" },
+                onClickFilter = { clicked += "filter" },
+                onClickLayout = { clicked += "layout" },
             )
         }
         assertToolsAreDisplayed()
+        composeRule.onNodeWithContentDescription("Sort: Title").performClick()
+        composeRule.onNodeWithContentDescription("Filter, 2 active").performClick()
+        composeRule.onNodeWithContentDescription("Switch to list view").performClick()
+        composeRule.runOnIdle { assertEquals(listOf("sort", "filter", "layout"), clicked) }
     }
 
     @Test
@@ -112,6 +119,10 @@ class LibraryContentToolsRowTest {
 
         composeRule.onNodeWithText("Media chips").assertIsNotDisplayed()
         composeRule.onNodeWithContentDescription("Filter, 2 active").assertIsDisplayed()
+
+        composeRule.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("media chips")))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -1000f) }
+        composeRule.onNodeWithText("Media chips").assertIsDisplayed()
     }
 
     @Test
@@ -162,6 +173,7 @@ class LibraryContentToolsRowTest {
 
     @Test
     fun mangaContentShowsThePinnedToolsRow() {
+        val clicked = mutableListOf<String>()
         composeRule.setContent {
             MangaLibraryContent(
                 categories = emptyList(),
@@ -182,16 +194,19 @@ class LibraryContentToolsRowTest {
                 displayMode = LibraryDisplayMode.List,
                 getColumnsForOrientation = { error("The empty page does not request grid columns") },
                 libraryListSize = 1,
-                newLayout = testNewLayout(),
+                newLayout = testNewLayout(clicked),
                 cardOptions = CardOptions(false, false, false, false, false),
                 getLibraryForPage = { emptyList() },
             )
         }
         assertToolsAreDisplayed()
+        clickAllTools()
+        composeRule.runOnIdle { assertEquals(listOf("sort", "filter", "layout"), clicked) }
     }
 
     @Test
     fun animeContentShowsThePinnedToolsRow() {
+        val clicked = mutableListOf<String>()
         composeRule.setContent {
             AnimeLibraryContent(
                 categories = emptyList(),
@@ -212,21 +227,39 @@ class LibraryContentToolsRowTest {
                 displayMode = LibraryDisplayMode.List,
                 getColumnsForOrientation = { error("The empty page does not request grid columns") },
                 libraryListSize = 1,
-                newLayout = testNewLayout(),
+                newLayout = testNewLayout(clicked),
                 cardOptions = CardOptions(false, false, false, false, false),
                 getAnimeLibraryForPage = { emptyList() },
             )
         }
         assertToolsAreDisplayed()
+        clickAllTools()
+        composeRule.runOnIdle { assertEquals(listOf("sort", "filter", "layout"), clicked) }
     }
 
-    private fun testNewLayout() = LibraryNewLayout(
+    private fun testNewLayout(clicked: MutableList<String>) = LibraryNewLayout(
         hero = {},
         categoryNameLine = {},
-        toolsRow = { _, isScrolled -> LibraryToolsRow("Recent", 2, true, isScrolled, {}, {}, {}) },
+        toolsRow = { _, isScrolled ->
+            LibraryToolsRow(
+                "Recent",
+                2,
+                true,
+                isScrolled,
+                { clicked += "sort" },
+                { clicked += "filter" },
+                { clicked += "layout" },
+            )
+        },
     )
 
     private fun assertToolsAreDisplayed() {
         composeRule.onNodeWithContentDescription("Filter, 2 active").assertIsDisplayed()
+    }
+
+    private fun clickAllTools() {
+        composeRule.onNodeWithContentDescription("Sort: Recent").performClick()
+        composeRule.onNodeWithContentDescription("Filter, 2 active").performClick()
+        composeRule.onNodeWithContentDescription("Switch to list view").performClick()
     }
 }
