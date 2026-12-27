@@ -292,7 +292,7 @@ data object AnimeLibraryTab : Tab {
                 }
                 val tabVisible = state.showCategoryTabs && state.categories.size > 1
                 LibraryToolbar(
-                    hasActiveFilters = state.hasActiveFilters || state.activeFilterCount > 0,
+                    hasActiveFilters = state.hasActiveFilters,
                     selectedCount = state.selection.size,
                     title = title,
                     onClickUnselectAll = screenModel::clearSelection,
@@ -355,8 +355,8 @@ data object AnimeLibraryTab : Tab {
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         ) { scaffoldPadding ->
-            val showEmptyLibrary = state.searchQuery.isNullOrEmpty() && state.isLibraryEmpty &&
-                if (newUi) state.activeFilterCount == 0 else !state.hasActiveFilters
+            val hasActiveFilters = if (newUi) state.activeFilterCount > 0 else state.hasActiveFilters
+            val showEmptyLibrary = state.searchQuery.isNullOrEmpty() && state.isLibraryEmpty && !hasActiveFilters
             val body: @Composable (PaddingValues) -> Unit = { contentPadding ->
                 when {
                     state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
@@ -382,7 +382,7 @@ data object AnimeLibraryTab : Tab {
                             selection = state.selection,
                             contentPadding = contentPadding,
                             currentPage = { screenModel.activeCategoryIndex },
-                            hasActiveFilters = state.hasActiveFilters || state.activeFilterCount > 0,
+                            hasActiveFilters = hasActiveFilters,
                             showPageTabs = state.showCategoryTabs || (!newUi && !state.searchQuery.isNullOrEmpty()),
                             onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
                             onAnimeClicked = {

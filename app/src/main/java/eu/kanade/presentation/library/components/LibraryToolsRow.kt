@@ -98,7 +98,7 @@ fun LibraryToolsRow(
                 ) {
                     ToolPill(
                         label = sortLabel,
-                        spokenLabel = stringResource(MR.strings.library_sort_accessibility, sortLabel),
+                        spokenLabel = stringResource(AYMR.strings.all_sort_prefix, sortLabel),
                         icon = { Icon(Icons.Outlined.SwapVert, contentDescription = null, Modifier.size(18.dp)) },
                         onClick = onClickSort,
                     )
