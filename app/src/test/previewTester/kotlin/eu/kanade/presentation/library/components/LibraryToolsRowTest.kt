@@ -92,4 +92,25 @@ class LibraryToolsRowTest {
         composeRule.onNodeWithTag("content").performTouchInput { click(Offset(x = 10.dp.toPx(), y = 8.dp.toPx())) }
         composeRule.runOnIdle { assertEquals(1, clicked.intValue) }
     }
+
+    @Test
+    fun fadeIsAbsentWhenListIsAtTheTop() {
+        composeRule.setContent {
+            Column {
+                LibraryToolsRow("Recent", 0, true, false, {}, {}, {}, Modifier.testTag("tools"))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .background(Color.Red)
+                        .testTag("content"),
+                )
+            }
+        }
+        val rowBottom = composeRule.onNodeWithTag("tools").fetchSemanticsNode().boundsInRoot.bottom
+        val pixelY = (rowBottom + with(composeRule.density) { 8.dp.toPx() }).toInt()
+        val pixelX = with(composeRule.density) { 10.dp.toPx() }.toInt()
+        val pixel = composeRule.onRoot().captureToImage().toPixelMap()[pixelX, pixelY]
+        assertEquals(Color.Red.toArgb(), pixel.toArgb())
+    }
 }
