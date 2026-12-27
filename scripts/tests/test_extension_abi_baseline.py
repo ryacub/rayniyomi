@@ -92,6 +92,16 @@ class ExtensionAbiBaselineTest(unittest.TestCase):
 
         self.assertEqual(rows, [f"{signature} [PUBLIC]"])
 
+    def test_keeps_ordinary_owner_and_parameters_when_method_name_has_marker(self) -> None:
+        signature = (
+            "Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;"
+            "->invoke$$ExternalSynthetic(Ljava/lang/String;)V"
+        )
+
+        rows = baseline_rows({signature: ACC_PUBLIC})
+
+        self.assertEqual(rows, [f"{signature} [PUBLIC]"])
+
     def test_keeps_kotlin_compiler_generated_classes(self) -> None:
         """`$$serializer` and `$$inlined` names come from the source, so they are stable."""
         serializer = (
