@@ -34,16 +34,23 @@ import eu.kanade.presentation.library.all.AllLibraryContent
 import eu.kanade.presentation.library.anime.AnimeLibraryContent
 import eu.kanade.presentation.library.manga.MangaLibraryContent
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.tachiyomi.ui.library.all.AllCategory
+import eu.kanade.tachiyomi.ui.library.all.AllLibrary
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.all.CardOptions
+import eu.kanade.tachiyomi.ui.library.all.mangaSortShortLabel
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.library.manga.model.MangaLibrarySort
+import tachiyomi.domain.library.manga.model.sort
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.stringResource
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34], qualifiers = "w360dp-h800dp")
@@ -57,7 +64,14 @@ class LibraryContentToolsRowTest {
         val clicked = mutableListOf<String>()
         composeRule.setContent {
             AllLibraryContent(
-                state = AllLibraryScreenModel.State(isLoading = false, activeFilterCount = 2),
+                state = AllLibraryScreenModel.State(
+                    isLoading = false,
+                    activeFilterCount = 2,
+                    library = AllLibrary(
+                        categories = listOf(AllCategory("a", "First", 1, null)),
+                        itemsByCategory = mapOf("a" to emptyList()),
+                    ),
+                ),
                 contentPadding = PaddingValues(),
                 chipRow = null,
                 updateStatus = {},
@@ -78,6 +92,7 @@ class LibraryContentToolsRowTest {
             )
         }
         assertToolsAreDisplayed()
+        composeRule.onNodeWithText("No match found").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Sort: Title").performClick()
         composeRule.onNodeWithContentDescription("Filter, 2 active").performClick()
         composeRule.onNodeWithContentDescription("Switch to list view").performClick()
@@ -174,9 +189,10 @@ class LibraryContentToolsRowTest {
     @Test
     fun mangaContentShowsThePinnedToolsRow() {
         val clicked = mutableListOf<String>()
+        val category = Category(id = 1L, name = "Manga", order = 0L, flags = 0L, hidden = false)
         composeRule.setContent {
             MangaLibraryContent(
-                categories = emptyList(),
+                categories = listOf(category),
                 searchQuery = null,
                 selection = emptyList(),
                 contentPadding = PaddingValues(),
@@ -200,16 +216,82 @@ class LibraryContentToolsRowTest {
             )
         }
         assertToolsAreDisplayed()
+        composeRule.onNodeWithText("No match found").assertIsDisplayed()
         clickAllTools()
         composeRule.runOnIdle { assertEquals(listOf("sort", "filter", "layout"), clicked) }
     }
 
     @Test
+    fun mangaCategorySelectionUpdatesSort() {
+        val clicked = mutableListOf<String>()
+        val categories = listOf(
+            Category(id = 1L, name = "First", order = 0L, flags = MangaLibrarySort.default.flag, hidden = false),
+            Category(
+                id = 2L,
+                name = "Second",
+                order = 1L,
+                flags = MangaLibrarySort(
+                    MangaLibrarySort.Type.LatestChapter,
+                    MangaLibrarySort.Direction.Ascending,
+                ).flag,
+                hidden = false,
+            ),
+        )
+        composeRule.setContent {
+            MangaLibraryContent(
+                categories = categories,
+                searchQuery = null,
+                selection = emptyList(),
+                contentPadding = PaddingValues(),
+                currentPage = { 0 },
+                hasActiveFilters = true,
+                showPageTabs = true,
+                onChangeCurrentPage = {},
+                onMangaClicked = {},
+                onContinueReadingClicked = null,
+                onToggleSelection = {},
+                onToggleRangeSelection = {},
+                onRefresh = { false },
+                onGlobalSearchClicked = {},
+                getNumberOfMangaForCategory = { null },
+                displayMode = LibraryDisplayMode.List,
+                getColumnsForOrientation = { error("The empty page does not request grid columns") },
+                libraryListSize = 1,
+                newLayout = LibraryNewLayout(
+                    hero = {},
+                    categoryNameLine = {},
+                    toolsRow = { page, isScrolled ->
+                        LibraryToolsRow(
+                            stringResource(mangaSortShortLabel(categories[page].sort.type)),
+                            0,
+                            true,
+                            isScrolled,
+                            { clicked += "sort" },
+                            { clicked += "filter" },
+                            { clicked += "layout" },
+                        )
+                    },
+                ),
+                cardOptions = CardOptions(false, false, false, false, false),
+                getLibraryForPage = { emptyList() },
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Sort: Title").assertIsDisplayed()
+        composeRule.onNodeWithText("First").assertIsDisplayed()
+        composeRule.onNodeWithText("Second").performClick()
+        composeRule.onNodeWithContentDescription("Sort: Latest").assertIsDisplayed()
+        composeRule.onNodeWithText("Second").assertIsDisplayed()
+        composeRule.onNodeWithText("No match found").assertIsDisplayed()
+    }
+
+    @Test
     fun animeContentShowsThePinnedToolsRow() {
         val clicked = mutableListOf<String>()
+        val category = Category(id = 1L, name = "Anime", order = 0L, flags = 0L, hidden = false)
         composeRule.setContent {
             AnimeLibraryContent(
-                categories = emptyList(),
+                categories = listOf(category),
                 searchQuery = null,
                 selection = emptyList(),
                 contentPadding = PaddingValues(),
@@ -233,6 +315,7 @@ class LibraryContentToolsRowTest {
             )
         }
         assertToolsAreDisplayed()
+        composeRule.onNodeWithText("No match found").assertIsDisplayed()
         clickAllTools()
         composeRule.runOnIdle { assertEquals(listOf("sort", "filter", "layout"), clicked) }
     }
