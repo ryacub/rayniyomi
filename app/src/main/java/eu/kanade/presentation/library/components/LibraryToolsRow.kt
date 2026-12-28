@@ -206,6 +206,8 @@ private fun LibraryToolsRowAmoledPreview() {
             Column {
                 LibraryToolsRow("Recent", 2, false, true, {}, {}, {})
                 LibraryPreviewContent()
+                LibraryToolsRow("Recent", 0, false, false, {}, {}, {})
+                LibraryPreviewContent()
             }
         }
     }
