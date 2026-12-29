@@ -271,6 +271,19 @@ class AnimeLibraryScreenModelPerItemWorkTest {
     }
 
     @Test
+    fun `the settings sheet opens when the saved category index is too high`() = runTest(vt.scheduler) {
+        val model = createModel(prefs = listOf(newUiOn))
+        awaitAssert({ model.state.value.categories }) { it.isNotEmpty() }
+
+        model.activeCategoryIndex = 5
+        awaitAssert({ model.activeCategoryIndex }) { it == 5 }
+        model.showSettingsDialog(AllSettingsPage.DISPLAY)
+
+        val dialog = model.state.value.dialog as AnimeLibraryScreenModel.Dialog.SettingsSheet
+        assertEquals(model.state.value.categories.last().id, dialog.categoryId)
+    }
+
+    @Test
     fun `the settings sheet keeps the opened category after a filter empties it`() = runTest(vt.scheduler) {
         val second = Category(id = 2L, name = "Second", order = 1L, flags = 0L, hidden = false)
         val fresh = category.copy(
