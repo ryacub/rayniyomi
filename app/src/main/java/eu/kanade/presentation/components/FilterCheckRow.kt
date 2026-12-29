@@ -73,7 +73,7 @@ internal fun FilterCheckRow(
                 indication = LocalIndication.current,
                 onClick = onClick ?: {},
             )
-            .semantics { stateDescription = stateName }
+            .semantics { if (box != ToggleableState.Indeterminate) stateDescription = stateName }
             .heightIn(min = 50.dp)
             .padding(start = 24.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

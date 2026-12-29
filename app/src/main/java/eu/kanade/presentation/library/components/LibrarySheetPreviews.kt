@@ -201,10 +201,18 @@ private fun LibrarySheetTwoTrackersPreview() {
 @PreviewLightDark
 @Composable
 private fun LibrarySheetFilterLargeTextPreview() {
+    val longWord = "Donaudampfschifffahrtsgesellsc"
     LibrarySheetPreview(
         page = 0,
-        filters = previewFilters(unread = TriState.ENABLED_IS, completed = TriState.ENABLED_NOT),
-        trackers = listOf(previewTracker("MyAnimeList"), previewTracker("AniList")),
+        filters = previewFilters(unread = TriState.ENABLED_IS, completed = TriState.ENABLED_NOT)
+            .mapIndexed { index, item ->
+                if (index == 0) {
+                    item.copy(offName = longWord, onName = longWord, oppositeName = "Not $longWord")
+                } else {
+                    item
+                }
+            },
+        trackers = listOf(previewTracker(longWord), previewTracker("AniList")),
         fontScale = 2f,
     )
 }
@@ -236,6 +244,7 @@ private fun LibrarySheetAnimeSortPreview() {
 private fun LibrarySheetEmptyFilterPreview() {
     LibrarySheetPreview(
         page = 0,
+        trackers = emptyList(),
         count = ShownCount(shown = 0, total = 0),
         covers = persistentListOf(),
     )
