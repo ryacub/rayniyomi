@@ -176,20 +176,15 @@ fun <I : AllLibraryItem> continueCandidates(items: List<I>): List<I> {
         .sortedByDescending { it.lastViewed }
 }
 
-data class CatalogHeader(val categoryName: String?, val count: Int?)
-
-fun catalogHeader(
-    tabsVisible: Boolean,
-    showCount: Boolean,
-    libraryCount: Int,
-    categoryName: String,
+fun categoryNameLine(
+    selectorVisible: Boolean,
     categoryCount: Int,
-): CatalogHeader {
-    return if (tabsVisible) {
-        CatalogHeader(categoryName = null, count = libraryCount.takeIf { showCount })
-    } else {
-        CatalogHeader(categoryName = categoryName, count = categoryCount.takeIf { showCount })
-    }
+    name: String,
+    itemCount: Int,
+    showCount: Boolean,
+): String? {
+    if (selectorVisible || categoryCount <= 1) return null
+    return if (showCount) "$name · $itemCount" else name
 }
 
 enum class AllLibrarySortType(val labelRes: StringResource, val shortLabelRes: StringResource) {

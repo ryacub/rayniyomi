@@ -37,10 +37,9 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.all.CardOptions
-import eu.kanade.tachiyomi.ui.library.all.CatalogHeader
-import eu.kanade.tachiyomi.ui.library.all.catalogHeader
-import eu.kanade.tachiyomi.ui.library.all.categoryTabsVisible
+import eu.kanade.tachiyomi.ui.library.all.categoryNameLine
 import eu.kanade.tachiyomi.ui.library.all.firstContinueWithNext
+import eu.kanade.tachiyomi.ui.library.libraryFilterCount
 import eu.kanade.tachiyomi.ui.library.toLibraryHero
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
@@ -217,21 +216,32 @@ class MangaLibraryScreenModel(
             getLibraryItemPreferencesFlow(),
             getTrackingFilterFlow(),
         ) { prefs, trackFilter ->
-            (
+            val activeFilters = listOf(
+                prefs.filterDownloaded,
+                prefs.filterUnread,
+                prefs.filterStarted,
+                prefs.filterBookmarked,
+                prefs.filterCompleted,
+                prefs.filterIntervalCustom,
+            ) + trackFilter.values
+            val count = libraryFilterCount(
+                prefs.globalFilterDownloaded,
+                prefs.filterDownloaded,
                 listOf(
-                    prefs.filterDownloaded,
                     prefs.filterUnread,
                     prefs.filterStarted,
                     prefs.filterBookmarked,
                     prefs.filterCompleted,
                     prefs.filterIntervalCustom,
-                ) + trackFilter.values
-                ).any { it != TriState.DISABLED }
+                ),
+                trackFilter.values,
+            )
+            activeFilters.any { it != TriState.DISABLED } to count
         }
             .distinctUntilChanged()
-            .onEach {
+            .onEach { (hasActiveFilters, activeFilterCount) ->
                 mutableState.update { state ->
-                    state.copy(hasActiveFilters = it)
+                    state.copy(hasActiveFilters = hasActiveFilters, activeFilterCount = activeFilterCount)
                 }
             }
             .launchIn(viewModelScope)
@@ -694,6 +704,7 @@ class MangaLibraryScreenModel(
         val searchQuery: String? = null,
         val selection: PersistentList<LibraryManga> = persistentListOf(),
         val hasActiveFilters: Boolean = false,
+        val activeFilterCount: Int = 0,
         val showCategoryTabs: Boolean = false,
         val cardOptions: CardOptions = CardOptions(
             showUnread = false,
@@ -732,12 +743,12 @@ class MangaLibraryScreenModel(
             return if (showMangaCount || !searchQuery.isNullOrEmpty()) library[category]?.size else null
         }
 
-        fun collectionHeader(page: Int, categoryName: String): CatalogHeader = catalogHeader(
-            tabsVisible = categoryTabsVisible(showCategoryTabs, categories.size, searchQuery),
+        fun collectionHeader(page: Int, categoryName: String): String? = categoryNameLine(
+            selectorVisible = showCategoryTabs && categories.size > 1,
+            categoryCount = categories.size,
+            name = categoryName,
+            itemCount = getLibraryItemsByPage(page).size,
             showCount = showMangaCount,
-            libraryCount = libraryCount,
-            categoryName = categoryName,
-            categoryCount = getLibraryItemsByPage(page).size,
         )
 
         fun getToolbarTitle(

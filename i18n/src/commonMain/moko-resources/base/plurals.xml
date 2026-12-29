@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <plurals name="library_filter_active_count">
+        <item quantity="one">Filter, %1$d active</item>
+        <item quantity="other">Filter, %1$d active</item>
+    </plurals>
     <plurals name="lock_after_mins">
         <item quantity="one">After %1$s minute</item>
         <item quantity="other">After %1$s minutes</item>

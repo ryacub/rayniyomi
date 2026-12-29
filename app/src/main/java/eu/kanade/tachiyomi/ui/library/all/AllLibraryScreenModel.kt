@@ -23,6 +23,7 @@ import eu.kanade.tachiyomi.di.ViewModelIoDispatcher
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryActions
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
+import eu.kanade.tachiyomi.ui.library.libraryFilterCount
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryActions
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import kotlinx.collections.immutable.ImmutableList
@@ -185,10 +186,26 @@ class AllLibraryScreenModel(
             trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.ANIME, it) },
             trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.MANGA, it) },
         ) { prefs, animeFilter, mangaFilter ->
-            (prefs.activeFilters + animeFilter.values + mangaFilter.values).any { it != TriState.DISABLED }
+            val nonDownloadedFilters = listOf(
+                prefs.unviewed,
+                prefs.started,
+                prefs.bookmarked,
+                prefs.completed,
+                prefs.intervalCustom,
+            )
+            val activeFilters =
+                listOf(prefs.downloaded) + nonDownloadedFilters + animeFilter.values + mangaFilter.values
+            activeFilters.any { it != TriState.DISABLED } to libraryFilterCount(
+                downloadedOnly = prefs.downloadedOnly,
+                downloaded = prefs.downloaded,
+                filters = nonDownloadedFilters,
+                trackedFilters = animeFilter.values + mangaFilter.values,
+            )
         }
             .distinctUntilChanged()
-            .onEach { active -> mutableState.update { it.copy(hasActiveFilters = active) } }
+            .onEach { (active, count) ->
+                mutableState.update { it.copy(hasActiveFilters = active, activeFilterCount = count) }
+            }
             .launchIn(viewModelScope)
 
         combine(getLibraryAnime.subscribe(), getLibraryManga.subscribe()) { anime, manga ->
@@ -555,9 +572,7 @@ class AllLibraryScreenModel(
         val bookmarked: TriState,
         val completed: TriState,
         val intervalCustom: TriState,
-    ) {
-        val activeFilters get() = listOf(downloaded, unviewed, started, bookmarked, completed, intervalCustom)
-    }
+    )
 
     @Immutable
     data class State(
@@ -566,6 +581,7 @@ class AllLibraryScreenModel(
         val searchQuery: String? = null,
         val selection: List<AllLibraryItem> = emptyList(),
         val hasActiveFilters: Boolean = false,
+        val activeFilterCount: Int = 0,
         val showCategoryTabs: Boolean = false,
         val showItemCount: Boolean = false,
         val showContinueButton: Boolean = false,

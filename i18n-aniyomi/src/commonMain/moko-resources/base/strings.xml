@@ -506,8 +506,6 @@
     <string name="entry_sheet_layout_comfortable">Comfortable</string>
     <string name="entry_sheet_layout_cover_only">Cover only</string>
     <string name="entry_sheet_name_seasons_by">Name seasons by</string>
-    <string name="library_anime_collection">Anime Collection</string>
-    <string name="library_manga_collection">Manga Collection</string>
     <string name="library_hero_continue_playback">Continue playback</string>
     <string name="library_hero_continue_reading">Continue reading</string>
     <string name="library_hero_episode_number">Ep. %1$s</string>
@@ -524,7 +522,6 @@
     <string name="library_card_episode_progress">Ep. %1$d/%2$d</string>
     <string name="all_continue">Continue</string>
     <string name="all_history">History</string>
-    <string name="all_library_catalog">Library Catalog</string>
     <string name="all_sort_prefix">Sort: %1$s</string>
     <string name="all_switch_to_list">Switch to list view</string>
     <string name="all_switch_to_grid">Switch to grid view</string>

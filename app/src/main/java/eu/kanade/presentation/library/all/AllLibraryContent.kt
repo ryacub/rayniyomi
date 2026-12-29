@@ -1,19 +1,28 @@
 package eu.kanade.presentation.library.all
 
 import android.content.res.Configuration
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -23,6 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.library.components.LibraryToolsRow
 import eu.kanade.presentation.library.components.PillMedia
 import eu.kanade.presentation.util.LocalActiveCoverPage
 import eu.kanade.tachiyomi.ui.library.LibraryMedia
@@ -30,7 +42,7 @@ import eu.kanade.tachiyomi.ui.library.all.ALL_DEFAULT_CATEGORY_KEY
 import eu.kanade.tachiyomi.ui.library.all.AllCategory
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryScreenModel
-import eu.kanade.tachiyomi.ui.library.all.catalogHeader
+import eu.kanade.tachiyomi.ui.library.all.categoryNameLine
 import eu.kanade.tachiyomi.ui.library.all.categoryTabsVisible
 import eu.kanade.tachiyomi.ui.library.all.continueProgress
 import eu.kanade.tachiyomi.ui.library.all.cover
@@ -39,6 +51,7 @@ import eu.kanade.tachiyomi.ui.library.all.showCountPills
 import eu.kanade.tachiyomi.ui.library.all.title
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -63,6 +76,7 @@ fun AllLibraryContent(
     onRefresh: (AllCategory?) -> Boolean,
     onGlobalSearchClicked: () -> Unit,
     onClickSort: () -> Unit,
+    onClickFilter: () -> Unit,
     onClickLayout: () -> Unit,
 ) {
     val categories = state.categories
@@ -73,7 +87,6 @@ fun AllLibraryContent(
             end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
         ),
     ) {
-        chipRow?.invoke()
         updateStatus()
 
         val pagerState = rememberPagerState(currentPage().coerceAtMost(categories.lastIndex).coerceAtLeast(0)) {
@@ -94,6 +107,13 @@ fun AllLibraryContent(
         val defaultName = stringResource(MR.strings.label_default)
         val names = categories.map { if (it.key == ALL_DEFAULT_CATEGORY_KEY) defaultName else it.name }
         val page = pagerState.currentPage.coerceIn(0, categories.lastIndex.coerceAtLeast(0))
+        val pageScrollStates = remember { mutableStateMapOf<Int, ScrollableState>() }
+        val isPageScrolled by remember(pagerState.currentPage, state.library) {
+            derivedStateOf {
+                state.itemsForPage(pagerState.currentPage).isNotEmpty() &&
+                    pageScrollStates[pagerState.currentPage]?.canScrollBackward == true
+            }
+        }
 
         PullRefresh(
             refreshing = isRefreshing,
@@ -110,36 +130,7 @@ fun AllLibraryContent(
         ) {
             CollapsingHeaderColumn(
                 header = {
-                    val continueItems = state.continueRow
-                    if (continueItems.isNotEmpty()) {
-                        val models = continueItems.map { it.toContinueModel() }
-                        ContinueRow(
-                            items = models,
-                            onOpen = { model -> continueItems.firstOrNull { it.key == model.key }?.let(onClickItem) },
-                            onResume = { model ->
-                                continueItems.firstOrNull { it.key == model.key }?.let(onClickContinueEntry)
-                            },
-                            onOpenHistory = onOpenHistory,
-                        )
-                    }
-                    val header = catalogHeader(
-                        tabsVisible = tabsVisible,
-                        showCount = showCounts,
-                        libraryCount = state.libraryCount,
-                        categoryName = names.getOrNull(page).orEmpty(),
-                        categoryCount = state.itemsForPage(page).size,
-                    )
-                    CatalogHeader(
-                        title = header.categoryName.takeIf { categories.size > 1 },
-                        count = header.count,
-                        sortLabel = stringResource(
-                            AYMR.strings.all_sort_prefix,
-                            stringResource(state.sort.type.shortLabelRes),
-                        ),
-                        showsListIcon = layoutButtonShowsList(state.displayMode),
-                        onClickSort = onClickSort,
-                        onClickLayout = onClickLayout,
-                    )
+                    chipRow?.invoke()
                     if (tabsVisible) {
                         AllLibraryTabs(
                             tabs = categories.mapIndexed { index, _ ->
@@ -152,8 +143,48 @@ fun AllLibraryContent(
                             onClickTab = { scope.launch { pagerState.animateScrollToPage(it) } },
                         )
                     }
+                    val continueItems = state.continueRow
+                    if (continueItems.isNotEmpty()) {
+                        val models = continueItems.map { it.toContinueModel() }
+                        ContinueRow(
+                            items = models,
+                            onOpen = { model -> continueItems.firstOrNull { it.key == model.key }?.let(onClickItem) },
+                            onResume = { model ->
+                                continueItems.firstOrNull { it.key == model.key }?.let(onClickContinueEntry)
+                            },
+                            onOpenHistory = onOpenHistory,
+                        )
+                    }
+                    categoryNameLine(
+                        selectorVisible = tabsVisible,
+                        categoryCount = categories.size,
+                        name = names.getOrNull(page).orEmpty(),
+                        itemCount = state.itemsForPage(page).size,
+                        showCount = showCounts,
+                    )?.let { name ->
+                        Text(
+                            text = name,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 },
                 modifier = Modifier.fillMaxSize(),
+                isContentScrolled = isPageScrolled,
+                pinned = { isListScrolled ->
+                    LibraryToolsRow(
+                        sortLabel = stringResource(state.sort.type.shortLabelRes),
+                        activeFilterCount = state.activeFilterCount,
+                        showsListIcon = layoutButtonShowsList(state.displayMode),
+                        isListScrolled = isListScrolled,
+                        onClickSort = onClickSort,
+                        onClickFilter = onClickFilter,
+                        onClickLayout = onClickLayout,
+                    )
+                },
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val density = LocalDensity.current
@@ -171,6 +202,17 @@ fun AllLibraryContent(
                         if (pageIndex !in ((pagerState.currentPage - 1)..(pagerState.currentPage + 1))) {
                             return@HorizontalPager
                         }
+                        val listState = rememberLazyListState()
+                        val gridState = rememberLazyGridState()
+                        val pageScrollState: ScrollableState = if (state.displayMode == LibraryDisplayMode.List) {
+                            listState
+                        } else {
+                            gridState
+                        }
+                        DisposableEffect(pageIndex, pageScrollState) {
+                            pageScrollStates[pageIndex] = pageScrollState
+                            onDispose { pageScrollStates.remove(pageIndex) }
+                        }
                         CompositionLocalProvider(LocalActiveCoverPage provides (pageIndex == pagerState.settledPage)) {
                             AllLibraryPage(
                                 items = state.itemsForPage(pageIndex),
@@ -181,7 +223,7 @@ fun AllLibraryContent(
                                 options = state.cardOptions,
                                 selectedKeys = selectedKeys,
                                 searchQuery = state.searchQuery,
-                                hasActiveFilters = state.hasActiveFilters,
+                                hasActiveFilters = state.hasActiveFilters || state.activeFilterCount > 0,
                                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
                                 onClick = { item ->
                                     if (notSelectionMode) onClickItem(item) else onToggleSelection(item)
@@ -189,6 +231,8 @@ fun AllLibraryContent(
                                 onLongClick = onToggleRangeSelection,
                                 onClickContinue = onClickCoverContinue.takeIf { state.showContinueButton },
                                 onGlobalSearchClicked = onGlobalSearchClicked,
+                                listState = listState,
+                                gridState = gridState,
                             )
                         }
                     }

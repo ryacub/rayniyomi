@@ -17,6 +17,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Title pages in the new interface use the strongest cover hue for readable colors.
 ### Changed
 
+- The new Library interface puts Sort, Filter and list or grid controls in a pinned row on All, Manga and Anime (#1664).
 - Update the selected colors, icons, and unselected choice styling of Browse, global search, migration search, and source browse chips in the new interface (#1661).
 - With "Use new interface" on, Update and Install on the Extensions tab turn into a ring with a cancel cross. The row says Pending, Downloading and Installing, shows a check mark, and then moves to its new group (#1672).
 - "Update all" on the Extensions tab skips an update that just finished (#1672).
@@ -29,6 +30,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ### Improved
 
 ### Fixed
+
+- The release extension ABI check ignores unstable R8 synthetic parameter type names.
 
 - The icon of the selected navigation item, and the text of the selected media chip, selected updates and selected library cards, are readable in every built-in theme (#1660).
 - "Set as default" in the season settings now saves the Downloaded filter, and quick changes to different season settings are all saved. If you saved a Downloaded default before, set the filter and tap "Set as default" once more (#1716).

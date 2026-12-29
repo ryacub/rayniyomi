@@ -13,11 +13,13 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import cafe.adriel.voyager.navigator.Navigator
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.presentation.library.components.LibraryToolsRow
 import eu.kanade.presentation.library.manga.MangaLibrarySettingsDialog
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
 import eu.kanade.tachiyomi.di.appGraph
@@ -59,6 +61,26 @@ class LibraryControlsAndroidTest {
                 .config.getOrNull(SemanticsProperties.Text)?.single()?.text
             assertEquals(stringResource(MR.strings.updating_library), message)
         }
+    }
+
+    @Test
+    fun libraryToolsRowOpensItsThreeActions() {
+        val clicks = mutableListOf<String>()
+        setContent {
+            LibraryToolsRow(
+                sortLabel = "Recent",
+                activeFilterCount = 2,
+                showsListIcon = true,
+                isListScrolled = false,
+                onClickSort = { clicks += "sort" },
+                onClickFilter = { clicks += "filter" },
+                onClickLayout = { clicks += "layout" },
+            )
+        }
+        composeRule.onNodeWithContentDescription("Sort: Recent").performClick()
+        composeRule.onNodeWithContentDescription("Filter, 2 active").performClick()
+        composeRule.onNodeWithContentDescription("Switch to list view").performClick()
+        composeRule.runOnIdle { assertEquals(listOf("sort", "filter", "layout"), clicks) }
     }
 
     @Test

@@ -72,6 +72,46 @@ class ExtensionAbiBaselineTest(unittest.TestCase):
 
         self.assertEqual(rows, [])
 
+    def test_ignores_members_with_r8_synthesized_parameter_types(self) -> None:
+        signature = (
+            "Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;"
+            "-><init>(Ljava/lang/String;Lokhttp3/CertificatePinner$$ExternalSyntheticLambda1;)V"
+        )
+
+        rows = baseline_rows({signature: ACC_PUBLIC})
+
+        self.assertEqual(rows, [])
+
+    def test_keeps_members_with_ordinary_parameter_types(self) -> None:
+        signature = (
+            "Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;"
+            "-><init>(Ljava/lang/String;Lokhttp3/CertificatePinner;)V"
+        )
+
+        rows = baseline_rows({signature: ACC_PUBLIC})
+
+        self.assertEqual(rows, [f"{signature} [PUBLIC]"])
+
+    def test_keeps_ordinary_owner_and_parameters_when_method_name_has_marker(self) -> None:
+        signature = (
+            "Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;"
+            "->invoke$$ExternalSynthetic(Ljava/lang/String;)V"
+        )
+
+        rows = baseline_rows({signature: ACC_PUBLIC})
+
+        self.assertEqual(rows, [f"{signature} [PUBLIC]"])
+
+    def test_keeps_ordinary_owner_and_parameters_when_return_type_has_marker(self) -> None:
+        signature = (
+            "Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;"
+            "->create(Ljava/lang/String;)Lokhttp3/CertificatePinner$$ExternalSyntheticLambda1;"
+        )
+
+        rows = baseline_rows({signature: ACC_PUBLIC})
+
+        self.assertEqual(rows, [f"{signature} [PUBLIC]"])
+
     def test_keeps_kotlin_compiler_generated_classes(self) -> None:
         """`$$serializer` and `$$inlined` names come from the source, so they are stable."""
         serializer = (

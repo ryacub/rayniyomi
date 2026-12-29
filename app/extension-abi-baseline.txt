@@ -725,7 +725,6 @@ Leu/kanade/tachiyomi/network/RequestsKt;->PUT(Ljava/lang/String;Lokhttp3/Headers
 Leu/kanade/tachiyomi/network/RequestsKt;->get(Lokhttp3/OkHttpClient;Ljava/lang/String;Lokhttp3/Headers;Lokhttp3/CacheControl;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; [PUBLIC STATIC FINAL]
 Leu/kanade/tachiyomi/network/RequestsKt;->get(Lokhttp3/OkHttpClient;Lokhttp3/HttpUrl;Lokhttp3/Headers;Lokhttp3/CacheControl;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; [PUBLIC STATIC FINAL]
 Leu/kanade/tachiyomi/network/RequestsKt;->post(Lokhttp3/OkHttpClient;Ljava/lang/String;Lokhttp3/Headers;Lokhttp3/RequestBody;Lokhttp3/CacheControl;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; [PUBLIC STATIC FINAL]
-Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;-><init>(Ljava/lang/String;Lokhttp3/CertificatePinner$$ExternalSyntheticLambda1;)V [PUBLIC]
 Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;->onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V [PUBLIC FINAL]
 Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;->onReceivedHttpError(Landroid/webkit/WebView;Landroid/webkit/WebResourceRequest;Landroid/webkit/WebResourceResponse;)V [PUBLIC FINAL]
 Leu/kanade/tachiyomi/network/interceptor/CloudflareChallengeClient;->onRenderProcessGone(Landroid/webkit/WebView;Landroid/webkit/RenderProcessGoneDetail;)Z [PUBLIC FINAL]
