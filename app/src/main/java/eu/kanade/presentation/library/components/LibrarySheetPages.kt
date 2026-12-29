@@ -71,7 +71,7 @@ internal fun LibraryFilterPage(
             thickness = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant,
         )
-        SettingsSectionLabel(stringResource(AYMR.strings.all_trackers))
+        SettingsSectionLabel(stringResource(AYMR.strings.all_trackers), spoken = true)
         trackers.forEach { FilterItemRow(it) }
     }
 }
