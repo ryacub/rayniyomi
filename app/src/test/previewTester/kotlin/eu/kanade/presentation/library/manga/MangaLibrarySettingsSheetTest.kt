@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,6 +15,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -32,6 +35,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
@@ -139,9 +143,6 @@ class MangaLibrarySettingsSheetTest {
 
     private fun text(resource: StringResource) = context.stringResource(resource)
 
-    private val any get() = text(AYMR.strings.entry_sheet_filter_any)
-    private val only get() = text(AYMR.strings.entry_sheet_filter_only)
-    private val hide get() = text(AYMR.strings.entry_sheet_filter_hide)
     private val reset get() = hasText(text(MR.strings.action_reset))
 
     private fun tracker(trackerId: Long, trackerName: String) = mockk<BaseTracker> {
@@ -186,52 +187,6 @@ class MangaLibrarySettingsSheetTest {
         SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
             hasAnyDescendant(hasText(marker) or hasContentDescription(marker)),
     )
-
-    private fun word(row: String, word: String) =
-        composeRule.onNode(hasText(word) and hasAnyAncestor(hasContentDescription(row)))
-
-    @Test
-    fun `newUiFilterTabShowsThreeWordsAndNoHint`() {
-        libraryPreferences.filterUnread().set(TriState.ENABLED_IS)
-        setDialog(page = 0)
-
-        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
-        composeRule.onAllNodesWithText(hide).assertCountEquals(6)
-        composeRule.onAllNodesWithText("0").assertCountEquals(0)
-        word(context.stringResource(MR.strings.action_filter_unread), only).assertIsSelected()
-    }
-
-    @Test
-    fun `newUiFilterWordsSaveTheTappedState`() {
-        setDialog(page = 0)
-        val filters = listOf(
-            text(MR.strings.label_downloaded) to libraryPreferences.filterDownloadedManga(),
-            text(MR.strings.action_filter_unread) to libraryPreferences.filterUnread(),
-            text(MR.strings.label_started) to libraryPreferences.filterStartedManga(),
-            text(MR.strings.action_filter_bookmarked) to libraryPreferences.filterBookmarkedManga(),
-            text(MR.strings.completed) to libraryPreferences.filterCompletedManga(),
-            text(MR.strings.action_filter_interval_custom) to libraryPreferences.filterIntervalCustom(),
-        )
-
-        filters.forEach { (name, pref) ->
-            filters.forEach { it.second.set(TriState.DISABLED) }
-            composeRule.waitForIdle()
-
-            word(name, only).performScrollTo().performClick()
-
-            assertEquals("$name Only", TriState.ENABLED_IS, pref.get())
-            filters.filter { it.second !== pref }.forEach { (otherName, other) ->
-                assertEquals("$otherName with $name on Only", TriState.DISABLED, other.get())
-            }
-        }
-
-        val row = text(MR.strings.action_filter_unread)
-        val pref = libraryPreferences.filterUnread()
-        word(row, hide).performScrollTo().performClick()
-        assertEquals(TriState.ENABLED_NOT, pref.get())
-        word(row, any).performScrollTo().performClick()
-        assertEquals(TriState.DISABLED, pref.get())
-    }
 
     @Test
     fun `newUiSortTabMarksNameSelectedAndHasNoHint`() {
@@ -316,45 +271,10 @@ class MangaLibrarySettingsSheetTest {
     }
 
     @Test
-    fun `newUiFilterWordTapOnTheSetWordSavesNothing`() {
-        libraryPreferences.filterUnread().set(TriState.ENABLED_IS)
-        val scope = CoroutineScope(Dispatchers.Unconfined)
-        val writes = mutableListOf<TriState>()
-        scope.launch { libraryPreferences.filterUnread().changes().collect { writes += it } }
-        setDialog(page = 0)
-
-        word(text(MR.strings.action_filter_unread), only).performScrollTo().performClick()
-        composeRule.waitForIdle()
-        scope.cancel()
-
-        assertEquals(listOf(TriState.ENABLED_IS), writes)
-    }
-
-    @Test
-    fun `newUiTrackerWordsSaveTheTappedState`() {
-        setDialog(page = 0, trackers = listOf(tracker(1L, "MyAnimeList")))
-        val tracked = text(MR.strings.action_filter_tracked)
-
-        word(tracked, only).performScrollTo().performClick()
-        assertEquals(TriState.ENABLED_IS, libraryPreferences.filterTrackedManga(1).get())
-        word(tracked, hide).performScrollTo().performClick()
-        assertEquals(TriState.ENABLED_NOT, libraryPreferences.filterTrackedManga(1).get())
-    }
-
-    @Test
-    fun `newUiTrackerWordsOfTwoServicesUseTheServiceNames`() {
-        setDialog(page = 0, trackers = listOf(tracker(1L, "MyAnimeList"), tracker(2L, "AniList")))
-
-        word("AniList", only).performScrollTo().performClick()
-
-        assertEquals(TriState.ENABLED_IS, libraryPreferences.filterTrackedManga(2).get())
-        assertEquals(TriState.DISABLED, libraryPreferences.filterTrackedManga(1).get())
-    }
-
-    @Test
     fun `newUiFilterResetClearsStoredDownloadedWhileLocked`() {
         BasePreferences(context, store).downloadedOnly().set(true)
         libraryPreferences.filterDownloadedManga().set(TriState.ENABLED_NOT)
+        libraryPreferences.filterUnread().set(TriState.ENABLED_IS)
         setDialog(page = 0)
 
         composeRule.onNode(reset and inPage(text(MR.strings.action_filter_bookmarked)))
@@ -367,12 +287,16 @@ class MangaLibrarySettingsSheetTest {
     @Test
     fun `newUiDownloadedOnlyLocksTheRow`() {
         BasePreferences(context, store).downloadedOnly().set(true)
+        libraryPreferences.filterDownloadedManga().set(TriState.ENABLED_NOT)
         setDialog(page = 0)
-        val row = text(MR.strings.label_downloaded)
+        val name = text(MR.strings.label_downloaded)
 
-        word(row, only).assertIsSelected().assertIsNotEnabled()
-        word(row, any).assertIsNotEnabled()
-        word(row, hide).assertIsNotEnabled()
+        assertRow(name, text(AYMR.strings.library_sheet_downloaded_locked))
+        row(name).assertIsNotEnabled()
+        row(name).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(TriState.ENABLED_NOT, libraryPreferences.filterDownloadedManga().get())
     }
 
     @Test
@@ -541,6 +465,299 @@ class MangaLibrarySettingsSheetTest {
         displayReset.assertIsEnabled()
     }
 
+    private class FilterCase(
+        val off: String,
+        val opposite: String,
+        val onWord: StringResource,
+        val oppositeWord: StringResource,
+        val pref: Preference<TriState>,
+    )
+
+    /** The six filters in the order of the rows. */
+    private fun filterCases() = listOf(
+        FilterCase(
+            off = text(MR.strings.action_filter_unread),
+            opposite = text(MR.strings.label_read_chapters),
+            onWord = AYMR.strings.entry_sheet_word_unread,
+            oppositeWord = AYMR.strings.entry_sheet_word_read,
+            pref = libraryPreferences.filterUnread(),
+        ),
+        FilterCase(
+            off = text(MR.strings.label_downloaded),
+            opposite = text(AYMR.strings.entry_sheet_not_downloaded),
+            onWord = AYMR.strings.entry_sheet_word_downloaded,
+            oppositeWord = AYMR.strings.entry_sheet_word_not_downloaded,
+            pref = libraryPreferences.filterDownloadedManga(),
+        ),
+        FilterCase(
+            off = text(MR.strings.label_started),
+            opposite = text(AYMR.strings.entry_sheet_not_started),
+            onWord = AYMR.strings.entry_sheet_word_started,
+            oppositeWord = AYMR.strings.entry_sheet_word_not_started,
+            pref = libraryPreferences.filterStartedManga(),
+        ),
+        FilterCase(
+            off = text(MR.strings.completed),
+            opposite = text(AYMR.strings.entry_sheet_not_completed),
+            onWord = AYMR.strings.entry_sheet_word_completed,
+            oppositeWord = AYMR.strings.entry_sheet_word_not_completed,
+            pref = libraryPreferences.filterCompletedManga(),
+        ),
+        FilterCase(
+            off = text(MR.strings.action_filter_bookmarked),
+            opposite = text(AYMR.strings.entry_sheet_not_bookmarked),
+            onWord = AYMR.strings.entry_sheet_word_bookmarked,
+            oppositeWord = AYMR.strings.entry_sheet_word_not_bookmarked,
+            pref = libraryPreferences.filterBookmarkedManga(),
+        ),
+        FilterCase(
+            off = text(AYMR.strings.library_sheet_custom_schedule),
+            opposite = text(AYMR.strings.library_sheet_auto_schedule),
+            onWord = AYMR.strings.library_sheet_word_custom_schedule,
+            oppositeWord = AYMR.strings.library_sheet_word_auto_schedule,
+            pref = libraryPreferences.filterIntervalCustom(),
+        ),
+    )
+
+    private fun row(name: String) = composeRule.onNode(isToggleable() and hasText(name))
+
+    private fun tapRow(name: String) {
+        row(name).performScrollTo().performClick()
+        composeRule.waitForIdle()
+    }
+
+    /** The name and the second line of a row, and its checkbox. A row without a second line is off. */
+    private fun assertRow(name: String, detail: String?) {
+        val texts = row(name).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        assertEquals(listOfNotNull(name, detail), texts)
+        if (detail == null) row(name).assertIsOff() else row(name).assertIsOn()
+    }
+
+    private fun tapAgain(name: String) = context.stringResource(AYMR.strings.library_sheet_tap_again, name)
+
+    private val tapAgainOff get() = text(AYMR.strings.library_sheet_tap_again_off)
+
+    private fun filterReset() =
+        composeRule.onNode(reset and inPage(text(AYMR.strings.library_sheet_custom_schedule)))
+
+    @Test
+    fun `newUiFilterShowsSixRowsInOrderAndNoHint`() {
+        setDialog(page = 0)
+
+        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
+        val names = composeRule.onAllNodes(isToggleable()).fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.Text].first().text }
+        assertEquals(filterCases().map { it.off }, names)
+    }
+
+    @Test
+    fun `newUiFilterTapsGoThroughThreeStates`() {
+        setDialog(page = 0)
+        val cases = filterCases()
+
+        cases.forEach { case ->
+            tapRow(case.off)
+            assertEquals("${case.off} on", TriState.ENABLED_IS, case.pref.get())
+            assertRow(case.off, tapAgain(case.opposite))
+
+            tapRow(case.off)
+            assertEquals("${case.off} opposite", TriState.ENABLED_NOT, case.pref.get())
+            assertRow(case.opposite, tapAgainOff)
+            cases.filter { it !== case }.forEach {
+                assertEquals("${it.off} with ${case.off}", TriState.DISABLED, it.pref.get())
+            }
+
+            tapRow(case.opposite)
+            assertEquals("${case.off} off", TriState.DISABLED, case.pref.get())
+            assertRow(case.off, null)
+        }
+    }
+
+    @Test
+    fun `newUiFilterTapWritesOnce`() {
+        val pref = libraryPreferences.filterUnread()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val writes = mutableListOf<TriState>()
+        scope.launch { pref.changes().collect { writes += it } }
+        setDialog(page = 0)
+
+        tapRow(text(MR.strings.action_filter_unread))
+        scope.cancel()
+
+        assertEquals(listOf(TriState.DISABLED, TriState.ENABLED_IS), writes)
+    }
+
+    @Test
+    fun `newUiTrackerTapsGoThroughThreeStates`() {
+        setDialog(page = 0, trackers = listOf(tracker(1L, "MyAnimeList")))
+        val pref = libraryPreferences.filterTrackedManga(1)
+        val on = context.stringResource(AYMR.strings.library_sheet_on_tracker, "MyAnimeList")
+        val notOn = context.stringResource(AYMR.strings.library_sheet_not_on_tracker, "MyAnimeList")
+
+        tapRow("MyAnimeList")
+        assertEquals(TriState.ENABLED_IS, pref.get())
+        assertRow(on, tapAgain(notOn))
+
+        tapRow(on)
+        assertEquals(TriState.ENABLED_NOT, pref.get())
+        assertRow(notOn, tapAgainOff)
+
+        tapRow(notOn)
+        assertEquals(TriState.DISABLED, pref.get())
+        assertRow("MyAnimeList", null)
+    }
+
+    @Test
+    fun `newUiTwoTrackersKeepTheirOwnState`() {
+        setDialog(page = 0, trackers = listOf(tracker(1L, "MyAnimeList"), tracker(2L, "AniList")))
+
+        tapRow("AniList")
+
+        assertEquals(TriState.ENABLED_IS, libraryPreferences.filterTrackedManga(2).get())
+        assertEquals(TriState.DISABLED, libraryPreferences.filterTrackedManga(1).get())
+    }
+
+    private fun assertTrackerRows(names: List<String>) {
+        setDialog(page = 0, trackers = names.mapIndexed { index, name -> tracker(index + 1L, name) })
+
+        composeRule.onAllNodes(isToggleable()).assertCountEquals(6 + names.size)
+        listOf("MyAnimeList", "AniList").forEach {
+            val expected = if (it in names) 1 else 0
+            composeRule.onAllNodes(hasText(it, substring = true)).assertCountEquals(expected)
+        }
+        composeRule.onAllNodesWithText(text(AYMR.strings.all_trackers))
+            .assertCountEquals(if (names.isEmpty()) 0 else 1)
+    }
+
+    @Test
+    fun `newUiTrackerHeadingIsGoneWithoutALogin`() = assertTrackerRows(emptyList())
+
+    @Test
+    fun `newUiTrackerHeadingFollowsOneLogin`() = assertTrackerRows(listOf("MyAnimeList"))
+
+    @Test
+    fun `newUiTrackerHeadingFollowsTwoLogins`() = assertTrackerRows(listOf("MyAnimeList", "AniList"))
+
+    @Test
+    fun `newUiFilterLineNamesTheTwoReasons`() {
+        setDialog(page = 0, sheetInfo = LibrarySheetInfo(count = ShownCount(0, 48)))
+        val cases = filterCases()
+
+        cases.forEach { case ->
+            val other = if (case === cases[0]) cases[1] else cases[0]
+            listOf(TriState.ENABLED_IS to case.onWord, TriState.ENABLED_NOT to case.oppositeWord)
+                .forEach { (state, word) ->
+                    cases.forEach { it.pref.set(TriState.DISABLED) }
+                    case.pref.set(state)
+                    other.pref.set(TriState.ENABLED_IS)
+                    composeRule.waitForIdle()
+
+                    val words = listOf(case to word, other to other.onWord)
+                        .sortedBy { cases.indexOf(it.first) }
+                        .map { text(it.second) }
+                    val line = context.stringResource(AYMR.strings.entry_sheet_none_match, words[0], words[1])
+                    composeRule.onNodeWithText(line).assertExists()
+                }
+        }
+    }
+
+    @Test
+    fun `newUiFilterLineGivesTheTotalForOtherCauses`() {
+        setDialog(
+            page = 0,
+            trackers = listOf(tracker(1L, "MyAnimeList")),
+            sheetInfo = LibrarySheetInfo(count = ShownCount(0, 48)),
+        )
+        val (first, second, third) = filterCases().map { it.pref }
+        val tracked = libraryPreferences.filterTrackedManga(1)
+        fun assertTotal(vararg active: Preference<TriState>) {
+            listOf(first, second, third, tracked).forEach { it.set(TriState.DISABLED) }
+            active.forEach { it.set(TriState.ENABLED_IS) }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("of 48 titles").assertExists()
+        }
+
+        assertTotal(first)
+        assertTotal(first, second, third)
+        assertTotal(first, tracked)
+
+        dialogSheetInfo = LibrarySheetInfo(count = ShownCount(0, 48), searchActive = true)
+        assertTotal(first, second)
+    }
+
+    @Test
+    fun `newUiFilterLineSaysAllShown`() {
+        setDialog(page = 0, sheetInfo = LibrarySheetInfo(count = ShownCount(48, 48)))
+
+        composeRule.onNodeWithText("titles, all shown").assertExists()
+    }
+
+    @Test
+    fun `newUiFilterLineSaysDownloadedOnly`() {
+        BasePreferences(context, store).downloadedOnly().set(true)
+        setDialog(page = 0, sheetInfo = LibrarySheetInfo(count = ShownCount(9, 48)))
+
+        composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_downloaded_only)).assertExists()
+        filterReset().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `newUiFilterResetFollowsTheFilters`() {
+        val downloadedOnly = BasePreferences(context, store).downloadedOnly()
+        setDialog(page = 0, trackers = listOf(tracker(1L, "MyAnimeList")))
+        val unread = libraryPreferences.filterUnread()
+        val tracked = libraryPreferences.filterTrackedManga(1)
+
+        filterReset().assertIsNotEnabled()
+        unread.set(TriState.ENABLED_IS)
+        filterReset().assertIsEnabled()
+        unread.set(TriState.DISABLED)
+        tracked.set(TriState.ENABLED_NOT)
+        filterReset().assertIsEnabled()
+        tracked.set(TriState.DISABLED)
+        downloadedOnly.set(true)
+        filterReset().assertIsNotEnabled()
+        unread.set(TriState.ENABLED_IS)
+        filterReset().assertIsEnabled()
+    }
+
+    private fun assertRowsKeepTheirPlace(scale: Float) {
+        setFontScale(scale)
+        setDialog(page = 0, trackers = listOf(tracker(1L, "MyAnimeList"), tracker(2L, "AniList")))
+        val rows = composeRule.onAllNodes(isToggleable())
+        fun places(): List<Rect> {
+            val nodes = rows.fetchSemanticsNodes()
+            val origin = nodes.first().positionInRoot
+            return nodes.map { Rect(it.positionInRoot - origin, it.size.toSize()) }
+        }
+        val before = places()
+        assertEquals(8, before.size)
+
+        repeat(before.size) { index ->
+            repeat(3) { tap ->
+                rows[index].performScrollTo().performClick()
+                composeRule.waitForIdle()
+                assertEquals("row $index, tap ${tap + 1}", before, places())
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun `newUiFilterRowsKeepTheirPlaceAt10`() = assertRowsKeepTheirPlace(1f)
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun `newUiFilterRowsKeepTheirPlaceAt13`() = assertRowsKeepTheirPlace(1.3f)
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun `newUiFilterRowsKeepTheirPlaceAt20`() = assertRowsKeepTheirPlace(2f)
+
+    @Test
+    @Config(qualifiers = "w320dp-h844dp-mdpi")
+    fun `newUiFilterRowsKeepTheirPlaceAt320Dp`() = assertRowsKeepTheirPlace(1f)
+
     private fun assertSheetShowsOnly(page: Int, title: StringResource, marker: StringResource) {
         setDialog(page = page)
         val titles = listOf(
@@ -685,11 +902,13 @@ class MangaLibrarySettingsSheetTest {
     @Test
     fun `newUiFilterSheetShowsTheCount`() {
         setDialog(page = 0, sheetInfo = LibrarySheetInfo(count = ShownCount(9, 48)))
-        composeRule.onNodeWithText("9 of 48 titles shown").assertExists()
+        composeRule.onNodeWithText("9").assertExists()
+        composeRule.onNodeWithText("of 48 titles").assertExists()
 
         dialogSheetInfo = LibrarySheetInfo()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("0 of 0 titles shown").assertExists()
+        composeRule.onNodeWithText("0").assertExists()
+        composeRule.onNodeWithText("of 0 titles").assertExists()
     }
 
     @Test
