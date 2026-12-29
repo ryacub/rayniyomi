@@ -165,7 +165,9 @@ class LibraryToolsRowTest {
         val layouts = mutableListOf<TextLayoutResult>()
         composeRule.onNodeWithText("Last viewed", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertFalse(layouts.single().hasVisualOverflow)
+        val layout = layouts.single()
+        assertFalse("the name has an ellipsis", layout.isLineEllipsized(0))
+        assertFalse("the name is cut at the bottom", layout.didOverflowHeight)
         assertTrue(top("Filter") > top("Sort: Last viewed"))
     }
 
