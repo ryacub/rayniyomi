@@ -60,13 +60,6 @@ class LibrarySheetInfoTest {
     }
 
     @Test
-    fun `scores without a value are left out`() {
-        val means = mapOf(1L to null, 2L to Double.NaN, 3L to 0.0, 4L to 7.5)
-
-        assertEquals(mapOf(4L to 7.5), shownTrackerScores(means))
-    }
-
-    @Test
     fun `the size form follows the layout and the size`() {
         assertEquals(LibrarySizeForm.AUTOMATIC, librarySizeForm(LibraryDisplayMode.CardGrid, 0))
         assertEquals(LibrarySizeForm.AUTOMATIC, librarySizeForm(LibraryDisplayMode.List, 0))

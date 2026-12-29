@@ -8,7 +8,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.components.ShownCount
-import eu.kanade.presentation.library.components.TILE_COVERS
+import eu.kanade.presentation.library.components.SHEET_COVERS
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
@@ -341,17 +341,22 @@ class MangaLibraryScreenModelPerItemWorkTest {
         awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 4 }
 
         assertEquals(ShownCount(4, 10), model.state.value.sheetInfo(category).count)
-        assertEquals(TILE_COVERS, model.state.value.covers.size)
+        assertEquals(SHEET_COVERS, model.state.value.covers.size)
+        val covers = model.state.value.covers
 
         model.search("Title 2")
         advanceTimeBy(SEARCH_DEBOUNCE_MILLIS + 1)
         awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 1 }
 
         assertEquals(ShownCount(1, 10), model.state.value.sheetInfo(category).count)
+        assertEquals(covers, model.state.value.covers)
+
+        val small = createModel(library = libraryMangas.take(3), unfiltered = libraryMangas.take(3))
+        awaitAssert({ small.state.value.covers.size }) { it == 3 }
     }
 
     @Test
-    fun `without the new interface there are no totals, covers or scores`() = runTest(vt.scheduler) {
+    fun `without the new interface there are no totals or covers`() = runTest(vt.scheduler) {
         val model = createModel(
             tracks = mapOf(1L to listOf(track(1L).copy(score = 8.0))),
             trackers = listOf(scoringTracker()),
@@ -361,7 +366,6 @@ class MangaLibraryScreenModelPerItemWorkTest {
 
         assertEquals(emptyMap<Long, Int>(), model.state.value.categoryTotals)
         assertEquals(emptyList<Any>(), model.state.value.covers)
-        assertEquals(emptyMap<Long, Double>(), model.state.value.trackerScores)
     }
 
     @Test
@@ -383,7 +387,7 @@ class MangaLibraryScreenModelPerItemWorkTest {
                 category = sorted,
             )
             awaitAssert({ model.state.value.library[sorted].orEmpty() }) { it.size == 3 }
-            awaitAssert({ model.state.value.trackerScores }) { it == mapOf(3L to 8.0) }
+            advanceUntilIdle()
             val items = model.state.value.library[sorted].orEmpty()
             return items.first().libraryManga.id to items.last().libraryManga.id
         }

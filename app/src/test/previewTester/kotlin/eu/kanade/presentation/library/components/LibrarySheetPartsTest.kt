@@ -56,9 +56,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
@@ -69,14 +71,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.presentation.components.CoverStrip
-import eu.kanade.presentation.components.CoverStripItem
-import eu.kanade.presentation.components.FilterCheckRow
-import eu.kanade.presentation.components.FilterCheckText
 import eu.kanade.presentation.components.LayoutPicture
 import eu.kanade.presentation.components.LayoutTile
 import eu.kanade.presentation.components.LayoutTiles
-import eu.kanade.presentation.components.SheetLineHeader
 import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
@@ -105,10 +102,6 @@ import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34], qualifiers = "w411dp-h891dp-mdpi")
@@ -116,7 +109,6 @@ import java.time.format.FormatStyle
 class LibrarySheetPartsTest {
 
     private companion object {
-        const val FIRST_IN_LIBRARY = "First in your library"
         const val REVERSE = "reverse the order"
         const val SHUFFLE = "Shuffle again"
     }
@@ -130,6 +122,7 @@ class LibrarySheetPartsTest {
     private var fontScale by mutableStateOf(1f)
     private var layoutDirection by mutableStateOf(LayoutDirection.Ltr)
     private var primary = Color.Unspecified
+    private var onSecondaryContainer = Color.Unspecified
 
     @Before
     fun setUp() {
@@ -151,6 +144,7 @@ class LibrarySheetPartsTest {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 primary = MaterialTheme.colorScheme.primary
+                onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
                 CompositionLocalProvider(
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
                     LocalLayoutDirection provides layoutDirection,
@@ -162,15 +156,9 @@ class LibrarySheetPartsTest {
         composeRule.waitForIdle()
     }
 
-    private fun word(text: String) = composeRule.onNode(hasText(text))
+    private fun word(text: String) = composeRule.onNode(hasText(text), useUnmergedTree = true)
 
     private fun wordBounds(text: String): Rect = word(text).fetchSemanticsNode().boundsInRoot
-
-    private var resets = 0
-
-    private fun setHeader() = setSheet {
-        SheetLineHeader(text = FIRST_IN_LIBRARY, onReset = { resets++ })
-    }
 
     private fun textLayout(text: String): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
@@ -178,44 +166,42 @@ class LibrarySheetPartsTest {
         return results.single()
     }
 
-    @Test
-    fun `resetIsBesideAt10On411`() {
-        setHeader()
-        val line = wordBounds(FIRST_IN_LIBRARY)
-        val reset = wordBounds("Reset")
+    private fun unmergedText(text: String) = composeRule.onNode(hasText(text), useUnmergedTree = true)
 
-        assertTrue("Reset is after the line", reset.left > line.right)
-        assertTrue("Reset shares the line", reset.top < line.bottom && line.top < reset.bottom)
-        word("Reset").performClick()
-        assertEquals(1, resets)
-    }
+    private fun hasColor(pixels: androidx.compose.ui.graphics.PixelMap, color: Int, range: IntRange) =
+        range.any { x -> (0 until pixels.height).any { y -> pixels[x, y].toArgb() == color } }
 
-    @Test
-    fun `resetIsBelowAt20On320WithoutEllipsisOrOverlap`() {
-        widthDp = 320
-        fontScale = 2f
-        var onSurfaceVariant = Color.Unspecified
-        var bodyMedium = TextStyle.Default
-        setSheet {
-            onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
-            bodyMedium = MaterialTheme.typography.bodyMedium
-            SheetLineHeader(text = FIRST_IN_LIBRARY, onReset = {})
-        }
-
-        assertTrue("Reset is below the line", wordBounds("Reset").top >= wordBounds(FIRST_IN_LIBRARY).bottom)
-        val layout = textLayout(FIRST_IN_LIBRARY)
-        assertEquals(2f, layout.layoutInput.density.fontScale, 0f)
-        assertEquals(onSurfaceVariant, layout.layoutInput.style.color)
-        assertEquals(bodyMedium.fontSize, layout.layoutInput.style.fontSize)
-        assertTrue("no ellipsis", (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
-        assertFalse("no cut", layout.didOverflowHeight)
+    private fun filterPage() = setSheet {
+        LibraryFilterPage(
+            count = ShownCount(shown = 2, total = 2),
+            searchActive = false,
+            filters = emptyList(),
+            trackers = emptyList(),
+            onReset = {},
+        )
     }
 
     @Test
     fun `resetIsBelowAt13On320`() {
         widthDp = 320
         fontScale = 1.3f
+        filterPage()
+
+        assertTrue(
+            "Reset is below the small line",
+            wordBounds("Reset").top >= wordBounds("titles, all shown").bottom,
+        )
+    }
+
+    @Test
+    fun `resetPlaceFollowsTheScale`() {
+        var onSurfaceVariant = Color.Unspecified
+        var headlineSmall = TextStyle.Default
+        var bodySmall = TextStyle.Default
         setSheet {
+            onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+            headlineSmall = MaterialTheme.typography.headlineSmall
+            bodySmall = MaterialTheme.typography.bodySmall
             LibraryFilterPage(
                 count = ShownCount(shown = 2, total = 2),
                 searchActive = false,
@@ -225,10 +211,34 @@ class LibrarySheetPartsTest {
             )
         }
 
-        assertTrue(
-            "Reset is below the small line",
-            wordBounds("Reset").top >= wordBounds("titles, all shown").bottom,
-        )
+        assertEquals(headlineSmall.fontSize, textLayout("2").layoutInput.style.fontSize)
+        assertEquals(onSurfaceVariant, textLayout("titles, all shown").layoutInput.style.color)
+        assertEquals(bodySmall.fontSize, textLayout("titles, all shown").layoutInput.style.fontSize)
+
+        fun check(width: Int, scale: Float, below: Boolean) {
+            widthDp = width
+            fontScale = scale
+            composeRule.waitForIdle()
+            val count = wordBounds("2")
+            val line = wordBounds("titles, all shown")
+            val reset = wordBounds("Reset")
+            if (below) {
+                assertTrue("below at $width/$scale: reset $reset line $line", reset.top >= line.bottom - 0.5f)
+            } else {
+                assertTrue(
+                    "beside at $width/$scale: reset $reset line $line",
+                    reset.top < line.bottom && line.top < reset.bottom,
+                )
+                assertTrue("Reset is after the line at $width/$scale", reset.left >= line.right - 0.5f)
+            }
+            assertFalse("Reset overlaps the count at $width/$scale", reset.overlaps(count))
+            assertFalse("Reset overlaps the line at $width/$scale", reset.overlaps(line))
+            assertTrue("Reset stays inside the width", reset.right <= width + 0.5f && reset.left >= 0f)
+        }
+        check(411, 1f, below = false)
+        check(411, 1.2f, below = false)
+        check(320, 1.3f, below = true)
+        check(320, 2f, below = true)
     }
 
     @Test
@@ -254,38 +264,6 @@ class LibrarySheetPartsTest {
 
     private val longTitle = "A very long title of an entry that keeps going ".repeat(3).take(120)
 
-    private fun strip(title: String, reason: String) = listOf(CoverStripItem(1, null, title, reason))
-
-    private fun stripItem(title: String): Rect = wordBounds(title)
-
-    @Test
-    fun `longTitleStaysOnOneLine`() {
-        setSheet { CoverStrip(strip(longTitle, "today")) }
-
-        val layout = composeRule.onNode(hasText(longTitle), useUnmergedTree = true).fetchSemanticsNode()
-        val results = mutableListOf<TextLayoutResult>()
-        layout.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-        assertEquals(1, results.single().lineCount)
-        assertEquals("the item keeps its width", 72f, stripItem(longTitle).width, 0f)
-    }
-
-    @Test
-    fun `emptyReasonKeepsTheHeight`() {
-        var reason by mutableStateOf("today")
-        setSheet { CoverStrip(strip("Salt", reason)) }
-        val height = stripItem("Salt").height
-
-        reason = ""
-        composeRule.waitForIdle()
-
-        assertEquals(height, stripItem("Salt").height, 0f)
-    }
-
-    private var selected by mutableIntStateOf(5)
-    private var descending by mutableStateOf(false)
-    private var choices by mutableStateOf(sortChoices())
-    private val picked = mutableListOf<Int>()
-
     private fun sortChoices(): List<SortChoice<Int>> {
         fun choice(value: Int, name: String, ascending: String, descending: String) =
             SortChoice(value, name, Icons.Outlined.Visibility, ascending, descending, REVERSE)
@@ -302,9 +280,14 @@ class LibrarySheetPartsTest {
             date(7, "Date added"),
             choice(8, "Tracker score", "Lowest first", "Highest first"),
             choice(9, "Random", SHUFFLE, SHUFFLE)
-                .copy(actionLabel = "shuffle again", readSecondLine = false),
+                .copy(actionLabel = "shuffle again", reversible = false),
         )
     }
+
+    private var selected by mutableIntStateOf(5)
+    private var descending by mutableStateOf(false)
+    private var choices by mutableStateOf(sortChoices())
+    private val picked = mutableListOf<Int>()
 
     private fun setSortList() = setSheet {
         SortChoiceList(
@@ -324,8 +307,6 @@ class LibrarySheetPartsTest {
         val node = choiceNode(choice.name).fetchSemanticsNode()
         Rect(node.positionInRoot, node.size.toSize())
     }
-
-    private fun columns(): Int = choiceBounds().map { it.left }.distinct().size
 
     private fun assertNoTextIsCut(case: String) {
         val texts = composeRule
@@ -349,34 +330,11 @@ class LibrarySheetPartsTest {
     }
 
     @Test
-    fun `choosingEachSortMovesNoRow`() {
-        setSortList()
-
-        listOf(320, 390, 411).forEach { width ->
-            widthDp = width
-            selected = 5
-            composeRule.waitForIdle()
-            val expected = choiceBounds()
-
-            choices.indices.forEach { index ->
-                listOf(false, true).forEach { down ->
-                    selected = index
-                    descending = down
-                    composeRule.waitForIdle()
-
-                    assertEquals("choice $index at $width dp, descending $down", expected, choiceBounds())
-                }
-            }
-        }
-    }
-
-    @Test
-    fun `first sort row keeps its place when the sort reason changes`() {
-        var reason by mutableStateOf<SortReason>(SortReason.Date(0))
+    fun `longFirstTitleLeavesResetVisible`() {
         setSheet {
             LibrarySortPage(
-                strip = listOf(LibraryStripItem(1L, "cover", "Salt", reason)),
-                choices = choices,
+                firstTitle = longTitle,
+                choices = sortChoices(),
                 selected = selected,
                 descending = descending,
                 resetEnabled = true,
@@ -384,71 +342,61 @@ class LibrarySheetPartsTest {
                 onSelect = {},
             )
         }
-        val expectedTop = choiceBounds().first().top
 
-        val cases = listOf(SortReason.Date(0) to 0, SortReason.None to 5, SortReason.Score(7.5) to 8)
-        cases.forEach { (newReason, choice) ->
-            reason = newReason
-            selected = choice
+        listOf(320, 411).forEach { width ->
+            widthDp = width
             composeRule.waitForIdle()
-
-            assertEquals("first row top for $newReason", expectedTop, choiceBounds().first().top, 0f)
+            val layout = textLayout(longTitle)
+            assertEquals("one line at $width", 1, layout.lineCount)
+            assertTrue("title is ellipsized at $width", layout.isLineEllipsized(0))
+            val title = wordBounds(longTitle)
+            val reset = wordBounds("Reset")
+            assertTrue("Reset is after the title at $width", reset.left >= title.right - 0.5f)
+            assertTrue("Reset is inside the width at $width", reset.right <= width + 0.5f && reset.left >= 0f)
+            assertFalse("Reset overlaps the title at $width", reset.overlaps(title))
         }
     }
 
     @Test
-    fun `columnsFollowScaleAndWidth`() {
+    fun `sortRowsAreOneColumn`() {
         setSortList()
-        val cases = listOf(
-            Triple(390, 1f, 2),
-            Triple(390, 1.3f, 2),
-            Triple(320, 1f, 2),
-            Triple(320, 1.8f, 1),
-            Triple(390, 1.8f, 1),
-            Triple(411, 1.8f, 1),
-            Triple(800, 1.8f, 1),
-        )
 
-        cases.forEach { (width, scale, expected) ->
+        val bounds = choiceBounds()
+        bounds.forEach { row ->
+            assertEquals("row left", 0f, row.left, 0f)
+            assertEquals("row right", widthDp.toFloat(), row.right, 0f)
+        }
+        bounds.zipWithNext { row, next ->
+            assertEquals("gap between rows", 3f, next.top - row.bottom, 0f)
+        }
+    }
+
+    @Test
+    fun `choosingEachSortMovesNoRow`() {
+        setSortList()
+
+        val cases = listOf(320 to 1f, 390 to 1f, 411 to 1f, 320 to 1.3f, 320 to 2f)
+        cases.forEach { (width, scale) ->
             widthDp = width
             fontScale = scale
-            listOf(false, true).forEach { down ->
-                descending = down
-                choices.indices.forEach { index ->
+            selected = 5
+            descending = false
+            composeRule.waitForIdle()
+            val expected = choiceBounds()
+            assertTrue("row height at $width/$scale: $expected", expected.all { it.height >= 48f })
+
+            choices.indices.forEach { index ->
+                listOf(false, true).forEach { down ->
                     selected = index
+                    descending = down
                     composeRule.waitForIdle()
 
-                    val case = "$width dp, scale $scale, descending $down, choice $index"
-                    assertEquals("columns at $case", expected, columns())
+                    val case = "choice $index at $width dp, scale $scale, descending $down"
+                    assertEquals(case, expected, choiceBounds())
                     assertNoTextIsCut(case)
                 }
             }
         }
-    }
-
-    @Test
-    fun `oneWordThatDoesNotFitGivesOneColumnToTheWholeList`() {
-        widthDp = 390
-        choices = sortChoices().map { if (it.value == 7) it.copy(name = "Abcdefghijklmnopqrstuvwxyzabcd") else it }
-        setSortList()
-
-        assertEquals(1, columns())
-        assertNoTextIsCut("a 30-letter word")
-    }
-
-    @Test
-    fun `aLastSingleChoiceKeepsHalfTheWidth`() {
-        choices = sortChoices().dropLast(1)
-        setSortList()
-
-        val bounds = choiceBounds()
-
-        assertEquals(bounds.first().width, bounds.last().width, 1f)
-        assertEquals(bounds.first().left, bounds.last().left, 0f)
-        assertEquals("12 dp at the side", 12f, bounds.first().left, 0f)
-        assertEquals("9 dp between the columns", 9f, bounds[1].left - bounds[0].right, 1f)
-        assertEquals("4 dp between the rows", 4f, bounds[2].top - bounds[0].bottom, 0f)
-        assertTrue("at least 54 dp high", bounds.all { it.height >= 54f })
     }
 
     @Test
@@ -473,8 +421,11 @@ class LibrarySheetPartsTest {
         descending = true
         setSortList()
 
-        assertEquals("columns at German, 320 dp", 1, columns())
-        assertNoTextIsCut("German, 320 dp")
+        listOf(1f, 2f).forEach { scale ->
+            fontScale = scale
+            composeRule.waitForIdle()
+            assertNoTextIsCut("German, 320 dp, scale $scale")
+        }
     }
 
     @Test
@@ -493,13 +444,15 @@ class LibrarySheetPartsTest {
             )
         }
 
-        choiceNode("Name").assertIsSelected().assert(hasText("A to Z"))
+        val selectedNode = choiceNode("Name").assertIsSelected()
+        val texts = selectedNode.fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        assertEquals(listOf("Name", "A to Z"), texts)
         choiceNode("Last read").assertIsNotSelected()
         composeRule.onNode(hasContentDescription("Sort by"))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
         composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Role)).assertCountEquals(0)
 
-        val node = choiceNode("Name").fetchSemanticsNode()
+        val node = selectedNode.fetchSemanticsNode()
         val info = provider?.createAccessibilityNodeInfo(node.id)
         assertTrue("no accessibility node", info != null)
         val click = info!!.actionList.singleOrNull { it.id == AccessibilityNodeInfo.ACTION_CLICK }
@@ -514,32 +467,31 @@ class LibrarySheetPartsTest {
         selected = 9
         setSortList()
 
-        composeRule.onNode(hasText(SHUFFLE), useUnmergedTree = true).assertDoesNotExist()
+        unmergedText(SHUFFLE).assertExists()
         val node = choiceNode("Random").assertIsSelected().fetchSemanticsNode()
+        assertEquals(
+            listOf("Random"),
+            node.config[SemanticsProperties.Text].map { it.text },
+        )
         assertEquals("shuffle again", node.config[SemanticsActions.OnClick].label)
+        composeRule.onAllNodes(hasText("Tap to reverse", substring = true), useUnmergedTree = true)
+            .assertCountEquals(0)
     }
 
     @Test
-    fun `checkMarkIsAtTheStartInRtl`() {
-        setSortList()
-        fun name() = composeRule.onNode(hasText("Name"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-
-        // 9 dp of padding, the 20 dp icon and 8 dp come before the name.
-        assertEquals(37f, name().left - choiceNode("Name").fetchSemanticsNode().boundsInRoot.left, 1f)
-        layoutDirection = LayoutDirection.Rtl
-        composeRule.waitForIdle()
-        assertEquals(37f, choiceNode("Name").fetchSemanticsNode().boundsInRoot.right - name().right, 1f)
-    }
-
-    @Test
-    fun `first choice of each row is at the right in RTL`() {
+    fun `sortRowMirrorsInRtl`() {
         layoutDirection = LayoutDirection.Rtl
         setSortList()
 
-        choiceBounds().chunked(2).filter { it.size == 2 }
-            .forEach { (first, second) ->
-                assertTrue("first choice $first is right of $second", first.left > second.right)
-            }
+        val name = composeRule.onNode(hasText("Name"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val row = choiceNode("Name").fetchSemanticsNode().boundsInRoot
+        assertEquals(60f, row.right - name.right, 1f)
+        val pixels = choiceNode("Name").captureToImage().toPixelMap()
+        assertTrue("check mark is not at the left", hasColor(pixels, onSecondaryContainer.toArgb(), 24..48))
+        assertTrue(
+            "icon is not at the right",
+            hasColor(pixels, onSecondaryContainer.toArgb(), (widthDp - 44)..(widthDp - 24)),
+        )
     }
 
     @Test
@@ -549,8 +501,14 @@ class LibrarySheetPartsTest {
         preferences.downloadBadge().set(true)
         setDisplayPage(preferences)
 
-        val row = composeRule.onNode(isToggleable() and hasText("Downloaded")).fetchSemanticsNode().boundsInRoot
-        assertTrue("switch row $row is left of the card", row.right <= cardBounds().left + 1f)
+        val row = composeRule.onNode(isToggleable() and hasText("Downloaded"))
+        val pixels = row.captureToImage().toPixelMap()
+        val mid = pixels.width / 2
+        assertTrue("switch is not in the left half", hasColor(pixels, primary.toArgb(), 0 until mid))
+        assertTrue(
+            "switch is in the right half",
+            !hasColor(pixels, primary.toArgb(), mid until pixels.width),
+        )
     }
 
     @Test
@@ -646,17 +604,22 @@ class LibrarySheetPartsTest {
         }
     }
 
-    private fun setDisplayPage(preferences: LibraryPreferences) = setSheet {
-        LibraryDisplayPage(
-            libraryPreferences = preferences,
-            displayMode = LibraryDisplayMode.CardGrid,
-            portraitColumns = preferences.mangaPortraitColumns(),
-            landscapeColumns = preferences.mangaLandscapeColumns(),
-            unviewedName = "Unread",
-            covers = listOf("cover"),
-            onSelectDisplayMode = {},
-            onReset = {},
-        )
+    private var displayCovers by mutableStateOf<List<Any>>(listOf("cover"))
+
+    private fun setDisplayPage(preferences: LibraryPreferences, covers: List<Any> = listOf("cover")) {
+        displayCovers = covers
+        setSheet {
+            LibraryDisplayPage(
+                libraryPreferences = preferences,
+                displayMode = LibraryDisplayMode.CardGrid,
+                portraitColumns = preferences.mangaPortraitColumns(),
+                landscapeColumns = preferences.mangaLandscapeColumns(),
+                unviewedName = "Unread",
+                covers = displayCovers,
+                onSelectDisplayMode = {},
+                onReset = {},
+            )
+        }
     }
 
     @Test
@@ -670,62 +633,97 @@ class LibrarySheetPartsTest {
         }
     }
 
-    private fun cardBounds(): Rect = composeRule.onAllNodes(
+    private fun stripCoverBounds(): Rect = composeRule.onAllNodes(
         hasAnyDescendant(hasContentDescription("Downloaded")) and
             hasAnyDescendant(hasContentDescription("Local")),
         useUnmergedTree = true,
     ).fetchSemanticsNodes().map { it.boundsInRoot }
         .minByOrNull { (it.right - it.left) * (it.bottom - it.top) }!!
 
-    private fun badgeBounds(name: String): Rect {
-        val card = cardBounds()
-        return composeRule.onAllNodes(hasContentDescription(name), useUnmergedTree = true).fetchSemanticsNodes()
-            .map { it.boundsInRoot }
-            .first { it.left >= card.left - 1f && it.right <= card.right + 1f && it.top >= card.top - 1f }
+    private fun badgeBounds(name: String): Rect =
+        composeRule.onAllNodes(hasContentDescription(name), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.boundsInRoot }.first()
+
+    @Test
+    fun `stripShowsTheFirstCovers`() {
+        val preferences = LibraryPreferences(InMemoryPreferenceStore())
+        preferences.unreadBadge().set(true)
+        preferences.downloadBadge().set(false)
+        preferences.localBadge().set(false)
+        preferences.languageBadge().set(false)
+        preferences.showContinueViewingButton().set(false)
+        setDisplayPage(preferences, covers = persistentListOf())
+
+        listOf(0, 1, 3, 5).forEach { count ->
+            displayCovers = (1..count).map { "cover$it" }
+            composeRule.waitForIdle()
+
+            composeRule.onAllNodes(hasContentDescription("Unread"), useUnmergedTree = true)
+                .assertCountEquals(count.coerceAtLeast(1))
+            composeRule.onAllNodes(hasContentDescription("Unread")).assertCountEquals(0)
+        }
     }
 
     @Test
-    fun `rowsAreBesideAt14AndBelowAt15On411`() {
-        widthDp = 411
+    @Config(qualifiers = "w320dp-h891dp-mdpi")
+    fun `stripScrollsToTheFifthCoverAt200Percent`() {
+        widthDp = 320
+        fontScale = 2f
         val preferences = LibraryPreferences(InMemoryPreferenceStore())
-        preferences.downloadBadge().set(true)
-        setDisplayPage(preferences)
-        val downloaded = composeRule.onNode(isToggleable() and hasText("Downloaded"))
+        preferences.unreadBadge().set(true)
+        preferences.downloadBadge().set(false)
+        preferences.localBadge().set(false)
+        preferences.languageBadge().set(false)
+        preferences.showContinueViewingButton().set(false)
+        setDisplayPage(preferences, covers = (1..5).map { "cover$it" })
 
-        fontScale = 1.4f
-        composeRule.waitForIdle()
-        val card = cardBounds()
-        val beside = downloaded.fetchSemanticsNode().boundsInRoot
-        assertTrue(
-            "beside at 1.4: row $beside card $card",
-            beside.left >= card.right - 1f && beside.top < card.bottom,
-        )
+        val fifth = composeRule.onAllNodes(hasContentDescription("Unread"), useUnmergedTree = true)[4]
+        fifth.performScrollTo()
 
-        fontScale = 1.5f
-        composeRule.waitForIdle()
-        val belowCard = cardBounds()
-        val below = downloaded.fetchSemanticsNode().boundsInRoot
-        assertTrue("below at 1.5: row $below card $belowCard", below.top >= belowCard.bottom + 11f)
+        assertTrue("fifth cover right edge", fifth.fetchSemanticsNode().boundsInRoot.right <= 320f)
     }
 
     @Test
-    fun `badgesAreAtTheirCorners`() {
+    fun `stripBadgesAreAtTheirCorners`() {
         val preferences = LibraryPreferences(InMemoryPreferenceStore())
         preferences.downloadBadge().set(true)
-        setDisplayPage(preferences)
+        preferences.unreadBadge().set(true)
+        preferences.localBadge().set(true)
+        preferences.languageBadge().set(true)
+        preferences.showContinueViewingButton().set(true)
+        setDisplayPage(preferences, covers = listOf("cover"))
 
-        val card = cardBounds()
-        val downloaded = badgeBounds("Downloaded")
-        val unviewed = badgeBounds("Unread")
-        val local = badgeBounds("Local")
-        assertEquals("downloaded and unviewed share the top", downloaded.top, unviewed.top, 1f)
-        assertEquals("local shares the top", downloaded.top, local.top, 1f)
-        assertTrue("downloaded before unviewed", downloaded.left < unviewed.left)
-        assertTrue("local at the end", local.right > unviewed.right)
-        assertTrue(
-            "marks inside the card",
-            downloaded.left >= card.left && local.right <= card.right + 1f,
-        )
+        listOf(1f, 2f).forEach { scale ->
+            fontScale = scale
+            composeRule.waitForIdle()
+            val cover = stripCoverBounds()
+            val downloaded = badgeBounds("Downloaded")
+            val unread = badgeBounds("Unread")
+            val local = badgeBounds("Local")
+            val language = badgeBounds("Language")
+            val continueButton = badgeBounds("Continue button")
+
+            assertTrue("Downloaded at the start", downloaded.left >= cover.left - 1f && downloaded.left <= cover.left + 12f)
+            assertTrue("Downloaded at the top", downloaded.top >= cover.top - 1f && downloaded.top <= cover.top + 12f)
+            assertEquals("start badges share the top at $scale", downloaded.top, unread.top, 1f)
+            assertTrue("downloaded before unread", downloaded.left < unread.left)
+            assertTrue("end badges at the end at $scale", local.right >= cover.right - 12f)
+            assertTrue("end badges at the end at $scale", language.right >= cover.right - 12f)
+            assertTrue("end badges below the start at $scale", local.top > downloaded.top)
+            assertTrue(
+                "continue button at the bottom end at $scale",
+                continueButton.right >= cover.right - 12f && continueButton.bottom >= cover.bottom - 12f,
+            )
+            val marks = listOf(downloaded, unread, local, language, continueButton)
+            marks.forEachIndexed { i, first ->
+                marks.drop(i + 1).forEachIndexed { j, second ->
+                    assertFalse(
+                        "marks $i and ${i + 1 + j} overlap at $scale: $first and $second",
+                        first.overlaps(second),
+                    )
+                }
+            }
+        }
     }
 
     @Test
@@ -763,122 +761,6 @@ class LibrarySheetPartsTest {
     }
 
     @Test
-    fun `sortReasonTextSaysTheReason`() {
-        val today = LocalDate.now()
-        fun daysAgo(days: Long) = SortReason.Date(
-            today.minusDays(days).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-        )
-        val reasons = listOf(
-            SortReason.Date(0),
-            daysAgo(0),
-            daysAgo(1),
-            daysAgo(3),
-            daysAgo(10),
-            SortReason.Unread(1),
-            SortReason.Unread(12),
-            SortReason.Unseen(1),
-            SortReason.Unseen(12),
-            SortReason.Chapters(1),
-            SortReason.Chapters(12),
-            SortReason.Episodes(1),
-            SortReason.Episodes(12),
-            SortReason.Score(7.5),
-            SortReason.None,
-        )
-        var texts = emptyList<String>()
-
-        setSheet { texts = reasons.map { sortReasonText(it) } }
-
-        val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).format(today.minusDays(10))
-        assertEquals(
-            listOf(
-                "N/A", "Today", "Yesterday", "3 days ago", date, "1 unread", "12 unread",
-                "1 unseen", "12 unseen",
-                "1 chapter", "12 chapters", "1 episode", "12 episodes", "7.5", "",
-            ),
-            texts,
-        )
-    }
-
-    private var checkText by mutableStateOf(FilterCheckText("Unread"))
-    private var checkOtherTexts by mutableStateOf(emptyList<FilterCheckText>())
-    private var checkTaps = 0
-
-    private fun setCheckRow(
-        text: FilterCheckText = FilterCheckText("Unread"),
-        box: ToggleableState = ToggleableState.Off,
-        otherTexts: List<FilterCheckText> = emptyList(),
-        locked: Boolean = false,
-    ) {
-        checkText = text
-        checkOtherTexts = otherTexts
-        setSheet {
-            FilterCheckRow(
-                icon = Icons.Outlined.Visibility,
-                text = checkText,
-                box = box,
-                otherTexts = checkOtherTexts,
-                onClick = if (locked) {
-                    null
-                } else {
-                    { checkTaps++ }
-                },
-            )
-        }
-    }
-
-    private fun checkRow() = composeRule.onNode(isToggleable())
-
-    private fun checkRowHeight(): Float = checkRow().getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
-
-    private fun unmergedText(text: String) = composeRule.onNode(hasText(text), useUnmergedTree = true)
-
-    @Test
-    fun `checkRowCallsBackFromIconNameBoxAndCorner`() {
-        setCheckRow()
-
-        checkRow().performTouchInput { click(Offset(34f, height / 2f)) }
-        unmergedText("Unread").performClick()
-        checkRow().performTouchInput { click(Offset(width - 24f, height / 2f)) }
-        checkRow().performTouchInput { click(Offset(1f, 1f)) }
-
-        composeRule.runOnIdle { assertEquals(4, checkTaps) }
-    }
-
-    @Test
-    fun `checkRowIsAtLeast50DpHigh`() {
-        setCheckRow()
-
-        listOf(1f, 1.3f, 2f).forEach { scale ->
-            fontScale = scale
-            composeRule.waitForIdle()
-            assertTrue("height at $scale: ${checkRowHeight()}", checkRowHeight() >= 50f)
-        }
-    }
-
-    @Test
-    fun `checkRowKeepsItsHeightForEachText`() {
-        val texts = listOf(
-            FilterCheckText("Unread"),
-            FilterCheckText("Unread", "Tap again: Read"),
-            FilterCheckText("Read", "Tap again: off"),
-        )
-        setCheckRow()
-
-        listOf(320 to 1f, 390 to 1f, 390 to 1.3f, 390 to 2f).forEach { (width, scale) ->
-            widthDp = width
-            fontScale = scale
-            val heights = texts.map { text ->
-                checkText = text
-                checkOtherTexts = texts - text
-                composeRule.waitForIdle()
-                checkRowHeight()
-            }
-            assertEquals("heights at $width dp and $scale: $heights", 1, heights.distinct().size)
-        }
-    }
-
-    @Test
     fun `checkRowDoesNotCutALongWord`() {
         val longWord = "Donaudampfschifffahrtsgesellsc"
         widthDp = 320
@@ -890,7 +772,8 @@ class LibrarySheetPartsTest {
                     LibraryFilterKind.DOWNLOADED,
                     LibraryFilterKind.SCHEDULE,
                 ).mapIndexed { index, kind ->
-                    val item = libraryFilterItem(kind, TriState.DISABLED) {}
+                    val state = if (index == 0) TriState.ENABLED_IS else TriState.DISABLED
+                    val item = libraryFilterItem(kind, state) {}
                     if (index == 0) {
                         item.copy(offName = longWord, onName = longWord, oppositeName = "Not $longWord")
                     } else {
@@ -941,63 +824,16 @@ class LibrarySheetPartsTest {
             }
             assertTrue(
                 "$text reaches the box: right ${bounds.right} in row $row",
-                bounds.right <= row.right - 72f,
+                bounds.right <= row.right - 60f + 0.5f,
             )
         }
-    }
 
-    @Test
-    fun `checkRowIsOneCheckboxForAccessibility`() {
-        setCheckRow(
-            text = FilterCheckText("Unread", "Tap again: Read"),
-            box = ToggleableState.On,
-            otherTexts = listOf(FilterCheckText("Read", "Tap again: off")),
+        val longRow = composeRule.onNode(isToggleable() and hasText(longWord))
+        val pixels = longRow.captureToImage().toPixelMap()
+        assertTrue(
+            "check mark is inside the row",
+            hasColor(pixels, onSecondaryContainer.toArgb(), (pixels.width - 48)..(pixels.width - 24)),
         )
-
-        composeRule.onAllNodes(isToggleable()).assertCountEquals(1)
-        checkRow()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On"))
-            .assert(hasText("Unread"))
-            .assert(hasText("Tap again: Read"))
-        composeRule.onAllNodes(hasText("Read"), useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onAllNodes(hasText("Tap again: off"), useUnmergedTree = true).assertCountEquals(0)
-    }
-
-    @Test
-    fun `checkRowPartlyCheckedIsIndeterminate`() {
-        setCheckRow(box = ToggleableState.Indeterminate)
-
-        checkRow().assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Indeterminate),
-        )
-        val node = checkRow().fetchSemanticsNode()
-        assertFalse(
-            SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription).matches(node),
-        )
-    }
-
-    @Test
-    fun `lockedCheckRowIsDisabledAndTakesNoTap`() {
-        setCheckRow(box = ToggleableState.On, locked = true)
-
-        checkRow().assertIsNotEnabled().assertIsOn()
-        checkRow().performClick()
-        composeRule.runOnIdle { assertEquals(0, checkTaps) }
-    }
-
-    @Test
-    fun `checkRowMirrorsInRtl`() {
-        layoutDirection = LayoutDirection.Rtl
-        setCheckRow(box = ToggleableState.On)
-
-        assertEquals(411f - 60f, unmergedText("Unread").fetchSemanticsNode().boundsInRoot.right, 1f)
-        val pixels = checkRow().captureToImage().toPixelMap()
-        fun hasPrimary(x: IntRange) = x.any { px ->
-            (0 until pixels.height).any { py -> pixels[px, py].toArgb() == primary.toArgb() }
-        }
-        assertTrue("icon is not at the right", hasPrimary(367..387))
-        assertTrue("box is not at the left", hasPrimary(12..60))
     }
 
     @Test
@@ -1017,37 +853,5 @@ class LibrarySheetPartsTest {
             "Reset is not at the left",
             wordBounds("Reset").right <= wordBounds("2").left,
         )
-    }
-
-    @Test
-    fun `focusedCheckRowHasAPrimaryOutline`() {
-        lateinit var inputModeManager: InputModeManager
-        setSheet {
-            inputModeManager = LocalInputModeManager.current
-            listOf("Unread", "Started").forEach { name ->
-                FilterCheckRow(
-                    icon = Icons.Outlined.Visibility,
-                    text = FilterCheckText(name),
-                    box = ToggleableState.Off,
-                    otherTexts = emptyList(),
-                    onClick = {},
-                )
-            }
-        }
-        // A toggleable control does not take focus in touch mode.
-        composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
-        val unread = composeRule.onNode(isToggleable() and hasText("Unread"))
-        fun topRow(): Int {
-            val pixels = unread.captureToImage().toPixelMap()
-            return pixels[pixels.width / 2, 1].toArgb()
-        }
-
-        unread.requestFocus()
-        composeRule.waitForIdle()
-        assertEquals("focused row outline", primary.toArgb(), topRow())
-
-        composeRule.onNode(isToggleable() and hasText("Started")).requestFocus()
-        composeRule.waitForIdle()
-        assertNotEquals("unfocused row outline", primary.toArgb(), topRow())
     }
 }

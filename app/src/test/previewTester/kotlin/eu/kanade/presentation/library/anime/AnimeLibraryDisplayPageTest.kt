@@ -3,6 +3,8 @@ package eu.kanade.presentation.library.anime
 import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
@@ -48,7 +50,9 @@ class AnimeLibraryDisplayPageTest {
     fun `with the new interface the Card tile is selected and the category chips switch shows`() {
         setPage(LibraryDisplayMode.CardGrid, newUi = true)
 
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_layout_card)).assertIsSelected()
+        composeRule.onNode(
+            hasText(context.stringResource(AYMR.strings.library_sheet_layout_card)) and isSelectable(),
+        ).assertIsSelected()
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_category_chips)).assertExists()
     }
 

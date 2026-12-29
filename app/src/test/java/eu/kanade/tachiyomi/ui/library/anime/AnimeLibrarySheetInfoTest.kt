@@ -1,11 +1,10 @@
 package eu.kanade.tachiyomi.ui.library.anime
 
 import eu.kanade.presentation.entries.components.ShownCount
-import eu.kanade.presentation.library.components.SortReason
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.model.Anime
@@ -41,29 +40,7 @@ class AnimeLibrarySheetInfoTest {
     )
 
     @Test
-    fun `each sort type gives its reason`() {
-        val expected = mapOf(
-            AnimeLibrarySort.Type.Alphabetical to SortReason.None,
-            AnimeLibrarySort.Type.LastSeen to SortReason.Date(1L),
-            AnimeLibrarySort.Type.LastUpdate to SortReason.Date(2L),
-            AnimeLibrarySort.Type.UnseenCount to SortReason.Unseen(7L),
-            AnimeLibrarySort.Type.TotalEpisodes to SortReason.Episodes(10L),
-            AnimeLibrarySort.Type.LatestEpisode to SortReason.Date(3L),
-            AnimeLibrarySort.Type.EpisodeFetchDate to SortReason.Date(4L),
-            AnimeLibrarySort.Type.DateAdded to SortReason.Date(5L),
-            AnimeLibrarySort.Type.TrackerMean to SortReason.Score(7.5),
-            AnimeLibrarySort.Type.AiringTime to SortReason.None,
-            AnimeLibrarySort.Type.Random to SortReason.None,
-        )
-
-        expected.forEach { (type, reason) ->
-            assertEquals(reason, animeSortReason(entry, type, score = 7.5), "$type")
-        }
-        assertEquals(SortReason.None, animeSortReason(entry, AnimeLibrarySort.Type.TrackerMean, score = null))
-    }
-
-    @Test
-    fun `the strip has the first five titles of the shown list`() {
+    fun `the first title is that of the shown list`() {
         val category = category(AnimeLibrarySort.Type.TotalEpisodes)
         val state = AnimeLibraryScreenModel.State(
             library = mapOf(category to (1L..7L).reversed().map(::item)),
@@ -73,19 +50,20 @@ class AnimeLibrarySheetInfoTest {
         val info = state.sheetInfo(category)
 
         assertEquals(ShownCount(7, 20), info.count)
-        assertEquals(listOf(7L, 6L, 5L, 4L, 3L), info.strip.map { it.id })
-        assertEquals("Title 7", info.strip.first().title)
-        assertEquals(SortReason.Episodes(10L), info.strip.first().reason)
+        assertEquals("Title 7", info.firstTitle)
+
+        val reversed = AnimeLibraryScreenModel.State(library = mapOf(category to (1L..7L).map(::item)))
+        assertEquals("Title 1", reversed.sheetInfo(category).firstTitle)
     }
 
     @Test
-    fun `an empty category has no strip and zero titles`() {
+    fun `an empty category has no first title and zero titles`() {
         val category = category(AnimeLibrarySort.Type.Alphabetical)
 
         val info = AnimeLibraryScreenModel.State(library = mapOf(category to emptyList())).sheetInfo(category)
 
         assertEquals(ShownCount(0, 0), info.count)
-        assertTrue(info.strip.isEmpty())
+        assertNull(info.firstTitle)
     }
 
     @Test
