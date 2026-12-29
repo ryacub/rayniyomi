@@ -321,20 +321,24 @@ class AnimeLibrarySettingsSheetTest {
 
     @Test
     fun `newUiSortTapOnAnotherKeepsTheDirectionWithOneWrite`() {
-        category = category(AnimeLibrarySort.Type.LastSeen, AnimeLibrarySort.Direction.Ascending)
+        category = category(AnimeLibrarySort.Type.Alphabetical, AnimeLibrarySort.Direction.Ascending)
         setDialog(page = 1)
+
+        tapSort(AYMR.strings.action_sort_last_seen)
+        awaitWrites(1)
+        category = category(AnimeLibrarySort.Type.LastSeen, AnimeLibrarySort.Direction.Ascending)
         composeRule.onNode(hasText("Oldest first · Tap to reverse"), useUnmergedTree = true).assertExists()
 
-        tapSort(AYMR.strings.action_sort_total_episodes)
-        awaitWrites(1)
         category = category(AnimeLibrarySort.Type.Alphabetical, AnimeLibrarySort.Direction.Descending)
-        tapSort(AYMR.strings.action_sort_total_episodes)
+        tapSort(AYMR.strings.action_sort_last_seen)
         awaitWrites(2)
+        category = category(AnimeLibrarySort.Type.LastSeen, AnimeLibrarySort.Direction.Descending)
+        composeRule.onNode(hasText("Newest first · Tap to reverse"), useUnmergedTree = true).assertExists()
 
         assertEquals(
             listOf(
-                AnimeLibrarySort.Type.TotalEpisodes to AnimeLibrarySort.Direction.Ascending,
-                AnimeLibrarySort.Type.TotalEpisodes to AnimeLibrarySort.Direction.Descending,
+                AnimeLibrarySort.Type.LastSeen to AnimeLibrarySort.Direction.Ascending,
+                AnimeLibrarySort.Type.LastSeen to AnimeLibrarySort.Direction.Descending,
             ),
             sortWrites,
         )

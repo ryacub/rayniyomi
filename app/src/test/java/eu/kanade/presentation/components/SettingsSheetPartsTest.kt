@@ -113,5 +113,4 @@ class SettingsSheetPartsTest {
             check(isReadable(scheme.onSecondaryContainer, scheme.secondaryContainer)) { variantName }
         }
     }
-
 }

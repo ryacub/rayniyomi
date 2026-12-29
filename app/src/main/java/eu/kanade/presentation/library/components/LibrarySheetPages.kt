@@ -156,4 +156,3 @@ internal fun <T> librarySortChoice(value: T, kind: LibrarySortKind, name: String
         reversible = !shuffle,
     )
 }
-

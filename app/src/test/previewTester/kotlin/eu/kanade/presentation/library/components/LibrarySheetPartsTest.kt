@@ -35,16 +35,12 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -181,45 +177,60 @@ class LibrarySheetPartsTest {
     }
 
     @Test
-    fun `resetIsBelowAt13On320`() {
-        widthDp = 320
-        fontScale = 1.3f
-        filterPage()
-
-        assertTrue(
-            "Reset is below the small line",
-            wordBounds("Reset").top >= wordBounds("titles, all shown").bottom,
-        )
-    }
-
-    @Test
     fun `resetPlaceFollowsTheScale`() {
         var onSurfaceVariant = Color.Unspecified
         var headlineSmall = TextStyle.Default
         var bodySmall = TextStyle.Default
+        var page by mutableIntStateOf(0)
+        val preferences = LibraryPreferences(InMemoryPreferenceStore())
         setSheet {
             onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
             headlineSmall = MaterialTheme.typography.headlineSmall
             bodySmall = MaterialTheme.typography.bodySmall
-            LibraryFilterPage(
-                count = ShownCount(shown = 2, total = 2),
-                searchActive = false,
-                filters = emptyList(),
-                trackers = emptyList(),
-                onReset = {},
-            )
+            when (page) {
+                0 -> LibraryFilterPage(
+                    count = ShownCount(shown = 2, total = 2),
+                    searchActive = false,
+                    filters = emptyList(),
+                    trackers = emptyList(),
+                    onReset = {},
+                )
+                1 -> LibrarySortPage(
+                    firstTitle = "North Road",
+                    choices = emptyList<SortChoice<Int>>(),
+                    selected = 0,
+                    descending = false,
+                    resetEnabled = false,
+                    onReset = {},
+                    onSelect = {},
+                )
+                else -> LibraryDisplayPage(
+                    libraryPreferences = preferences,
+                    displayMode = LibraryDisplayMode.CardGrid,
+                    portraitColumns = preferences.mangaPortraitColumns(),
+                    landscapeColumns = preferences.mangaLandscapeColumns(),
+                    unviewedName = "Unread",
+                    covers = emptyList(),
+                    onSelectDisplayMode = {},
+                    onReset = {},
+                )
+            }
         }
 
         assertEquals(headlineSmall.fontSize, textLayout("2").layoutInput.style.fontSize)
         assertEquals(onSurfaceVariant, textLayout("titles, all shown").layoutInput.style.color)
         assertEquals(bodySmall.fontSize, textLayout("titles, all shown").layoutInput.style.fontSize)
 
-        fun check(width: Int, scale: Float, below: Boolean) {
+        /** The header is above the tiles, which repeat the name of the layout. */
+        fun headerBounds(text: String): Rect = composeRule.onAllNodes(hasText(text), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.boundsInRoot }.minBy { it.top }
+
+        fun check(title: String, small: String, width: Int, scale: Float, below: Boolean) {
             widthDp = width
             fontScale = scale
             composeRule.waitForIdle()
-            val count = wordBounds("2")
-            val line = wordBounds("titles, all shown")
+            val count = headerBounds(title)
+            val line = headerBounds(small)
             val reset = wordBounds("Reset")
             if (below) {
                 assertTrue("below at $width/$scale: reset $reset line $line", reset.top >= line.bottom - 0.5f)
@@ -234,10 +245,18 @@ class LibrarySheetPartsTest {
             assertFalse("Reset overlaps the line at $width/$scale", reset.overlaps(line))
             assertTrue("Reset stays inside the width", reset.right <= width + 0.5f && reset.left >= 0f)
         }
-        check(411, 1f, below = false)
-        check(411, 1.2f, below = false)
-        check(320, 1.3f, below = true)
-        check(320, 2f, below = true)
+        val headers = listOf(
+            "2" to "titles, all shown",
+            "North Road" to "is first in your library",
+            "Card" to "automatic size",
+        )
+        headers.forEachIndexed { index, (title, small) ->
+            page = index
+            check(title, small, 411, 1f, below = false)
+            check(title, small, 411, 1.2f, below = false)
+            check(title, small, 320, 1.3f, below = true)
+            check(title, small, 320, 2f, below = true)
+        }
     }
 
     @Test
@@ -424,8 +443,23 @@ class LibrarySheetPartsTest {
 
         listOf(1f, 2f).forEach { scale ->
             fontScale = scale
+            selected = 0
+            descending = true
             composeRule.waitForIdle()
-            assertNoTextIsCut("German, 320 dp, scale $scale")
+            val expected = choiceBounds()
+            assertTrue("row height at scale $scale: $expected", expected.all { it.height >= 48f })
+
+            choices.indices.forEach { index ->
+                listOf(false, true).forEach { down ->
+                    selected = index
+                    descending = down
+                    composeRule.waitForIdle()
+
+                    val case = "German choice $index, scale $scale, descending $down"
+                    assertEquals(case, expected, choiceBounds())
+                    assertNoTextIsCut(case)
+                }
+            }
         }
     }
 
@@ -704,7 +738,10 @@ class LibrarySheetPartsTest {
             val language = badgeBounds("Language")
             val continueButton = badgeBounds("Continue button")
 
-            assertTrue("Downloaded at the start", downloaded.left >= cover.left - 1f && downloaded.left <= cover.left + 12f)
+            assertTrue(
+                "Downloaded at the start",
+                downloaded.left >= cover.left - 1f && downloaded.left <= cover.left + 12f,
+            )
             assertTrue("Downloaded at the top", downloaded.top >= cover.top - 1f && downloaded.top <= cover.top + 12f)
             assertEquals("start badges share the top at $scale", downloaded.top, unread.top, 1f)
             assertTrue("downloaded before unread", downloaded.left < unread.left)

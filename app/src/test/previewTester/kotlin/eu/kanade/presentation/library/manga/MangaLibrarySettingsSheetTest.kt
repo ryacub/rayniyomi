@@ -321,20 +321,24 @@ class MangaLibrarySettingsSheetTest {
 
     @Test
     fun `newUiSortTapOnAnotherKeepsTheDirectionWithOneWrite`() {
-        category = category(MangaLibrarySort.Type.LastRead, MangaLibrarySort.Direction.Ascending)
+        category = category(MangaLibrarySort.Type.Alphabetical, MangaLibrarySort.Direction.Ascending)
         setDialog(page = 1)
+
+        tapSort(MR.strings.action_sort_last_read)
+        awaitWrites(1)
+        category = category(MangaLibrarySort.Type.LastRead, MangaLibrarySort.Direction.Ascending)
         composeRule.onNode(hasText("Oldest first · Tap to reverse"), useUnmergedTree = true).assertExists()
 
-        tapSort(MR.strings.action_sort_total)
-        awaitWrites(1)
         category = category(MangaLibrarySort.Type.Alphabetical, MangaLibrarySort.Direction.Descending)
-        tapSort(MR.strings.action_sort_total)
+        tapSort(MR.strings.action_sort_last_read)
         awaitWrites(2)
+        category = category(MangaLibrarySort.Type.LastRead, MangaLibrarySort.Direction.Descending)
+        composeRule.onNode(hasText("Newest first · Tap to reverse"), useUnmergedTree = true).assertExists()
 
         assertEquals(
             listOf(
-                MangaLibrarySort.Type.TotalChapters to MangaLibrarySort.Direction.Ascending,
-                MangaLibrarySort.Type.TotalChapters to MangaLibrarySort.Direction.Descending,
+                MangaLibrarySort.Type.LastRead to MangaLibrarySort.Direction.Ascending,
+                MangaLibrarySort.Type.LastRead to MangaLibrarySort.Direction.Descending,
             ),
             sortWrites,
         )

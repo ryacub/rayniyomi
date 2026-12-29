@@ -46,6 +46,7 @@ import tachiyomi.domain.category.anime.interactor.SetAnimeCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.items.episode.model.Episode
@@ -368,7 +369,7 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 4 }
 
         assertEquals(ShownCount(4, 10), model.state.value.sheetInfo(category).count)
-        assertEquals(SHEET_COVERS, model.state.value.covers.size)
+        assertEquals(libraryAnimes.take(SHEET_COVERS).map { it.anime.asAnimeCover() }, model.state.value.covers)
         val covers = model.state.value.covers
 
         model.search("Title 2")

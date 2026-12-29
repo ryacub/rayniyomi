@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -261,13 +262,7 @@ private fun TallestText(
         content = {
             SheetRowTextColumn(text, nameColor, detailColor)
             otherTexts.forEach {
-                SheetRowTextColumn(
-                    text = it,
-                    nameColor = nameColor,
-                    detailColor = detailColor,
-                    textModifier = Modifier.clearAndSetSemantics {},
-                    hidden = true,
-                )
+                SheetRowTextColumn(it, nameColor, detailColor, hidden = true)
             }
         },
         modifier = modifier,
@@ -281,15 +276,15 @@ private fun TallestText(
     }
 }
 
-/** [textModifier] goes on each text, because clearing the column keeps its texts in the unmerged tree. */
+/** A hidden column clears each text, because clearing the column keeps its texts in the unmerged tree. */
 @Composable
 private fun SheetRowTextColumn(
     text: SheetRowText,
     nameColor: Color,
     detailColor: Color,
-    textModifier: Modifier = Modifier,
     hidden: Boolean = false,
 ) {
+    val textModifier = if (hidden) Modifier.clearAndSetSemantics {} else Modifier
     Column {
         Text(
             text = text.name,
@@ -332,22 +327,29 @@ private fun SheetRowStatesPreview() {
             val read = stringResource(MR.strings.label_read_chapters)
             Column(verticalArrangement = Arrangement.spacedBy(SheetRowGap)) {
                 SheetCheckRow(
-                    icon = SheetRowIcon(Icons.Outlined.Visibility),
+                    icon = SheetRowIcon(Icons.Outlined.VisibilityOff),
                     text = SheetRowText(unread),
                     state = ToggleableState.Off,
                     otherTexts = emptyList(),
                     onClick = {},
                 )
                 SheetCheckRow(
-                    icon = SheetRowIcon(Icons.Outlined.Visibility),
+                    icon = SheetRowIcon(Icons.Outlined.VisibilityOff),
                     text = SheetRowText(unread, stringResource(AYMR.strings.library_sheet_tap_again, read)),
                     state = ToggleableState.On,
                     otherTexts = emptyList(),
                     onClick = {},
                 )
                 SheetCheckRow(
-                    icon = SheetRowIcon(Icons.Outlined.Visibility, crossedOut = true),
+                    icon = SheetRowIcon(Icons.Outlined.Visibility),
                     text = SheetRowText(read, stringResource(AYMR.strings.library_sheet_tap_again_off)),
+                    state = ToggleableState.On,
+                    otherTexts = emptyList(),
+                    onClick = {},
+                )
+                SheetCheckRow(
+                    icon = SheetRowIcon(Icons.Outlined.FileDownload, crossedOut = true),
+                    text = SheetRowText(stringResource(AYMR.strings.entry_sheet_not_downloaded)),
                     state = ToggleableState.On,
                     otherTexts = emptyList(),
                     onClick = {},
@@ -387,7 +389,10 @@ private fun SheetRowStatesPreview() {
                     icon = SheetRowIcon(Icons.Outlined.SortByAlpha),
                     text = SheetRowText(
                         stringResource(AYMR.strings.entry_sheet_sort_name),
-                        stringResource(AYMR.strings.library_sheet_tap_to_reverse, "A to Z"),
+                        stringResource(
+                            AYMR.strings.library_sheet_tap_to_reverse,
+                            stringResource(AYMR.strings.entry_sheet_a_to_z),
+                        ),
                     ),
                     chosen = true,
                     otherTexts = emptyList(),

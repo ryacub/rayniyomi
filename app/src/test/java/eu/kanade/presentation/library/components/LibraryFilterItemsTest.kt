@@ -58,7 +58,7 @@ class LibraryFilterItemsTest {
             )
             val opposite = base.copy(state = TriState.ENABLED_NOT).shownIcon()
             if (kind.oppositeIcon != null) {
-                assertEquals(SheetRowIcon(kind.oppositeIcon!!), opposite, "$kind opposite")
+                assertEquals(SheetRowIcon(requireNotNull(kind.oppositeIcon)), opposite, "$kind opposite")
             } else {
                 assertEquals(SheetRowIcon(kind.icon, crossedOut = true), opposite, "$kind opposite")
             }

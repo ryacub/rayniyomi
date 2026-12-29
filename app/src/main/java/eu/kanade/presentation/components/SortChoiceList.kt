@@ -63,8 +63,8 @@ internal fun <T> SortChoiceList(
             key(choice.name) {
                 val chosen = choice.value == selected
                 val off = SheetRowText(choice.name)
-                val ascending = choice.formText(choice.ascendingText, choice.reversible)
-                val descendingText = choice.formText(choice.descendingText, choice.reversible)
+                val ascending = choice.formText(choice.ascendingText)
+                val descendingText = choice.formText(choice.descendingText)
                 val shown = when {
                     !chosen -> off
                     descending -> descendingText
@@ -84,7 +84,7 @@ internal fun <T> SortChoiceList(
 }
 
 @Composable
-private fun <T> SortChoice<T>.formText(order: String, reversible: Boolean): SheetRowText {
+private fun <T> SortChoice<T>.formText(order: String): SheetRowText {
     return if (reversible) {
         SheetRowText(
             name = name,

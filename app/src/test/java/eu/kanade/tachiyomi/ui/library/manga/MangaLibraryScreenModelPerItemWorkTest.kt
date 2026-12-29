@@ -44,6 +44,7 @@ import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.domain.history.manga.interactor.GetNextChapters
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.model.Chapter
@@ -341,7 +342,7 @@ class MangaLibraryScreenModelPerItemWorkTest {
         awaitAssert({ model.state.value.library[category].orEmpty() }) { it.size == 4 }
 
         assertEquals(ShownCount(4, 10), model.state.value.sheetInfo(category).count)
-        assertEquals(SHEET_COVERS, model.state.value.covers.size)
+        assertEquals(libraryMangas.take(SHEET_COVERS).map { it.manga.asMangaCover() }, model.state.value.covers)
         val covers = model.state.value.covers
 
         model.search("Title 2")

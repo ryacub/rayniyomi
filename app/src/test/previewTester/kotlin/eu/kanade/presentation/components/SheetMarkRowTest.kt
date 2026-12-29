@@ -56,6 +56,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -281,11 +282,7 @@ class SheetMarkRowTest {
                     secondaryContainer.toArgb(),
                     pixels[pixels.width / 2, 3].toArgb(),
                 )
-                assertNotEquals(
-                    "$name outline at $width dp",
-                    primary.toArgb(),
-                    pixels[12, pixels.height / 2].toArgb(),
-                )
+                assertFalse("$name outline at $width dp", isPrimary(pixels[12, pixels.height / 2]))
             }
         }
     }
@@ -393,7 +390,11 @@ class SheetMarkRowTest {
                 text = checkText,
                 state = checkState,
                 otherTexts = checkOtherTexts,
-                onClick = if (checkLocked) null else { { checkTaps++ } },
+                onClick = if (checkLocked) {
+                    null
+                } else {
+                    { checkTaps++ }
+                },
             )
         }
     }
@@ -425,8 +426,7 @@ class SheetMarkRowTest {
         checkRow().assert(
             SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Indeterminate),
         )
-        val node = checkRow().fetchSemanticsNode()
-        assertTrue("no state description", !SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription).matches(node))
+        checkRow().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
         val pixels = checkRow().captureToImage().toPixelMap()
         assertTrue("pill outline", isPrimary(pixels[12, pixels.height / 2]))
     }
@@ -544,5 +544,9 @@ class SheetMarkRowTest {
                 assertNotEquals("$previous unfocused outline", primary.toArgb(), topRow(previous))
             }
         }
+
+        rowNode("Unread").requestFocus()
+        composeRule.waitForIdle()
+        assertNotEquals("Local unfocused outline", primary.toArgb(), topRow("Local"))
     }
 }
