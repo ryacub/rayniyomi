@@ -558,8 +558,11 @@ class MangaLibrarySettingsSheetTest {
         (titles - title + MR.strings.action_display).forEach {
             composeRule.onNodeWithText(text(it)).assertDoesNotExist()
         }
-        composeRule.onNodeWithText(text(marker)).assertExists()
-        (markers - marker).forEach { composeRule.onNodeWithText(text(it)).assertDoesNotExist() }
+        fun markerNode(resource: StringResource) =
+            composeRule.onNode(hasText(text(resource)) or hasContentDescription(text(resource)))
+
+        markerNode(marker).assertExists()
+        (markers - marker).forEach { markerNode(it).assertDoesNotExist() }
     }
 
     @Test
