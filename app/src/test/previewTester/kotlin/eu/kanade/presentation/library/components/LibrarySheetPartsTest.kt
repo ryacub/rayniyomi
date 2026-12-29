@@ -250,6 +250,73 @@ class LibrarySheetPartsTest {
     }
 
     @Test
+    fun `firstContentIs12DpBelowTheHeader`() {
+        var page by mutableIntStateOf(0)
+        val preferences = LibraryPreferences(InMemoryPreferenceStore())
+        setSheet {
+            when (page) {
+                0 -> LibraryFilterPage(
+                    count = ShownCount(shown = 2, total = 2),
+                    searchActive = false,
+                    filters = listOf(libraryFilterItem(LibraryFilterKind.UNREAD, TriState.DISABLED) {}),
+                    trackers = emptyList(),
+                    onReset = {},
+                )
+                1 -> LibrarySortPage(
+                    firstTitle = "North Road",
+                    choices = sortChoices().take(2),
+                    selected = 0,
+                    descending = false,
+                    resetEnabled = true,
+                    onReset = {},
+                    onSelect = {},
+                )
+                else -> LibraryDisplayPage(
+                    libraryPreferences = preferences,
+                    displayMode = LibraryDisplayMode.CompactGrid,
+                    portraitColumns = preferences.mangaPortraitColumns(),
+                    landscapeColumns = preferences.mangaLandscapeColumns(),
+                    unviewedName = "Unread",
+                    covers = emptyList(),
+                    onSelectDisplayMode = {},
+                    onReset = {},
+                )
+            }
+        }
+
+        /** Reset is the lowest part of the header when it is below the text. */
+        fun headerBottom(small: String): Float {
+            val reset = composeRule.onNode(hasText("Reset")).fetchSemanticsNode().boundsInRoot
+            return maxOf(wordBounds(small).bottom, reset.bottom)
+        }
+        fun rowTop(row: SemanticsMatcher): Float =
+            composeRule.onAllNodes(row)[0].fetchSemanticsNode().boundsInRoot.top
+        fun tileOutlineTop(): Float {
+            val tile = composeRule.onNode(hasText("Compact") and isSelectable())
+            val pixels = tile.captureToImage().toPixelMap()
+            val outline = (0 until pixels.height).first {
+                pixels[pixels.width / 2, it].toArgb() == primary.toArgb()
+            }
+            return tile.fetchSemanticsNode().boundsInRoot.top + outline
+        }
+
+        val gaps = mutableMapOf<String, Float>()
+        fun measure(index: Int, name: String, small: String, contentTop: () -> Float) {
+            page = index
+            listOf(1f, 2f).forEach { scale ->
+                fontScale = scale
+                composeRule.waitForIdle()
+                gaps["$name at $scale"] = contentTop() - headerBottom(small)
+            }
+        }
+        measure(0, "Filter", "titles, all shown") { rowTop(isToggleable()) }
+        measure(1, "Sort", "is first in your library") { rowTop(isSelectable()) }
+        measure(2, "Display", "automatic size") { tileOutlineTop() }
+
+        assertTrue("gaps under the headers: $gaps", gaps.values.all { it in 11f..13f })
+    }
+
+    @Test
     fun `chosenTileHasATwoDpOutline`() {
         setSheet {
             LayoutTiles(
