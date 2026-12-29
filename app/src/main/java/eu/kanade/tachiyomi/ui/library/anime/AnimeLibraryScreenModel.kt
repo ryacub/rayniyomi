@@ -319,20 +319,6 @@ class AnimeLibraryScreenModel(
         return mapValues { (_, value) -> value.fastFilter(filterFn) }
     }
 
-    /** The mean 10-point score of each tracked title. A title with no score has null or NaN. */
-    private fun meanScores(trackMap: Map<Long, List<AnimeTrack>>, loggedInTrackerIds: Set<Long>): Map<Long, Double?> {
-        val trackerMap = trackerManager.getAll(loggedInTrackerIds).associateBy { e -> e.id }
-        return trackMap.mapValues { entry ->
-            when {
-                entry.value.isEmpty() -> null
-                else ->
-                    entry.value
-                        .mapNotNull { trackerMap[it.trackerId]?.animeService?.get10PointScore(it) }
-                        .average()
-            }
-        }
-    }
-
     private fun AnimeLibraryMap.applySort(
         trackMap: Map<Long, List<AnimeTrack>>,
         loggedInTrackerIds: Set<Long>,
@@ -342,7 +328,18 @@ class AnimeLibraryScreenModel(
         }
 
         val defaultTrackerScoreSortValue = -1.0
-        val trackerScores by lazy { meanScores(trackMap, loggedInTrackerIds) }
+        val trackerScores by lazy {
+            val trackerMap = trackerManager.getAll(loggedInTrackerIds).associateBy { e -> e.id }
+            trackMap.mapValues { entry ->
+                when {
+                    entry.value.isEmpty() -> null
+                    else ->
+                        entry.value
+                            .mapNotNull { trackerMap[it.trackerId]?.animeService?.get10PointScore(it) }
+                            .average()
+                }
+            }
+        }
 
         fun AnimeLibrarySort.comparator(): Comparator<AnimeLibraryItem> = Comparator { i1, i2 ->
             when (this.type) {
