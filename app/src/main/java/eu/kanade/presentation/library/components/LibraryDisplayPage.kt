@@ -3,6 +3,8 @@ package eu.kanade.presentation.library.components
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
@@ -22,6 +24,7 @@ import eu.kanade.presentation.components.CoverBadge
 import eu.kanade.presentation.components.CoverBadgeStrip
 import eu.kanade.presentation.components.FilterHeader
 import eu.kanade.presentation.components.LayoutTile
+import eu.kanade.presentation.components.LayoutTileVerticalPadding
 import eu.kanade.presentation.components.LayoutTiles
 import eu.kanade.presentation.components.SheetRowGap
 import eu.kanade.presentation.components.SheetRowIcon
@@ -105,6 +108,8 @@ internal fun LibraryDisplayPage(
         resetEnabled = values != LibraryDisplayValues(),
         resetBelowFontScale = LIBRARY_RESET_BELOW_SCALE,
     )
+    // A tile has its own space above the outline.
+    Spacer(Modifier.height(LibraryHeaderGap - LayoutTileVerticalPadding))
     LayoutTiles(
         label = stringResource(MR.strings.action_display_mode),
         tiles = libraryLayouts.map { LayoutTile(it.mode, stringResource(it.name), it.picture) },

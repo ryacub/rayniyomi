@@ -2,6 +2,8 @@ package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +31,9 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
 internal const val LIBRARY_RESET_BELOW_SCALE = 1.3f
+
+/** From the header of a library sheet to the first pill, row or tile outline. */
+internal val LibraryHeaderGap = 12.dp
 
 internal fun librarySheetTitle(page: Int): StringResource = when (page) {
     AllSettingsPage.FILTER.index -> MR.strings.action_filter
@@ -59,6 +64,7 @@ internal fun LibraryFilterPage(
         onReset = onReset,
         resetBelowFontScale = LIBRARY_RESET_BELOW_SCALE,
     )
+    Spacer(Modifier.height(LibraryHeaderGap))
     Column(verticalArrangement = Arrangement.spacedBy(SheetRowGap)) {
         filters.forEach { FilterItemRow(it) }
     }
@@ -127,6 +133,7 @@ internal fun <T> LibrarySortPage(
         resetEnabled = resetEnabled,
         resetBelowFontScale = LIBRARY_RESET_BELOW_SCALE,
     )
+    Spacer(Modifier.height(LibraryHeaderGap))
     SortChoiceList(
         label = stringResource(AYMR.strings.entry_sheet_sort_by),
         choices = choices,
