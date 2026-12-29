@@ -113,4 +113,14 @@ class SettingsSheetPartsTest {
             check(isReadable(scheme.onSecondaryContainer, scheme.secondaryContainer)) { variantName }
         }
     }
+
+    @Test
+    fun `the checked box and its icon meet 3 to 1 except in known themes`() {
+        val failing = failingVariants { scheme, _ ->
+            contrastRatio(scheme.surfaceContainer, scheme.primary) >= 3.0 &&
+                contrastRatio(scheme.primary, scheme.onPrimary) >= 3.0
+        }
+        // Cloudflare light is below 3 to 1. A theme color change is not part of the filter list.
+        assertEquals(setOf("Cloudflare/light"), failing)
+    }
 }
