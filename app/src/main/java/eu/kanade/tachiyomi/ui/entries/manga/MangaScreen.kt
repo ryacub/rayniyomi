@@ -555,7 +555,7 @@ class MangaScreen(
         openChapter(context, chapter, cover, entry)
     }
 
-    private fun openChapter(
+    internal fun openChapter(
         context: Context,
         chapter: Chapter,
         cover: CoverHandoff?,

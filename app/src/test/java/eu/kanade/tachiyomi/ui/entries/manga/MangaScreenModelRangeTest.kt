@@ -202,9 +202,13 @@ class MangaScreenModelRangeTest {
 
     @Test
     fun `filter setters and resets write only the opened linked manga`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val linked = partner.copy(chapterFlags = partner.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
         val model = loadedModel(
             chapters = listOf(chapter(1)),
+            manga = opened,
             linkedChapters = listOf(linkedChapter(2)),
+            linkedManga = linked,
         )
 
         model.setUnreadFilter(TriState.ENABLED_IS)
@@ -214,11 +218,16 @@ class MangaScreenModelRangeTest {
         model.resetToDefaultSettings()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { chapterFlags.awaitSetUnreadFilter(manga, Manga.CHAPTER_SHOW_UNREAD) }
-        coVerify(exactly = 1) { chapterFlags.awaitSetDownloadedFilter(manga, Manga.CHAPTER_SHOW_DOWNLOADED) }
-        coVerify(exactly = 1) { chapterFlags.awaitSetBookmarkFilter(manga, Manga.CHAPTER_SHOW_BOOKMARKED) }
-        coVerify(exactly = 1) { chapterFlags.awaitResetFilters(manga, false) }
-        coVerify(exactly = 1) { defaultFlags.await(manga) }
+        coVerify(exactly = 1) { chapterFlags.awaitSetUnreadFilter(opened, Manga.CHAPTER_SHOW_UNREAD) }
+        coVerify(exactly = 1) { chapterFlags.awaitSetDownloadedFilter(opened, Manga.CHAPTER_SHOW_DOWNLOADED) }
+        coVerify(exactly = 1) { chapterFlags.awaitSetBookmarkFilter(opened, Manga.CHAPTER_SHOW_BOOKMARKED) }
+        coVerify(exactly = 1) { chapterFlags.awaitResetFilters(opened, false) }
+        coVerify(exactly = 1) { defaultFlags.await(opened) }
+        coVerify(exactly = 0) { chapterFlags.awaitSetUnreadFilter(match { it.id == linked.id }, any()) }
+        coVerify(exactly = 0) { chapterFlags.awaitSetDownloadedFilter(match { it.id == linked.id }, any()) }
+        coVerify(exactly = 0) { chapterFlags.awaitSetBookmarkFilter(match { it.id == linked.id }, any()) }
+        coVerify(exactly = 0) { chapterFlags.awaitResetFilters(match { it.id == linked.id }, any()) }
+        coVerify(exactly = 0) { defaultFlags.await(match { it.id == linked.id }) }
     }
 
     @Test

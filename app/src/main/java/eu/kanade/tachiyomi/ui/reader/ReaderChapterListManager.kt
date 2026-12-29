@@ -269,6 +269,7 @@ internal class ReaderChapterListManager(
     }
 
     private fun shouldSkipByDownloadFilter(chapter: Chapter, ownerManga: Manga, filterManga: Manga): Boolean {
+        if (isLinked && basePreferences.downloadedOnly().get()) return false
         return when (filterManga.downloadedFilterRaw) {
             Manga.CHAPTER_SHOW_DOWNLOADED -> !isChapterDownloaded(chapter, ownerManga)
             Manga.CHAPTER_SHOW_NOT_DOWNLOADED -> isChapterDownloaded(chapter, ownerManga)

@@ -1,8 +1,9 @@
 package eu.kanade.tachiyomi.ui.reader
 
 import eu.kanade.domain.base.BasePreferences
-import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
+import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
+import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.di.testAppGraph
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import io.mockk.coEvery
@@ -10,6 +11,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -44,6 +46,11 @@ class ReaderChapterListManagerTest {
 
     private val testChapters =
         listOf(chapter(id = 1L, number = 1.0), chapter(id = 2L, number = 2.0), chapter(id = 3L, number = 3.0))
+
+    @AfterEach
+    fun tearDown() {
+        AppGraphHolder.graphOrNull = null
+    }
 
     @BeforeEach
     fun setup() {
@@ -270,7 +277,7 @@ class ReaderChapterListManagerTest {
     fun `linked reader explicit filter entry applies its flags to both sources`() = runTest {
         setSkipFiltered(true)
         val partner = Manga.create().copy(id = 2L, title = "Partner", source = 456L)
-        val openedChapter = chapter(id = 31L, number = 1.0)
+        val openedChapter = chapter(id = 31L, number = 1.0, read = true)
         val openedReadChapter = chapter(id = 33L, number = 1.5, read = true)
         val partnerChapter = chapter(id = 32L, number = 2.0, read = true).copy(mangaId = partner.id)
         val filterPartner = partner.copy(chapterFlags = Manga.CHAPTER_SHOW_UNREAD)
@@ -364,21 +371,22 @@ class ReaderChapterListManagerTest {
             source = 456L,
             chapterFlags = Manga.CHAPTER_SHOW_UNREAD,
         )
-        val firstPartnerChapter = chapter(id = 61L, number = 1.0, read = false).copy(mangaId = partner.id)
-        val secondPartnerChapter = chapter(id = 62L, number = 2.0, read = true).copy(mangaId = partner.id)
+        val firstPartnerChapter = chapter(id = 61L, number = 1.0, read = true).copy(mangaId = partner.id)
+        val selectedPartnerChapter = chapter(id = 62L, number = 2.0, read = false).copy(mangaId = partner.id)
+        val nextPartnerChapter = chapter(id = 63L, number = 3.0, read = true).copy(mangaId = partner.id)
         coEvery { mangaSourceLinkRepository.getForManga(partner.id) } returns
             MangaSourceLink(opened.id, partner.id)
         coEvery { getManga.await(opened.id) } returns opened
         coEvery { getChaptersByMangaId.await(opened.id, applyScanlatorFilter = true) } returns emptyList()
         coEvery { getChaptersByMangaId.await(partner.id, applyScanlatorFilter = true) } returns
-            listOf(firstPartnerChapter, secondPartnerChapter)
-        manager.chapterId = firstPartnerChapter.id
+            listOf(firstPartnerChapter, selectedPartnerChapter, nextPartnerChapter)
+        manager.chapterId = selectedPartnerChapter.id
 
         manager.initChapterList(partner, filterMangaId = opened.id)
 
-        val adjacent = manager.getAdjacentChapters(manager.getChapterById(firstPartnerChapter.id))
-        assertNull(adjacent.previous)
-        assertEquals(secondPartnerChapter.id, adjacent.next?.chapter?.id)
+        val adjacent = manager.getAdjacentChapters(manager.getChapterById(selectedPartnerChapter.id))
+        assertEquals(firstPartnerChapter.id, adjacent.previous?.chapter?.id)
+        assertEquals(nextPartnerChapter.id, adjacent.next?.chapter?.id)
     }
 
     @Test
