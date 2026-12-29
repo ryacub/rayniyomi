@@ -645,6 +645,8 @@ class AnimeLibrarySettingsSheetTest {
             val expected = if (it in names) 1 else 0
             composeRule.onAllNodes(hasText(it, substring = true)).assertCountEquals(expected)
         }
+        composeRule.onAllNodesWithText(text(AYMR.strings.all_trackers))
+            .assertCountEquals(if (names.isEmpty()) 0 else 1)
         val rows = composeRule.onAllNodes(isToggleable()).fetchSemanticsNodes()
             .map { it.boundsInRoot }
             .sortedBy { it.top }
@@ -769,17 +771,17 @@ class AnimeLibrarySettingsSheetTest {
         }
         fun windowPlaces() = rows.fetchSemanticsNodes().map { it.positionInWindow }
         val before = places()
-        val windowBefore = if (scale == 1f) windowPlaces() else null
         assertEquals(8, before.size)
 
         repeat(before.size) { index ->
             repeat(3) { tap ->
-                rows[index].performScrollTo().performClick()
+                rows[index].performScrollTo()
+                composeRule.waitForIdle()
+                val windowBefore = windowPlaces()
+                rows[index].performClick()
                 composeRule.waitForIdle()
                 assertEquals("row $index, tap ${tap + 1}", before, places())
-                windowBefore?.let { expected ->
-                    assertEquals("window row $index, tap ${tap + 1}", expected, windowPlaces())
-                }
+                assertEquals("window row $index, tap ${tap + 1}", windowBefore, windowPlaces())
             }
         }
     }
