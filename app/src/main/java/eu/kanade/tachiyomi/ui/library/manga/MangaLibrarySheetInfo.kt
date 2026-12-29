@@ -26,6 +26,7 @@ internal fun MangaLibraryScreenModel.State.sheetInfo(category: Category): Librar
             )
         }.toImmutableList(),
         covers = covers,
+        searchActive = !searchQuery.isNullOrEmpty(),
     )
 }
 

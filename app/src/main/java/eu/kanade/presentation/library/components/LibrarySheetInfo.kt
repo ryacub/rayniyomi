@@ -20,6 +20,7 @@ data class LibrarySheetInfo(
     val count: ShownCount = ShownCount(0, 0),
     val strip: ImmutableList<LibraryStripItem> = persistentListOf(),
     val covers: ImmutableList<Any> = persistentListOf(),
+    val searchActive: Boolean = false,
 )
 
 @Immutable
@@ -43,7 +44,7 @@ internal enum class LibrarySizeForm { AUTOMATIC, PER_ROW, LIST_SIZE }
 
 internal data class LibraryLayout(val mode: LibraryDisplayMode, val name: StringResource, val picture: LayoutPicture)
 
-/** What the Display tab shows. The defaults are those of [LibraryPreferences] with the new interface on. */
+/** What the Display options sheet shows. The defaults are those of [LibraryPreferences] with the new interface on. */
 internal data class LibraryDisplayValues(
     val layout: LibraryDisplayMode = LibraryDisplayMode.CardGrid,
     val listSize: Int = 0,
