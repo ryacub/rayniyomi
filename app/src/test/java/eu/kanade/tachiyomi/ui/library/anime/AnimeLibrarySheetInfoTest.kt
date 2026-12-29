@@ -123,4 +123,16 @@ class AnimeLibrarySheetInfoTest {
 
         assertEquals(opened, found)
     }
+
+    @Test
+    fun `a search is active only with text`() {
+        val category = category(AnimeLibrarySort.Type.Alphabetical)
+        val active = listOf(null, "", "road").map { query ->
+            AnimeLibraryScreenModel.State(library = mapOf(category to emptyList()), searchQuery = query)
+                .sheetInfo(category)
+                .searchActive
+        }
+
+        assertEquals(listOf(false, false, true), active)
+    }
 }

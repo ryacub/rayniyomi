@@ -121,4 +121,16 @@ class MangaLibrarySheetInfoTest {
 
         assertEquals(opened, found)
     }
+
+    @Test
+    fun `a search is active only with text`() {
+        val category = category(MangaLibrarySort.Type.Alphabetical)
+        val active = listOf(null, "", "road").map { query ->
+            MangaLibraryScreenModel.State(library = mapOf(category to emptyList()), searchQuery = query)
+                .sheetInfo(category)
+                .searchActive
+        }
+
+        assertEquals(listOf(false, false, true), active)
+    }
 }
