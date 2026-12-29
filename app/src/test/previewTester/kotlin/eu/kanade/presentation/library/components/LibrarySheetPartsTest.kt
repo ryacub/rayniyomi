@@ -166,16 +166,6 @@ class LibrarySheetPartsTest {
     private fun hasColor(pixels: androidx.compose.ui.graphics.PixelMap, color: Int, range: IntRange) =
         range.any { x -> (0 until pixels.height).any { y -> pixels[x, y].toArgb() == color } }
 
-    private fun filterPage() = setSheet {
-        LibraryFilterPage(
-            count = ShownCount(shown = 2, total = 2),
-            searchActive = false,
-            filters = emptyList(),
-            trackers = emptyList(),
-            onReset = {},
-        )
-    }
-
     @Test
     fun `resetPlaceFollowsTheScale`() {
         var onSurfaceVariant = Color.Unspecified
