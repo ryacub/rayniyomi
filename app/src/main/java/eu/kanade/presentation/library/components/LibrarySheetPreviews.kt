@@ -2,14 +2,6 @@ package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Update
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -71,29 +63,20 @@ private fun previewFilters(
     unread: TriState = TriState.DISABLED,
     completed: TriState = TriState.DISABLED,
     downloadLocked: Boolean = false,
-): List<LibraryFilterItem> = listOf(
-    LibraryFilterItem(
-        name = stringResource(MR.strings.label_downloaded),
-        icon = Icons.Outlined.FileDownload,
-        state = downloaded,
-        onStateChange = { _: TriState -> }.takeUnless { downloadLocked },
-    ),
-    LibraryFilterItem(stringResource(MR.strings.action_filter_unread), Icons.Outlined.Visibility, unread) {},
-    LibraryFilterItem(stringResource(MR.strings.label_started), Icons.Outlined.PlayArrow, TriState.DISABLED) {},
-    LibraryFilterItem(
-        stringResource(MR.strings.action_filter_bookmarked),
-        Icons.Outlined.BookmarkBorder,
-        TriState.DISABLED,
-    ) {},
-    LibraryFilterItem(stringResource(MR.strings.completed), Icons.Outlined.DoneAll, completed) {},
-    LibraryFilterItem(
-        stringResource(MR.strings.action_filter_interval_custom),
-        Icons.Outlined.Update,
-        TriState.DISABLED,
-    ) {},
-)
+): List<LibraryFilterItem> {
+    val download = libraryFilterItem(LibraryFilterKind.DOWNLOADED, downloaded) {}
+    return listOf(
+        libraryFilterItem(LibraryFilterKind.UNREAD, unread) {},
+        if (downloadLocked) download.lockedByDownloadedOnly() else download,
+        libraryFilterItem(LibraryFilterKind.STARTED, TriState.DISABLED) {},
+        libraryFilterItem(LibraryFilterKind.COMPLETED, completed) {},
+        libraryFilterItem(LibraryFilterKind.BOOKMARKED, TriState.DISABLED) {},
+        libraryFilterItem(LibraryFilterKind.SCHEDULE, TriState.DISABLED) {},
+    )
+}
 
-private fun previewTracker(name: String) = LibraryFilterItem(name, Icons.Outlined.StarOutline, TriState.DISABLED) {}
+@Composable
+private fun previewTracker(name: String) = libraryTrackerItem(name, TriState.DISABLED) {}
 
 @Composable
 private fun MangaSortPreviewPage(
@@ -176,6 +159,7 @@ private fun LibrarySheetPreview(
         when (current) {
             0 -> LibraryFilterPage(
                 count = count,
+                searchActive = false,
                 filters = filters,
                 trackers = trackers,
                 onReset = {},
@@ -211,6 +195,17 @@ private fun LibrarySheetTwoTrackersPreview() {
         page = 0,
         filters = previewFilters(downloaded = TriState.ENABLED_IS, downloadLocked = true),
         trackers = listOf(previewTracker("MyAnimeList"), previewTracker("AniList")),
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun LibrarySheetFilterLargeTextPreview() {
+    LibrarySheetPreview(
+        page = 0,
+        filters = previewFilters(unread = TriState.ENABLED_IS, completed = TriState.ENABLED_NOT),
+        trackers = listOf(previewTracker("MyAnimeList"), previewTracker("AniList")),
+        fontScale = 2f,
     )
 }
 
@@ -261,7 +256,7 @@ private fun LibrarySheetEmptyDisplayPreview() {
 private fun LibrarySheetZeroResultsPreview() {
     LibrarySheetPreview(
         page = 0,
-        filters = previewFilters(unread = TriState.ENABLED_IS),
+        filters = previewFilters(unread = TriState.ENABLED_IS, completed = TriState.ENABLED_NOT),
         count = ShownCount(shown = 0, total = 48),
     )
 }

@@ -1,27 +1,32 @@
 package eu.kanade.presentation.library.components
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.PluralsResource
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.CoverStrip
 import eu.kanade.presentation.components.CoverStripItem
-import eu.kanade.presentation.components.FilterRow3
+import eu.kanade.presentation.components.FilterCheckRow
+import eu.kanade.presentation.components.FilterCheckText
 import eu.kanade.presentation.components.SettingsSectionLabel
 import eu.kanade.presentation.components.SheetLineHeader
 import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.components.relativeDateText
+import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.ShownCount
+import eu.kanade.presentation.entries.components.entryFilterSummary
 import eu.kanade.presentation.entries.components.rememberCountFormat
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import tachiyomi.core.common.preference.TriState
@@ -37,39 +42,60 @@ internal fun librarySheetTitle(page: Int): StringResource = when (page) {
     else -> AYMR.strings.library_sheet_display_options
 }
 
-/** One filter row. A null [onStateChange] locks the row. */
-internal data class LibraryFilterItem(
-    val name: String,
-    val icon: ImageVector,
-    val state: TriState,
-    val onStateChange: ((TriState) -> Unit)?,
-)
-
 @Composable
 internal fun LibraryFilterPage(
     count: ShownCount,
+    searchActive: Boolean,
     filters: List<LibraryFilterItem>,
     trackers: List<LibraryFilterItem>,
     onReset: () -> Unit,
 ) {
-    SheetLineHeader(
-        text = stringResource(AYMR.strings.library_sheet_titles_shown, count.shown, count.total),
+    val summary = entryFilterSummary(
+        count = count,
+        chosenWords = filters.mapNotNull { it.word },
+        downloadedOnly = filters.any { it.onToggle == null },
+        range = null,
+        searchActive = searchActive,
+        activeTrackers = trackers.count { it.state != TriState.DISABLED },
+    )
+    EntryFilterHeader(
+        summary = summary,
+        allShown = AYMR.plurals.library_sheet_titles_all_shown,
+        ofTotal = AYMR.plurals.library_sheet_of_titles,
         onReset = onReset,
     )
-    val tracked = stringResource(MR.strings.action_filter_tracked)
-    if (trackers.size > 1) {
-        filters.forEach { FilterItemRow(it) }
-        Spacer(Modifier.height(8.dp))
-        SettingsSectionLabel(tracked)
+    filters.forEach { FilterItemRow(it) }
+    if (trackers.isNotEmpty()) {
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
+        SettingsSectionLabel(stringResource(AYMR.strings.all_trackers))
         trackers.forEach { FilterItemRow(it) }
-    } else {
-        (filters + trackers.map { it.copy(name = tracked) }).forEach { FilterItemRow(it) }
     }
 }
 
 @Composable
 private fun FilterItemRow(item: LibraryFilterItem) {
-    FilterRow3(icon = item.icon, name = item.name, state = item.state, onStateChange = item.onStateChange)
+    val off = FilterCheckText(item.offName)
+    val on = FilterCheckText(item.onName, stringResource(AYMR.strings.library_sheet_tap_again, item.oppositeName))
+    val opposite = FilterCheckText(item.oppositeName, stringResource(AYMR.strings.library_sheet_tap_again_off))
+    val text = when {
+        item.onToggle == null -> {
+            FilterCheckText(item.offName, stringResource(AYMR.strings.library_sheet_downloaded_locked))
+        }
+        item.state == TriState.ENABLED_IS -> on
+        item.state == TriState.ENABLED_NOT -> opposite
+        else -> off
+    }
+    FilterCheckRow(
+        icon = item.icon,
+        text = text,
+        box = if (item.state == TriState.DISABLED) ToggleableState.Off else ToggleableState.On,
+        otherTexts = if (item.onToggle == null) emptyList() else listOf(off, on, opposite) - text,
+        onClick = item.onToggle,
+    )
 }
 
 @Composable

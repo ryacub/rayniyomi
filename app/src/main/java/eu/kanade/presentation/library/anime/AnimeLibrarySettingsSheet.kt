@@ -2,13 +2,10 @@ package eu.kanade.presentation.library.anime
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.OndemandVideo
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.SortByAlpha
@@ -18,19 +15,22 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.components.SettingsSheet
 import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.library.components.LibraryFilterItem
+import eu.kanade.presentation.library.components.LibraryFilterKind
 import eu.kanade.presentation.library.components.LibraryFilterPage
 import eu.kanade.presentation.library.components.LibrarySheetInfo
 import eu.kanade.presentation.library.components.LibrarySortKind
 import eu.kanade.presentation.library.components.LibrarySortPage
 import eu.kanade.presentation.library.components.LibraryStripItem
+import eu.kanade.presentation.library.components.libraryFilterItem
 import eu.kanade.presentation.library.components.librarySheetTitle
 import eu.kanade.presentation.library.components.librarySortChoice
+import eu.kanade.presentation.library.components.libraryTrackerItem
+import eu.kanade.presentation.library.components.lockedByDownloadedOnly
 import eu.kanade.presentation.library.components.nextSortDescending
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibrarySettingsScreenModel
@@ -58,55 +58,21 @@ internal fun AnimeLibrarySettingsSheet(
     val libraryPreferences = screenModel.libraryPreferences
     val downloadedOnly by screenModel.preferences.downloadedOnly().collectAsStateWithLifecycle()
     val trackers by screenModel.trackersFlow.collectAsStateWithLifecycle()
-    val downloaded = filterItem(
-        name = stringResource(MR.strings.label_downloaded),
-        icon = Icons.Outlined.FileDownload,
-        preference = libraryPreferences.filterDownloadedAnime(),
-        onStateChange = { screenModel.setFilter(LibraryPreferences::filterDownloadedAnime, it) },
-    )
+    val downloaded = filterItem(LibraryFilterKind.DOWNLOADED, screenModel, LibraryPreferences::filterDownloadedAnime)
     val filters = listOf(
+        filterItem(LibraryFilterKind.UNSEEN, screenModel, LibraryPreferences::filterUnseen),
         // "Downloaded only" locks the row. The stored value stays.
-        if (downloadedOnly) downloaded.copy(state = TriState.ENABLED_IS, onStateChange = null) else downloaded,
-        filterItem(
-            name = stringResource(AYMR.strings.action_filter_unseen),
-            icon = Icons.Outlined.Visibility,
-            preference = libraryPreferences.filterUnseen(),
-            onStateChange = { screenModel.setFilter(LibraryPreferences::filterUnseen, it) },
-        ),
-        filterItem(
-            name = stringResource(MR.strings.label_started),
-            icon = Icons.Outlined.PlayArrow,
-            preference = libraryPreferences.filterStartedAnime(),
-            onStateChange = { screenModel.setFilter(LibraryPreferences::filterStartedAnime, it) },
-        ),
-        filterItem(
-            name = stringResource(MR.strings.action_filter_bookmarked),
-            icon = Icons.Outlined.BookmarkBorder,
-            preference = libraryPreferences.filterBookmarkedAnime(),
-            onStateChange = { screenModel.setFilter(LibraryPreferences::filterBookmarkedAnime, it) },
-        ),
-        filterItem(
-            name = stringResource(MR.strings.completed),
-            icon = Icons.Outlined.DoneAll,
-            preference = libraryPreferences.filterCompletedAnime(),
-            onStateChange = { screenModel.setFilter(LibraryPreferences::filterCompletedAnime, it) },
-        ),
-        filterItem(
-            name = stringResource(MR.strings.action_filter_interval_custom),
-            icon = Icons.Outlined.Update,
-            preference = libraryPreferences.filterIntervalCustom(),
-            onStateChange = { screenModel.setFilter(LibraryPreferences::filterIntervalCustom, it) },
-        ),
+        if (downloadedOnly) downloaded.lockedByDownloadedOnly() else downloaded,
+        filterItem(LibraryFilterKind.STARTED, screenModel, LibraryPreferences::filterStartedAnime),
+        filterItem(LibraryFilterKind.COMPLETED, screenModel, LibraryPreferences::filterCompletedAnime),
+        filterItem(LibraryFilterKind.BOOKMARKED, screenModel, LibraryPreferences::filterBookmarkedAnime),
+        filterItem(LibraryFilterKind.SCHEDULE, screenModel, LibraryPreferences::filterIntervalCustom),
     )
     val trackerFilters = trackers.map { service ->
         key(service.id) {
             val id = service.id.toInt()
-            filterItem(
-                name = service.name,
-                icon = Icons.Outlined.StarOutline,
-                preference = libraryPreferences.filterTrackedAnime(id),
-                onStateChange = { screenModel.setTracker(id, it) },
-            )
+            val state by libraryPreferences.filterTrackedAnime(id).collectAsStateWithLifecycle()
+            libraryTrackerItem(service.name, state) { screenModel.toggleTracker(id) }
         }
     }
     SettingsSheet(
@@ -114,41 +80,41 @@ internal fun AnimeLibrarySettingsSheet(
         title = stringResource(librarySheetTitle(initialPage)),
     ) {
         EntrySheetPageColumn {
-        when (initialPage) {
-            AllSettingsPage.FILTER.index -> LibraryFilterPage(
-                count = sheetInfo.count,
-                filters = filters,
-                trackers = trackerFilters,
-                onReset = screenModel::resetFilters,
-            )
-            AllSettingsPage.SORT.index -> AnimeSortPage(
-                category = category,
-                screenModel = screenModel,
-                strip = sheetInfo.strip,
-                hasTracker = trackers.isNotEmpty(),
-            )
-            AllSettingsPage.DISPLAY.index -> DisplayPage(
-                libraryPreferences = libraryPreferences,
-                displayMode = shownDisplayMode,
-                newUi = true,
-                onSelectDisplayMode = screenModel::setDisplayMode,
-                onReset = screenModel::resetDisplay,
-                covers = sheetInfo.covers,
-            )
-        }
+            when (initialPage) {
+                AllSettingsPage.FILTER.index -> LibraryFilterPage(
+                    count = sheetInfo.count,
+                searchActive = sheetInfo.searchActive,
+                    filters = filters,
+                    trackers = trackerFilters,
+                    onReset = screenModel::resetFilters,
+                )
+                AllSettingsPage.SORT.index -> AnimeSortPage(
+                    category = category,
+                    screenModel = screenModel,
+                    strip = sheetInfo.strip,
+                    hasTracker = trackers.isNotEmpty(),
+                )
+                AllSettingsPage.DISPLAY.index -> DisplayPage(
+                    libraryPreferences = libraryPreferences,
+                    displayMode = shownDisplayMode,
+                    newUi = true,
+                    onSelectDisplayMode = screenModel::setDisplayMode,
+                    onReset = screenModel::resetDisplay,
+                    covers = sheetInfo.covers,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun filterItem(
-    name: String,
-    icon: ImageVector,
-    preference: Preference<TriState>,
-    onStateChange: (TriState) -> Unit,
+    kind: LibraryFilterKind,
+    screenModel: AnimeLibrarySettingsScreenModel,
+    preference: (LibraryPreferences) -> Preference<TriState>,
 ): LibraryFilterItem {
-    val state by preference.collectAsStateWithLifecycle()
-    return LibraryFilterItem(name = name, icon = icon, state = state, onStateChange = onStateChange)
+    val state by preference(screenModel.libraryPreferences).collectAsStateWithLifecycle()
+    return libraryFilterItem(kind, state) { screenModel.toggleFilter(preference) }
 }
 
 @Composable

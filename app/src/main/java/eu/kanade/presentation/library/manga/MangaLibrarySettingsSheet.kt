@@ -2,12 +2,9 @@ package eu.kanade.presentation.library.manga
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.NewReleases
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.SortByAlpha
@@ -17,19 +14,22 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.components.SettingsSheet
 import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.library.components.LibraryFilterItem
+import eu.kanade.presentation.library.components.LibraryFilterKind
 import eu.kanade.presentation.library.components.LibraryFilterPage
 import eu.kanade.presentation.library.components.LibrarySheetInfo
 import eu.kanade.presentation.library.components.LibrarySortKind
 import eu.kanade.presentation.library.components.LibrarySortPage
 import eu.kanade.presentation.library.components.LibraryStripItem
+import eu.kanade.presentation.library.components.libraryFilterItem
 import eu.kanade.presentation.library.components.librarySheetTitle
 import eu.kanade.presentation.library.components.librarySortChoice
+import eu.kanade.presentation.library.components.libraryTrackerItem
+import eu.kanade.presentation.library.components.lockedByDownloadedOnly
 import eu.kanade.presentation.library.components.nextSortDescending
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibrarySettingsScreenModel
@@ -57,55 +57,21 @@ internal fun MangaLibrarySettingsSheet(
     val libraryPreferences = screenModel.libraryPreferences
     val downloadedOnly by screenModel.preferences.downloadedOnly().collectAsStateWithLifecycle()
     val trackers by screenModel.trackersFlow.collectAsStateWithLifecycle()
-    val downloaded = filterItem(
-        name = stringResource(MR.strings.label_downloaded),
-        icon = Icons.Outlined.FileDownload,
-        preference = libraryPreferences.filterDownloadedManga(),
-        onStateChange = { screenModel.setFilter(LibraryPreferences::filterDownloadedManga, it) },
-    )
+    val downloaded = filterItem(LibraryFilterKind.DOWNLOADED, screenModel, LibraryPreferences::filterDownloadedManga)
     val filters = listOf(
+        filterItem(LibraryFilterKind.UNREAD, screenModel, LibraryPreferences::filterUnread),
         // "Downloaded only" locks the row. The stored value stays.
-        if (downloadedOnly) downloaded.copy(state = TriState.ENABLED_IS, onStateChange = null) else downloaded,
-        filterItem(
-            name = stringResource(MR.strings.action_filter_unread),
-            icon = Icons.Outlined.Visibility,
-            preference = libraryPreferences.filterUnread(),
-            onStateChange = { screenModel.setFilter(LibraryPreferences::filterUnread, it) },
-        ),
-        filterItem(
-            name = stringResource(MR.strings.label_started),
-            icon = Icons.Outlined.PlayArrow,
-            preference = libraryPreferences.filterStartedManga(),
-            onStateChange = { screenModel.setFilter(LibraryPreferences::filterStartedManga, it) },
-        ),
-        filterItem(
-            name = stringResource(MR.strings.action_filter_bookmarked),
-            icon = Icons.Outlined.BookmarkBorder,
-            preference = libraryPreferences.filterBookmarkedManga(),
-            onStateChange = { screenModel.setFilter(LibraryPreferences::filterBookmarkedManga, it) },
-        ),
-        filterItem(
-            name = stringResource(MR.strings.completed),
-            icon = Icons.Outlined.DoneAll,
-            preference = libraryPreferences.filterCompletedManga(),
-            onStateChange = { screenModel.setFilter(LibraryPreferences::filterCompletedManga, it) },
-        ),
-        filterItem(
-            name = stringResource(MR.strings.action_filter_interval_custom),
-            icon = Icons.Outlined.Update,
-            preference = libraryPreferences.filterIntervalCustom(),
-            onStateChange = { screenModel.setFilter(LibraryPreferences::filterIntervalCustom, it) },
-        ),
+        if (downloadedOnly) downloaded.lockedByDownloadedOnly() else downloaded,
+        filterItem(LibraryFilterKind.STARTED, screenModel, LibraryPreferences::filterStartedManga),
+        filterItem(LibraryFilterKind.COMPLETED, screenModel, LibraryPreferences::filterCompletedManga),
+        filterItem(LibraryFilterKind.BOOKMARKED, screenModel, LibraryPreferences::filterBookmarkedManga),
+        filterItem(LibraryFilterKind.SCHEDULE, screenModel, LibraryPreferences::filterIntervalCustom),
     )
     val trackerFilters = trackers.map { service ->
         key(service.id) {
             val id = service.id.toInt()
-            filterItem(
-                name = service.name,
-                icon = Icons.Outlined.StarOutline,
-                preference = libraryPreferences.filterTrackedManga(id),
-                onStateChange = { screenModel.setTracker(id, it) },
-            )
+            val state by libraryPreferences.filterTrackedManga(id).collectAsStateWithLifecycle()
+            libraryTrackerItem(service.name, state) { screenModel.toggleTracker(id) }
         }
     }
     SettingsSheet(
@@ -113,41 +79,41 @@ internal fun MangaLibrarySettingsSheet(
         title = stringResource(librarySheetTitle(initialPage)),
     ) {
         EntrySheetPageColumn {
-        when (initialPage) {
-            AllSettingsPage.FILTER.index -> LibraryFilterPage(
-                count = sheetInfo.count,
-                filters = filters,
-                trackers = trackerFilters,
-                onReset = screenModel::resetFilters,
-            )
-            AllSettingsPage.SORT.index -> MangaSortPage(
-                category = category,
-                screenModel = screenModel,
-                strip = sheetInfo.strip,
-                hasTracker = trackers.isNotEmpty(),
-            )
-            AllSettingsPage.DISPLAY.index -> DisplayPage(
-                libraryPreferences = libraryPreferences,
-                displayMode = shownDisplayMode,
-                newUi = true,
-                onSelectDisplayMode = screenModel::setDisplayMode,
-                onReset = screenModel::resetDisplay,
-                covers = sheetInfo.covers,
-            )
-        }
+            when (initialPage) {
+                AllSettingsPage.FILTER.index -> LibraryFilterPage(
+                    count = sheetInfo.count,
+                searchActive = sheetInfo.searchActive,
+                    filters = filters,
+                    trackers = trackerFilters,
+                    onReset = screenModel::resetFilters,
+                )
+                AllSettingsPage.SORT.index -> MangaSortPage(
+                    category = category,
+                    screenModel = screenModel,
+                    strip = sheetInfo.strip,
+                    hasTracker = trackers.isNotEmpty(),
+                )
+                AllSettingsPage.DISPLAY.index -> DisplayPage(
+                    libraryPreferences = libraryPreferences,
+                    displayMode = shownDisplayMode,
+                    newUi = true,
+                    onSelectDisplayMode = screenModel::setDisplayMode,
+                    onReset = screenModel::resetDisplay,
+                    covers = sheetInfo.covers,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun filterItem(
-    name: String,
-    icon: ImageVector,
-    preference: Preference<TriState>,
-    onStateChange: (TriState) -> Unit,
+    kind: LibraryFilterKind,
+    screenModel: MangaLibrarySettingsScreenModel,
+    preference: (LibraryPreferences) -> Preference<TriState>,
 ): LibraryFilterItem {
-    val state by preference.collectAsStateWithLifecycle()
-    return LibraryFilterItem(name = name, icon = icon, state = state, onStateChange = onStateChange)
+    val state by preference(screenModel.libraryPreferences).collectAsStateWithLifecycle()
+    return libraryFilterItem(kind, state) { screenModel.toggleFilter(preference) }
 }
 
 @Composable
