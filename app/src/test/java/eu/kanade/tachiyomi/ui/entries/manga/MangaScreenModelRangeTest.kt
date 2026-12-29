@@ -121,6 +121,33 @@ class MangaScreenModelRangeTest {
     }
 
     @Test
+    fun `opened manga unread filter applies to both linked sources`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val model = loadedModel(
+            chapters = listOf(chapter(1)),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(2).copy(read = true)),
+        )
+
+        model.success().processedChapters.map { it.id } shouldBe listOf(1L)
+        model.success().filterActive shouldBe true
+    }
+
+    @Test
+    fun `swapped opened manga unread filter applies to both linked sources`() = runTest(vt.scheduler) {
+        val opened = partner.copy(chapterFlags = partner.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val model = loadedModel(
+            chapters = listOf(chapter(2, mangaId = opened.id)),
+            manga = opened,
+            linkedChapters = listOf(chapter(1, mangaId = manga.id).copy(read = true)),
+            linkedManga = manga,
+        )
+
+        model.success().processedChapters.map { it.id } shouldBe listOf(2L)
+        model.success().filterActive shouldBe true
+    }
+
+    @Test
     fun `an item without a number returns with the range off`() = runTest(vt.scheduler) {
         val model = loadedModel(listOf(chapter(1), chapter(2, number = -1.0)))
 
@@ -580,6 +607,7 @@ class MangaScreenModelRangeTest {
         manga: Manga = Companion.manga,
         chapterFlags: SetMangaChapterFlags = this@MangaScreenModelRangeTest.chapterFlags,
         linkedChapters: List<Chapter>? = null,
+        linkedManga: Manga = partner,
         hiddenScanlators: Set<String> = emptySet(),
         hiddenSources: Set<String> = emptySet(),
     ): MangaScreenModel {
@@ -590,6 +618,7 @@ class MangaScreenModelRangeTest {
                 chapters,
                 chapterFlags,
                 linkedChapters,
+                linkedManga,
                 hiddenScanlators,
                 sourcePreferences(hiddenSources),
             )
@@ -603,6 +632,7 @@ class MangaScreenModelRangeTest {
         chapters: List<Chapter>,
         chapterFlags: SetMangaChapterFlags,
         linkedChapters: List<Chapter>?,
+        linkedManga: Manga,
         hiddenScanlators: Set<String>,
         sourcePreferences: SourcePreferences,
     ): MangaScreenModel {
@@ -615,9 +645,9 @@ class MangaScreenModelRangeTest {
             coEvery { subscribe(manga.id, any()) } returns updates
             coEvery { awaitManga(manga.id) } returns manga
             coEvery { awaitChapters(manga.id, any()) } returns chapters
-            coEvery { subscribe(partner.id, any()) } returns flowOf(partner to linkedChapters.orEmpty())
-            coEvery { awaitManga(partner.id) } returns partner
-            coEvery { awaitChapters(partner.id, any()) } returns linkedChapters.orEmpty()
+            coEvery { subscribe(linkedManga.id, any()) } returns flowOf(linkedManga to linkedChapters.orEmpty())
+            coEvery { awaitManga(linkedManga.id) } returns linkedManga
+            coEvery { awaitChapters(linkedManga.id, any()) } returns linkedChapters.orEmpty()
         }
         return MangaScreenModel(
             context = mockk(relaxed = true),
