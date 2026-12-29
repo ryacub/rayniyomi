@@ -53,6 +53,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,6 +73,9 @@ import eu.kanade.presentation.components.CoverStrip
 import eu.kanade.presentation.components.CoverStripItem
 import eu.kanade.presentation.components.FilterCheckRow
 import eu.kanade.presentation.components.FilterCheckText
+import eu.kanade.presentation.components.LayoutPicture
+import eu.kanade.presentation.components.LayoutTile
+import eu.kanade.presentation.components.LayoutTiles
 import eu.kanade.presentation.components.SheetLineHeader
 import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.components.SortChoiceList
@@ -205,6 +209,47 @@ class LibrarySheetPartsTest {
         assertEquals(bodyMedium.fontSize, layout.layoutInput.style.fontSize)
         assertTrue("no ellipsis", (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
         assertFalse("no cut", layout.didOverflowHeight)
+    }
+
+    @Test
+    fun `resetIsBelowAt13On320`() {
+        widthDp = 320
+        fontScale = 1.3f
+        setSheet {
+            LibraryFilterPage(
+                count = ShownCount(shown = 2, total = 2),
+                searchActive = false,
+                filters = emptyList(),
+                trackers = emptyList(),
+                onReset = {},
+            )
+        }
+
+        assertTrue(
+            "Reset is below the small line",
+            wordBounds("Reset").top >= wordBounds("titles, all shown").bottom,
+        )
+    }
+
+    @Test
+    fun `chosenTileHasATwoDpOutline`() {
+        setSheet {
+            LayoutTiles(
+                label = "Display mode",
+                tiles = listOf(
+                    LayoutTile(0, "Compact", LayoutPicture.COMPACT),
+                    LayoutTile(1, "List", LayoutPicture.LIST),
+                ),
+                selected = 0,
+                covers = emptyList(),
+                onSelect = {},
+            )
+        }
+
+        val tile = composeRule.onNode(hasText("Compact") and isSelectable())
+        val pixels = tile.captureToImage().toPixelMap()
+        // The picture box starts 4 dp down. Only a 2 dp outline reaches 1.5 dp into it.
+        assertEquals("chosen tile outline", primary.toArgb(), pixels[pixels.width / 2, 5].toArgb())
     }
 
     private val longTitle = "A very long title of an entry that keeps going ".repeat(3).take(120)
@@ -612,6 +657,17 @@ class LibrarySheetPartsTest {
             onSelectDisplayMode = {},
             onReset = {},
         )
+    }
+
+    @Test
+    fun `displayHasTwoHeadings`() {
+        setDisplayPage(LibraryPreferences(InMemoryPreferenceStore()))
+
+        listOf("On covers", "On the Library page").forEach { heading ->
+            composeRule.onNode(
+                hasText(heading) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading),
+            ).assertExists()
+        }
     }
 
     private fun cardBounds(): Rect = composeRule.onAllNodes(
