@@ -112,4 +112,12 @@
         <item quantity="one">%1$s unseen</item>
         <item quantity="other">%1$s unseen</item>
     </plurals>
+    <plurals name="library_sheet_of_titles">
+        <item quantity="one">of %1$s title</item>
+        <item quantity="other">of %1$s titles</item>
+    </plurals>
+    <plurals name="library_sheet_titles_all_shown">
+        <item quantity="one">title, all shown</item>
+        <item quantity="other">titles, all shown</item>
+    </plurals>
 </resources>

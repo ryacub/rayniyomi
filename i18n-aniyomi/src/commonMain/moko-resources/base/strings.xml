@@ -521,6 +521,16 @@
     <string name="library_sheet_per_row">%1$s, %2$d per row</string>
     <string name="library_sheet_automatic_size">%1$s, automatic size</string>
     <string name="library_sheet_list_size">%1$s, size %2$d</string>
+    <string name="library_sheet_display_options">Display options</string>
+    <string name="library_sheet_tap_again">Tap again: %1$s</string>
+    <string name="library_sheet_tap_again_off">Tap again: off</string>
+    <string name="library_sheet_downloaded_locked">Always on in Downloaded only mode</string>
+    <string name="library_sheet_custom_schedule">Custom schedule</string>
+    <string name="library_sheet_auto_schedule">Auto schedule</string>
+    <string name="library_sheet_on_tracker">On %1$s</string>
+    <string name="library_sheet_not_on_tracker">Not on %1$s</string>
+    <string name="library_sheet_word_custom_schedule">on a custom schedule</string>
+    <string name="library_sheet_word_auto_schedule">on an auto schedule</string>
     <string name="library_hero_continue_playback">Continue playback</string>
     <string name="library_hero_continue_reading">Continue reading</string>
     <string name="library_hero_episode_number">Ep. %1$s</string>
