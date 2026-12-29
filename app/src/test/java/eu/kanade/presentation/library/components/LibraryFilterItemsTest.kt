@@ -50,17 +50,17 @@ class LibraryFilterItemsTest {
     fun `the opposite is crossed out unless it has its own icon`() {
         LibraryFilterKind.entries.forEach { kind ->
             val base = item(kind)
-            assertEquals("$kind off", SheetRowIcon(kind.icon, crossedOut = false), base.shownIcon())
+            assertEquals(SheetRowIcon(kind.icon, crossedOut = false), base.shownIcon(), "$kind off")
             assertEquals(
-                "$kind on",
                 SheetRowIcon(kind.icon, crossedOut = false),
                 base.copy(state = TriState.ENABLED_IS).shownIcon(),
+                "$kind on",
             )
             val opposite = base.copy(state = TriState.ENABLED_NOT).shownIcon()
             if (kind.oppositeIcon != null) {
-                assertEquals("$kind opposite", SheetRowIcon(kind.oppositeIcon!!), opposite)
+                assertEquals(SheetRowIcon(kind.oppositeIcon!!), opposite, "$kind opposite")
             } else {
-                assertEquals("$kind opposite", SheetRowIcon(kind.icon, crossedOut = true), opposite)
+                assertEquals(SheetRowIcon(kind.icon, crossedOut = true), opposite, "$kind opposite")
             }
         }
     }

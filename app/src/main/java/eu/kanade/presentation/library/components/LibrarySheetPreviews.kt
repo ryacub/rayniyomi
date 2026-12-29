@@ -45,18 +45,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 private const val PREVIEW_COVER = "preview-cover"
 
-// 2026-01-15 12:00 UTC, so a time zone does not change the shown day.
-private const val PREVIEW_DATE = 1_768_478_400_000L
-private const val DAY_MILLIS = 86_400_000L
-
-private val previewTitles = listOf("Last Train", "North Road", "Night Shift", "Salt and Iron", "Harbor")
-
-private fun previewStrip(reason: (index: Int) -> SortReason): List<LibraryStripItem> {
-    return previewTitles.mapIndexed { index, title ->
-        LibraryStripItem(id = index.toLong(), cover = PREVIEW_COVER, title = title, reason = reason(index))
-    }
-}
-
 @Composable
 private fun previewFilters(
     downloaded: TriState = TriState.DISABLED,
@@ -80,13 +68,13 @@ private fun previewTracker(name: String) = libraryTrackerItem(name, TriState.DIS
 
 @Composable
 private fun MangaSortPreviewPage(
-    strip: List<LibraryStripItem> = previewStrip { SortReason.Date(PREVIEW_DATE - it * DAY_MILLIS) },
+    firstTitle: String? = "Last Train",
     selected: MangaLibrarySort.Type = MangaLibrarySort.Type.LastRead,
     descending: Boolean = true,
     resetEnabled: Boolean = true,
 ) {
     LibrarySortPage(
-        strip = strip,
+        firstTitle = firstTitle,
         choices = mangaLibrarySortChoices(hasTracker = true),
         selected = selected,
         descending = descending,
@@ -147,7 +135,13 @@ private fun LibrarySheetPreview(
     listSize: Int = 0,
     fontScale: Float = 1f,
     count: ShownCount = ShownCount(shown = 9, total = 48),
-    covers: ImmutableList<Any> = persistentListOf(PREVIEW_COVER, PREVIEW_COVER, PREVIEW_COVER),
+    covers: ImmutableList<Any> = persistentListOf(
+        PREVIEW_COVER,
+        PREVIEW_COVER,
+        PREVIEW_COVER,
+        PREVIEW_COVER,
+        PREVIEW_COVER,
+    ),
     sortPage: @Composable () -> Unit = { MangaSortPreviewPage() },
 ) {
     val preferences = LibraryPreferences(
@@ -225,10 +219,19 @@ private fun LibrarySheetSortPreview() {
 
 @PreviewLightDark
 @Composable
+private fun LibrarySheetLongTitleSortPreview() {
+    val longTitle = "A very long title of an entry that keeps going ".repeat(3).take(120)
+    LibrarySheetPreview(page = 1) {
+        MangaSortPreviewPage(firstTitle = longTitle)
+    }
+}
+
+@PreviewLightDark
+@Composable
 private fun LibrarySheetAnimeSortPreview() {
     LibrarySheetPreview(page = 1) {
         LibrarySortPage(
-            strip = previewStrip { if (it == 4) SortReason.None else SortReason.Score(9.0 - it * 0.5) },
+            firstTitle = "Last Train",
             choices = animeLibrarySortChoices(hasTracker = true),
             selected = AnimeLibrarySort.Type.TrackerMean,
             descending = true,
@@ -275,7 +278,7 @@ private fun LibrarySheetZeroResultsPreview() {
 private fun LibrarySheetEmptySortPreview() {
     LibrarySheetPreview(page = 1, count = ShownCount(shown = 0, total = 0), covers = persistentListOf()) {
         MangaSortPreviewPage(
-            strip = emptyList(),
+            firstTitle = null,
             selected = MangaLibrarySort.Type.Alphabetical,
             descending = false,
             resetEnabled = false,

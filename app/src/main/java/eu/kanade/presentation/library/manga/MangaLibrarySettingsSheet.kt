@@ -24,7 +24,6 @@ import eu.kanade.presentation.library.components.LibraryFilterPage
 import eu.kanade.presentation.library.components.LibrarySheetInfo
 import eu.kanade.presentation.library.components.LibrarySortKind
 import eu.kanade.presentation.library.components.LibrarySortPage
-import eu.kanade.presentation.library.components.LibraryStripItem
 import eu.kanade.presentation.library.components.libraryFilterItem
 import eu.kanade.presentation.library.components.librarySheetTitle
 import eu.kanade.presentation.library.components.librarySortChoice
@@ -90,7 +89,7 @@ internal fun MangaLibrarySettingsSheet(
                 AllSettingsPage.SORT.index -> MangaSortPage(
                     category = category,
                     screenModel = screenModel,
-                    strip = sheetInfo.strip,
+                    firstTitle = sheetInfo.firstTitle,
                     hasTracker = trackers.isNotEmpty(),
                 )
                 AllSettingsPage.DISPLAY.index -> DisplayPage(
@@ -120,12 +119,12 @@ private fun filterItem(
 private fun MangaSortPage(
     category: Category?,
     screenModel: MangaLibrarySettingsScreenModel,
-    strip: List<LibraryStripItem>,
+    firstTitle: String?,
     hasTracker: Boolean,
 ) {
     val sort = category.sort
     LibrarySortPage(
-        strip = strip,
+        firstTitle = firstTitle,
         choices = mangaLibrarySortChoices(hasTracker = hasTracker),
         selected = sort.type,
         descending = !sort.isAscending,

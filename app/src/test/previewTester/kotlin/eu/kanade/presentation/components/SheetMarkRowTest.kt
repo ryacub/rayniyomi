@@ -149,13 +149,19 @@ class SheetMarkRowTest {
         var first = -1
         var last = -1
         for (x in 0 until pixels.width) {
-            if (pixels[x, y].toArgb() == primary.toArgb()) {
+            if (isPrimary(pixels[x, y])) {
                 if (first < 0) first = x
                 last = x
             }
         }
         return first to last
     }
+
+    /** A 1 dp outline on the pill curve is antialiased over the pill fill. */
+    private fun isPrimary(color: Color): Boolean =
+        kotlin.math.abs(color.red - primary.red) +
+            kotlin.math.abs(color.green - primary.green) +
+            kotlin.math.abs(color.blue - primary.blue) < 0.25f
 
     private fun iconLeftInRow(text: String, background: Color): Int {
         val pixels = rowNode(text).captureToImage().toPixelMap()
@@ -422,7 +428,7 @@ class SheetMarkRowTest {
         val node = checkRow().fetchSemanticsNode()
         assertTrue("no state description", !SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription).matches(node))
         val pixels = checkRow().captureToImage().toPixelMap()
-        assertEquals("pill outline", primary.toArgb(), pixels[12, pixels.height / 2].toArgb())
+        assertTrue("pill outline", isPrimary(pixels[12, pixels.height / 2]))
     }
 
     @Test

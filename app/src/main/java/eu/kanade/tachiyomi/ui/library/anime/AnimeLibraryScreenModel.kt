@@ -27,8 +27,7 @@ import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.library.components.LibraryHero
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
-import eu.kanade.presentation.library.components.TILE_COVERS
-import eu.kanade.presentation.library.components.shownTrackerScores
+import eu.kanade.presentation.library.components.SHEET_COVERS
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
@@ -196,7 +195,7 @@ class AnimeLibraryScreenModel(
             .flatMapLatest { newUi -> if (newUi) getLibraryAnime.subscribe(LibraryFilter()) else flowOf(emptyList()) }
             .map { animes ->
                 val totals = animes.groupingBy { it.category }.eachCount()
-                val covers = animes.asSequence().distinctBy { it.id }.take(TILE_COVERS)
+                val covers = animes.asSequence().distinctBy { it.id }.take(SHEET_COVERS)
                     .map<LibraryAnime, Any> { it.anime.asAnimeCover() }.toImmutableList()
                 totals to covers
             }
@@ -207,21 +206,6 @@ class AnimeLibraryScreenModel(
         uiPreferences.newUi().changes()
             .flatMapLatest { newUi -> if (newUi) getCategories.subscribe() else flowOf(emptyList()) }
             .onEach { categories -> mutableState.update { it.copy(allCategories = categories) } }
-            .launchIn(viewModelScope)
-
-        uiPreferences.newUi().changes()
-            .flatMapLatest { newUi ->
-                if (newUi) {
-                    combine(
-                        getTracksPerAnime.subscribe(),
-                        getTrackingFilterFlow().map { it.keys }.distinctUntilChanged(),
-                    ) { tracks, trackerIds -> shownTrackerScores(meanScores(tracks, trackerIds)) }
-                } else {
-                    flowOf(emptyMap())
-                }
-            }
-            .flowOn(ioDispatcher)
-            .onEach { scores -> mutableState.update { it.copy(trackerScores = scores) } }
             .launchIn(viewModelScope)
 
         combine(
@@ -776,7 +760,6 @@ class AnimeLibraryScreenModel(
         val hero: LibraryHero? = null,
         val categoryTotals: Map<Long, Int> = emptyMap(),
         val covers: ImmutableList<Any> = persistentListOf(),
-        val trackerScores: Map<Long, Double> = emptyMap(),
         val dialog: Dialog? = null,
         val allCategories: List<Category> = emptyList(),
     ) {

@@ -7,6 +7,7 @@ import androidx.core.text.BidiFormatter
 import androidx.core.text.TextDirectionHeuristicsCompat
 import dev.icerock.moko.resources.PluralsResource
 import eu.kanade.presentation.components.FilterHeader
+import eu.kanade.presentation.components.LARGE_TEXT_SCALE
 import eu.kanade.presentation.components.NumberRangePage
 import eu.kanade.presentation.components.NumberRangeRow
 import eu.kanade.presentation.components.RangeBlock
@@ -72,6 +73,7 @@ internal fun EntryFilterHeader(
     allShown: PluralsResource,
     ofTotal: PluralsResource,
     onReset: () -> Unit,
+    resetBelowFontScale: Float = LARGE_TEXT_SCALE,
 ) {
     val format = rememberCountFormat()
     FilterHeader(
@@ -93,6 +95,7 @@ internal fun EntryFilterHeader(
         },
         onReset = onReset,
         resetEnabled = summary.resetEnabled,
+        resetBelowFontScale = resetBelowFontScale,
     )
 }
 

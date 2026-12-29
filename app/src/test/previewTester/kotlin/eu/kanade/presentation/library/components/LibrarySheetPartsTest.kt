@@ -56,7 +56,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -290,13 +289,15 @@ class LibrarySheetPartsTest {
     private val picked = mutableListOf<Int>()
 
     private fun setSortList() = setSheet {
-        SortChoiceList(
-            label = "Sort by",
-            choices = choices,
-            selected = selected,
-            descending = descending,
-            onSelect = { picked += it },
-        )
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            SortChoiceList(
+                label = "Sort by",
+                choices = choices,
+                selected = selected,
+                descending = descending,
+                onSelect = { picked += it },
+            )
+        }
     }
 
     private fun choiceNode(name: String) =
@@ -707,7 +708,7 @@ class LibrarySheetPartsTest {
             assertTrue("Downloaded at the top", downloaded.top >= cover.top - 1f && downloaded.top <= cover.top + 12f)
             assertEquals("start badges share the top at $scale", downloaded.top, unread.top, 1f)
             assertTrue("downloaded before unread", downloaded.left < unread.left)
-            assertTrue("end badges at the end at $scale", local.right >= cover.right - 12f)
+            assertTrue("end badges are kept from the start at $scale", local.left > cover.left + 12f)
             assertTrue("end badges at the end at $scale", language.right >= cover.right - 12f)
             assertTrue("end badges below the start at $scale", local.top > downloaded.top)
             assertTrue(

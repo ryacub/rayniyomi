@@ -99,7 +99,7 @@ private fun <T> Tile(tile: LayoutTile<T>, chosen: Boolean, covers: List<Any?>, o
     val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     val border = focusedBorder(interactionSource)
-        ?: if (chosen) BorderStroke(1.dp, colorScheme.primary) else null
+        ?: if (chosen) BorderStroke(2.dp, colorScheme.primary) else null
     Column(
         modifier = Modifier
             .selectable(

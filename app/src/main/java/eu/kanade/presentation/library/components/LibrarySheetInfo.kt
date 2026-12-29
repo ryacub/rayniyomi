@@ -11,32 +11,16 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
-internal const val STRIP_SIZE = 5
-internal const val TILE_COVERS = 3
+internal const val SHEET_COVERS = 5
 
 /** What the library settings sheet shows of the library itself. */
 @Immutable
 data class LibrarySheetInfo(
     val count: ShownCount = ShownCount(0, 0),
-    val strip: ImmutableList<LibraryStripItem> = persistentListOf(),
+    val firstTitle: String? = null,
     val covers: ImmutableList<Any> = persistentListOf(),
     val searchActive: Boolean = false,
 )
-
-@Immutable
-data class LibraryStripItem(val id: Long, val cover: Any, val title: String, val reason: SortReason)
-
-/** Why a title stands at its place in the sorted library. */
-@Immutable
-sealed interface SortReason {
-    data class Date(val epochMillis: Long) : SortReason
-    data class Unread(val count: Long) : SortReason
-    data class Unseen(val count: Long) : SortReason
-    data class Chapters(val count: Long) : SortReason
-    data class Episodes(val count: Long) : SortReason
-    data class Score(val value: Double) : SortReason
-    data object None : SortReason
-}
 
 internal enum class LibrarySortKind { DATE, COUNT, SCORE, AIRING, NAME, SHUFFLE }
 
@@ -107,11 +91,6 @@ internal fun librarySizeForm(mode: LibraryDisplayMode, size: Int): LibrarySizeFo
     size == 0 -> LibrarySizeForm.AUTOMATIC
     mode == LibraryDisplayMode.List -> LibrarySizeForm.LIST_SIZE
     else -> LibrarySizeForm.PER_ROW
-}
-
-/** The scores that a title can show. A mean of 0 means that the title has no score. */
-internal fun shownTrackerScores(means: Map<Long, Double?>): Map<Long, Double> = buildMap {
-    means.forEach { (id, mean) -> if (mean != null && !mean.isNaN() && mean > 0.0) put(id, mean) }
 }
 
 internal fun shownCount(shown: Int, total: Int?): ShownCount = ShownCount(shown, maxOf(shown, total ?: 0))

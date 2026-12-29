@@ -1,29 +1,23 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
-import dev.icerock.moko.resources.PluralsResource
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.presentation.components.CoverStrip
-import eu.kanade.presentation.components.CoverStripItem
-import eu.kanade.presentation.components.FilterCheckRow
-import eu.kanade.presentation.components.FilterCheckText
+import eu.kanade.presentation.components.FilterHeader
 import eu.kanade.presentation.components.SettingsSectionLabel
-import eu.kanade.presentation.components.SheetLineHeader
+import eu.kanade.presentation.components.SheetCheckRow
+import eu.kanade.presentation.components.SheetRowGap
+import eu.kanade.presentation.components.SheetRowText
 import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.components.SortChoiceList
-import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.entryFilterSummary
@@ -32,9 +26,9 @@ import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
-import java.text.NumberFormat
+
+internal const val LIBRARY_RESET_BELOW_SCALE = 1.3f
 
 internal fun librarySheetTitle(page: Int): StringResource = when (page) {
     AllSettingsPage.FILTER.index -> MR.strings.action_filter
@@ -63,36 +57,50 @@ internal fun LibraryFilterPage(
         allShown = AYMR.plurals.library_sheet_titles_all_shown,
         ofTotal = AYMR.plurals.library_sheet_of_titles,
         onReset = onReset,
+        resetBelowFontScale = LIBRARY_RESET_BELOW_SCALE,
     )
-    filters.forEach { FilterItemRow(it) }
+    Column(verticalArrangement = Arrangement.spacedBy(SheetRowGap)) {
+        filters.forEach { FilterItemRow(it) }
+    }
     if (trackers.isNotEmpty()) {
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-        SettingsSectionLabel(stringResource(AYMR.strings.all_trackers), spoken = true)
-        trackers.forEach { FilterItemRow(it) }
+        LibrarySheetSection(stringResource(AYMR.strings.all_trackers))
+        Column(verticalArrangement = Arrangement.spacedBy(SheetRowGap)) {
+            trackers.forEach { FilterItemRow(it) }
+        }
     }
 }
 
 @Composable
+internal fun LibrarySheetSection(text: String) {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+    SettingsSectionLabel(text, spoken = true)
+}
+
+@Composable
 private fun FilterItemRow(item: LibraryFilterItem) {
-    val off = FilterCheckText(item.offName)
-    val on = FilterCheckText(item.onName, stringResource(AYMR.strings.library_sheet_tap_again, item.oppositeName))
-    val opposite = FilterCheckText(item.oppositeName, stringResource(AYMR.strings.library_sheet_tap_again_off))
+    val off = SheetRowText(item.offName)
+    val on = SheetRowText(item.onName, detail = stringResource(AYMR.strings.library_sheet_tap_again, item.oppositeName))
+    val opposite = SheetRowText(
+        item.oppositeName,
+        detail = stringResource(AYMR.strings.library_sheet_tap_again_off),
+    )
     val text = when {
-        item.onToggle == null -> {
-            FilterCheckText(item.offName, stringResource(AYMR.strings.library_sheet_downloaded_locked))
-        }
+        item.onToggle == null -> SheetRowText(
+            item.offName,
+            detail = stringResource(AYMR.strings.library_sheet_downloaded_locked),
+        )
         item.state == TriState.ENABLED_IS -> on
         item.state == TriState.ENABLED_NOT -> opposite
         else -> off
     }
-    FilterCheckRow(
-        icon = item.icon,
+    SheetCheckRow(
+        icon = item.shownIcon(),
         text = text,
-        box = if (item.state == TriState.DISABLED) ToggleableState.Off else ToggleableState.On,
+        state = if (item.state == TriState.DISABLED) ToggleableState.Off else ToggleableState.On,
         otherTexts = if (item.onToggle == null) emptyList() else listOf(off, on, opposite) - text,
         onClick = item.onToggle,
     )
@@ -100,7 +108,7 @@ private fun FilterItemRow(item: LibraryFilterItem) {
 
 @Composable
 internal fun <T> LibrarySortPage(
-    strip: List<LibraryStripItem>,
+    firstTitle: String?,
     choices: List<SortChoice<T>>,
     selected: T,
     descending: Boolean,
@@ -108,14 +116,17 @@ internal fun <T> LibrarySortPage(
     onReset: () -> Unit,
     onSelect: (T) -> Unit,
 ) {
-    SheetLineHeader(
-        text = stringResource(AYMR.strings.library_sheet_first_in_library),
+    FilterHeader(
+        count = firstTitle ?: rememberCountFormat().format(0),
+        line = if (firstTitle != null) {
+            stringResource(AYMR.strings.library_sheet_first_in_library)
+        } else {
+            stringResource(AYMR.strings.library_sheet_no_titles_to_show)
+        },
         onReset = onReset,
         resetEnabled = resetEnabled,
+        resetBelowFontScale = LIBRARY_RESET_BELOW_SCALE,
     )
-    if (strip.isNotEmpty()) {
-        CoverStrip(strip.map { CoverStripItem(it.id, it.cover, it.title, sortReasonText(it.reason)) })
-    }
     SortChoiceList(
         label = stringResource(AYMR.strings.entry_sheet_sort_by),
         choices = choices,
@@ -142,30 +153,7 @@ internal fun <T> librarySortChoice(value: T, kind: LibrarySortKind, name: String
                 AYMR.strings.entry_sheet_reverse_order
             },
         ),
-        trailingIcon = if (shuffle) Icons.Outlined.Refresh else Icons.Outlined.SwapVert,
-        readSecondLine = !shuffle,
+        reversible = !shuffle,
     )
 }
 
-@Composable
-internal fun sortReasonText(reason: SortReason): String = when (reason) {
-    is SortReason.Date -> relativeDateText(reason.epochMillis)
-    is SortReason.Unread -> countText(AYMR.plurals.library_sheet_unread, reason.count)
-    is SortReason.Unseen -> countText(AYMR.plurals.library_sheet_unseen, reason.count)
-    is SortReason.Chapters -> countText(MR.plurals.manga_num_chapters, reason.count)
-    is SortReason.Episodes -> countText(AYMR.plurals.anime_num_episodes, reason.count)
-    is SortReason.Score -> scoreText(reason.value)
-    SortReason.None -> ""
-}
-
-@Composable
-private fun countText(resource: PluralsResource, count: Long): String {
-    return pluralStringResource(resource, count.toInt(), rememberCountFormat().format(count))
-}
-
-@Composable
-private fun scoreText(score: Double): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val format = remember(locale) { NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 } }
-    return format.format(score)
-}

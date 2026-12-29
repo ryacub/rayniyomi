@@ -378,7 +378,11 @@ class AnimeLibraryScreenModelPerItemWorkTest {
         assertEquals(ShownCount(1, 10), model.state.value.sheetInfo(category).count)
         assertEquals(covers, model.state.value.covers)
 
-        val small = createModel(library = libraryAnimes.take(3), unfiltered = libraryAnimes.take(3))
+        val small = createModel(
+            prefs = listOf(newUiOn),
+            library = libraryAnimes.take(3),
+            unfiltered = libraryAnimes.take(3),
+        )
         awaitAssert({ small.state.value.covers.size }) { it == 3 }
     }
 

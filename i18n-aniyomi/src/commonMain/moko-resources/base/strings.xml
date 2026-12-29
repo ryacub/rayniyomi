@@ -505,7 +505,7 @@
     <string name="entry_sheet_layout_comfortable">Comfortable</string>
     <string name="entry_sheet_layout_cover_only">Cover only</string>
     <string name="entry_sheet_name_seasons_by">Name seasons by</string>
-    <string name="library_sheet_first_in_library">First in your library</string>
+    <string name="library_sheet_first_in_library">is first in your library</string>
     <string name="library_sheet_sort_last_manga_update">Last manga update</string>
     <string name="library_sheet_shuffle_again">Shuffle again</string>
     <string name="library_sheet_shuffle_again_action">shuffle again</string>
@@ -514,9 +514,13 @@
     <string name="library_sheet_layout_card">Card</string>
     <string name="library_sheet_category_chips">Category chips</string>
     <string name="library_sheet_item_counts">Item counts</string>
-    <string name="library_sheet_per_row">%1$s, %2$d per row</string>
-    <string name="library_sheet_automatic_size">%1$s, automatic size</string>
-    <string name="library_sheet_list_size">%1$s, size %2$d</string>
+    <string name="library_sheet_per_row">%1$d per row</string>
+    <string name="library_sheet_automatic_size">automatic size</string>
+    <string name="library_sheet_list_size">size %1$d</string>
+    <string name="library_sheet_no_titles_to_show">No titles to show</string>
+    <string name="library_sheet_tap_to_reverse">%1$s · Tap to reverse</string>
+    <string name="library_sheet_on_covers">On covers</string>
+    <string name="library_sheet_on_library_page">On the Library page</string>
     <string name="library_sheet_display_options">Display options</string>
     <string name="library_sheet_tap_again">Tap again: %1$s</string>
     <string name="library_sheet_tap_again_off">Tap again: off</string>

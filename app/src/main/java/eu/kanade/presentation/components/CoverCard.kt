@@ -18,11 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import eu.kanade.presentation.entries.components.withClearBadges
@@ -41,6 +43,9 @@ private const val STACK_FONT_SCALE = 1.3f
 internal fun CoverCard(
     cover: Any?,
     modifier: Modifier = Modifier,
+    width: Dp = 104.dp,
+    height: Dp = 140.dp,
+    shape: Shape = MaterialTheme.shapes.medium,
     startBadges: (@Composable RowScope.() -> Unit)? = null,
     endBadges: (@Composable RowScope.() -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
@@ -49,8 +54,8 @@ internal fun CoverCard(
     var coverMissing by remember { mutableStateOf(false) }
     Box(
         modifier
-            .size(width = 104.dp, height = 140.dp)
-            .clip(MaterialTheme.shapes.medium)
+            .size(width = width, height = height)
+            .clip(shape)
             .semantics(mergeDescendants = true) {},
     ) {
         PlainCover(
@@ -108,7 +113,6 @@ internal fun CoverCardMark(name: String, content: @Composable () -> Unit) {
 @Composable
 internal fun CoverCardRow(
     modifier: Modifier = Modifier,
-    stackFontScale: Float = STACK_FONT_SCALE,
     card: @Composable () -> Unit,
     rows: @Composable ColumnScope.() -> Unit,
 ) {
@@ -123,7 +127,7 @@ internal fun CoverCardRow(
         val width = constraints.maxWidth
         val cardPlaceable = cardMeasurable.measure(Constraints(maxWidth = width))
         val free = (width - cardPlaceable.width - gap).coerceAtLeast(0)
-        val below = fontScale >= stackFontScale ||
+        val below = fontScale >= STACK_FONT_SCALE ||
             rowsMeasurable.minIntrinsicWidth(Constraints.Infinity) > free
         val rowsWidth = if (below) width else free
         val rowsPlaceable = rowsMeasurable.measure(Constraints(minWidth = rowsWidth, maxWidth = rowsWidth))

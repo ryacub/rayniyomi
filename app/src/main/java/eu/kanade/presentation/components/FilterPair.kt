@@ -140,10 +140,16 @@ internal fun PairHalf(
 }
 
 @Composable
-internal fun FilterHeader(count: String, line: String, onReset: () -> Unit, resetEnabled: Boolean) {
+internal fun FilterHeader(
+    count: String,
+    line: String,
+    onReset: () -> Unit,
+    resetEnabled: Boolean,
+    resetBelowFontScale: Float = LARGE_TEXT_SCALE,
+) {
     SideOrBelowRow(
         minStartWidth = 120.dp,
-        forceBelow = isLargeTextSheet(),
+        forceBelow = LocalDensity.current.fontScale >= resetBelowFontScale,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 24.dp, end = 12.dp),
