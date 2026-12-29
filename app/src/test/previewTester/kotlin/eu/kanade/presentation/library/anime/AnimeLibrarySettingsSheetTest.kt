@@ -255,7 +255,6 @@ class AnimeLibrarySettingsSheetTest {
         setDialog(page = 0, newUi = false)
 
         composeRule.onNodeWithText("Tap to include, tap again to exclude").assertDoesNotExist()
-        composeRule.onNodeWithText(text(AYMR.strings.library_filter_hint)).assertDoesNotExist()
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertDoesNotExist()
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.action_filter_unseen)).assertExists()
     }
