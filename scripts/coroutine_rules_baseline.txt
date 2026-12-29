@@ -1,9 +1,5 @@
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/anime/extension/AnimeExtensionsScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/anime/extension/AnimeExtensionsScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/anime/extension/AnimeExtensionsScreenModel.kt	viewModelScope.launchIO {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/anime/extension/AnimeExtensionsScreenModel.kt	viewModelScope.launchIO { findAvailableExtensions() }
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/manga/extension/MangaExtensionsScreenModel.kt	viewModelScope.launchIO {
-DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/manga/extension/MangaExtensionsScreenModel.kt	viewModelScope.launchIO {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/manga/extension/MangaExtensionsScreenModel.kt	viewModelScope.launchIO {
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/browse/manga/extension/MangaExtensionsScreenModel.kt	viewModelScope.launchIO { findAvailableExtensions() }
 DISPATCHER	app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt	viewModelScope.launchIO {

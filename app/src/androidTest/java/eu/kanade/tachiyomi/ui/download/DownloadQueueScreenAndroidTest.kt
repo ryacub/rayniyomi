@@ -50,6 +50,15 @@ class DownloadQueueScreenAndroidTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private val activeStatuses = setOf(
+        DownloadDisplayStatus.PREPARING,
+        DownloadDisplayStatus.CONNECTING,
+        DownloadDisplayStatus.DOWNLOADING,
+        DownloadDisplayStatus.STALLED,
+        DownloadDisplayStatus.RETRYING,
+        DownloadDisplayStatus.VERIFYING,
+    )
+
     @Test
     fun draggingCollapsedHeaderMovesItsWholeSourceGroup() {
         val groups = mutableStateOf(
@@ -292,7 +301,7 @@ class DownloadQueueScreenAndroidTest {
         val status = MutableStateFlow(DownloadDisplayStatus.WAITING_FOR_SLOT)
         val isRunning = mutableStateOf(false)
         var colors: ColorScheme? = null
-        val group = Group(1, listOf(Entry(11, status)), isExpanded = true)
+        val group = Group(1, listOf(Entry(11, status, progress = 0.68f)), isExpanded = true)
         val progressBar = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
         composeRule.setContent {
             MaterialTheme {
@@ -310,14 +319,6 @@ class DownloadQueueScreenAndroidTest {
         composeRule.waitForIdle()
         val scheme = requireNotNull(colors)
 
-        val activeStatuses = setOf(
-            DownloadDisplayStatus.PREPARING,
-            DownloadDisplayStatus.CONNECTING,
-            DownloadDisplayStatus.DOWNLOADING,
-            DownloadDisplayStatus.STALLED,
-            DownloadDisplayStatus.RETRYING,
-            DownloadDisplayStatus.VERIFYING,
-        )
         DownloadDisplayStatus.entries.forEach { displayStatus ->
             listOf(false, true).forEach { downloaderRunning ->
                 composeRule.runOnIdle {
@@ -334,6 +335,47 @@ class DownloadQueueScreenAndroidTest {
                     downloaderRunning && displayStatus in activeStatuses -> scheme.primary
                     else -> scheme.onSurfaceVariant
                 }
+                assertEquals("$displayStatus while running=$downloaderRunning", expected, actual)
+            }
+        }
+    }
+
+    @Test
+    fun emptyProgressBarShowsOnlyForFailedAndRunningItems() {
+        val status = MutableStateFlow(DownloadDisplayStatus.WAITING_FOR_SLOT)
+        val isRunning = mutableStateOf(false)
+        val group = Group(1, listOf(Entry(11, status, progress = 0f)), isExpanded = true)
+        val progressBar = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        composeRule.setContent {
+            MaterialTheme {
+                DownloadQueueScreen(
+                    contentPadding = PaddingValues(),
+                    screenModel = Actions(),
+                    downloadList = listOf(group),
+                    nestedScrollConnection = object : NestedScrollConnection {},
+                    newUi = true,
+                    isDownloaderRunning = isRunning.value,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        DownloadDisplayStatus.entries.forEach { displayStatus ->
+            listOf(false, true).forEach { downloaderRunning ->
+                composeRule.runOnIdle {
+                    status.value = displayStatus
+                    isRunning.value = downloaderRunning
+                }
+                composeRule.waitForIdle()
+                val expected = if (
+                    displayStatus == DownloadDisplayStatus.FAILED ||
+                    (downloaderRunning && displayStatus in activeStatuses)
+                ) {
+                    1
+                } else {
+                    0
+                }
+                val actual = composeRule.onAllNodes(progressBar, useUnmergedTree = true).fetchSemanticsNodes().size
                 assertEquals("$displayStatus while running=$downloaderRunning", expected, actual)
             }
         }
@@ -382,11 +424,11 @@ class DownloadQueueScreenAndroidTest {
         override val downloadId: Long,
         override val displayStatus: MutableStateFlow<DownloadDisplayStatus> =
             MutableStateFlow(DownloadDisplayStatus.WAITING_FOR_SLOT),
+        override val progress: Float = 0.5f,
     ) : DownloadQueueEntry {
         override val entryId = downloadId
         override val key = downloadId.toString()
         override val name = "Download $downloadId"
-        override val progress = 0.5f
         override val recovery = MutableStateFlow<DownloadRecovery?>(null)
         override val canRetryBlocked = false
     }

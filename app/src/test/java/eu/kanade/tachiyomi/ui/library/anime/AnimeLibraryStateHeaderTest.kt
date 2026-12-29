@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.library.anime
 
-import eu.kanade.tachiyomi.ui.library.all.CatalogHeader
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -50,11 +49,15 @@ class AnimeLibraryStateHeaderTest {
     @Test
     fun `a search with the count option off shows no count`() {
         assertEquals(
-            CatalogHeader(categoryName = null, count = null),
+            null,
             state(showCategoryTabs = true, showCount = false, searchQuery = "Title").collectionHeader(0, "First"),
         )
         assertEquals(
-            CatalogHeader(categoryName = "First", count = null),
+            "First",
+            state(showCategoryTabs = false, showCount = false, searchQuery = "Title").collectionHeader(0, "First"),
+        )
+        assertEquals(
+            "First",
             state(showCategoryTabs = false, showCount = false, searchQuery = null).collectionHeader(0, "First"),
         )
     }
@@ -62,7 +65,7 @@ class AnimeLibraryStateHeaderTest {
     @Test
     fun `with the chips hidden the header names the category and counts its titles`() {
         assertEquals(
-            CatalogHeader(categoryName = "Second", count = 3),
+            "Second · 3",
             state(showCategoryTabs = false, showCount = true).collectionHeader(1, "Second"),
         )
     }
@@ -70,7 +73,7 @@ class AnimeLibraryStateHeaderTest {
     @Test
     fun `with the chips visible the header counts each title of the library once`() {
         assertEquals(
-            CatalogHeader(categoryName = null, count = 4),
+            null,
             state(showCategoryTabs = true, showCount = true).collectionHeader(0, "First"),
         )
     }

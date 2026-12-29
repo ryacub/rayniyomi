@@ -3,11 +3,10 @@ package eu.kanade.presentation.library.components
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FlipToBack
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -18,7 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -56,8 +57,6 @@ internal fun LibraryToolbar(
     onClickCancelUpdate: () -> Unit = {},
     onClickUpdateSummaryInfo: () -> Unit = {},
     onClickCloseUpdateSummary: () -> Unit = {},
-    onClickLayout: (() -> Unit)? = null,
-    layoutShowsList: Boolean = true,
     showFilterAction: Boolean = true,
 ) {
     Column {
@@ -82,8 +81,6 @@ internal fun LibraryToolbar(
                     onClickOpenRandomEntry = onClickOpenRandomEntry,
                     scrollBehavior = scrollBehavior,
                     navigateUp = navigateUp,
-                    onClickLayout = onClickLayout,
-                    layoutShowsList = layoutShowsList,
                     showFilterAction = showFilterAction,
                 )
             }
@@ -116,12 +113,16 @@ private fun LibraryRegularToolbar(
     onClickOpenRandomEntry: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
     navigateUp: (() -> Unit)?,
-    onClickLayout: (() -> Unit)?,
-    layoutShowsList: Boolean,
     showFilterAction: Boolean,
 ) {
     val pillAlpha = if (isSystemInDarkTheme()) 0.12f else 0.08f
+    val modifier = if (scrollBehavior?.isPinned == false) {
+        Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp)
+    } else {
+        Modifier
+    }
     SearchToolbar(
+        modifier = modifier,
         titleContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -145,23 +146,6 @@ private fun LibraryRegularToolbar(
             val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current
             AppBarActions(
                 listOfNotNull(
-                    onClickLayout?.let {
-                        AppBar.Action(
-                            title = stringResource(
-                                if (layoutShowsList) {
-                                    AYMR.strings.all_switch_to_list
-                                } else {
-                                    AYMR.strings.all_switch_to_grid
-                                },
-                            ),
-                            icon = if (layoutShowsList) {
-                                Icons.AutoMirrored.Outlined.ViewList
-                            } else {
-                                Icons.Outlined.GridView
-                            },
-                            onClick = it,
-                        )
-                    },
                     AppBar.Action(
                         title = stringResource(MR.strings.action_filter),
                         icon = Icons.Outlined.FilterList,
@@ -247,8 +231,6 @@ private fun LibraryToolbarPreview(newInterface: Boolean) {
                 searchQuery = null,
                 onSearchQueryChange = {},
                 scrollBehavior = null,
-                onClickLayout = if (newInterface) ({}) else null,
-                layoutShowsList = true,
                 showFilterAction = !newInterface,
             )
         }

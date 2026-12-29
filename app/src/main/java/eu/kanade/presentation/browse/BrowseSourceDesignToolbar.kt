@@ -167,6 +167,7 @@ internal fun BrowseSourceDesignChip(
     selected: Boolean,
     onClick: () -> Unit,
     leadingIcon: ImageVector? = null,
+    kind: BrowseChipKind = BrowseChipKind.CHOICE,
 ) {
     val icon = if (selected) Icons.Outlined.Check else leadingIcon
     val colors = MaterialTheme.colorScheme
@@ -180,19 +181,17 @@ internal fun BrowseSourceDesignChip(
             { Icon(icon, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
         },
         shape = CircleShape,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = colors.surfaceContainerHighest,
-            labelColor = colors.onSurfaceVariant,
-            selectedContainerColor = colors.primary,
-            selectedLabelColor = colors.onPrimary,
-            selectedLeadingIconColor = colors.onPrimary,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = colors.outlineVariant,
-            selectedBorderWidth = 0.dp,
-        ),
+        colors = browseChipColors(kind),
+        border = if (!selected && kind == BrowseChipKind.CHOICE) {
+            null
+        } else {
+            FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = selected,
+                borderColor = colors.outlineVariant,
+                selectedBorderWidth = 0.dp,
+            )
+        },
     )
 }
 

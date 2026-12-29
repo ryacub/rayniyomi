@@ -2,7 +2,9 @@ package eu.kanade.presentation.library.manga
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -30,6 +32,7 @@ internal fun MangaLibraryCompactGrid(
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
     cardOptions: CardOptions,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val selectedIds = remember(selection) { selection.mapTo(HashSet()) { it.id } }
 
@@ -37,6 +40,7 @@ internal fun MangaLibraryCompactGrid(
         modifier = Modifier.fillMaxSize(),
         columns = columns,
         contentPadding = contentPadding,
+        state = gridState,
     ) {
         globalSearchItem(searchQuery, onGlobalSearchClicked)
 

@@ -12,6 +12,7 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.manga.interactor.GetMangaExtensionsByType
+import eu.kanade.domain.extension.manga.model.MangaExtensions
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.util.StateViewModel
@@ -23,6 +24,9 @@ import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.withInstallStep
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.browse.HeldExtension
+import eu.kanade.tachiyomi.ui.browse.HeldExtensionRows
+import eu.kanade.tachiyomi.ui.browse.extensionPackageOf
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
@@ -37,6 +41,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
@@ -63,6 +68,14 @@ class MangaExtensionsScreenModel(
 
     private val currentDownloads = MutableStateFlow<Map<String, InstallStep>>(hashMapOf())
     private val activeInstallations = ConcurrentHashMap<String, Job>()
+    private val heldExtensions = HeldExtensionRows<MangaExtension>()
+    private val shownLists = MutableStateFlow<MangaExtensions?>(null)
+
+    private data class ExtensionListing(
+        val items: ItemGroups,
+        val heldRows: Map<String, HeldExtension<MangaExtension>>,
+        val lists: MangaExtensions,
+    )
 
     init {
         val extensionMapper: (Map<String, InstallStep>) -> ((MangaExtension) -> MangaExtensionUiModel.Item) = { map ->
@@ -109,12 +122,14 @@ class MangaExtensionsScreenModel(
             }
         }
 
-        viewModelScope.launchIO {
+        viewModelScope.launch(installDispatcher) {
             combine(
                 state.map { it.searchQuery }.distinctUntilChanged().debounce(SEARCH_DEBOUNCE_MILLIS),
                 currentDownloads,
+                heldExtensions.rows,
                 getExtensions.subscribe(),
-            ) { query, downloads, (_updates, _installed, _available, _untrusted, _versions) ->
+            ) { query, downloads, held, lists ->
+                val (_updates, _installed, _available, _untrusted) = lists
                 val searchQuery = query ?: ""
 
                 val itemsGroups: ItemGroups = mutableMapOf()
@@ -150,16 +165,18 @@ class MangaExtensionsScreenModel(
                     itemsGroups.putAll(languagesWithExtensions)
                 }
 
-                itemsGroups to _versions
+                ExtensionListing(itemsGroups, held.filterValues { queryFilter(searchQuery)(it.extension) }, lists)
             }
-                .collectLatest { (groups, versions) ->
+                .collectLatest { listing ->
                     mutableState.update { state ->
                         state.copy(
                             isLoading = false,
-                            items = groups,
-                            availableVersions = versions,
+                            items = listing.items,
+                            heldRows = listing.heldRows,
+                            availableVersions = listing.lists.availableVersions,
                         )
                     }
+                    shownLists.value = listing.lists
                 }
         }
 
@@ -181,11 +198,13 @@ class MangaExtensionsScreenModel(
     }
 
     fun updateAllExtensions() {
-        viewModelScope.launchIO {
-            state.value.items.values.flatten()
+        viewModelScope.launch(installDispatcher) {
+            val current = state.value
+            current.items.values.flatten()
                 .map { it.extension }
                 .filterIsInstance<MangaExtension.Installed>()
-                .filter { it.hasUpdate }
+                // A finished update stays in the list until the manager reports the new version.
+                .filter { it.hasUpdate && it.pkgName !in current.heldRows }
                 .forEach(::updateExtension)
         }
     }
@@ -199,17 +218,21 @@ class MangaExtensionsScreenModel(
     }
 
     private fun startInstall(extension: MangaExtension, flow: () -> Flow<InstallStep>) {
+        val hold = heldExtensions.hold(extension.pkgName, extension)
         val job = viewModelScope.launch(installDispatcher, CoroutineStart.LAZY) {
-            try {
-                flow().collectToInstallUpdate(extension)
+            val isInstalled = try {
+                flow().collectToInstallUpdate(extension, hold)
             } finally {
                 synchronized(activeInstallations) {
                     activeInstallations.remove(extension.pkgName, coroutineContext[Job])
                 }
             }
+            if (isInstalled) hold.finish { shownLists.first { it?.showsInstallOf(extension) == true } }
         }
         synchronized(activeInstallations) {
             if (activeInstallations.putIfAbsent(extension.pkgName, job) == null) {
+                hold.start()
+                job.invokeOnCompletion { hold.release() }
                 job.start()
             } else {
                 job.cancel()
@@ -248,7 +271,10 @@ class MangaExtensionsScreenModel(
         currentDownloads.update { it.dismissInstallError(extension.pkgName) }
     }
 
-    private suspend fun Flow<InstallStep>.collectToInstallUpdate(extension: MangaExtension) {
+    private suspend fun Flow<InstallStep>.collectToInstallUpdate(
+        extension: MangaExtension,
+        hold: HeldExtensionRows<MangaExtension>.Hold,
+    ): Boolean {
         val job = currentCoroutineContext()[Job]
         var lastInstallStep: InstallStep? = null
         onEach { installStep ->
@@ -257,6 +283,7 @@ class MangaExtensionsScreenModel(
                 lastInstallStep = installStep
                 if (installStep != InstallStep.Error) {
                     addDownloadState(extension, installStep)
+                    if (installStep != InstallStep.Installed) hold.showStep(installStep)
                 }
             }
         }
@@ -272,6 +299,7 @@ class MangaExtensionsScreenModel(
                 }
             }
             .collect()
+        return lastInstallStep == InstallStep.Installed
     }
 
     fun uninstallExtension(extension: MangaExtension) {
@@ -310,6 +338,7 @@ class MangaExtensionsScreenModel(
         val installer: BasePreferences.ExtensionInstaller? = null,
         val searchQuery: String? = null,
         val availableVersions: Map<String, String> = emptyMap(),
+        val heldRows: Map<String, HeldExtension<MangaExtension>> = emptyMap(),
     ) {
         val isEmpty = items.isEmpty()
     }
@@ -328,3 +357,12 @@ object MangaExtensionUiModel {
         val installStep: InstallStep,
     )
 }
+
+private fun MangaExtensions.showsInstallOf(started: MangaExtension): Boolean {
+    val pkgName = extensionPackageOf(started.pkgName)
+    return untrusted.any { it.pkgName == pkgName } ||
+        (updates + installed).any { it.pkgName == pkgName && it.isResultOf(started) }
+}
+
+private fun MangaExtension.Installed.isResultOf(started: MangaExtension): Boolean =
+    started !is MangaExtension.Installed || versionCode != started.versionCode || !hasUpdate

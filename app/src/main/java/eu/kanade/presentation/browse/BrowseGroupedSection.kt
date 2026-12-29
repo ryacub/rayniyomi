@@ -38,19 +38,20 @@ internal fun <T> LazyListScope.browseGroupedSection(
     rowKey: (T) -> String,
     count: Int? = null,
     shape: BrowseSectionShape = BrowseSectionShape.SEPARATE,
-    itemModifier: @Composable LazyItemScope.() -> Modifier = { Modifier },
+    // Gets the rows of the item: all rows for the header and a joined card, one row for a separate card.
+    itemModifier: @Composable LazyItemScope.(List<T>) -> Modifier = { Modifier },
     row: @Composable (T) -> Unit,
 ) {
     item(key = "header-$groupKey", contentType = "browse-header") {
-        BrowseSectionHeader(title = header(), count = count, modifier = itemModifier())
+        BrowseSectionHeader(title = header(), count = count, modifier = itemModifier(rows))
     }
 
     when (shape) {
         BrowseSectionShape.SEPARATE -> items(rows, key = rowKey, contentType = { "browse-row" }) { item ->
-            BrowseGroupCard(modifier = itemModifier()) { row(item) }
+            BrowseGroupCard(modifier = itemModifier(listOf(item))) { row(item) }
         }
         BrowseSectionShape.JOINED -> item(key = "group-$groupKey", contentType = "browse-group") {
-            BrowseGroupCard {
+            BrowseGroupCard(modifier = itemModifier(rows)) {
                 Column {
                     rows.forEach { item ->
                         key(rowKey(item)) { row(item) }

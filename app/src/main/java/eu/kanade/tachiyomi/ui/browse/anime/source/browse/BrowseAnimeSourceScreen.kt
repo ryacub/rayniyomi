@@ -47,6 +47,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.util.ifAnimeSourcesLoaded
+import eu.kanade.presentation.browse.BrowseChipKind
 import eu.kanade.presentation.browse.BrowseSourceDesignChip
 import eu.kanade.presentation.browse.BrowseSourceIncognitoCard
 import eu.kanade.presentation.browse.BrowseSourceScaffold
@@ -286,6 +287,7 @@ data class BrowseAnimeSourceScreen(
                                     selected = state.listing is Listing.Search,
                                     onClick = screenModel::openFilterSheet,
                                     leadingIcon = Icons.Outlined.FilterList,
+                                    kind = BrowseChipKind.TOGGLE,
                                 )
                             } else {
                                 FilterChip(

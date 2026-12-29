@@ -126,6 +126,7 @@ class BrowseRedesignScreenAndroidTest {
     fun clearButtonIsAnnouncedAsClearSearchAndEmptiesTheQuery() {
         state = BrowseScreenModel.State(
             section = BrowseSection.EXTENSIONS,
+            selectedMedia = BrowseMedia.ANIME,
             queries = mapOf((BrowseSection.EXTENSIONS to BrowseMedia.ANIME) to "abc"),
         )
         show()

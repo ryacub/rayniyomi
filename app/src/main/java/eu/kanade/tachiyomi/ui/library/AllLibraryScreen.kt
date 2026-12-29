@@ -12,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -215,7 +217,16 @@ internal fun AllLibraryTabContent(
         )
     }
 
+    val topBarScrollBehavior = if (state.searchQuery == null && !state.selectionMode) {
+        TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
+    } else {
+        TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    }
+    LaunchedEffect(state.searchQuery, state.selectionMode) {
+        topBarScrollBehavior.state.heightOffset = 0f
+    }
     Scaffold(
+        topBarScrollBehavior = topBarScrollBehavior,
         topBar = { scrollBehavior ->
             LibraryToolbar(
                 hasActiveFilters = state.hasActiveFilters,
@@ -225,6 +236,7 @@ internal fun AllLibraryTabContent(
                 onClickSelectAll = { screenModel.selectAll(screenModel.activeCategoryIndex) },
                 onClickInvertSelection = { screenModel.invertSelection(screenModel.activeCategoryIndex) },
                 onClickFilter = screenModel::showSettingsDialog,
+                showFilterAction = false,
                 onClickSearchHelp = screenModel::showSearchHelp,
                 onClickRefresh = { onRefresh(state.categories.getOrNull(screenModel.activeCategoryIndex)) },
                 onClickGlobalUpdate = { onRefresh(null) },
@@ -314,6 +326,7 @@ internal fun AllLibraryTabContent(
                     )
                 },
                 onClickSort = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
+                onClickFilter = { screenModel.showSettingsDialog(AllSettingsPage.FILTER) },
                 onClickLayout = { screenModel.setDisplayMode(layoutToggleTarget(state.displayMode)) },
             )
         }

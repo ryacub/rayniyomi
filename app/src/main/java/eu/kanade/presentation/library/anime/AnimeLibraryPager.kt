@@ -1,18 +1,24 @@
 package eu.kanade.presentation.library.anime
 
 import android.content.res.Configuration
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,6 +53,7 @@ fun AnimeLibraryPager(
     onLongClickAnime: (LibraryAnime) -> Unit,
     onClickContinueWatching: ((LibraryAnime) -> Unit)?,
     cardOptions: CardOptions,
+    onPageScrollState: (page: Int, state: ScrollableState?) -> Unit,
 ) {
     BoxWithConstraints {
         val density = LocalDensity.current
@@ -57,11 +64,18 @@ fun AnimeLibraryPager(
             state = state,
             verticalAlignment = Alignment.Top,
         ) { page ->
+            val listState = rememberLazyListState()
+            val gridState = rememberLazyGridState()
+            val pageScrollState: ScrollableState = if (displayMode == LibraryDisplayMode.List) listState else gridState
             if (page !in ((state.currentPage - 1)..(state.currentPage + 1))) {
                 // To make sure only one offscreen page is being composed
                 return@HorizontalPager
             }
             val library = getLibraryForPage(page)
+            DisposableEffect(page, pageScrollState, library.isNotEmpty()) {
+                if (library.isNotEmpty()) onPageScrollState(page, pageScrollState) else onPageScrollState(page, null)
+                onDispose { onPageScrollState(page, null) }
+            }
 
             if (library.isEmpty()) {
                 LibraryPagerEmptyScreen(
@@ -92,6 +106,7 @@ fun AnimeLibraryPager(
                             searchQuery = searchQuery,
                             onGlobalSearchClicked = onGlobalSearchClicked,
                             cardOptions = cardOptions,
+                            listState = listState,
                         )
                     }
 
@@ -108,6 +123,7 @@ fun AnimeLibraryPager(
                             searchQuery = searchQuery,
                             onGlobalSearchClicked = onGlobalSearchClicked,
                             cardOptions = cardOptions,
+                            gridState = gridState,
                         )
                     }
 
@@ -123,6 +139,7 @@ fun AnimeLibraryPager(
                             searchQuery = searchQuery,
                             onGlobalSearchClicked = onGlobalSearchClicked,
                             cardOptions = cardOptions,
+                            gridState = gridState,
                         )
                     }
 
@@ -138,6 +155,7 @@ fun AnimeLibraryPager(
                             searchQuery = searchQuery,
                             onGlobalSearchClicked = onGlobalSearchClicked,
                             cardOptions = cardOptions,
+                            gridState = gridState,
                         )
                     }
                 }
