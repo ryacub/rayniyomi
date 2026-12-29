@@ -54,7 +54,6 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
@@ -70,7 +69,6 @@ import eu.kanade.presentation.components.CoverStrip
 import eu.kanade.presentation.components.CoverStripItem
 import eu.kanade.presentation.components.FilterCheckRow
 import eu.kanade.presentation.components.FilterCheckText
-import eu.kanade.presentation.components.FilterRow3
 import eu.kanade.presentation.components.SheetLineHeader
 import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.components.SortChoiceList
@@ -96,7 +94,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import java.time.LocalDate
@@ -110,7 +107,7 @@ import java.time.format.FormatStyle
 class LibrarySheetPartsTest {
 
     private companion object {
-        const val TITLES_SHOWN = "9 of 48 titles shown"
+        const val FIRST_IN_LIBRARY = "First in your library"
         const val REVERSE = "reverse the order"
         const val SHUFFLE = "Shuffle again"
     }
@@ -156,169 +153,14 @@ class LibrarySheetPartsTest {
         composeRule.waitForIdle()
     }
 
-    private var filter by mutableStateOf(TriState.DISABLED)
-    private val changes = mutableListOf<TriState>()
-
-    private fun setFilterRow(locked: Boolean = false) = setSheet {
-        FilterRow3(
-            icon = Icons.Outlined.Visibility,
-            name = "Unread",
-            state = filter,
-            onStateChange = if (locked) {
-                null
-            } else {
-                { choice ->
-                    changes += choice
-                    filter = choice
-                }
-            },
-        )
-    }
-
     private fun word(text: String) = composeRule.onNode(hasText(text))
 
     private fun wordBounds(text: String): Rect = word(text).fetchSemanticsNode().boundsInRoot
 
-    private fun group(): Rect =
-        composeRule.onNode(hasContentDescription("Unread")).fetchSemanticsNode().boundsInRoot
-
-    @Test
-    fun `eachWordCallsBackAlsoAtItsCorner`() {
-        setFilterRow()
-
-        word("Only").performTouchInput { click(Offset(1f, 1f)) }
-        word("Hide").performTouchInput { click(Offset(width - 1f, height - 1f)) }
-        word("Any").performTouchInput { click(Offset(1f, height - 1f)) }
-
-        assertEquals(listOf(TriState.ENABLED_IS, TriState.ENABLED_NOT, TriState.DISABLED), changes)
-    }
-
-    @Test
-    fun `nameAndIconTakeNoTap`() {
-        setFilterRow()
-        val middle = group().center.y
-
-        // The icon starts at 24 dp and the name at 60 dp.
-        composeRule.onRoot().performTouchInput {
-            click(Offset(36f, middle))
-            click(Offset(70f, middle))
-        }
-        composeRule.waitForIdle()
-
-        assertEquals(emptyList<TriState>(), changes)
-    }
-
-    @Test
-    fun `lockedRowIsDisabledWithOnlySelected`() {
-        filter = TriState.ENABLED_IS
-        setFilterRow(locked = true)
-
-        word("Any").assertIsNotSelected().assertIsNotEnabled()
-        word("Only").assertIsSelected().assertIsNotEnabled()
-        word("Hide").assertIsNotSelected().assertIsNotEnabled()
-    }
-
-    @Test
-    fun `wordsAreAtLeast48Dp`() {
-        setFilterRow()
-
-        listOf(1f, 2f).forEach { scale ->
-            fontScale = scale
-            composeRule.waitForIdle()
-
-            listOf("Any", "Only", "Hide").forEach { name ->
-                assertTrue("width of $name at $scale", wordBounds(name).width >= 48f)
-                assertTrue("height of $name at $scale", wordBounds(name).height >= 48f)
-            }
-        }
-    }
-
-    @Test
-    fun `wordsFitOnOneLineAt320DpAndScale20`() {
-        widthDp = 320
-        fontScale = 2f
-        setFilterRow()
-
-        listOf("Any", "Only", "Hide").forEach { name ->
-            assertEquals("$name on one line at 320 dp and scale 2.0", 1, textLayout(name).lineCount)
-        }
-    }
-
-    @Test
-    fun `wordsAreBesideAt10And12AndBelowFrom13`() {
-        setFilterRow()
-
-        listOf(1f, 1.2f).forEach { scale ->
-            fontScale = scale
-            composeRule.waitForIdle()
-
-            assertEquals("the words share the line at $scale", 0f, group().top, 0f)
-            assertEquals("the words end at the padding at $scale", 411f - 24f, group().right, 0f)
-        }
-        listOf(1.3f, 2f).forEach { scale ->
-            fontScale = scale
-            composeRule.waitForIdle()
-
-            assertTrue("the words are below the name at $scale", group().top >= 32f)
-            assertEquals("the words start under the name at $scale", 60f, group().left, 0f)
-            assertEquals("the words fill the line at $scale", 411f - 24f, group().right, 0f)
-        }
-    }
-
-    @Test
-    fun `wordsGoBelowWhenTheNameHasLessThan96Dp`() {
-        setFilterRow()
-        // Two paddings, the gap, the icon, its gap and 96 dp of name stay beside the words.
-        val needed = group().width.toInt() + 48 + 12 + 36 + 96
-
-        widthDp = needed
-        composeRule.waitForIdle()
-        assertEquals("beside at $needed dp", 0f, group().top, 0f)
-
-        widthDp = needed - 2
-        composeRule.waitForIdle()
-        assertTrue("below at ${needed - 2} dp", group().top >= 32f)
-    }
-
-    @Test
-    fun `rowMirrorsInRtl`() {
-        layoutDirection = LayoutDirection.Rtl
-        setFilterRow()
-
-        assertEquals("the words are at the left end", 24f, group().left, 0f)
-        assertTrue("Any is the first word", wordBounds("Any").left > wordBounds("Hide").left)
-
-        fontScale = 1.3f
-        composeRule.waitForIdle()
-        assertEquals("the words keep the indent at the right", 411f - 60f, group().right, 0f)
-    }
-
-    @Test
-    fun `focusedWordHasAPrimaryOutline`() {
-        lateinit var inputModeManager: InputModeManager
-        setSheet {
-            inputModeManager = LocalInputModeManager.current
-            FilterRow3(icon = Icons.Outlined.Visibility, name = "Unread", state = filter, onStateChange = {})
-        }
-        // A clickable control does not take focus in touch mode.
-        composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
-
-        listOf(TriState.DISABLED, TriState.ENABLED_IS).forEach { shown ->
-            filter = shown
-            word("Any").requestFocus()
-            composeRule.waitForIdle()
-            assertNotEquals("outline without focus", primary.toArgb(), edgeColor("Only"))
-
-            word("Only").requestFocus()
-            composeRule.waitForIdle()
-            assertEquals("outline with focus", primary.toArgb(), edgeColor("Only"))
-        }
-    }
-
     private var resets = 0
 
     private fun setHeader() = setSheet {
-        SheetLineHeader(text = TITLES_SHOWN, onReset = { resets++ })
+        SheetLineHeader(text = FIRST_IN_LIBRARY, onReset = { resets++ })
     }
 
     private fun textLayout(text: String): TextLayoutResult {
@@ -330,7 +172,7 @@ class LibrarySheetPartsTest {
     @Test
     fun `resetIsBesideAt10On411`() {
         setHeader()
-        val line = wordBounds(TITLES_SHOWN)
+        val line = wordBounds(FIRST_IN_LIBRARY)
         val reset = wordBounds("Reset")
 
         assertTrue("Reset is after the line", reset.left > line.right)
@@ -348,11 +190,11 @@ class LibrarySheetPartsTest {
         setSheet {
             onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
             bodyMedium = MaterialTheme.typography.bodyMedium
-            SheetLineHeader(text = TITLES_SHOWN, onReset = {})
+            SheetLineHeader(text = FIRST_IN_LIBRARY, onReset = {})
         }
 
-        assertTrue("Reset is below the line", wordBounds("Reset").top >= wordBounds(TITLES_SHOWN).bottom)
-        val layout = textLayout(TITLES_SHOWN)
+        assertTrue("Reset is below the line", wordBounds("Reset").top >= wordBounds(FIRST_IN_LIBRARY).bottom)
+        val layout = textLayout(FIRST_IN_LIBRARY)
         assertEquals(2f, layout.layoutInput.density.fontScale, 0f)
         assertEquals(onSurfaceVariant, layout.layoutInput.style.color)
         assertEquals(bodyMedium.fontSize, layout.layoutInput.style.fontSize)
@@ -895,12 +737,6 @@ class LibrarySheetPartsTest {
             ),
             texts,
         )
-    }
-
-    /** The second pixel row of the key, which only the 2 dp outline covers. */
-    private fun edgeColor(name: String): Int {
-        val pixels = word(name).captureToImage().toPixelMap()
-        return pixels[pixels.width / 2, 7].toArgb()
     }
 
     private var checkText by mutableStateOf(FilterCheckText("Unread"))

@@ -39,7 +39,7 @@ private fun SheetLineHeaderExample(widthDp: Int, fontScale: Float) {
         CompositionLocalProvider(LocalDensity provides Density(density.density * 320f / widthDp, fontScale)) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 SheetLineHeader(
-                    text = stringResource(AYMR.strings.library_sheet_titles_shown, 9, 48),
+                    text = stringResource(AYMR.strings.library_sheet_first_in_library),
                     onReset = {},
                 )
             }
