@@ -423,6 +423,7 @@
     <string name="download_ahead_info">শুধুমাত্ৰ তেতিয়া কাম কৰিব যদি বৰ্তমান চেপ্টাৰ/এপিচ\'ড + পৰৱৰ্তীটো ইতিমধ্যে ডাউনলোড কৰা থাকে।</string>
     <string name="non_library_settings">সকলো পঢ়া/পৰিসমাপ্ত দ্ৰব্য</string>
     <string name="action_sort_last_manga_update">শেষ মাঙ্গা আপডেট</string>
+    <string name="library_sheet_sort_last_manga_update">শেষ মাঙ্গা আপডেট</string>
     <string name="action_show_manga">মাঙ্গা দেখুৱাওক</string>
     <string name="action_display_show_continue_reading_button">চলোৱা/পঢ়া বুটাম</string>
     <string name="pref_update_only_completely_read">অদেখা এপিচ\'ড(ছ)/অপঢ়া অধ্যায়(সমূহ) থকা প্ৰৱেশসমূহ এৰাইচোন</string>

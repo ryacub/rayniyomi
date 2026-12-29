@@ -431,6 +431,7 @@
     <string name="download_ahead_info">Yalnızca manganın/animenin şu anki bölümü ve sonraki bölümü indirilmişse çalışır.</string>
     <string name="non_library_settings">Tüm okunmuş/izlenmiş girdiler</string>
     <string name="action_sort_last_manga_update">Son manga güncellemesi</string>
+    <string name="library_sheet_sort_last_manga_update">Son manga güncellemesi</string>
     <string name="action_show_manga">Mangaları göster</string>
     <string name="action_display_show_continue_reading_button">İzlemeye/okumaya devam et butonu</string>
     <string name="pref_update_only_completely_read">İzlenmemiş/okunmamış bölümleri olan girdileri atla</string>

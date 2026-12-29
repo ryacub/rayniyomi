@@ -415,6 +415,7 @@
     <string name="pref_behavior">Comportamento do capítulo</string>
     <string name="non_library_settings">Todas as entradas lidas/vistas</string>
     <string name="action_sort_last_manga_update">Última atualização da manga</string>
+    <string name="library_sheet_sort_last_manga_update">Última atualização da manga</string>
     <string name="action_show_manga">Mostrar manga</string>
     <string name="action_stop">Parar</string>
     <string name="action_continue">Continuar</string>
