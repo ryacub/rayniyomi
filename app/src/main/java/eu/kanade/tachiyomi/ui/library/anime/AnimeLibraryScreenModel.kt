@@ -604,7 +604,8 @@ class AnimeLibraryScreenModel(
     }
 
     fun showSettingsDialog(page: AllSettingsPage = AllSettingsPage.FILTER) {
-        val categoryId = state.value.categories.getOrNull(activeCategoryIndex)?.id ?: -1L
+        val categories = state.value.categories
+        val categoryId = (categories.getOrNull(activeCategoryIndex) ?: categories.lastOrNull())?.id ?: -1L
         mutableState.update { it.copy(dialog = Dialog.SettingsSheet(page, categoryId)) }
     }
 
