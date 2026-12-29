@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.ui.reader
 
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
+import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
+import eu.kanade.tachiyomi.di.testAppGraph
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import io.mockk.coEvery
 import io.mockk.every
@@ -328,6 +330,31 @@ class ReaderChapterListManagerTest {
     }
 
     @Test
+    fun `global downloaded only keeps downloaded partner chapters despite opened saved filter`() = runTest {
+        setSkipFiltered(true)
+        setDownloadedOnly(true)
+        val opened = baseManga.copy(chapterFlags = Manga.CHAPTER_SHOW_NOT_DOWNLOADED)
+        val partner = Manga.create().copy(id = 2L, title = "Partner", source = 456L)
+        val selectedChapter = chapter(id = 81L, number = 1.0).copy(mangaId = partner.id)
+        val nextChapter = chapter(id = 82L, number = 2.0).copy(mangaId = partner.id)
+        coEvery { mangaSourceLinkRepository.getForManga(partner.id) } returns
+            MangaSourceLink(opened.id, partner.id)
+        coEvery { getManga.await(opened.id) } returns opened
+        coEvery { getChaptersByMangaId.await(opened.id, applyScanlatorFilter = true) } returns emptyList()
+        coEvery { getChaptersByMangaId.await(partner.id, applyScanlatorFilter = true) } returns
+            listOf(selectedChapter, nextChapter)
+        every { downloadManager.isChapterDownloaded(any(), any(), any(), any()) } returns true
+        every { testAppGraph.mangaDownloadCache } returns mockk<MangaDownloadCache> {
+            every { isChapterDownloaded(any(), any(), any(), any(), any()) } returns true
+        }
+        manager.chapterId = selectedChapter.id
+
+        manager.initChapterList(partner, filterMangaId = opened.id)
+
+        assertEquals(listOf(selectedChapter.id, nextChapter.id), manager.chapterList.map { it.chapter.id })
+    }
+
+    @Test
     fun `reader filter id uses opening manga for adjacency from a partner chapter`() = runTest {
         setSkipFiltered(true)
         val opened = baseManga
@@ -350,6 +377,7 @@ class ReaderChapterListManagerTest {
         manager.initChapterList(partner, filterMangaId = opened.id)
 
         val adjacent = manager.getAdjacentChapters(manager.getChapterById(firstPartnerChapter.id))
+        assertNull(adjacent.previous)
         assertEquals(secondPartnerChapter.id, adjacent.next?.chapter?.id)
     }
 
