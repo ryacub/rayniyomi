@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.PluralsResource
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.CoverStrip
 import eu.kanade.presentation.components.CoverStripItem
 import eu.kanade.presentation.components.FilterRow3
@@ -22,12 +23,19 @@ import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.rememberCountFormat
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import java.text.NumberFormat
+
+internal fun librarySheetTitle(page: Int): StringResource = when (page) {
+    AllSettingsPage.FILTER.index -> MR.strings.action_filter
+    AllSettingsPage.SORT.index -> MR.strings.action_sort
+    else -> AYMR.strings.library_sheet_display_options
+}
 
 /** One filter row. A null [onStateChange] locks the row. */
 internal data class LibraryFilterItem(

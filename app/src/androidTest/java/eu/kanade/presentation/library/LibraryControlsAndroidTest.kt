@@ -23,6 +23,7 @@ import eu.kanade.presentation.library.components.LibraryToolsRow
 import eu.kanade.presentation.library.manga.MangaLibrarySettingsDialog
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
 import eu.kanade.tachiyomi.di.appGraph
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
@@ -139,10 +140,9 @@ class LibraryControlsAndroidTest {
                             category = null,
                             shownDisplayMode = LibraryDisplayMode.List,
                             newUi = true,
+                            initialPage = AllSettingsPage.DISPLAY.index,
                         )
                     }
-                    val displayTab = composeRule.activity.stringResource(MR.strings.action_display)
-                    composeRule.onNodeWithText(displayTab).performSemanticsAction(SemanticsActions.OnClick)
                     composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
                         .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
                     composeRule.runOnIdle {
@@ -177,10 +177,9 @@ class LibraryControlsAndroidTest {
                             category = null,
                             shownDisplayMode = LibraryDisplayMode.ComfortableGrid,
                             newUi = true,
+                            initialPage = AllSettingsPage.DISPLAY.index,
                         )
                     }
-                    val displayTab = composeRule.activity.stringResource(MR.strings.action_display)
-                    composeRule.onNodeWithText(displayTab).performSemanticsAction(SemanticsActions.OnClick)
                     composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
                         .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
                     composeRule.runOnIdle {

@@ -1,6 +1,5 @@
 package eu.kanade.presentation.library.manga
 
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -15,26 +14,25 @@ import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eu.kanade.presentation.components.SettingsSheet
 import eu.kanade.presentation.components.SortChoice
-import eu.kanade.presentation.components.TabbedSettingsSheet
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
-import eu.kanade.presentation.entries.components.activeFilterCount
 import eu.kanade.presentation.library.components.LibraryFilterItem
 import eu.kanade.presentation.library.components.LibraryFilterPage
 import eu.kanade.presentation.library.components.LibrarySheetInfo
 import eu.kanade.presentation.library.components.LibrarySortKind
 import eu.kanade.presentation.library.components.LibrarySortPage
 import eu.kanade.presentation.library.components.LibraryStripItem
+import eu.kanade.presentation.library.components.librarySheetTitle
 import eu.kanade.presentation.library.components.librarySortChoice
 import eu.kanade.presentation.library.components.nextSortDescending
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibrarySettingsScreenModel
-import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.category.model.Category
@@ -110,44 +108,33 @@ internal fun MangaLibrarySettingsSheet(
             )
         }
     }
-    val activeFilters = activeFilterCount((filters + trackerFilters).map { it.state })
-
-    TabbedSettingsSheet(
+    SettingsSheet(
         onDismissRequest = onDismissRequest,
-        tabTitles = persistentListOf(
-            stringResource(MR.strings.action_filter),
-            stringResource(MR.strings.action_sort),
-            stringResource(MR.strings.action_display),
-        ),
-        pagerState = rememberPagerState(initialPage) { 3 },
-        tabBadgeCounts = persistentListOf(activeFilters, null, null),
-        unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        fixedHeight = true,
-        largeTextLayout = true,
-    ) { page ->
+        title = stringResource(librarySheetTitle(initialPage)),
+    ) {
         EntrySheetPageColumn {
-            when (page) {
-                0 -> LibraryFilterPage(
-                    count = sheetInfo.count,
-                    filters = filters,
-                    trackers = trackerFilters,
-                    onReset = screenModel::resetFilters,
-                )
-                1 -> MangaSortPage(
-                    category = category,
-                    screenModel = screenModel,
-                    strip = sheetInfo.strip,
-                    hasTracker = trackers.isNotEmpty(),
-                )
-                2 -> DisplayPage(
-                    libraryPreferences = libraryPreferences,
-                    displayMode = shownDisplayMode,
-                    newUi = true,
-                    onSelectDisplayMode = screenModel::setDisplayMode,
-                    onReset = screenModel::resetDisplay,
-                    covers = sheetInfo.covers,
-                )
-            }
+        when (initialPage) {
+            AllSettingsPage.FILTER.index -> LibraryFilterPage(
+                count = sheetInfo.count,
+                filters = filters,
+                trackers = trackerFilters,
+                onReset = screenModel::resetFilters,
+            )
+            AllSettingsPage.SORT.index -> MangaSortPage(
+                category = category,
+                screenModel = screenModel,
+                strip = sheetInfo.strip,
+                hasTracker = trackers.isNotEmpty(),
+            )
+            AllSettingsPage.DISPLAY.index -> DisplayPage(
+                libraryPreferences = libraryPreferences,
+                displayMode = shownDisplayMode,
+                newUi = true,
+                onSelectDisplayMode = screenModel::setDisplayMode,
+                onReset = screenModel::resetDisplay,
+                covers = sheetInfo.covers,
+            )
+        }
         }
     }
 }

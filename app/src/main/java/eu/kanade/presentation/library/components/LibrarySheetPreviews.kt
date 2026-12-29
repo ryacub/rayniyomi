@@ -2,7 +2,6 @@ package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.DoneAll
@@ -35,10 +34,9 @@ import coil3.request.NullRequestData
 import coil3.request.NullRequestDataException
 import coil3.request.SuccessResult
 import eu.kanade.presentation.components.SettingsSheetBody
-import eu.kanade.presentation.components.TabbedSettingsSheetContent
+import eu.kanade.presentation.components.SettingsSheetTitleRow
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.ShownCount
-import eu.kanade.presentation.entries.components.activeFilterCount
 import eu.kanade.presentation.library.anime.animeLibrarySortChoices
 import eu.kanade.presentation.library.manga.mangaLibrarySortChoices
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -118,7 +116,6 @@ private fun MangaSortPreviewPage(
 @Composable
 private fun LibrarySheetPreviewFrame(
     page: Int,
-    activeFilters: Int,
     fontScale: Float,
     content: @Composable (page: Int) -> Unit,
 ) {
@@ -148,22 +145,9 @@ private fun LibrarySheetPreviewFrame(
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 // 78% of an 891 dp high screen, as the real sheet.
                 Column(Modifier.heightIn(max = 695.dp)) {
+                    SettingsSheetTitleRow(title = stringResource(librarySheetTitle(page)), trailing = null)
                     SettingsSheetBody(footer = null, coverPage = null, coverPageVisible = false) {
-                        TabbedSettingsSheetContent(
-                            tabTitles = persistentListOf(
-                                stringResource(MR.strings.action_filter),
-                                stringResource(MR.strings.action_sort),
-                                stringResource(MR.strings.action_display),
-                            ),
-                            pagerState = rememberPagerState(initialPage = page) { 3 },
-                            hasFooter = false,
-                            tabBadgeCounts = persistentListOf(activeFilters, null, null),
-                            unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fixedHeight = true,
-                            largeTextLayout = true,
-                        ) { current ->
-                            EntrySheetPageColumn { content(current) }
-                        }
+                        EntrySheetPageColumn { content(page) }
                     }
                 }
             }
@@ -188,11 +172,7 @@ private fun LibrarySheetPreview(
             sequenceOf(InMemoryPreferenceStore.InMemoryPreference("pref_library_list_size_key", listSize, 0)),
         ),
     )
-    LibrarySheetPreviewFrame(
-        page = page,
-        activeFilters = activeFilterCount((filters + trackers).map { it.state }),
-        fontScale = fontScale,
-    ) { current ->
+    LibrarySheetPreviewFrame(page = page, fontScale = fontScale) { current ->
         when (current) {
             0 -> LibraryFilterPage(
                 count = count,
