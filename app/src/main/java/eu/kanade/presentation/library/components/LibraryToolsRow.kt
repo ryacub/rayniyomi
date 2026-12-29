@@ -5,11 +5,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,9 +32,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,10 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+
+private val ToolPillPadding = 12.dp
+private val ToolPillIconSize = 18.dp
+private val ToolPillGap = 6.dp
 
 @Composable
 fun LibraryToolsRow(
@@ -90,16 +96,17 @@ fun LibraryToolsRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.weight(1f)) {
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val sortPillWidth = constraints.maxWidth
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     ToolPill(
-                        label = sortLabel,
+                        label = sortPillLabel(sortLabel, sortPillWidth),
                         spokenLabel = stringResource(AYMR.strings.all_sort_prefix, sortLabel),
-                        icon = { Icon(Icons.Outlined.SwapVert, contentDescription = null, Modifier.size(18.dp)) },
+                        icon = { Icon(Icons.Outlined.SwapVert, contentDescription = null, Modifier.size(ToolPillIconSize)) },
                         onClick = onClickSort,
                     )
                     ToolPill(
@@ -114,7 +121,7 @@ fun LibraryToolsRow(
                             )
                         },
                         selected = activeFilterCount > 0,
-                        icon = { Icon(Icons.Outlined.FilterList, contentDescription = null, Modifier.size(18.dp)) },
+                        icon = { Icon(Icons.Outlined.FilterList, contentDescription = null, Modifier.size(ToolPillIconSize)) },
                         onClick = onClickFilter,
                     )
                 }
@@ -129,6 +136,22 @@ fun LibraryToolsRow(
             }
         }
     }
+}
+
+/** "Sort: name" when the whole button fits in [maxWidth] pixels, else only the name. */
+@Composable
+private fun sortPillLabel(name: String, maxWidth: Int): String {
+    val full = stringResource(AYMR.strings.all_sort_prefix, name)
+    val textWidth = rememberTextMeasurer().measure(
+        text = full,
+        style = MaterialTheme.typography.labelLarge,
+        softWrap = false,
+        maxLines = 1,
+    ).size.width
+    val width = with(LocalDensity.current) {
+        ToolPillPadding.roundToPx() * 2 + ToolPillIconSize.roundToPx() + ToolPillGap.roundToPx() + textWidth
+    }
+    return if (width <= maxWidth) full else name
 }
 
 @Composable
@@ -149,16 +172,16 @@ private fun ToolPill(
     ) {
         Surface(
             modifier = Modifier
-                .height(36.dp)
+                .heightIn(min = 36.dp)
                 .then(if (selected) Modifier else Modifier.border(1.dp, colors.outline, CircleShape)),
             shape = CircleShape,
             color = if (selected) colors.secondaryContainer else colors.surface,
             contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp),
+                modifier = Modifier.padding(horizontal = ToolPillPadding),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(ToolPillGap),
             ) {
                 icon()
                 Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
