@@ -106,7 +106,9 @@ fun LibraryToolsRow(
                     ToolPill(
                         label = sortPillLabel(sortLabel, sortPillWidth),
                         spokenLabel = stringResource(AYMR.strings.all_sort_prefix, sortLabel),
-                        icon = { Icon(Icons.Outlined.SwapVert, contentDescription = null, Modifier.size(ToolPillIconSize)) },
+                        icon = {
+                            Icon(Icons.Outlined.SwapVert, contentDescription = null, Modifier.size(ToolPillIconSize))
+                        },
                         onClick = onClickSort,
                     )
                     ToolPill(
@@ -121,7 +123,9 @@ fun LibraryToolsRow(
                             )
                         },
                         selected = activeFilterCount > 0,
-                        icon = { Icon(Icons.Outlined.FilterList, contentDescription = null, Modifier.size(ToolPillIconSize)) },
+                        icon = {
+                            Icon(Icons.Outlined.FilterList, contentDescription = null, Modifier.size(ToolPillIconSize))
+                        },
                         onClick = onClickFilter,
                     )
                 }
