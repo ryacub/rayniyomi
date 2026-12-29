@@ -31,7 +31,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import dev.icerock.moko.resources.StringResource
@@ -366,7 +365,7 @@ class MangaLibrarySettingsSheetTest {
     }
 
     @Test
-    fun `newUiDownloadedOnlyLocksTheRowAndCountsInTheBadge`() {
+    fun `newUiDownloadedOnlyLocksTheRow`() {
         BasePreferences(context, store).downloadedOnly().set(true)
         setDialog(page = 0)
         val row = text(MR.strings.label_downloaded)
@@ -374,7 +373,6 @@ class MangaLibrarySettingsSheetTest {
         word(row, only).assertIsSelected().assertIsNotEnabled()
         word(row, any).assertIsNotEnabled()
         word(row, hide).assertIsNotEnabled()
-        composeRule.onNode(hasText(text(MR.strings.action_filter)) and hasText("1")).assertExists()
     }
 
     @Test
@@ -543,20 +541,65 @@ class MangaLibrarySettingsSheetTest {
         displayReset.assertIsEnabled()
     }
 
+    private fun assertSheetShowsOnly(page: Int, title: StringResource, marker: StringResource) {
+        setDialog(page = page)
+        val titles = listOf(
+            MR.strings.action_filter,
+            MR.strings.action_sort,
+            AYMR.strings.library_sheet_display_options,
+        )
+        val markers = listOf(
+            MR.strings.action_filter_bookmarked,
+            AYMR.strings.entry_sheet_sort_name,
+            MR.strings.action_display_language_badge,
+        )
+
+        composeRule.onAllNodesWithText(text(title)).assertCountEquals(1)
+        (titles - title + MR.strings.action_display).forEach {
+            composeRule.onNodeWithText(text(it)).assertDoesNotExist()
+        }
+        composeRule.onNodeWithText(text(marker)).assertExists()
+        (markers - marker).forEach { composeRule.onNodeWithText(text(it)).assertDoesNotExist() }
+    }
+
     @Test
-    @Config(qualifiers = "w411dp-h891dp-mdpi")
-    fun `allTabsHaveTheHeightOfTheTallest`() {
+    fun `filterSheetHasOnlyItsContent`() =
+        assertSheetShowsOnly(0, MR.strings.action_filter, MR.strings.action_filter_bookmarked)
+
+    @Test
+    fun `sortSheetHasOnlyItsContent`() =
+        assertSheetShowsOnly(1, MR.strings.action_sort, AYMR.strings.entry_sheet_sort_name)
+
+    @Test
+    fun `displaySheetHasOnlyItsContent`() = assertSheetShowsOnly(
+        2,
+        AYMR.strings.library_sheet_display_options,
+        MR.strings.action_display_language_badge,
+    )
+
+    private fun pageScrollRange(): Float = composeRule
+        .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        .fetchSemanticsNode()
+        .config[SemanticsProperties.VerticalScrollAxisRange]
+        .maxValue()
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun `shortSheetFitsItsContent`() {
         setDialog(page = 0)
-        fun tabTop() = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot().top
-        val filterTop = tabTop()
 
-        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
-        composeRule.waitForIdle()
-        assertEquals(filterTop, tabTop())
+        assertEquals(0f, pageScrollRange(), 0f)
+    }
 
-        composeRule.onNodeWithText(text(MR.strings.action_display)).performClick()
-        composeRule.waitForIdle()
-        assertEquals(filterTop, tabTop())
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun `longSheetStopsAt78Percent`() {
+        setFontScale(2f)
+        setDialog(page = 0, trackers = listOf(tracker(1L, "MyAnimeList"), tracker(2L, "AniList")))
+
+        val titleTop = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot().top
+        assertTrue("sheet height: ${844 - titleTop.value}", 844 - titleTop.value <= 658f)
+        assertTrue("the page scrolls", pageScrollRange() > 0f)
     }
 
     // The tab row itself: scrollable, holding all three tab titles, and at the top of the sheet
@@ -579,39 +622,6 @@ class MangaLibrarySettingsSheetTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-mdpi")
-    fun `tabRowScrollsFrom15Only`() {
-        setFontScale(1.5f)
-        setDialog(page = 0)
-        scrollingTabRows().assertCountEquals(1)
-    }
-
-    @Test
-    @Config(qualifiers = "w240dp-h891dp-mdpi")
-    fun `tabRowMovesOnSwipeWhenItOverflows`() {
-        // The three tabs need about 270 dp, so they overflow this window and the row can scroll.
-        setFontScale(1.5f)
-        setDialog(page = 0)
-        val before = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
-        composeRule.onNode(tabRowMatcher()).performTouchInput { swipeLeft() }
-        composeRule.waitForIdle()
-        val after = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
-        assertTrue("the tab row scrolled", after.left < before.left)
-    }
-
-    @Test
-    @Config(qualifiers = "w240dp-h891dp-mdpi")
-    fun `tabRowDoesNotMoveOnSwipeAt14WhenItOverflows`() {
-        setFontScale(1.4f)
-        setDialog(page = 0)
-        val before = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
-        composeRule.onNodeWithText(text(MR.strings.action_filter)).performTouchInput { swipeLeft() }
-        composeRule.waitForIdle()
-        val after = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
-        assertEquals("the tab row did not move at 1.4", before.left.value, after.left.value, 0f)
-    }
-
-    @Test
-    @Config(qualifiers = "w411dp-h891dp-mdpi")
     fun `tabRowDoesNotScrollWithOldUiAt15`() {
         setFontScale(1.5f)
         setDialog(page = 0, newUi = false)
@@ -626,38 +636,28 @@ class MangaLibrarySettingsSheetTest {
         scrollingTabRows().assertCountEquals(0)
     }
 
-    @Test
-    @Config(qualifiers = "w411dp-h891dp-mdpi")
-    fun `tabRowDoesNotScrollAt14`() {
-        setFontScale(1.4f)
-        setDialog(page = 0)
-        scrollingTabRows().assertCountEquals(0)
-    }
-
-    private fun assertTabRowStaysAtTopWhenPageScrolls(scale: Float) {
+    private fun assertTitleStaysWhenThePageScrolls(scale: Float) {
         setFontScale(scale)
         setDialog(page = 0)
-        val tabBefore = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
-        val resetNode = composeRule.onNode(reset and inPage(text(MR.strings.action_filter_bookmarked)))
-        val resetBefore = resetNode.getUnclippedBoundsInRoot()
+        fun title() = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
+        fun resetNode() = composeRule.onNode(reset and inPage(text(MR.strings.action_filter_bookmarked)))
+        val titleBefore = title()
+        val resetBefore = resetNode().getUnclippedBoundsInRoot()
 
-        resetNode.performTouchInput { swipeUp() }
+        resetNode().performTouchInput { swipeUp() }
         composeRule.waitForIdle()
 
-        val tabAfter = composeRule.onNodeWithText(text(MR.strings.action_filter)).getUnclippedBoundsInRoot()
-        val resetAfter = composeRule.onNode(reset and inPage(text(MR.strings.action_filter_bookmarked)))
-            .getUnclippedBoundsInRoot()
-        assertEquals("the tab row stays at the top at $scale", tabBefore.top.value, tabAfter.top.value, 0f)
-        assertTrue("Reset moves up with the page at $scale", resetAfter.top < resetBefore.top)
+        assertEquals("the title stays at $scale", titleBefore.top.value, title().top.value, 0f)
+        assertTrue("Reset moves up at $scale", resetNode().getUnclippedBoundsInRoot().top < resetBefore.top)
     }
 
     @Test
     @Config(qualifiers = "w411dp-h480dp-mdpi")
-    fun `tabRowStaysAtTopWhenPageScrollsAt14`() = assertTabRowStaysAtTopWhenPageScrolls(1.4f)
+    fun `titleStaysWhenThePageScrollsAt14`() = assertTitleStaysWhenThePageScrolls(1.4f)
 
     @Test
     @Config(qualifiers = "w411dp-h480dp-mdpi")
-    fun `tabRowStaysAtTopWhenPageScrollsAt15`() = assertTabRowStaysAtTopWhenPageScrolls(1.5f)
+    fun `titleStaysWhenThePageScrollsAt15`() = assertTitleStaysWhenThePageScrolls(1.5f)
 
     @Test
     fun `newUiDisplayHeaderNamesTheLayoutAndSize`() {
@@ -680,21 +680,22 @@ class MangaLibrarySettingsSheetTest {
     }
 
     @Test
-    fun `newUiSheetShowsCountsAndStrip`() {
-        val strip = persistentListOf(LibraryStripItem(1L, "cover", "North Road", SortReason.Score(7.5)))
-        setDialog(page = 0, sheetInfo = LibrarySheetInfo(count = ShownCount(9, 48), strip = strip))
+    fun `newUiFilterSheetShowsTheCount`() {
+        setDialog(page = 0, sheetInfo = LibrarySheetInfo(count = ShownCount(9, 48)))
         composeRule.onNodeWithText("9 of 48 titles shown").assertExists()
 
-        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("North Road").assertExists()
-
-        composeRule.onNodeWithText(text(MR.strings.action_filter)).performClick()
         dialogSheetInfo = LibrarySheetInfo()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("0 of 0 titles shown").assertExists()
+    }
 
-        composeRule.onNodeWithText(text(MR.strings.action_sort)).performClick()
+    @Test
+    fun `newUiSortSheetShowsTheStrip`() {
+        val strip = persistentListOf(LibraryStripItem(1L, "cover", "North Road", SortReason.Score(7.5)))
+        setDialog(page = 1, sheetInfo = LibrarySheetInfo(count = ShownCount(9, 48), strip = strip))
+        composeRule.onNodeWithText("North Road").assertExists()
+
+        dialogSheetInfo = LibrarySheetInfo()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("North Road").assertDoesNotExist()
     }
