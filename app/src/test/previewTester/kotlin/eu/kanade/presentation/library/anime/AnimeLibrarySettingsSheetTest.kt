@@ -576,16 +576,35 @@ class AnimeLibrarySettingsSheetTest {
 
     @Test
     fun `newUiFilterTapWritesOnce`() {
-        val pref = libraryPreferences.filterUnseen()
-        val scope = CoroutineScope(Dispatchers.Unconfined)
-        val writes = mutableListOf<TriState>()
-        scope.launch { pref.changes().collect { writes += it } }
-        setDialog(page = 0)
+        setDialog(page = 0, trackers = listOf(tracker(1L, "MyAnimeList")))
+        val cases = filterCases()
+        val trackerPref = libraryPreferences.filterTrackedAnime(1)
+        val on = context.stringResource(AYMR.strings.library_sheet_on_tracker, "MyAnimeList")
+        val notOn = context.stringResource(AYMR.strings.library_sheet_not_on_tracker, "MyAnimeList")
+        val expected = listOf(
+            TriState.DISABLED,
+            TriState.ENABLED_IS,
+            TriState.ENABLED_NOT,
+            TriState.DISABLED,
+        )
 
-        tapRow(text(AYMR.strings.action_filter_unseen))
-        scope.cancel()
+        fun assertWritesOnce(first: String, second: String, third: String, pref: Preference<TriState>) {
+            (cases.map { it.pref } + trackerPref).forEach { it.set(TriState.DISABLED) }
+            composeRule.waitForIdle()
+            val writes = mutableListOf<TriState>()
+            val scope = CoroutineScope(Dispatchers.Unconfined)
+            scope.launch { pref.changes().collect { writes += it } }
 
-        assertEquals(listOf(TriState.DISABLED, TriState.ENABLED_IS), writes)
+            tapRow(first)
+            tapRow(second)
+            tapRow(third)
+            scope.cancel()
+
+            assertEquals(first, expected, writes)
+        }
+
+        cases.forEach { case -> assertWritesOnce(case.off, case.off, case.opposite, case.pref) }
+        assertWritesOnce("MyAnimeList", on, notOn, trackerPref)
     }
 
     @Test
@@ -626,15 +645,34 @@ class AnimeLibrarySettingsSheetTest {
             val expected = if (it in names) 1 else 0
             composeRule.onAllNodes(hasText(it, substring = true)).assertCountEquals(expected)
         }
+        val rows = composeRule.onAllNodes(isToggleable()).fetchSemanticsNodes()
+            .map { it.boundsInRoot }
+            .sortedBy { it.top }
+        val gaps = rows.zipWithNext { row, next -> next.top - row.bottom }
+        if (names.isEmpty()) {
+            assertTrue("gaps with no tracker: $gaps", gaps.all { it == 0f })
+        } else {
+            assertTrue("gap before the trackers: $gaps", gaps[5] > 17f)
+            assertTrue(
+                "other gaps: $gaps",
+                gaps.filterIndexed { index, _ -> index != 5 }.all { it == 0f },
+            )
+        }
     }
 
     @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `newUiTrackerHeadingFollowsNoLogin`() = assertTrackerRows(emptyList())
 
     @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `newUiTrackerHeadingFollowsOneLogin`() = assertTrackerRows(listOf("MyAnimeList"))
 
     @Test
+    @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `newUiTrackerHeadingFollowsTwoLogins`() = assertTrackerRows(listOf("MyAnimeList", "AniList"))
 
     @Test
@@ -729,7 +767,9 @@ class AnimeLibrarySettingsSheetTest {
             val origin = nodes.first().positionInRoot
             return nodes.map { Rect(it.positionInRoot - origin, it.size.toSize()) }
         }
+        fun windowPlaces() = rows.fetchSemanticsNodes().map { it.positionInWindow }
         val before = places()
+        val windowBefore = if (scale == 1f) windowPlaces() else null
         assertEquals(8, before.size)
 
         repeat(before.size) { index ->
@@ -737,6 +777,9 @@ class AnimeLibrarySettingsSheetTest {
                 rows[index].performScrollTo().performClick()
                 composeRule.waitForIdle()
                 assertEquals("row $index, tap ${tap + 1}", before, places())
+                windowBefore?.let { expected ->
+                    assertEquals("window row $index, tap ${tap + 1}", expected, windowPlaces())
+                }
             }
         }
     }

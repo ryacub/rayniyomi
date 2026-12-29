@@ -6,10 +6,13 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +76,7 @@ import eu.kanade.presentation.components.SheetLineHeader
 import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
+import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
@@ -94,6 +98,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import java.time.LocalDate
@@ -822,13 +827,66 @@ class LibrarySheetPartsTest {
         val longWord = "Donaudampfschifffahrtsgesellsc"
         widthDp = 320
         fontScale = 2f
-        setCheckRow(text = FilterCheckText(longWord, "Not on $longWord"))
+        setSheet {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                val filters = listOf(
+                    LibraryFilterKind.UNREAD,
+                    LibraryFilterKind.DOWNLOADED,
+                    LibraryFilterKind.SCHEDULE,
+                ).mapIndexed { index, kind ->
+                    val item = libraryFilterItem(kind, TriState.DISABLED) {}
+                    if (index == 0) {
+                        item.copy(offName = longWord, onName = longWord, oppositeName = "Not $longWord")
+                    } else {
+                        item
+                    }
+                }
+                LibraryFilterPage(
+                    count = ShownCount(shown = 9, total = 48),
+                    searchActive = false,
+                    filters = filters,
+                    trackers = listOf(libraryTrackerItem(longWord, TriState.DISABLED) {}),
+                    onReset = {},
+                )
+            }
+        }
 
-        listOf(longWord, "Not on $longWord").forEach { text ->
+        val rows = composeRule.onAllNodes(isToggleable()).fetchSemanticsNodes()
+            .map { it.boundsInRoot }
+            .sortedBy { it.top }
+        assertEquals(4, rows.size)
+        rows.zipWithNext().forEach { (row, next) ->
+            assertTrue("rows overlap: $row over $next", row.bottom <= next.top)
+        }
+
+        val texts = composeRule
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        assertTrue("texts rendered", texts.size >= 4)
+        texts.forEach { node ->
             val results = mutableListOf<TextLayoutResult>()
-            unmergedText(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-            assertFalse("$text is cut at the side", results.single().didOverflowWidth)
-            assertFalse("$text is cut at the bottom", results.single().didOverflowHeight)
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            val layout = results.single()
+            val text = layout.layoutInput.text
+            assertFalse("$text is cut at the bottom", layout.didOverflowHeight)
+            val bounds = node.boundsInRoot
+            val row = rows.firstOrNull { bounds.top >= it.top && bounds.bottom <= it.bottom }
+                ?: return@forEach
+            if (longWord in text) {
+                assertFalse("$text is cut at the side", layout.didOverflowWidth)
+            } else {
+                assertTrue(
+                    "$text is cut at the side",
+                    layout.multiParagraph.minIntrinsicWidth <= layout.size.width + 1f,
+                )
+                (0 until layout.lineCount - 1).forEach { line ->
+                    assertEquals("$text breaks inside a word", ' ', text[layout.getLineEnd(line) - 1])
+                }
+            }
+            assertTrue(
+                "$text reaches the box: right ${bounds.right} in row $row",
+                bounds.right <= row.right - 72f,
+            )
         }
     }
 
@@ -857,6 +915,10 @@ class LibrarySheetPartsTest {
         checkRow().assert(
             SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Indeterminate),
         )
+        val node = checkRow().fetchSemanticsNode()
+        assertFalse(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription).matches(node),
+        )
     }
 
     @Test
@@ -871,9 +933,34 @@ class LibrarySheetPartsTest {
     @Test
     fun `checkRowMirrorsInRtl`() {
         layoutDirection = LayoutDirection.Rtl
-        setCheckRow()
+        setCheckRow(box = ToggleableState.On)
 
         assertEquals(411f - 60f, unmergedText("Unread").fetchSemanticsNode().boundsInRoot.right, 1f)
+        val pixels = checkRow().captureToImage().toPixelMap()
+        fun hasPrimary(x: IntRange) = x.any { px ->
+            (0 until pixels.height).any { py -> pixels[px, py].toArgb() == primary.toArgb() }
+        }
+        assertTrue("icon is not at the right", hasPrimary(367..387))
+        assertTrue("box is not at the left", hasPrimary(12..60))
+    }
+
+    @Test
+    fun `filterResetMirrorsInRtl`() {
+        layoutDirection = LayoutDirection.Rtl
+        setSheet {
+            LibraryFilterPage(
+                count = ShownCount(shown = 2, total = 2),
+                searchActive = false,
+                filters = listOf(libraryFilterItem(LibraryFilterKind.UNREAD, TriState.DISABLED) {}),
+                trackers = emptyList(),
+                onReset = {},
+            )
+        }
+
+        assertTrue(
+            "Reset is not at the left",
+            wordBounds("Reset").right <= wordBounds("2").left,
+        )
     }
 
     @Test
