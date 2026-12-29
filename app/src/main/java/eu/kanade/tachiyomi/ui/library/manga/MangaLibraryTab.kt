@@ -310,6 +310,8 @@ data object MangaLibraryTab : Tab {
                     },
                     onClickFilter = screenModel::showSettingsDialog,
                     showFilterAction = !newUi,
+                    onClickDisplayOptions = { screenModel.showSettingsDialog(AllSettingsPage.DISPLAY) }
+                        .takeIf { newUi },
                     onClickSearchHelp = screenModel::showSearchHelp,
                     onClickRefresh = {
                         onClickRefresh(
