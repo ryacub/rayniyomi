@@ -32,13 +32,16 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -65,6 +68,8 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.CoverStrip
 import eu.kanade.presentation.components.CoverStripItem
+import eu.kanade.presentation.components.FilterCheckRow
+import eu.kanade.presentation.components.FilterCheckText
 import eu.kanade.presentation.components.FilterRow3
 import eu.kanade.presentation.components.SheetLineHeader
 import eu.kanade.presentation.components.SortChoice
@@ -896,5 +901,174 @@ class LibrarySheetPartsTest {
     private fun edgeColor(name: String): Int {
         val pixels = word(name).captureToImage().toPixelMap()
         return pixels[pixels.width / 2, 7].toArgb()
+    }
+
+    private var checkText by mutableStateOf(FilterCheckText("Unread"))
+    private var checkOtherTexts by mutableStateOf(emptyList<FilterCheckText>())
+    private var checkTaps = 0
+
+    private fun setCheckRow(
+        text: FilterCheckText = FilterCheckText("Unread"),
+        box: ToggleableState = ToggleableState.Off,
+        otherTexts: List<FilterCheckText> = emptyList(),
+        locked: Boolean = false,
+    ) {
+        checkText = text
+        checkOtherTexts = otherTexts
+        setSheet {
+            FilterCheckRow(
+                icon = Icons.Outlined.Visibility,
+                text = checkText,
+                box = box,
+                otherTexts = checkOtherTexts,
+                onClick = if (locked) {
+                    null
+                } else {
+                    { checkTaps++ }
+                },
+            )
+        }
+    }
+
+    private fun checkRow() = composeRule.onNode(isToggleable())
+
+    private fun checkRowHeight(): Float = checkRow().getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
+
+    private fun unmergedText(text: String) = composeRule.onNode(hasText(text), useUnmergedTree = true)
+
+    @Test
+    fun `checkRowCallsBackFromIconNameBoxAndCorner`() {
+        setCheckRow()
+
+        checkRow().performTouchInput { click(Offset(34f, height / 2f)) }
+        unmergedText("Unread").performClick()
+        checkRow().performTouchInput { click(Offset(width - 24f, height / 2f)) }
+        checkRow().performTouchInput { click(Offset(1f, 1f)) }
+
+        composeRule.runOnIdle { assertEquals(4, checkTaps) }
+    }
+
+    @Test
+    fun `checkRowIsAtLeast50DpHigh`() {
+        setCheckRow()
+
+        listOf(1f, 1.3f, 2f).forEach { scale ->
+            fontScale = scale
+            composeRule.waitForIdle()
+            assertTrue("height at $scale: ${checkRowHeight()}", checkRowHeight() >= 50f)
+        }
+    }
+
+    @Test
+    fun `checkRowKeepsItsHeightForEachText`() {
+        val texts = listOf(
+            FilterCheckText("Unread"),
+            FilterCheckText("Unread", "Tap again: Read"),
+            FilterCheckText("Read", "Tap again: off"),
+        )
+        setCheckRow()
+
+        listOf(320 to 1f, 390 to 1f, 390 to 1.3f, 390 to 2f).forEach { (width, scale) ->
+            widthDp = width
+            fontScale = scale
+            val heights = texts.map { text ->
+                checkText = text
+                checkOtherTexts = texts - text
+                composeRule.waitForIdle()
+                checkRowHeight()
+            }
+            assertEquals("heights at $width dp and $scale: $heights", 1, heights.distinct().size)
+        }
+    }
+
+    @Test
+    fun `checkRowDoesNotCutALongWord`() {
+        val longWord = "Donaudampfschifffahrtsgesellsc"
+        widthDp = 320
+        fontScale = 2f
+        setCheckRow(text = FilterCheckText(longWord, "Not on $longWord"))
+
+        listOf(longWord, "Not on $longWord").forEach { text ->
+            val results = mutableListOf<TextLayoutResult>()
+            unmergedText(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            assertFalse("$text is cut at the side", results.single().didOverflowWidth)
+            assertFalse("$text is cut at the bottom", results.single().didOverflowHeight)
+        }
+    }
+
+    @Test
+    fun `checkRowIsOneCheckboxForAccessibility`() {
+        setCheckRow(
+            text = FilterCheckText("Unread", "Tap again: Read"),
+            box = ToggleableState.On,
+            otherTexts = listOf(FilterCheckText("Read", "Tap again: off")),
+        )
+
+        composeRule.onAllNodes(isToggleable()).assertCountEquals(1)
+        checkRow()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On"))
+            .assert(hasText("Unread"))
+            .assert(hasText("Tap again: Read"))
+        composeRule.onAllNodes(hasText("Read"), useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Tap again: off"), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `checkRowPartlyCheckedIsIndeterminate`() {
+        setCheckRow(box = ToggleableState.Indeterminate)
+
+        checkRow().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Indeterminate),
+        )
+    }
+
+    @Test
+    fun `lockedCheckRowIsDisabledAndTakesNoTap`() {
+        setCheckRow(box = ToggleableState.On, locked = true)
+
+        checkRow().assertIsNotEnabled().assertIsOn()
+        checkRow().performClick()
+        composeRule.runOnIdle { assertEquals(0, checkTaps) }
+    }
+
+    @Test
+    fun `checkRowMirrorsInRtl`() {
+        layoutDirection = LayoutDirection.Rtl
+        setCheckRow()
+
+        assertEquals(411f - 60f, unmergedText("Unread").fetchSemanticsNode().boundsInRoot.right, 1f)
+    }
+
+    @Test
+    fun `focusedCheckRowHasAPrimaryOutline`() {
+        lateinit var inputModeManager: InputModeManager
+        setSheet {
+            inputModeManager = LocalInputModeManager.current
+            listOf("Unread", "Started").forEach { name ->
+                FilterCheckRow(
+                    icon = Icons.Outlined.Visibility,
+                    text = FilterCheckText(name),
+                    box = ToggleableState.Off,
+                    otherTexts = emptyList(),
+                    onClick = {},
+                )
+            }
+        }
+        // A toggleable control does not take focus in touch mode.
+        composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+        val unread = composeRule.onNode(isToggleable() and hasText("Unread"))
+        fun topRow(): Int {
+            val pixels = unread.captureToImage().toPixelMap()
+            return pixels[pixels.width / 2, 1].toArgb()
+        }
+
+        unread.requestFocus()
+        composeRule.waitForIdle()
+        assertEquals("focused row outline", primary.toArgb(), topRow())
+
+        composeRule.onNode(isToggleable() and hasText("Started")).requestFocus()
+        composeRule.waitForIdle()
+        assertNotEquals("unfocused row outline", primary.toArgb(), topRow())
     }
 }
