@@ -148,6 +148,30 @@ class MangaScreenModelRangeTest {
     }
 
     @Test
+    fun `opened manga bookmark filter applies to both linked sources`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_BOOKMARKED)
+        val model = loadedModel(
+            chapters = listOf(chapter(1).copy(bookmark = true)),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(2).copy(bookmark = false)),
+        )
+
+        model.success().processedChapters.map { it.id } shouldBe listOf(1L)
+    }
+
+    @Test
+    fun `opened manga downloaded filter applies to both linked sources`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_DOWNLOADED)
+        val model = loadedModel(
+            chapters = listOf(chapter(1)),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(2)),
+        )
+
+        model.success().processedChapters shouldBe emptyList()
+    }
+
+    @Test
     fun `an item without a number returns with the range off`() = runTest(vt.scheduler) {
         val model = loadedModel(listOf(chapter(1), chapter(2, number = -1.0)))
 
@@ -636,7 +660,7 @@ class MangaScreenModelRangeTest {
         hiddenScanlators: Set<String>,
         sourcePreferences: SourcePreferences,
     ): MangaScreenModel {
-        val link = linkedChapters?.let { MangaSourceLink(manga.id, partner.id) }
+        val link = linkedChapters?.let { MangaSourceLink(manga.id, linkedManga.id) }
         val linkRepository = mockk<MangaSourceLinkRepository>(relaxed = true) {
             coEvery { getForManga(manga.id) } returns link
             every { getForMangaAsFlow(manga.id) } returns flowOf(link)
