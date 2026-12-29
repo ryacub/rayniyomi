@@ -82,7 +82,7 @@ internal fun MangaLibrarySettingsSheet(
             when (initialPage) {
                 AllSettingsPage.FILTER.index -> LibraryFilterPage(
                     count = sheetInfo.count,
-                searchActive = sheetInfo.searchActive,
+                    searchActive = sheetInfo.searchActive,
                     filters = filters,
                     trackers = trackerFilters,
                     onReset = screenModel::resetFilters,
