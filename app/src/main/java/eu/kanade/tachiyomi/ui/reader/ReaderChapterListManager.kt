@@ -15,6 +15,7 @@ import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.model.ChapterUpdate
 import tachiyomi.domain.items.chapter.service.getChapterSort
+import tachiyomi.source.local.entries.manga.isLocal
 
 /**
  * Manages chapter list initialization, filtering, and query operations for ReaderViewModel.
@@ -49,7 +50,7 @@ internal class ReaderChapterListManager(
      * Retrieves chapters, applies filters (skip-read, skip-filtered, skip-dupe, downloaded-only),
      * sorts them, and converts to ReaderChapter objects.
      */
-    suspend fun initChapterList(manga: Manga): List<ReaderChapter> {
+    suspend fun initChapterList(manga: Manga, filterMangaId: Long? = null): List<ReaderChapter> {
         val link = mangaSourceLinkRepository.getForManga(manga.id)
         val partner = link?.let {
             val partnerId = if (it.firstMangaId == manga.id) it.secondMangaId else it.firstMangaId
@@ -63,6 +64,7 @@ internal class ReaderChapterListManager(
             }
         }
         mangaSourceLink = link.takeIf { partner != null }
+        val filterManga = readerMangas.firstOrNull { it.id == filterMangaId } ?: manga
 
         val chaptersByOwner = readerMangas.associateWith { fetchChapters(it) }
         val selectedChapter = chaptersByOwner.values.flatten().find { it.id == chapterId }
@@ -70,7 +72,7 @@ internal class ReaderChapterListManager(
         val processedByOwner = readerMangas.associateWith { owner ->
             val chapters = chaptersByOwner.getValue(owner)
             val selected = selectedChapter.takeIf { it.mangaId == owner.id }
-            processChapterList(applyUserFilters(chapters, selected, owner), selected, owner)
+            processChapterList(applyUserFilters(chapters, selected, owner, filterManga), selected, owner)
         }
         chapterGroups = if (link == null || partner == null) {
             processedByOwner.getValue(manga).map(::listOf)
@@ -216,7 +218,8 @@ internal class ReaderChapterListManager(
     private fun applyUserFilters(
         chapters: List<Chapter>,
         selectedChapter: Chapter?,
-        manga: Manga,
+        ownerManga: Manga,
+        filterManga: Manga,
     ): List<Chapter> {
         val shouldApplyFilters = readerPreferences.skipRead().get() || readerPreferences.skipFiltered().get()
         if (!shouldApplyFilters) {
@@ -224,7 +227,7 @@ internal class ReaderChapterListManager(
         }
 
         val filteredChapters = chapters.filterNot { chapter ->
-            shouldFilterChapter(chapter, manga)
+            shouldFilterChapter(chapter, ownerManga, filterManga)
         }
 
         // Always include selected chapter even if it would be filtered
@@ -235,10 +238,10 @@ internal class ReaderChapterListManager(
         }
     }
 
-    private fun shouldFilterChapter(chapter: Chapter, manga: Manga): Boolean {
+    private fun shouldFilterChapter(chapter: Chapter, ownerManga: Manga, filterManga: Manga): Boolean {
         return when {
             shouldSkipByReadStatus(chapter) -> true
-            shouldSkipByMangaFilters(chapter, manga) -> true
+            shouldSkipByMangaFilters(chapter, ownerManga, filterManga) -> true
             else -> false
         }
     }
@@ -247,14 +250,14 @@ internal class ReaderChapterListManager(
         return readerPreferences.skipRead().get() && chapter.read
     }
 
-    private fun shouldSkipByMangaFilters(chapter: Chapter, manga: Manga): Boolean {
+    private fun shouldSkipByMangaFilters(chapter: Chapter, ownerManga: Manga, filterManga: Manga): Boolean {
         if (!readerPreferences.skipFiltered().get()) {
             return false
         }
 
-        return shouldSkipByUnreadFilter(chapter, manga) ||
-            shouldSkipByDownloadFilter(chapter, manga) ||
-            shouldSkipByBookmarkFilter(chapter, manga)
+        return shouldSkipByUnreadFilter(chapter, filterManga) ||
+            shouldSkipByDownloadFilter(chapter, ownerManga, filterManga) ||
+            shouldSkipByBookmarkFilter(chapter, filterManga)
     }
 
     private fun shouldSkipByUnreadFilter(chapter: Chapter, manga: Manga): Boolean {
@@ -265,15 +268,16 @@ internal class ReaderChapterListManager(
         }
     }
 
-    private fun shouldSkipByDownloadFilter(chapter: Chapter, manga: Manga): Boolean {
-        return when (manga.downloadedFilterRaw) {
-            Manga.CHAPTER_SHOW_DOWNLOADED -> !isChapterDownloaded(chapter, manga)
-            Manga.CHAPTER_SHOW_NOT_DOWNLOADED -> isChapterDownloaded(chapter, manga)
+    private fun shouldSkipByDownloadFilter(chapter: Chapter, ownerManga: Manga, filterManga: Manga): Boolean {
+        return when (filterManga.downloadedFilterRaw) {
+            Manga.CHAPTER_SHOW_DOWNLOADED -> !isChapterDownloaded(chapter, ownerManga)
+            Manga.CHAPTER_SHOW_NOT_DOWNLOADED -> isChapterDownloaded(chapter, ownerManga)
             else -> false
         }
     }
 
     private fun isChapterDownloaded(chapter: Chapter, manga: Manga): Boolean {
+        if (manga.isLocal()) return true
         return downloadManager.isChapterDownloaded(
             chapter.name,
             chapter.scanlator,

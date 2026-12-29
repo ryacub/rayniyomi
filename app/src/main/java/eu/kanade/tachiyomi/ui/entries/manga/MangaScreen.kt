@@ -86,6 +86,7 @@ import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.reader.CoverHandoff
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.ui.reader.ReaderEntry
 import eu.kanade.tachiyomi.ui.reader.readerEntry
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.liveAnimatorDurationScale
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
@@ -551,14 +552,24 @@ class MangaScreen(
             StartAction.None -> return
         }
         val entry = readerEntry(action, liveAnimatorDurationScale())
-        context.startActivity(
-            ReaderActivity.newIntent(context, chapter.mangaId, chapter.id, entry, cover.withAnimations()),
-        )
+        openChapter(context, chapter, cover, entry)
     }
 
-    private fun openChapter(context: Context, chapter: Chapter, cover: CoverHandoff?) {
+    private fun openChapter(
+        context: Context,
+        chapter: Chapter,
+        cover: CoverHandoff?,
+        entry: ReaderEntry = ReaderEntry.Default,
+    ) {
         context.startActivity(
-            ReaderActivity.newIntent(context, chapter.mangaId, chapter.id, cover = cover.withAnimations()),
+            ReaderActivity.newIntent(
+                context,
+                chapter.mangaId,
+                chapter.id,
+                entry,
+                cover.withAnimations(),
+                filterMangaId = mangaId,
+            ),
         )
     }
 

@@ -57,6 +57,7 @@ import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
+import tachiyomi.source.local.entries.manga.LocalMangaSource
 import java.util.Date
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -169,6 +170,80 @@ class MangaScreenModelRangeTest {
         )
 
         model.success().processedChapters shouldBe emptyList()
+    }
+
+    @Test
+    fun `linked local owner counts as downloaded for opened manga filter`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_DOWNLOADED)
+        val localPartner = partner.copy(source = LocalMangaSource.ID)
+        val model = loadedModel(
+            chapters = listOf(chapter(81)),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(82), linkedChapter(83)),
+            linkedManga = localPartner,
+        )
+
+        model.success().processedChapters.map { it.id } shouldContainExactlyInAnyOrder listOf(1082L, 1083L)
+    }
+
+    @Test
+    fun `local opened manga downloaded filter hides unowned remote chapters`() = runTest(vt.scheduler) {
+        val opened = manga.copy(source = LocalMangaSource.ID, chapterFlags = Manga.CHAPTER_SHOW_DOWNLOADED)
+        val localChapter = chapter(91, mangaId = opened.id)
+        val model = loadedModel(
+            chapters = listOf(localChapter),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(92), linkedChapter(93)),
+            linkedManga = partner,
+        )
+
+        model.success().processedChapters.map { it.id } shouldBe listOf(localChapter.id)
+    }
+
+    @Test
+    fun `filter setters and resets write only the opened linked manga`() = runTest(vt.scheduler) {
+        val model = loadedModel(
+            chapters = listOf(chapter(1)),
+            linkedChapters = listOf(linkedChapter(2)),
+        )
+
+        model.setUnreadFilter(TriState.ENABLED_IS)
+        model.setDownloadedFilter(TriState.ENABLED_IS)
+        model.setBookmarkedFilter(TriState.ENABLED_IS)
+        model.resetChapterFilters(keepDownloaded = false)
+        model.resetToDefaultSettings()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { chapterFlags.awaitSetUnreadFilter(manga, Manga.CHAPTER_SHOW_UNREAD) }
+        coVerify(exactly = 1) { chapterFlags.awaitSetDownloadedFilter(manga, Manga.CHAPTER_SHOW_DOWNLOADED) }
+        coVerify(exactly = 1) { chapterFlags.awaitSetBookmarkFilter(manga, Manga.CHAPTER_SHOW_BOOKMARKED) }
+        coVerify(exactly = 1) { chapterFlags.awaitResetFilters(manga, false) }
+        coVerify(exactly = 1) { defaultFlags.await(manga) }
+    }
+
+    @Test
+    fun `reset restores linked rows with only the opened manga filters cleared`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val filteredPartner = partner.copy(chapterFlags = partner.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val openedChapter = chapter(71)
+        val partnerChapter = linkedChapter(72).copy(read = true)
+        val model = loadedModel(
+            chapters = listOf(openedChapter),
+            manga = opened,
+            linkedChapters = listOf(partnerChapter),
+            linkedManga = filteredPartner,
+        )
+        model.success().processedChapters.map { it.id } shouldBe listOf(openedChapter.id)
+
+        model.resetChapterFilters(keepDownloaded = false)
+        updates.value = opened.copy(chapterFlags = opened.chapterFlags and Manga.CHAPTER_UNREAD_MASK.inv()) to
+            listOf(openedChapter)
+        advanceUntilIdle()
+
+        model.success().processedChapters.map { it.id } shouldContainExactlyInAnyOrder
+            listOf(openedChapter.id, partnerChapter.id)
+        model.success().filterActive shouldBe false
+        coVerify(exactly = 1) { chapterFlags.awaitResetFilters(opened, false) }
     }
 
     @Test

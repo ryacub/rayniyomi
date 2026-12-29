@@ -265,6 +265,95 @@ class ReaderChapterListManagerTest {
     }
 
     @Test
+    fun `linked reader explicit filter entry applies its flags to both sources`() = runTest {
+        setSkipFiltered(true)
+        val partner = Manga.create().copy(id = 2L, title = "Partner", source = 456L)
+        val openedChapter = chapter(id = 31L, number = 1.0)
+        val openedReadChapter = chapter(id = 33L, number = 1.5, read = true)
+        val partnerChapter = chapter(id = 32L, number = 2.0, read = true).copy(mangaId = partner.id)
+        val filterPartner = partner.copy(chapterFlags = Manga.CHAPTER_SHOW_UNREAD)
+        coEvery { mangaSourceLinkRepository.getForManga(baseManga.id) } returns
+            MangaSourceLink(baseManga.id, partner.id)
+        coEvery { getManga.await(partner.id) } returns filterPartner
+        coEvery { getChaptersByMangaId.await(baseManga.id, applyScanlatorFilter = true) } returns
+            listOf(openedChapter, openedReadChapter)
+        coEvery { getChaptersByMangaId.await(partner.id, applyScanlatorFilter = true) } returns listOf(partnerChapter)
+        manager.chapterId = openedChapter.id
+
+        manager.initChapterList(baseManga, filterMangaId = partner.id)
+
+        assertEquals(listOf(openedChapter.id), manager.chapterList.map { it.chapter.id })
+    }
+
+    @Test
+    fun `invalid linked reader filter entry id falls back to opened manga`() = runTest {
+        setSkipFiltered(true)
+        val partner = Manga.create().copy(id = 2L, title = "Partner", source = 456L)
+        val opened = baseManga.copy(chapterFlags = Manga.CHAPTER_SHOW_UNREAD)
+        val openedChapter = chapter(id = 41L, number = 1.0).copy(mangaId = opened.id)
+        val partnerChapter = chapter(id = 42L, number = 2.0, read = true).copy(mangaId = partner.id)
+        coEvery { mangaSourceLinkRepository.getForManga(opened.id) } returns
+            MangaSourceLink(opened.id, partner.id)
+        coEvery { getManga.await(partner.id) } returns partner
+        coEvery { getChaptersByMangaId.await(opened.id, applyScanlatorFilter = true) } returns listOf(openedChapter)
+        coEvery { getChaptersByMangaId.await(partner.id, applyScanlatorFilter = true) } returns listOf(partnerChapter)
+        manager.chapterId = openedChapter.id
+
+        manager.initChapterList(opened, filterMangaId = 999L)
+
+        assertEquals(listOf(openedChapter.id), manager.chapterList.map { it.chapter.id })
+    }
+
+    @Test
+    fun `downloaded filter keeps chapters of a linked local partner`() = runTest {
+        setSkipFiltered(true)
+        val opened = baseManga.copy(chapterFlags = Manga.CHAPTER_SHOW_DOWNLOADED)
+        val partner = Manga.create().copy(id = 2L, title = "Local", source = LocalMangaSource.ID)
+        val openedChapter = chapter(id = 51L, number = 1.0).copy(mangaId = opened.id)
+        val firstLocalChapter = chapter(id = 52L, number = 2.0).copy(mangaId = partner.id)
+        val secondLocalChapter = chapter(id = 53L, number = 3.0).copy(mangaId = partner.id)
+        val otherRemoteChapter = chapter(id = 54L, number = 4.0).copy(mangaId = opened.id)
+        coEvery { mangaSourceLinkRepository.getForManga(opened.id) } returns
+            MangaSourceLink(opened.id, partner.id)
+        coEvery { getManga.await(partner.id) } returns partner
+        coEvery { getChaptersByMangaId.await(opened.id, applyScanlatorFilter = true) } returns
+            listOf(openedChapter, otherRemoteChapter)
+        coEvery { getChaptersByMangaId.await(partner.id, applyScanlatorFilter = true) } returns
+            listOf(firstLocalChapter, secondLocalChapter)
+        manager.chapterId = openedChapter.id
+
+        manager.initChapterList(opened)
+
+        assertEquals(listOf(51L, 52L, 53L), manager.chapterList.map { it.chapter.id })
+    }
+
+    @Test
+    fun `reader filter id uses opening manga for adjacency from a partner chapter`() = runTest {
+        setSkipFiltered(true)
+        val opened = baseManga
+        val partner = Manga.create().copy(
+            id = 2L,
+            title = "Partner",
+            source = 456L,
+            chapterFlags = Manga.CHAPTER_SHOW_UNREAD,
+        )
+        val firstPartnerChapter = chapter(id = 61L, number = 1.0, read = false).copy(mangaId = partner.id)
+        val secondPartnerChapter = chapter(id = 62L, number = 2.0, read = true).copy(mangaId = partner.id)
+        coEvery { mangaSourceLinkRepository.getForManga(partner.id) } returns
+            MangaSourceLink(opened.id, partner.id)
+        coEvery { getManga.await(opened.id) } returns opened
+        coEvery { getChaptersByMangaId.await(opened.id, applyScanlatorFilter = true) } returns emptyList()
+        coEvery { getChaptersByMangaId.await(partner.id, applyScanlatorFilter = true) } returns
+            listOf(firstPartnerChapter, secondPartnerChapter)
+        manager.chapterId = firstPartnerChapter.id
+
+        manager.initChapterList(partner, filterMangaId = opened.id)
+
+        val adjacent = manager.getAdjacentChapters(manager.getChapterById(firstPartnerChapter.id))
+        assertEquals(secondPartnerChapter.id, adjacent.next?.chapter?.id)
+    }
+
+    @Test
     fun `downloaded filter keeps chapters of an unlinked local manga`() = runTest {
         setSkipFiltered(true)
         val local = baseManga.copy(
@@ -280,6 +369,44 @@ class ReaderChapterListManagerTest {
         manager.initChapterList(local)
 
         assertEquals(listOf(localChapter.id, otherLocalChapter.id), manager.chapterList.map { it.chapter.id })
+    }
+
+    @Test
+    fun `not downloaded filter hides unselected chapters of an unlinked local manga`() = runTest {
+        setSkipFiltered(true)
+        val local = baseManga.copy(
+            source = LocalMangaSource.ID,
+            chapterFlags = Manga.CHAPTER_SHOW_NOT_DOWNLOADED,
+        )
+        val selected = chapter(id = 23L, number = 1.0).copy(mangaId = local.id)
+        val hidden = chapter(id = 24L, number = 2.0).copy(mangaId = local.id)
+        coEvery { getChaptersByMangaId.await(local.id, applyScanlatorFilter = true) } returns listOf(selected, hidden)
+        manager.chapterId = selected.id
+
+        manager.initChapterList(local)
+
+        assertEquals(listOf(selected.id), manager.chapterList.map { it.chapter.id })
+    }
+
+    @Test
+    fun `downloaded filter keeps local opened chapter and hides remote partner chapters`() = runTest {
+        setSkipFiltered(true)
+        val opened = baseManga.copy(source = LocalMangaSource.ID, chapterFlags = Manga.CHAPTER_SHOW_DOWNLOADED)
+        val partner = Manga.create().copy(id = 2L, title = "Partner", source = 456L)
+        val openedChapter = chapter(id = 71L, number = 1.0).copy(mangaId = opened.id)
+        val selectedPartnerChapter = chapter(id = 72L, number = 2.0).copy(mangaId = partner.id)
+        val hiddenPartnerChapter = chapter(id = 73L, number = 3.0).copy(mangaId = partner.id)
+        coEvery { mangaSourceLinkRepository.getForManga(opened.id) } returns
+            MangaSourceLink(opened.id, partner.id)
+        coEvery { getManga.await(partner.id) } returns partner
+        coEvery { getChaptersByMangaId.await(opened.id, applyScanlatorFilter = true) } returns listOf(openedChapter)
+        coEvery { getChaptersByMangaId.await(partner.id, applyScanlatorFilter = true) } returns
+            listOf(selectedPartnerChapter, hiddenPartnerChapter)
+        manager.chapterId = openedChapter.id
+
+        manager.initChapterList(opened)
+
+        assertEquals(listOf(openedChapter.id), manager.chapterList.map { it.chapter.id })
     }
 
     @Test
