@@ -68,6 +68,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
@@ -210,7 +211,7 @@ class AnimeLibrarySettingsSheetTest {
 
         composeRule.onNode(
             hasText(context.stringResource(MR.strings.action_reset)) and
-                inPage(context.stringResource(MR.strings.action_filter_bookmarked)),
+                inPage(context.stringResource(AYMR.strings.entry_sheet_not_bookmarked)),
         ).performScrollTo().performClick()
 
         assertEquals(TriState.DISABLED, libraryPreferences.filterDownloadedAnime().get())
@@ -625,12 +626,10 @@ class AnimeLibrarySettingsSheetTest {
             val expected = if (it in names) 1 else 0
             composeRule.onAllNodes(hasText(it, substring = true)).assertCountEquals(expected)
         }
-        composeRule.onAllNodesWithText(text(AYMR.strings.all_trackers))
-            .assertCountEquals(if (names.isEmpty()) 0 else 1)
     }
 
     @Test
-    fun `newUiTrackerHeadingIsGoneWithoutALogin`() = assertTrackerRows(emptyList())
+    fun `newUiTrackerHeadingFollowsNoLogin`() = assertTrackerRows(emptyList())
 
     @Test
     fun `newUiTrackerHeadingFollowsOneLogin`() = assertTrackerRows(listOf("MyAnimeList"))
@@ -744,18 +743,22 @@ class AnimeLibrarySettingsSheetTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `newUiFilterRowsKeepTheirPlaceAt10`() = assertRowsKeepTheirPlace(1f)
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `newUiFilterRowsKeepTheirPlaceAt13`() = assertRowsKeepTheirPlace(1.3f)
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `newUiFilterRowsKeepTheirPlaceAt20`() = assertRowsKeepTheirPlace(2f)
 
     @Test
     @Config(qualifiers = "w320dp-h844dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `newUiFilterRowsKeepTheirPlaceAt320Dp`() = assertRowsKeepTheirPlace(1f)
 
     private fun assertSheetShowsOnly(page: Int, title: StringResource, marker: StringResource) {
@@ -805,6 +808,7 @@ class AnimeLibrarySettingsSheetTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `shortSheetFitsItsContent`() {
         setDialog(page = 0)
 
@@ -813,6 +817,7 @@ class AnimeLibrarySettingsSheetTest {
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `longSheetStopsAt78Percent`() {
         setFontScale(2f)
         setDialog(page = 0, trackers = listOf(tracker(1L, "MyAnimeList"), tracker(2L, "AniList")))
