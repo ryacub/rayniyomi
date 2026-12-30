@@ -48,6 +48,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Other
 
+- Save the Robolectric native library in the Actions cache of main, so that pull request checks do not download it from Maven Central on each run (R1295).
 
 ## [0.18.1.565] - 2026-12-24
 
