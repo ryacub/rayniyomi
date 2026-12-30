@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.text.TextPaint
 import eu.kanade.tachiyomi.data.download.manga.model.DownloadedChapterPage
+import eu.kanade.tachiyomi.data.translation.renderer.TextFitter
 import eu.kanade.tachiyomi.source.MangaSource
 import io.mockk.every
 import io.mockk.mockk
@@ -274,6 +275,39 @@ class TranslationPageRenderTest {
     @Test
     fun `a text that fits at no size is still drawn`() {
         assertTrue(darkRows("Impossible", "en", Bubble(20, 10)) > 0)
+    }
+
+    @Test
+    fun `each size below the result fits and each size above it does not`() {
+        val sizes = generateSequence(6f) { it + 0.25f }.takeWhile { it <= 120f }.toList()
+
+        val gaps = listOf(9, 11, 12, 13, 20).filterNot { number ->
+            val sample = sample(number)
+            val (width, height) = sample.bubble.width to sample.bubble.height
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+            val rules = TextFitter.layoutRules(sample.targetLang, PAGE_WIDTH)
+            TextFitter.fitText(sample.text, width, height, paint, rules)
+            val result = paint.textSize
+
+            sizes.all { size ->
+                paint.textSize = size
+                val fits = TextFitter.wholeWordsFit(sample.text, width, height, paint, rules.direction)
+                when {
+                    size <= result - 0.5f -> fits
+                    size >= result + 0.5f -> !fits
+                    else -> true
+                }
+            }
+        }
+
+        assertEquals(emptyList<Int>(), gaps)
+    }
+
+    @Test
+    fun `the smallest size for whole words follows the page width`() {
+        assertEquals(16f, TextFitter.minWholeWordSize(800), 0.001f)
+        assertEquals(32f, TextFitter.minWholeWordSize(1600), 0.001f)
+        assertEquals(6f, TextFitter.minWholeWordSize(200), 0.001f)
     }
 
     @Test

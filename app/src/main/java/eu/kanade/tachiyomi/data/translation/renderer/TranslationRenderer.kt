@@ -27,9 +27,10 @@ object TranslationRenderer {
      *
      * @param imageBytes Original image bytes.
      * @param result Translation result with text regions.
+     * @param targetLang BCP-47 tag that decides the text direction and the line breaks.
      * @return New image bytes with translations overlaid, in the same format.
      */
-    fun render(imageBytes: ByteArray, result: TranslationResult): ByteArray {
+    fun render(imageBytes: ByteArray, result: TranslationResult, targetLang: String): ByteArray {
         if (result.regions.isEmpty()) return imageBytes
 
         val original = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
@@ -52,6 +53,7 @@ object TranslationRenderer {
 
             val imgWidth = mutable.width
             val imgHeight = mutable.height
+            val layoutRules = TextFitter.layoutRules(targetLang, imgWidth)
 
             for (region in result.regions) {
                 val pixelRect = toPixelRect(region.bounds, imgWidth, imgHeight)
@@ -78,6 +80,7 @@ object TranslationRenderer {
                     width = pixelRect.width(),
                     height = pixelRect.height(),
                     textPaint = textPaint,
+                    rules = layoutRules,
                 ) ?: continue
 
                 canvas.save()
