@@ -37,11 +37,13 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
+import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsMainScreen
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.SETTINGS_ROW_END_ARROW_TAG
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.setting.PlayerSettingsScreen
@@ -106,6 +108,21 @@ class SettingsRowTest {
     @Test
     fun playerSettingsRowsHaveNoEndArrowInTheOldLook() {
         openPlayerSettings(newUi = false)
+
+        composeRule.onNodeWithText(string(AYMR.strings.pref_player_internal)).assertIsDisplayed()
+        endArrows().assertCountEquals(0)
+    }
+
+    @Test
+    fun playerSettingsRowsHaveNoEndArrowBesideTheirPage() {
+        val mainScreen = PlayerSettingsMainScreen(mainSettings = true)
+        setNewLookContent {
+            Navigator(mainScreen) {
+                CompositionLocalProvider(LocalBackPress provides {}) {
+                    mainScreen.Content(twoPane = true)
+                }
+            }
+        }
 
         composeRule.onNodeWithText(string(AYMR.strings.pref_player_internal)).assertIsDisplayed()
         endArrows().assertCountEquals(0)
