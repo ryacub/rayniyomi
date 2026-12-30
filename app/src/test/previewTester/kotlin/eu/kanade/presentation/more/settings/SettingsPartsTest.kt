@@ -35,6 +35,7 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
@@ -290,7 +291,7 @@ class SettingsPartsTest {
         composeRule.onNodeWithText(PAGE_TWO).assertIsDisplayed()
         composeRule.onNodeWithText(string(AYMR.strings.label_manga)).assertIsSelected()
 
-        composeRule.onNodeWithText(PAGE_TWO).performTouchInput { swipeRight() }
+        composeRule.onRoot().performTouchInput { swipeRight() }
 
         composeRule.onNodeWithText(PAGE_ONE).assertIsDisplayed()
         composeRule.onNodeWithText(string(AYMR.strings.label_anime)).assertIsSelected()
