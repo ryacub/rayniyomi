@@ -2,7 +2,13 @@ package eu.kanade.presentation.entries.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FilterList
@@ -10,8 +16,11 @@ import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +28,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -28,11 +46,45 @@ import eu.kanade.presentation.components.LocalSelectionToolbarActive
 import eu.kanade.presentation.components.SELECTION_TRANSITION_MILLIS
 import eu.kanade.presentation.components.SelectionModeTransition
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.active
+
+private val SoftEdgeHeight = 20.dp
+
+@Composable
+@ReadOnlyComposable
+internal fun entryToolbarColor(): Color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+
+internal fun Modifier.paneSoftEdge(
+    enabled: Boolean,
+    color: Color,
+    top: Dp,
+    pane: ScrollableState,
+): Modifier = if (enabled) {
+    drawWithContent {
+        drawContent()
+        if (pane.canScrollBackward) drawSoftEdge(color, top.toPx())
+    }
+} else {
+    this
+}
+
+private fun DrawScope.drawSoftEdge(color: Color, top: Float) {
+    val height = SoftEdgeHeight.toPx()
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(color, color.copy(alpha = 0f)),
+            startY = top,
+            endY = top + height,
+        ),
+        topLeft = Offset(0f, top),
+        size = Size(size.width, height),
+    )
+}
 
 @Composable
 fun EntryToolbar(
@@ -59,6 +111,7 @@ fun EntryToolbar(
     modifier: Modifier = Modifier,
     onClickLinkSources: (() -> Unit)? = null,
     onClickUnlinkSources: (() -> Unit)? = null,
+    softEdge: Boolean = false,
 ) {
     val isActionMode = actionModeCounter > 0
     val selectionProgress by animateFloatAsState(
@@ -67,6 +120,8 @@ fun EntryToolbar(
         label = "Entry toolbar selection",
     )
     val backgroundAlpha = backgroundAlphaProvider()
+    val backgroundColor = entryToolbarColor()
+        .copy(alpha = backgroundAlpha + (1f - backgroundAlpha) * selectionProgress)
     AppBar(
         titleContent = {
             SelectionModeTransition(actionModeCounter) { selectedCount ->
@@ -77,10 +132,16 @@ fun EntryToolbar(
                 }
             }
         },
-        modifier = modifier,
-        backgroundColor = MaterialTheme.colorScheme
-            .surfaceColorAtElevation(3.dp)
-            .copy(alpha = backgroundAlpha + (1f - backgroundAlpha) * selectionProgress),
+        // TopAppBar eases its own container color, so the fill and the fade are drawn here from one color.
+        modifier = if (softEdge) {
+            modifier.drawBehind {
+                drawRect(backgroundColor)
+                drawSoftEdge(backgroundColor, size.height)
+            }
+        } else {
+            modifier
+        },
+        backgroundColor = if (softEdge) Color.Transparent else backgroundColor,
         navigateUp = navigateUp,
         actions = {
             SelectionModeTransition(actionModeCounter, contentAlignment = Alignment.CenterEnd) { selectedCount ->
@@ -206,4 +267,58 @@ fun EntryToolbar(
         isActionMode = isActionMode,
         onCancelActionMode = onCancelActionMode,
     )
+}
+
+@PreviewLightDark
+@Composable
+private fun EntryToolbarSoftEdgePreview() {
+    EntryToolbarEdgePreviewContent(softEdge = true)
+}
+
+@PreviewLightDark
+@Composable
+private fun EntryToolbarHardEdgePreview() {
+    EntryToolbarEdgePreviewContent(softEdge = false)
+}
+
+@Composable
+private fun EntryToolbarEdgePreviewContent(softEdge: Boolean) {
+    TachiyomiPreviewTheme {
+        Surface {
+            Box {
+                Column(modifier = Modifier.padding(top = 40.dp)) {
+                    repeat(4) {
+                        Text(
+                            text = "Chapter ${it + 1}",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                .padding(16.dp),
+                        )
+                    }
+                }
+                EntryToolbar(
+                    title = "Fixture title",
+                    hasFilters = false,
+                    navigateUp = {},
+                    onClickFilter = {},
+                    onClickShare = null,
+                    onClickDownload = null,
+                    onClickEditCategory = null,
+                    onClickRefresh = {},
+                    onClickMigrate = null,
+                    onClickSettings = null,
+                    changeAnimeSkipIntro = null,
+                    actionModeCounter = 0,
+                    onCancelActionMode = {},
+                    onSelectAll = {},
+                    onInvertSelection = {},
+                    titleAlphaProvider = { 1f },
+                    backgroundAlphaProvider = { 1f },
+                    isManga = true,
+                    softEdge = softEdge,
+                )
+            }
+        }
+    }
 }
