@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 internal data class FilterTrack(val color: Color, val bordered: Boolean)
 
@@ -249,6 +250,8 @@ private val EndHalfShape = RoundedCornerShape(
     bottomEnd = CornerSize(50),
 )
 
+private val MiddlePartShape = RoundedCornerShape(8.dp)
+
 private val TopHalfShape = RoundedCornerShape(
     topStart = 24.dp,
     topEnd = 24.dp,
@@ -271,57 +274,70 @@ internal fun ConnectedPair(
     firstSelected: Boolean,
     onSelect: (first: Boolean) -> Unit,
 ) {
-    val style = MaterialTheme.typography.labelLarge
-    val measurer = rememberTextMeasurer()
-    val widestWord = with(LocalDensity.current) {
-        maxOf(
-            measurer.measure(first, style).multiParagraph.minIntrinsicWidth,
-            measurer.measure(second, style).multiParagraph.minIntrinsicWidth,
-        ).toDp()
-    }
     Column(modifier = Modifier.fillMaxWidth()) {
         SettingsSectionLabel(label)
-        BoxWithConstraints(
+        ConnectedGroup(
+            description = label,
+            options = persistentListOf(first, second),
+            selectedIndex = if (firstSelected) 0 else 1,
+            onSelect = { index -> onSelect(index == 0) },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
-        ) {
-            val halfWidth = (maxWidth - 2.dp) / 2
-            val stacked = widestWord + PairHalfExtraWidth > halfWidth
-            val group = Modifier
-                .fillMaxWidth()
-                .selectableGroup()
-                .semantics { contentDescription = label }
-            val halves: @Composable (Modifier) -> Unit = { half ->
+        )
+    }
+}
+
+@Composable
+internal fun ConnectedGroup(
+    description: String,
+    options: ImmutableList<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val style = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val widestWord = with(LocalDensity.current) {
+        options.maxOf { measurer.measure(it, style).multiParagraph.minIntrinsicWidth }.toDp()
+    }
+    BoxWithConstraints(modifier = modifier) {
+        val partWidth = (maxWidth - 2.dp * (options.size - 1)) / options.size
+        val stacked = widestWord + PairHalfExtraWidth > partWidth
+        val group = Modifier
+            .fillMaxWidth()
+            .selectableGroup()
+            .semantics { contentDescription = description }
+        val parts: @Composable (Modifier) -> Unit = { part ->
+            options.forEachIndexed { index, option ->
                 PairHalf(
-                    text = first,
-                    selected = firstSelected,
-                    shape = if (stacked) TopHalfShape else StartHalfShape,
-                    onClick = { if (!firstSelected) onSelect(true) },
-                    modifier = half,
-                )
-                PairHalf(
-                    text = second,
-                    selected = !firstSelected,
-                    shape = if (stacked) BottomHalfShape else EndHalfShape,
-                    onClick = { if (firstSelected) onSelect(false) },
-                    modifier = half,
+                    text = option,
+                    selected = index == selectedIndex,
+                    shape = partShape(index, options.lastIndex, stacked),
+                    onClick = { if (index != selectedIndex) onSelect(index) },
+                    modifier = part,
                 )
             }
-            if (stacked) {
-                Column(modifier = group, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    halves(Modifier.fillMaxWidth())
-                }
-            } else {
-                Row(
-                    modifier = group.height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    halves(Modifier.weight(1f).fillMaxHeight())
-                }
+        }
+        if (stacked) {
+            Column(modifier = group, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                parts(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                modifier = group.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                parts(Modifier.weight(1f).fillMaxHeight())
             }
         }
     }
+}
+
+private fun partShape(index: Int, lastIndex: Int, stacked: Boolean): Shape = when (index) {
+    0 -> if (stacked) TopHalfShape else StartHalfShape
+    lastIndex -> if (stacked) BottomHalfShape else EndHalfShape
+    else -> MiddlePartShape
 }
 
 @PreviewLightDark
@@ -404,11 +420,11 @@ private fun PairHalf(
 }
 
 @Composable
-internal fun SettingsSectionLabel(text: String, spoken: Boolean = false) {
+internal fun SettingsSectionLabel(text: String, spoken: Boolean = false, horizontalPadding: Dp = 24.dp) {
     Text(
         text = text,
         modifier = Modifier
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = horizontalPadding)
             .then(if (spoken) Modifier.semantics { heading() } else Modifier.clearAndSetSemantics {}),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
