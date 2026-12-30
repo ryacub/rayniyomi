@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +29,7 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -51,6 +53,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
@@ -89,6 +92,8 @@ class SettingsPartsTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private lateinit var colors: ColorScheme
+
     @Test
     fun okClosesTheRestartSnackbar() {
         openRestartPage(newLook = true)
@@ -121,6 +126,22 @@ class SettingsPartsTest {
 
         assertEquals(string(MR.strings.requires_app_restart), ShadowToast.getTextOfLatestToast())
         composeRule.onNodeWithText(string(MR.strings.requires_app_restart)).assertDoesNotExist()
+    }
+
+    @Test
+    fun okOnASettingsPageUsesInverseOnSurface() {
+        openRestartPage(newLook = true)
+
+        composeRule.onNodeWithText(CHANGE).performClick()
+
+        assertEquals(colors.inverseOnSurface, textColor(string(MR.strings.action_ok)))
+    }
+
+    @Test
+    fun okInTheRestartPreviewUsesInverseOnSurface() {
+        setNewLookContent { RestartSnackbarSample() }
+
+        assertEquals(colors.inverseOnSurface, textColor(string(MR.strings.action_ok)))
     }
 
     @Test
@@ -371,6 +392,7 @@ class SettingsPartsTest {
     private fun openRestartPage(newLook: Boolean) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
+                colors = MaterialTheme.colorScheme
                 CompositionLocalProvider(LocalNewSettingsLook provides newLook) {
                     PreferenceScaffold(
                         titleRes = MR.strings.label_settings,
@@ -414,6 +436,7 @@ class SettingsPartsTest {
     private fun setNewLookContent(content: @Composable () -> Unit) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
+                colors = MaterialTheme.colorScheme
                 CompositionLocalProvider(LocalNewSettingsLook provides true, content = content)
             }
         }
@@ -455,6 +478,13 @@ class SettingsPartsTest {
 
     private fun editableText(): String =
         composeRule.onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    private fun textColor(text: String): Color {
+        val results = mutableListOf<TextLayoutResult>()
+        val node = composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+        composeRule.runOnIdle { node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) }
+        return results.single().layoutInput.style.color
+    }
 
     private fun clearText() = string(MR.strings.pref_source_preference_clear_text)
 
