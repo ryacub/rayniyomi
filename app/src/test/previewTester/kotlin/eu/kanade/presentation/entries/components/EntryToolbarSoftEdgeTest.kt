@@ -15,6 +15,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.ui.UiPreferences
@@ -151,7 +152,8 @@ class EntryToolbarSoftEdgeTest {
         assertFade(LIST_PANE_X)
         assertNoFade(START_PANE_X)
 
-        list().scrollBy(-1000f)
+        list().performScrollToIndex(0)
+        composeRule.waitForIdle()
         infoPane().scrollDown()
         assertFade(START_PANE_X)
         assertNoFade(LIST_PANE_X)
