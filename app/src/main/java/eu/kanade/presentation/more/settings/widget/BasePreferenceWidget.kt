@@ -45,6 +45,9 @@ internal fun BasePreferenceWidget(
     onClick: (() -> Unit)? = null,
     widget: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
+    opensPage: Boolean = false,
+    lockedReason: String? = null,
+    toggled: Boolean? = null,
 ) {
     val highlighted = LocalPreferenceHighlighted.current
     val minHeight = LocalPreferenceMinHeight.current

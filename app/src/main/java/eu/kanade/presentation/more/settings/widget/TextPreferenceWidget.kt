@@ -26,6 +26,9 @@ fun TextPreferenceWidget(
     widget: @Composable (() -> Unit)? = null,
     onPreferenceClick: (() -> Unit)? = null,
     enabled: Boolean = true,
+    opensPage: Boolean = false,
+    lockedReason: String? = null,
+    toggled: Boolean? = null,
 ) {
     BasePreferenceWidget(
         modifier = modifier,

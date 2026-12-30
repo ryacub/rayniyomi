@@ -32,6 +32,7 @@ import tachiyomi.presentation.core.util.collectAsState
 
 val LocalPreferenceHighlighted = compositionLocalOf(structuralEqualityPolicy()) { false }
 val LocalPreferenceMinHeight = compositionLocalOf(structuralEqualityPolicy()) { 56.dp }
+val LocalNewSettingsLook = compositionLocalOf(structuralEqualityPolicy()) { false }
 
 @Composable
 fun StatusWrapper(

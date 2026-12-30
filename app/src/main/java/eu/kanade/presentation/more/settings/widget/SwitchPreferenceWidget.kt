@@ -21,6 +21,7 @@ fun SwitchPreferenceWidget(
     checked: Boolean = false,
     onCheckedChanged: (Boolean) -> Unit,
     enabled: Boolean = true,
+    lockedReason: String? = null,
 ) {
     TextPreferenceWidget(
         modifier = modifier,
