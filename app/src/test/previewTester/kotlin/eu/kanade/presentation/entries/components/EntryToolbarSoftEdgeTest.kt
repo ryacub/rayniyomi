@@ -221,6 +221,10 @@ class EntryToolbarSoftEdgeTest {
         composeRule.onNodeWithText("1").assertExists()
         assertNoFade(START_PANE_X)
         assertNoFade(LIST_PANE_X)
+
+        list().scrollDown()
+        assertFade(LIST_PANE_X)
+        assertNoFade(START_PANE_X)
     }
 
     @Test
@@ -240,6 +244,10 @@ class EntryToolbarSoftEdgeTest {
         composeRule.onNodeWithText("1").assertExists()
         assertNoFade(START_PANE_X)
         assertNoFade(LIST_PANE_X)
+
+        list().scrollDown()
+        assertFade(LIST_PANE_X)
+        assertNoFade(START_PANE_X)
     }
 
     @Test
