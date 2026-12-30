@@ -15,6 +15,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ### Added
 
 - Title pages in the new interface use the strongest cover hue for readable colors.
+- Arabic is a target language of the page translation. The app draws Arabic text in speech bubbles in the correct order (#1730).
 ### Changed
 
 - The new Library interface puts Sort, Filter and list or grid controls in a pinned row on All, Manga and Anime (#1664).
@@ -29,6 +30,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - The download queue shows color only on the item that runs. An item that has not started has no bar, and messages are on the percentage line, so rows keep one height (new UI only) (#1669).
 
 ### Improved
+
+- Words in translated speech bubbles stay whole when a smaller, still readable text size fits them. Japanese, Chinese and Korean pages do not change (#1730).
 
 ### Fixed
 

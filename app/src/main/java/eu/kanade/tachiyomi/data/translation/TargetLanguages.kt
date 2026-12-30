@@ -17,6 +17,7 @@ object TargetLanguages {
         "ja",
         "ko",
         "zh-CN",
+        "ar",
     )
 
     /**

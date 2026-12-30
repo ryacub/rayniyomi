@@ -23,7 +23,7 @@ import tachiyomi.domain.items.chapter.model.Chapter
 class TranslationChapterRunner(
     private val translationStorageManager: TranslationStorageManager,
     private val retryPolicy: TranslationRetryPolicy = TranslationRetryPolicy(),
-    private val render: (ByteArray, TranslationResult) -> ByteArray = TranslationRenderer::render,
+    private val render: (ByteArray, TranslationResult, String) -> ByteArray = TranslationRenderer::render,
 ) {
 
     /**
@@ -173,7 +173,7 @@ class TranslationChapterRunner(
             val hasTranslatedRegions = result.regions.isNotEmpty()
             val renderedBytes = if (hasTranslatedRegions) {
                 try {
-                    render(imageBytes, result)
+                    render(imageBytes, result, targetLang)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
