@@ -17,6 +17,14 @@ class TranslationPromptTest {
     }
 
     @Test
+    fun `Arabic reaches the prompt by its English name`() {
+        val prompt = TranslationPrompt.build("ar")
+
+        prompt shouldContain "translated to Arabic"
+        prompt shouldNotContain "translated to ar"
+    }
+
+    @Test
     fun `a legacy Chinese tag reaches the prompt as a script name`() {
         TranslationPrompt.build("zh-CN") shouldContain "translated to Chinese (Simplified)"
     }

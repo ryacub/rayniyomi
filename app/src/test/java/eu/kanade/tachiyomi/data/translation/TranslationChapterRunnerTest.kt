@@ -55,7 +55,7 @@ class TranslationChapterRunnerTest {
     private fun createRunner(): TranslationChapterRunner =
         TranslationChapterRunner(
             translationStorageManager = translationStorageManager,
-            render = { bytes, _ ->
+            render = { bytes, _, _ ->
                 renderCalls++
                 bytes
             },
