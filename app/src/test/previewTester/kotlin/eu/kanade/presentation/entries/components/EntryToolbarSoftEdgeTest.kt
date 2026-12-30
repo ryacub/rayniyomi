@@ -28,6 +28,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
@@ -191,6 +192,20 @@ class EntryToolbarSoftEdgeTest {
 
     @Test
     @Config(qualifiers = TABLET)
+    fun tabletAnimeHasNoFadeWithTheOldInterface() {
+        uiPreferences.newUi().set(false)
+        val state = animeState()
+        show { TestAnimeScreen(state.value, isTabletUi = true) }
+
+        list().scrollDown()
+        infoPane().scrollDown()
+
+        assertNoFade(START_PANE_X)
+        assertNoFade(LIST_PANE_X)
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
     fun tabletAnimeSelectionAtTopHasNoPaneFade() {
         val state = animeState()
         show { TestAnimeScreen(state.value, isTabletUi = true) }
@@ -203,6 +218,7 @@ class EntryToolbarSoftEdgeTest {
         }
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithText("1").assertExists()
         assertNoFade(START_PANE_X)
         assertNoFade(LIST_PANE_X)
     }
@@ -221,6 +237,7 @@ class EntryToolbarSoftEdgeTest {
         }
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithText("1").assertExists()
         assertNoFade(START_PANE_X)
         assertNoFade(LIST_PANE_X)
     }
