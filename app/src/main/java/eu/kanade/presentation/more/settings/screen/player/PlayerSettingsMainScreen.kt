@@ -221,7 +221,7 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
                                 subtitle = item.formatSubtitle(),
                                 icon = item.icon,
                                 onPreferenceClick = { navigator.navigate(item.screen, twoPane) },
-                                opensPage = true,
+                                opensPage = !twoPane,
                             )
                         }
                     }
