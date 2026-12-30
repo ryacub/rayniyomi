@@ -40,10 +40,10 @@ fun StatusWrapper(
     highlightKey: String?,
     content: @Composable () -> Unit,
 ) {
-    val enabled = item.enabled
+    val locked = item.isLocked(LocalNewSettingsLook.current)
     val highlighted = item.title == highlightKey
     AnimatedVisibility(
-        visible = enabled,
+        visible = item.enabled || locked,
         enter = expandVertically() + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
         content = {
@@ -65,6 +65,10 @@ internal fun PreferenceItem(
         item = item,
         highlightKey = highlightKey,
     ) {
+        if (item.isLocked(LocalNewSettingsLook.current)) {
+            LockedPreferenceItem(item)
+            return@StatusWrapper
+        }
         when (item) {
             is Preference.PreferenceItem.SwitchPreference -> {
                 val value by item.preference.collectAsState()
@@ -83,13 +87,18 @@ internal fun PreferenceItem(
                 )
             }
             is Preference.PreferenceItem.SliderPreference -> {
+                val labelStyle = MaterialTheme.typography.titleLarge.copy(fontSize = TitleFontSize)
                 BaseSliderItem(
                     label = item.title,
                     value = item.value,
                     valueRange = item.valueRange,
                     valueText = item.subtitle.takeUnless { it.isNullOrEmpty() } ?: item.value.toString(),
                     steps = item.steps,
-                    labelStyle = MaterialTheme.typography.titleLarge.copy(fontSize = TitleFontSize),
+                    labelStyle = if (LocalNewSettingsLook.current) {
+                        labelStyle.copy(color = MaterialTheme.colorScheme.onSurface)
+                    } else {
+                        labelStyle
+                    },
                     onChange = {
                         scope.launch {
                             item.onValueChanged(it)
@@ -148,6 +157,7 @@ internal fun PreferenceItem(
                     subtitle = item.subtitle,
                     icon = item.icon,
                     onPreferenceClick = item.onClick,
+                    opensPage = item.opensPage,
                 )
             }
             is Preference.PreferenceItem.EditTextPreference -> {
@@ -234,5 +244,31 @@ internal fun PreferenceItem(
                 item.content()
             }
         }
+    }
+}
+
+internal fun Preference.PreferenceItem<*>.isLocked(newLook: Boolean): Boolean =
+    newLook && !enabled && !lockedReason.isNullOrBlank()
+
+@Composable
+private fun LockedPreferenceItem(item: Preference.PreferenceItem<*>) {
+    if (item is Preference.PreferenceItem.SwitchPreference) {
+        val value by item.preference.collectAsState()
+        SwitchPreferenceWidget(
+            title = item.title,
+            icon = item.icon,
+            checked = value,
+            onCheckedChanged = {},
+            enabled = false,
+            lockedReason = item.lockedReason,
+        )
+    } else {
+        TextPreferenceWidget(
+            title = item.title,
+            icon = item.icon,
+            enabled = false,
+            lockedReason = item.lockedReason,
+            opensPage = (item as? Preference.PreferenceItem.TextPreference)?.opensPage == true,
+        )
     }
 }

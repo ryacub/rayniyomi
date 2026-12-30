@@ -111,6 +111,7 @@ object SettingsLibraryScreen : SearchableSettings {
                         count = userAnimeCategoriesCount,
                         userAnimeCategoriesCount,
                     ),
+                    opensPage = true,
                     onClick = { navigator.push(CategoriesTab) },
                 ),
                 Preference.PreferenceItem.ListPreference(
@@ -125,6 +126,7 @@ object SettingsLibraryScreen : SearchableSettings {
                         count = userCategoriesCount,
                         userCategoriesCount,
                     ),
+                    opensPage = true,
                     onClick = {
                         navigator.push(CategoriesTab)
                         CategoriesTab.showMangaCategory()
