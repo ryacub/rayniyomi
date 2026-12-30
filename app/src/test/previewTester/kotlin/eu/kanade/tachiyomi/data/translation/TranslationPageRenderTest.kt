@@ -281,8 +281,11 @@ class TranslationPageRenderTest {
     fun `each size below the result fits and each size above it does not`() {
         val sizes = generateSequence(6f) { it + 0.25f }.takeWhile { it <= 120f }.toList()
 
-        val gaps = listOf(9, 11, 12, 13, 20).filterNot { number ->
-            val sample = sample(number)
+        // Sample 20 covers "-". The two other hyphens need their own texts.
+        val samples = listOf(9, 11, 12, 13, 20).map(::sample) +
+            listOf("Tanaka\u2010san", "Tanaka\u2013san").map { Sample(20, it, "en", MEDIUM) }
+
+        val gaps = samples.filterNot { sample ->
             val (width, height) = sample.bubble.width to sample.bubble.height
             val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
             val rules = TextFitter.layoutRules(sample.targetLang, PAGE_WIDTH)
@@ -298,9 +301,9 @@ class TranslationPageRenderTest {
                     else -> true
                 }
             }
-        }
+        }.map { it.text }
 
-        assertEquals(emptyList<Int>(), gaps)
+        assertEquals(emptyList<String>(), gaps)
     }
 
     @Test
