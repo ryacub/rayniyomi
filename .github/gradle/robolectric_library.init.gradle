@@ -1,0 +1,17 @@
+// Resolve the restored Robolectric library from disk. Gradle keeps no record of
+// a restored file, so it asks Maven Central for it, and Central can answer 429.
+def library = new File(gradle.gradleUserHomeDir, 'caches/modules-2/files-2.1/org.robolectric/nativeruntime-dist-compat')
+def jarFolders = []
+if (library.isDirectory()) {
+    library.eachFileRecurse { if (it.name.endsWith('.jar')) jarFolders << it.parentFile }
+}
+if (jarFolders) {
+    settingsEvaluated { settings ->
+        settings.dependencyResolutionManagement.repositories {
+            exclusiveContent {
+                forRepository { flatDir { dirs jarFolders } }
+                filter { includeModule('org.robolectric', 'nativeruntime-dist-compat') }
+            }
+        }
+    }
+}

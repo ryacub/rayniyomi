@@ -221,6 +221,11 @@ jobs:
           path: ~/.gradle/caches/modules-2/files-2.1/org.robolectric/nativeruntime-dist-compat
           key: robolectric-native-${{ steps.robolectric.outputs.version }}
 
+      - name: Read the Robolectric native library from disk
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/robolectric_library.init.gradle ~/.gradle/init.d/
+
       - name: Check preview determinism
         run: python3 scripts/check_preview_determinism.py
 
@@ -269,6 +274,11 @@ jobs:
         with:
           path: ~/.gradle/caches/modules-2/files-2.1/org.robolectric/nativeruntime-dist-compat
           key: robolectric-native-${{ steps.robolectric.outputs.version }}
+
+      - name: Read the Robolectric native library from disk
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/robolectric_library.init.gradle ~/.gradle/init.d/
 
       - name: Run unit tests
         run: ./gradlew :app:testStableDebugUnitTest :data:testDebugUnitTest :source-api:testAndroidHostTest :cloudstream-runtime-contract:test :cloudstream-runtime-host:testDebugUnitTest :cloudstream-runtime:testDebugUnitTest --build-cache

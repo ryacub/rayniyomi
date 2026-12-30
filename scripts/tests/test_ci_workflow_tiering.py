@@ -54,6 +54,14 @@ class CiWorkflowTieringTest(unittest.TestCase):
             restored = read_step(job, "Restore the Robolectric native library")
             self.assertIn(place.group(0), restored)
             self.assertLess(job.index("Restore the Robolectric"), job.index("run: ./gradlew"))
+            installed = read_step(job, "Read the Robolectric native library from disk")
+            self.assertIn("cp .github/gradle/robolectric_library.init.gradle ~/.gradle/init.d/", installed)
+            self.assertLess(job.index("Read the Robolectric native"), job.index("run: ./gradlew"))
+
+        folder = re.search(r"path: ~/\.gradle/(.*)", saved)
+        assert folder is not None
+        init_script = ROOT / ".github" / "gradle" / "robolectric_library.init.gradle"
+        self.assertIn(f"'{folder.group(1)}'", init_script.read_text(encoding="utf-8"))
 
     def test_emulator_workflows_are_removed(self) -> None:
         self.assertFalse((ROOT / ".github" / "workflows" / "theme_instrumentation_pr.yml").exists())
