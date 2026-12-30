@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollAction
@@ -189,6 +190,42 @@ class EntryToolbarSoftEdgeTest {
     }
 
     @Test
+    @Config(qualifiers = TABLET)
+    fun tabletAnimeSelectionAtTopHasNoPaneFade() {
+        val state = animeState()
+        show { TestAnimeScreen(state.value, isTabletUi = true) }
+
+        composeRule.runOnIdle {
+            val episodes = state.value.episodes
+            state.value = state.value.copy(
+                episodes = episodes.mapIndexed { index, item -> item.copy(selected = index == 0) },
+            )
+        }
+        composeRule.waitForIdle()
+
+        assertNoFade(START_PANE_X)
+        assertNoFade(LIST_PANE_X)
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tabletMangaSelectionAtTopHasNoPaneFade() {
+        val state = mangaState()
+        show { TestMangaScreen(state.value, isTabletUi = true) }
+
+        composeRule.runOnIdle {
+            val chapters = state.value.chapters
+            state.value = state.value.copy(
+                chapters = chapters.mapIndexed { index, item -> item.copy(selected = index == 0) },
+            )
+        }
+        composeRule.waitForIdle()
+
+        assertNoFade(START_PANE_X)
+        assertNoFade(LIST_PANE_X)
+    }
+
+    @Test
     fun turningTheNewInterfaceOffRemovesTheFade() {
         val state = mangaState()
         show { TestMangaScreen(state.value, isTabletUi = false) }
@@ -208,6 +245,7 @@ class EntryToolbarSoftEdgeTest {
         show { TestMangaScreen(state.value, isTabletUi = false, onChapterClicked = { chapterClicks++ }) }
         list().performScrollToIndex(10)
         composeRule.waitForIdle()
+        assertFade(START_PANE_X)
 
         composeRule.onRoot().performTouchInput { click(Offset(200f, TOOLBAR_HEIGHT + 10f)) }
 
@@ -373,11 +411,11 @@ class EntryToolbarSoftEdgeTest {
 
     private fun infoPane() = composeRule.onNode(hasScrollAction() and !hasScrollToIndexAction())
 
-    private fun SemanticsNodeInteraction.scrollDown() = scrollBy(200f)
-
-    private fun SemanticsNodeInteraction.scrollBy(pixels: Float) {
-        performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, pixels) }
+    private fun SemanticsNodeInteraction.scrollDown() {
+        performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 200f) }
         composeRule.waitForIdle()
+        val scrolled = fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("the pane did not scroll", scrolled > 0f)
     }
 
     private fun shade(x: Int, y: Int): Float {
