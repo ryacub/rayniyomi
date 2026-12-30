@@ -15,7 +15,7 @@ class TargetLanguagesTest {
     }
 
     @Test
-    fun `entries include English and Italian`() {
+    fun `entries list the fixed languages in order`() {
         val codes = TargetLanguages.entries("en").keys.toList()
         codes shouldContainExactly listOf(
             "en",
@@ -28,7 +28,20 @@ class TargetLanguagesTest {
             "ja",
             "ko",
             "zh-CN",
+            "ar",
         )
+    }
+
+    @Test
+    fun `Arabic has an English prompt name and picker name`() {
+        val previous = Locale.getDefault(Locale.Category.DISPLAY)
+        Locale.setDefault(Locale.Category.DISPLAY, Locale.ENGLISH)
+        try {
+            TargetLanguages.promptName("ar") shouldBe "Arabic"
+            TargetLanguages.displayName("ar") shouldBe "Arabic"
+        } finally {
+            Locale.setDefault(Locale.Category.DISPLAY, previous)
+        }
     }
 
     @Test

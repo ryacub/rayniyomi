@@ -973,6 +973,31 @@ class TranslationManagerTest {
         assertEquals(0, manager.languageGeneration.value)
     }
 
+    @Test
+    fun `a change to Arabic and back clears the chapter progress each time`() = runTest {
+        createEagerManager()
+        advanceUntilIdle() // subscribe the observer before the value changes
+        every { translationEngineFactory.create() } returns engine
+        mockBuildPageList(listOf(DownloadedChapterPage(0) { ByteArrayInputStream(byteArrayOf(1)) }))
+        coEvery { engine.detectAndTranslate(any(), any()) } coAnswers {
+            delay(10_000)
+            TranslationResult(emptyList())
+        }
+
+        listOf("ar", "en").forEachIndexed { index, language ->
+            manager.translateChapter(manga, chapter, source)
+            assertTrue(stateOf(chapter.id) is TranslationState.Translating)
+            assertTrue(manager.chapterTitles.value.isNotEmpty())
+
+            targetLanguageFlow.value = language
+            advanceUntilIdle()
+
+            assertTrue(manager.translationStates.value.isEmpty())
+            assertTrue(manager.chapterTitles.value.isEmpty())
+            assertEquals(index + 1, manager.languageGeneration.value)
+        }
+    }
+
     /**
      * Collectors of [TranslationManager.languageGeneration] resume only after
      * onTargetLanguageChanged returns, so they never observe a half-applied change.
