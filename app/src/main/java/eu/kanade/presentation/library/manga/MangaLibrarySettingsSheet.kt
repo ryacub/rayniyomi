@@ -1,0 +1,217 @@
+package eu.kanade.presentation.library.manga
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.SortByAlpha
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eu.kanade.presentation.components.SettingsSheet
+import eu.kanade.presentation.components.SortChoice
+import eu.kanade.presentation.entries.components.EntrySheetPageColumn
+import eu.kanade.presentation.library.components.LibraryFilterItem
+import eu.kanade.presentation.library.components.LibraryFilterKind
+import eu.kanade.presentation.library.components.LibraryFilterPage
+import eu.kanade.presentation.library.components.LibrarySheetInfo
+import eu.kanade.presentation.library.components.LibrarySortKind
+import eu.kanade.presentation.library.components.LibrarySortPage
+import eu.kanade.presentation.library.components.libraryFilterItem
+import eu.kanade.presentation.library.components.librarySheetTitle
+import eu.kanade.presentation.library.components.librarySortChoice
+import eu.kanade.presentation.library.components.libraryTrackerItem
+import eu.kanade.presentation.library.components.lockedByDownloadedOnly
+import eu.kanade.presentation.library.components.nextSortDescending
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
+import eu.kanade.tachiyomi.ui.library.manga.MangaLibrarySettingsScreenModel
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.core.common.preference.TriState
+import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.library.manga.model.MangaLibrarySort
+import tachiyomi.domain.library.manga.model.sort
+import tachiyomi.domain.library.model.LibraryDisplayMode
+import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
+
+@Composable
+internal fun MangaLibrarySettingsSheet(
+    onDismissRequest: () -> Unit,
+    screenModel: MangaLibrarySettingsScreenModel,
+    category: Category?,
+    shownDisplayMode: LibraryDisplayMode,
+    sheetInfo: LibrarySheetInfo,
+    initialPage: Int,
+) {
+    val libraryPreferences = screenModel.libraryPreferences
+    val downloadedOnly by screenModel.preferences.downloadedOnly().collectAsStateWithLifecycle()
+    val trackers by screenModel.trackersFlow.collectAsStateWithLifecycle()
+    val downloaded = filterItem(LibraryFilterKind.DOWNLOADED, screenModel, LibraryPreferences::filterDownloadedManga)
+    val filters = listOf(
+        filterItem(LibraryFilterKind.UNREAD, screenModel, LibraryPreferences::filterUnread),
+        // "Downloaded only" locks the row. The stored value stays.
+        if (downloadedOnly) downloaded.lockedByDownloadedOnly() else downloaded,
+        filterItem(LibraryFilterKind.STARTED, screenModel, LibraryPreferences::filterStartedManga),
+        filterItem(LibraryFilterKind.COMPLETED, screenModel, LibraryPreferences::filterCompletedManga),
+        filterItem(LibraryFilterKind.BOOKMARKED, screenModel, LibraryPreferences::filterBookmarkedManga),
+        filterItem(LibraryFilterKind.SCHEDULE, screenModel, LibraryPreferences::filterIntervalCustom),
+    )
+    val trackerFilters = trackers.map { service ->
+        key(service.id) {
+            val id = service.id.toInt()
+            val state by libraryPreferences.filterTrackedManga(id).collectAsStateWithLifecycle()
+            libraryTrackerItem(service.name, state) { screenModel.toggleTracker(id) }
+        }
+    }
+    SettingsSheet(
+        onDismissRequest = onDismissRequest,
+        title = stringResource(librarySheetTitle(initialPage)),
+    ) {
+        EntrySheetPageColumn {
+            when (initialPage) {
+                AllSettingsPage.FILTER.index -> LibraryFilterPage(
+                    count = sheetInfo.count,
+                    searchActive = sheetInfo.searchActive,
+                    filters = filters,
+                    trackers = trackerFilters,
+                    onReset = screenModel::resetFilters,
+                )
+                AllSettingsPage.SORT.index -> MangaSortPage(
+                    category = category,
+                    screenModel = screenModel,
+                    firstTitle = sheetInfo.firstTitle,
+                    hasTracker = trackers.isNotEmpty(),
+                )
+                AllSettingsPage.DISPLAY.index -> DisplayPage(
+                    libraryPreferences = libraryPreferences,
+                    displayMode = shownDisplayMode,
+                    newUi = true,
+                    onSelectDisplayMode = screenModel::setDisplayMode,
+                    onReset = screenModel::resetDisplay,
+                    covers = sheetInfo.covers,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun filterItem(
+    kind: LibraryFilterKind,
+    screenModel: MangaLibrarySettingsScreenModel,
+    preference: (LibraryPreferences) -> Preference<TriState>,
+): LibraryFilterItem {
+    val state by preference(screenModel.libraryPreferences).collectAsStateWithLifecycle()
+    return libraryFilterItem(kind, state) { screenModel.toggleFilter(preference) }
+}
+
+@Composable
+private fun MangaSortPage(
+    category: Category?,
+    screenModel: MangaLibrarySettingsScreenModel,
+    firstTitle: String?,
+    hasTracker: Boolean,
+) {
+    val sort = category.sort
+    LibrarySortPage(
+        firstTitle = firstTitle,
+        choices = mangaLibrarySortChoices(hasTracker = hasTracker),
+        selected = sort.type,
+        descending = !sort.isAscending,
+        resetEnabled = sort != MangaLibrarySort.default,
+        onReset = {
+            screenModel.setSort(category, MangaLibrarySort.Type.Alphabetical, MangaLibrarySort.Direction.Ascending)
+        },
+        onSelect = { type ->
+            val descending = nextSortDescending(
+                chosen = type == sort.type,
+                shuffle = type == MangaLibrarySort.Type.Random,
+                descending = !sort.isAscending,
+            )
+            screenModel.setSort(
+                category,
+                type,
+                if (descending) MangaLibrarySort.Direction.Descending else MangaLibrarySort.Direction.Ascending,
+            )
+        },
+    )
+}
+
+/** The sorts of the manga library in the order of the sheet. */
+@Composable
+internal fun mangaLibrarySortChoices(hasTracker: Boolean): List<SortChoice<MangaLibrarySort.Type>> = listOfNotNull(
+    librarySortChoice(
+        MangaLibrarySort.Type.LastRead,
+        LibrarySortKind.DATE,
+        stringResource(MR.strings.action_sort_last_read),
+        Icons.Outlined.Schedule,
+    ),
+    librarySortChoice(
+        MangaLibrarySort.Type.UnreadCount,
+        LibrarySortKind.COUNT,
+        stringResource(MR.strings.action_sort_unread_count),
+        Icons.Outlined.Visibility,
+    ),
+    librarySortChoice(
+        MangaLibrarySort.Type.LatestChapter,
+        LibrarySortKind.DATE,
+        stringResource(MR.strings.action_sort_latest_chapter),
+        Icons.Outlined.NewReleases,
+    ),
+    librarySortChoice(
+        MangaLibrarySort.Type.ChapterFetchDate,
+        LibrarySortKind.DATE,
+        stringResource(MR.strings.action_sort_chapter_fetch_date),
+        Icons.Outlined.FileDownload,
+    ),
+    librarySortChoice(
+        MangaLibrarySort.Type.LastUpdate,
+        LibrarySortKind.DATE,
+        stringResource(AYMR.strings.library_sheet_sort_last_manga_update),
+        Icons.Outlined.Update,
+    ),
+    librarySortChoice(
+        MangaLibrarySort.Type.Alphabetical,
+        LibrarySortKind.NAME,
+        stringResource(AYMR.strings.entry_sheet_sort_name),
+        Icons.Outlined.SortByAlpha,
+    ),
+    librarySortChoice(
+        MangaLibrarySort.Type.TotalChapters,
+        LibrarySortKind.COUNT,
+        stringResource(MR.strings.action_sort_total),
+        Icons.Outlined.BarChart,
+    ),
+    librarySortChoice(
+        MangaLibrarySort.Type.DateAdded,
+        LibrarySortKind.DATE,
+        stringResource(MR.strings.action_sort_date_added),
+        Icons.Outlined.CalendarToday,
+    ),
+    if (hasTracker) {
+        librarySortChoice(
+            MangaLibrarySort.Type.TrackerMean,
+            LibrarySortKind.SCORE,
+            stringResource(MR.strings.action_sort_tracker_score),
+            Icons.Outlined.StarOutline,
+        )
+    } else {
+        null
+    },
+    librarySortChoice(
+        MangaLibrarySort.Type.Random,
+        LibrarySortKind.SHUFFLE,
+        stringResource(MR.strings.action_sort_random),
+        Icons.Outlined.Shuffle,
+    ),
+)

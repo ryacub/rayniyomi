@@ -240,6 +240,7 @@
     <string name="download_ahead_info">Funguje pouze v případě, že aktuální kapitola/epizoda + ta následující jsou již staženy.</string>
     <string name="non_library_settings">Všechny přečtené/shlédnuté položky</string>
     <string name="action_sort_last_manga_update">Poslední aktualizace mangy</string>
+    <string name="library_sheet_sort_last_manga_update">Poslední aktualizace mangy</string>
     <string name="action_show_manga">Zobrazit mangu</string>
     <string name="action_display_show_continue_reading_button">Pokračovat ve sledování/čtení tlačítko</string>
     <string name="pref_update_only_completely_read">Přeskočit položky s neviděnými epizodami/nečtenými kapitolami</string>

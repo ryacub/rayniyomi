@@ -27,6 +27,7 @@ import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.library.components.LibraryHero
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
+import eu.kanade.presentation.library.components.SHEET_COVERS
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
@@ -84,6 +85,7 @@ import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
+import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.domain.history.manga.interactor.GetNextChapters
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.model.Chapter
@@ -184,6 +186,23 @@ class MangaLibraryScreenModel(
             }
             .flowOn(ioDispatcher)
             .onEach { hero -> mutableState.update { it.copy(hero = hero) } }
+            .launchIn(viewModelScope)
+
+        uiPreferences.newUi().changes()
+            .flatMapLatest { newUi -> if (newUi) getLibraryManga.subscribe(LibraryFilter()) else flowOf(emptyList()) }
+            .map { mangas ->
+                val totals = mangas.groupingBy { it.category }.eachCount()
+                val covers = mangas.asSequence().distinctBy { it.id }.take(SHEET_COVERS)
+                    .map<LibraryManga, Any> { it.manga.asMangaCover() }.toImmutableList()
+                totals to covers
+            }
+            .flowOn(ioDispatcher)
+            .onEach { (totals, covers) -> mutableState.update { it.copy(categoryTotals = totals, covers = covers) } }
+            .launchIn(viewModelScope)
+
+        uiPreferences.newUi().changes()
+            .flatMapLatest { newUi -> if (newUi) getCategories.subscribe() else flowOf(emptyList()) }
+            .onEach { categories -> mutableState.update { it.copy(allCategories = categories) } }
             .launchIn(viewModelScope)
 
         combine(
@@ -550,7 +569,9 @@ class MangaLibraryScreenModel(
     }
 
     fun showSettingsDialog(page: AllSettingsPage = AllSettingsPage.FILTER) {
-        mutableState.update { it.copy(dialog = Dialog.SettingsSheet(page)) }
+        val categories = state.value.categories
+        val categoryId = (categories.getOrNull(activeCategoryIndex) ?: categories.lastOrNull())?.id ?: -1L
+        mutableState.update { it.copy(dialog = Dialog.SettingsSheet(page, categoryId)) }
     }
 
     fun showSearchHelp() {
@@ -677,7 +698,10 @@ class MangaLibraryScreenModel(
     }
 
     sealed interface Dialog {
-        data class SettingsSheet(val page: AllSettingsPage = AllSettingsPage.FILTER) : Dialog
+        data class SettingsSheet(
+            val page: AllSettingsPage = AllSettingsPage.FILTER,
+            val categoryId: Long = -1L,
+        ) : Dialog
         data object SearchHelp : Dialog
         data class ChangeCategory(
             val manga: List<Manga>,
@@ -715,7 +739,10 @@ class MangaLibraryScreenModel(
         ),
         val showMangaCount: Boolean = false,
         val hero: LibraryHero? = null,
+        val categoryTotals: Map<Long, Int> = emptyMap(),
+        val covers: ImmutableList<Any> = persistentListOf(),
         val dialog: Dialog? = null,
+        val allCategories: List<Category> = emptyList(),
     ) {
         val libraryCount by lazy {
             library.values
@@ -730,6 +757,10 @@ class MangaLibraryScreenModel(
 
         val categories = library.keys.toList()
         private val categoriesById = categories.associateBy { it.id }
+
+        fun settingsCategory(dialog: Dialog.SettingsSheet): Category? =
+            allCategories.firstOrNull { it.id == dialog.categoryId }
+                ?: categories.firstOrNull { it.id == dialog.categoryId }
 
         fun getLibraryItemsByCategoryId(categoryId: Long): List<MangaLibraryItem>? {
             return library.firstNotNullOfOrNull { (k, v) -> v.takeIf { k.id == categoryId } }

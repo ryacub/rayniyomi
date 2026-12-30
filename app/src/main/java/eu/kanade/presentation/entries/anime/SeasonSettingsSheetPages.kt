@@ -1,15 +1,11 @@
 package eu.kanade.presentation.entries.anime
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.Notes
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CalendarToday
@@ -21,16 +17,13 @@ import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -38,9 +31,8 @@ import aniyomi.domain.anime.SeasonDisplayMode
 import coil3.ColorImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
-import eu.kanade.presentation.components.CoverCard
-import eu.kanade.presentation.components.CoverCardMark
-import eu.kanade.presentation.components.CoverCardRow
+import eu.kanade.presentation.components.CoverBadge
+import eu.kanade.presentation.components.CoverBadgeRows
 import eu.kanade.presentation.components.FilterHalf
 import eu.kanade.presentation.components.FilterPair
 import eu.kanade.presentation.components.LayoutPicture
@@ -49,7 +41,6 @@ import eu.kanade.presentation.components.LayoutTiles
 import eu.kanade.presentation.components.SheetNameChoice
 import eu.kanade.presentation.components.SheetNamePair
 import eu.kanade.presentation.components.SheetSlider
-import eu.kanade.presentation.components.SheetSwitchRow
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.EntryFilterSummary
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
@@ -69,9 +60,6 @@ import eu.kanade.presentation.entries.components.rememberItemNumberFormat
 import eu.kanade.presentation.entries.components.seasonSortKind
 import eu.kanade.presentation.entries.components.seasonSortOrderText
 import eu.kanade.presentation.entries.components.sortHeaderTitle
-import eu.kanade.presentation.library.components.DownloadsBadge
-import eu.kanade.presentation.library.components.LanguageBadge
-import eu.kanade.presentation.library.components.UnviewedBadge
 import eu.kanade.presentation.util.formatEpisodeNumber
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
@@ -81,10 +69,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 /** The first season that the list shows. It is the example of the Sort and Display pages. */
 internal data class SeasonSample(val title: String, val number: Double)
-
-// The card shows these numbers because a real count can be 0, and a badge at 0 draws nothing.
-private const val SAMPLE_DOWNLOADS = 3L
-private const val SAMPLE_UNSEEN = 12L
 
 /** The chosen words follow the order of the pairs on the screen. */
 internal fun seasonFilterSummary(
@@ -346,57 +330,34 @@ internal fun ColumnScope.SeasonSheetDisplayPage(
         onValueChange = onGridSizeChanged,
     )
 
-    val downloadedName = stringResource(MR.strings.label_downloaded)
-    val unseenName = stringResource(AYMR.strings.action_filter_unseen)
-    val localName = stringResource(MR.strings.action_display_local_badge)
-    val languageName = stringResource(MR.strings.action_display_language_badge)
-    val continueName = stringResource(AYMR.strings.entry_sheet_continue_button)
-    val language = LocalConfiguration.current.locales[0].language
-    CoverCardRow(
-        modifier = Modifier.padding(horizontal = 12.dp),
-        card = {
-            CoverCard(
-                cover = cover,
-                startBadges = if (overlayDownloaded || overlayUnseen) {
-                    {
-                        if (overlayDownloaded) {
-                            CoverCardMark(downloadedName) { DownloadsBadge(SAMPLE_DOWNLOADS) }
-                        }
-                        if (overlayUnseen) {
-                            CoverCardMark(unseenName) { UnviewedBadge(SAMPLE_UNSEEN) }
-                        }
-                    }
-                } else {
-                    null
-                },
-                endBadges = if (overlayLocal || overlayLang) {
-                    {
-                        if (overlayLocal) {
-                            CoverCardMark(localName) { LanguageBadge(isLocal = true, sourceLanguage = "") }
-                        }
-                        if (overlayLang) {
-                            CoverCardMark(languageName) {
-                                LanguageBadge(isLocal = false, sourceLanguage = language)
-                            }
-                        }
-                    }
-                } else {
-                    null
-                },
-                action = if (overlayContinue) {
-                    { CoverCardMark(continueName) { ContinueMark() } }
-                } else {
-                    null
-                },
-            )
-        },
-    ) {
-        BadgeRow(downloadedName, overlayDownloaded, onOverlayDownloadedChanged)
-        BadgeRow(unseenName, overlayUnseen, onOverlayUnseenChanged)
-        BadgeRow(localName, overlayLocal, onOverlayLocalChanged)
-        BadgeRow(languageName, overlayLang, onOverlayLangChanged)
-        BadgeRow(continueName, overlayContinue, onOverlayContinueChanged)
-    }
+    CoverBadgeRows(
+        cover = cover,
+        downloaded = CoverBadge(
+            stringResource(MR.strings.label_downloaded),
+            overlayDownloaded,
+            onOverlayDownloadedChanged,
+        ),
+        unviewed = CoverBadge(
+            stringResource(AYMR.strings.action_filter_unseen),
+            overlayUnseen,
+            onOverlayUnseenChanged,
+        ),
+        local = CoverBadge(
+            stringResource(MR.strings.action_display_local_badge),
+            overlayLocal,
+            onOverlayLocalChanged,
+        ),
+        language = CoverBadge(
+            stringResource(MR.strings.action_display_language_badge),
+            overlayLang,
+            onOverlayLangChanged,
+        ),
+        continueButton = CoverBadge(
+            stringResource(AYMR.strings.entry_sheet_continue_button),
+            overlayContinue,
+            onOverlayContinueChanged,
+        ),
+    )
 
     SheetNamePair(
         label = stringResource(AYMR.strings.entry_sheet_name_seasons_by),
@@ -421,36 +382,6 @@ internal fun ColumnScope.SeasonSheetDisplayPage(
             )
         },
     )
-}
-
-@Composable
-private fun BadgeRow(name: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    SheetSwitchRow(
-        name = name,
-        icon = null,
-        checked = checked,
-        onToggle = { onCheckedChange(!checked) },
-        modifier = Modifier.fillMaxWidth(),
-        minHeight = 48.dp,
-    )
-}
-
-/** The continue button of a library cover, drawn without a tap action. */
-@Composable
-private fun ContinueMark() {
-    Box(
-        modifier = Modifier
-            .size(32.dp)
-            .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.PlayArrow,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(20.dp),
-        )
-    }
 }
 
 private const val PREVIEW_TITLE = "Last Train"

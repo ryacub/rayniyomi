@@ -58,6 +58,7 @@ internal fun LibraryToolbar(
     onClickUpdateSummaryInfo: () -> Unit = {},
     onClickCloseUpdateSummary: () -> Unit = {},
     showFilterAction: Boolean = true,
+    onClickDisplayOptions: (() -> Unit)? = null,
 ) {
     Column {
         SelectionModeTransition(selectedCount) { count ->
@@ -82,6 +83,7 @@ internal fun LibraryToolbar(
                     scrollBehavior = scrollBehavior,
                     navigateUp = navigateUp,
                     showFilterAction = showFilterAction,
+                    onClickDisplayOptions = onClickDisplayOptions,
                 )
             }
         }
@@ -114,6 +116,7 @@ private fun LibraryRegularToolbar(
     scrollBehavior: TopAppBarScrollBehavior?,
     navigateUp: (() -> Unit)?,
     showFilterAction: Boolean,
+    onClickDisplayOptions: (() -> Unit)?,
 ) {
     val pillAlpha = if (isSystemInDarkTheme()) 0.12f else 0.08f
     val modifier = if (scrollBehavior?.isPinned == false) {
@@ -152,6 +155,12 @@ private fun LibraryRegularToolbar(
                         iconTint = filterTint,
                         onClick = onClickFilter,
                     ).takeIf { showFilterAction },
+                    onClickDisplayOptions?.let {
+                        AppBar.OverflowAction(
+                            title = stringResource(AYMR.strings.library_sheet_display_options),
+                            onClick = it,
+                        )
+                    },
                     AppBar.OverflowAction(
                         title = stringResource(MR.strings.action_update_library),
                         onClick = onClickGlobalUpdate,

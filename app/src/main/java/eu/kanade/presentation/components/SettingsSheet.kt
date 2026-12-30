@@ -48,7 +48,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.TabText
 
-private const val LARGE_TEXT_SCALE = 1.5f
+internal const val LARGE_TEXT_SCALE = 1.5f
 
 @OptIn(ExperimentalMaterial3Api::class)
 private val NoBackDismissProperties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)

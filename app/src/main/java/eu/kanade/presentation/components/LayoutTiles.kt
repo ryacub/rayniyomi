@@ -45,11 +45,12 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
 private val PictureShape = RoundedCornerShape(12.dp)
+internal val LayoutTileVerticalPadding = 4.dp
 
 // White has 3:1 on this band over any cover and over the empty box.
 private val TitleBand = Color.Black.copy(alpha = 0.67f)
 
-internal enum class LayoutPicture { COMPACT, COMFORTABLE, COVER_ONLY, LIST }
+internal enum class LayoutPicture { COMPACT, COMFORTABLE, COVER_ONLY, LIST, CARD }
 
 internal data class LayoutTile<T>(val value: T, val name: String, val picture: LayoutPicture)
 
@@ -99,7 +100,7 @@ private fun <T> Tile(tile: LayoutTile<T>, chosen: Boolean, covers: List<Any?>, o
     val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     val border = focusedBorder(interactionSource)
-        ?: if (chosen) BorderStroke(1.dp, colorScheme.primary) else null
+        ?: if (chosen) BorderStroke(2.dp, colorScheme.primary) else null
     Column(
         modifier = Modifier
             .selectable(
@@ -109,7 +110,7 @@ private fun <T> Tile(tile: LayoutTile<T>, chosen: Boolean, covers: List<Any?>, o
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .padding(horizontal = 2.dp, vertical = 4.dp),
+            .padding(horizontal = 2.dp, vertical = LayoutTileVerticalPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -147,6 +148,22 @@ private fun Picture(picture: LayoutPicture, covers: List<Any?>) {
                 ) {
                     PlainCover(cover(index), Modifier.size(width = 10.dp, height = 12.dp))
                     Line(width = 28, color = colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        LayoutPicture.CARD -> Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            repeat(2) { index ->
+                Column(
+                    modifier = Modifier
+                        .border(1.dp, colorScheme.outline, RoundedCornerShape(5.dp))
+                        .padding(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    PlainCover(cover(index), Modifier.size(width = 17.dp, height = 23.dp))
+                    Line(width = 17, color = colorScheme.onSurfaceVariant)
+                    Line(width = 10, color = colorScheme.onSurfaceVariant)
                 }
             }
         }
