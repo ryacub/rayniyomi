@@ -53,7 +53,10 @@ internal fun redActionButtonColors(background: Color): ButtonColors {
     return ButtonDefaults.buttonColors(containerColor = colors.fill, contentColor = colors.text)
 }
 
-/** Put it in the `bottomBar` slot of the page `Scaffold`, and do not add bottom insets again. */
+/**
+ * Put it in the `bottomBar` slot of the page `Scaffold`, and do not add bottom insets again.
+ * For a red action, pass the same background to `redActionButtonColors` and `containerColor`.
+ */
 @Composable
 fun MainButton(
     text: String,
