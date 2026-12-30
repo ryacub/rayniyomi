@@ -2,6 +2,7 @@ package eu.kanade.presentation.library.all
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -10,6 +11,9 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.track.AnimeTracker
+import eu.kanade.tachiyomi.data.track.BaseTracker
+import eu.kanade.tachiyomi.data.track.MangaTracker
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySettingsScreenModel
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySort
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySortType
@@ -46,10 +50,10 @@ class AllLibrarySettingsSheetTest {
     private val libraryPreferences = LibraryPreferences(store)
     private val uiPreferences = UiPreferences(store)
 
-    private fun setDialog(page: AllSettingsPage) {
+    private fun setDialog(page: AllSettingsPage, trackers: List<BaseTracker> = emptyList()) {
         val trackerManager = mockk<TrackerManager> {
-            every { loggedInTrackersFlow() } returns flowOf(emptyList())
-            every { loggedInTrackers() } returns emptyList()
+            every { loggedInTrackersFlow() } returns flowOf(trackers)
+            every { loggedInTrackers() } returns trackers
         }
         val screenModel = AllLibrarySettingsScreenModel(
             preferences = BasePreferences(context, store),
@@ -67,6 +71,35 @@ class AllLibrarySettingsSheetTest {
             }
         }
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `mixed tracker tap enables both media filters`() {
+        val tracker = mockk<BaseTracker>(moreInterfaces = arrayOf(AnimeTracker::class, MangaTracker::class))
+        every { tracker.id } returns 42L
+        every { tracker.name } returns "AniList"
+        uiPreferences.allFilterTrackedAnime(42).set(TriState.ENABLED_IS)
+        uiPreferences.allFilterTrackedManga(42).set(TriState.DISABLED)
+        setDialog(AllSettingsPage.FILTER, listOf(tracker))
+
+        composeRule.onNodeWithText("AniList").performClick()
+
+        assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedAnime(42).get())
+        assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedManga(42).get())
+    }
+
+    @Test
+    fun `compact selection and reset update the shown display mode`() {
+        setDialog(AllSettingsPage.DISPLAY)
+        val compact = context.stringResource(MR.strings.action_display_grid)
+        val card = context.stringResource(AYMR.strings.all_display_card_grid)
+
+        composeRule.onNodeWithText(compact).performClick()
+
+        composeRule.onNodeWithText(compact).assertIsSelected()
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
+        composeRule.onNodeWithText(card).assertIsSelected()
+        composeRule.onNodeWithText(compact).assertIsNotSelected()
     }
 
     @Test
