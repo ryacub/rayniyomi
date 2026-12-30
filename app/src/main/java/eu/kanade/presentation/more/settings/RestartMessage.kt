@@ -50,8 +50,9 @@ fun rememberRestartMessage(): () -> Unit {
     }
 }
 
+/** Material uses `inversePrimary` here, but that misses 4.5:1 in nine theme modes. */
 internal val ColorScheme.restartActionColor: Color
-    get() = inversePrimary
+    get() = inverseOnSurface
 
 /** Draws the restart message. The settings snackbar host and the previews use it. */
 @Composable
