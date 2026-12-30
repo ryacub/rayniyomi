@@ -30,7 +30,7 @@ fun PreferenceScaffold(
                     scrollBehavior = it,
                 )
             },
-            snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
+            snackbarHost = { snackbarHostState?.let { host -> SnackbarHost(host) { RestartSnackbar(it) } } },
             content = { contentPadding ->
                 PreferenceScreen(
                     items = itemsProvider(),

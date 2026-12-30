@@ -3,6 +3,8 @@ package eu.kanade.presentation.more.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
@@ -14,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -47,6 +50,19 @@ fun rememberRestartMessage(): () -> Unit {
     }
 }
 
+internal val ColorScheme.restartActionColor: Color
+    get() = inversePrimary
+
+/** Draws the restart message. The settings snackbar host and the previews use it. */
+@Composable
+internal fun RestartSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
+    Snackbar(
+        snackbarData = data,
+        modifier = modifier,
+        actionColor = MaterialTheme.colorScheme.restartActionColor,
+    )
+}
+
 private class PreviewSnackbarData(override val visuals: SnackbarVisuals) : SnackbarData {
     override fun performAction() = Unit
     override fun dismiss() = Unit
@@ -61,12 +77,12 @@ private class PreviewSnackbarVisuals(
 }
 
 @Composable
-private fun RestartSnackbarSample() {
+internal fun RestartSnackbarSample() {
     val visuals = PreviewSnackbarVisuals(
         message = stringResource(MR.strings.requires_app_restart),
         actionLabel = stringResource(MR.strings.action_ok),
     )
-    Snackbar(snackbarData = PreviewSnackbarData(visuals), modifier = Modifier.padding(12.dp))
+    RestartSnackbar(data = PreviewSnackbarData(visuals), modifier = Modifier.padding(12.dp))
 }
 
 @PreviewLightDark
