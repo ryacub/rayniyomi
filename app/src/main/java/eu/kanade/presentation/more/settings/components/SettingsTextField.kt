@@ -182,7 +182,13 @@ private fun SettingsTextFieldSample() {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         SettingsTextField(value = "My library", onValueChange = {}, label = "Name", modifier = field, onClear = {})
-        SettingsTextField(value = "abc", onValueChange = {}, label = "Port", modifier = field, errorMessage = "Use a number")
+        SettingsTextField(
+            value = "abc",
+            onValueChange = {},
+            label = "Port",
+            modifier = field,
+            errorMessage = "Use a number",
+        )
         SettingsTextField(value = "secret", onValueChange = {}, label = "Password", modifier = field, isSecret = true)
         SettingsTextField(value = "", onValueChange = {}, label = "Folder", modifier = field, helpText = "Optional")
     }

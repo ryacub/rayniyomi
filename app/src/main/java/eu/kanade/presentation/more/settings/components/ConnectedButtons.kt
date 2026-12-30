@@ -48,7 +48,12 @@ fun ConnectedButtons(
 @Composable
 private fun ConnectedButtonsSample() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ConnectedButtons(label = "Display", options = persistentListOf("Grid", "List"), selectedIndex = 0, onSelect = {})
+        ConnectedButtons(
+            label = "Display",
+            options = persistentListOf("Grid", "List"),
+            selectedIndex = 0,
+            onSelect = {},
+        )
         ConnectedButtons(
             label = "Cover size",
             options = persistentListOf("Small", "Medium", "Large"),
