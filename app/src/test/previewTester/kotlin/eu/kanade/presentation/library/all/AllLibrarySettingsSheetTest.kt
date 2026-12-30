@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
@@ -82,7 +83,7 @@ class AllLibrarySettingsSheetTest {
         uiPreferences.allFilterTrackedManga(42).set(TriState.DISABLED)
         setDialog(AllSettingsPage.FILTER, listOf(tracker))
 
-        composeRule.onNodeWithText("AniList").performClick()
+        composeRule.onNodeWithText("AniList").performScrollTo().performClick()
 
         assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedAnime(42).get())
         assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedManga(42).get())
@@ -94,7 +95,7 @@ class AllLibrarySettingsSheetTest {
         val compact = context.stringResource(MR.strings.action_display_grid)
         val card = context.stringResource(AYMR.strings.all_display_card_grid)
 
-        composeRule.onNodeWithText(compact).performClick()
+        composeRule.onNodeWithText(compact).performScrollTo().performClick()
 
         composeRule.onNodeWithText(compact).assertIsSelected()
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
