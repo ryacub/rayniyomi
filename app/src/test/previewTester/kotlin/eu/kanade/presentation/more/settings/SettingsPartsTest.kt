@@ -11,17 +11,26 @@ import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -29,6 +38,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -39,6 +49,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -58,6 +69,7 @@ import eu.kanade.presentation.more.settings.components.SettingsTextField
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -249,6 +261,50 @@ class SettingsPartsTest {
     }
 
     @Test
+    fun focusedCheckMarkRowHasAPrimaryOutline() {
+        val primary = setKeyboardContent {
+            Column {
+                CheckMarkRow(title = "First", selected = false, onClick = {})
+                CheckMarkRow(title = "Second", selected = false, onClick = {})
+            }
+        }
+
+        assertOutlineOnFocus(composeRule.onNodeWithText("First"), primary, edge = 1)
+        assertNotEquals(primary, pixelAtTop(composeRule.onNodeWithText("Second"), edge = 1))
+    }
+
+    @Test
+    fun focusedMainButtonHasAPrimaryOutline() {
+        val primary = setKeyboardContent { MainButton(text = "Start", onClick = {}) }
+
+        // The outline is outside the button, in the padding around it.
+        assertOutlineOnFocus(composeRule.onNodeWithText("Start"), primary, edge = -3)
+    }
+
+    @Test
+    fun focusedEmptyPageButtonHasAPrimaryOutline() {
+        val primary = setKeyboardContent {
+            EmptyPage(icon = Icons.Outlined.Info, text = "Nothing here", action = EmptyPageAction("Add one") {})
+        }
+
+        assertOutlineOnFocus(composeRule.onNodeWithText("Add one"), primary, edge = -3)
+    }
+
+    @Test
+    fun focusedTextFieldButtonsHaveAPrimaryOutline() {
+        val primary = setKeyboardContent {
+            SettingsTextField(value = "s3cret", onValueChange = {}, label = "Password", isSecret = true, onClear = {})
+        }
+
+        assertOutlineOnFocus(composeRule.onNodeWithContentDescription(clearText()), primary, edge = 1)
+        assertOutlineOnFocus(
+            composeRule.onNodeWithContentDescription(string(MR.strings.action_show_text)),
+            primary,
+            edge = 1,
+        )
+    }
+
+    @Test
     fun connectedButtonsSelectOneOfThree() {
         val selections = mutableListOf<Int>()
         setNewLookContent {
@@ -361,6 +417,38 @@ class SettingsPartsTest {
                 CompositionLocalProvider(LocalNewSettingsLook provides true, content = content)
             }
         }
+    }
+
+    private fun setKeyboardContent(content: @Composable () -> Unit): Int {
+        lateinit var inputModeManager: InputModeManager
+        var primary = Color.Unspecified
+        setNewLookContent {
+            inputModeManager = LocalInputModeManager.current
+            primary = MaterialTheme.colorScheme.primary
+            Column {
+                // Keyboard mode focuses the first button, so the part under test must come second.
+                TextButton(onClick = {}) { Text("Before") }
+                content()
+            }
+        }
+        composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+        return primary.toArgb()
+    }
+
+    private fun assertOutlineOnFocus(node: SemanticsNodeInteraction, primary: Int, edge: Int) {
+        assertNotEquals(primary, pixelAtTop(node, edge))
+
+        node.requestFocus()
+        composeRule.waitForIdle()
+
+        assertEquals(primary, pixelAtTop(node, edge))
+    }
+
+    // `edge` counts pixels down from the top of the node.
+    private fun pixelAtTop(node: SemanticsNodeInteraction, edge: Int): Int {
+        val bounds = node.fetchSemanticsNode().boundsInRoot
+        val pixels = composeRule.onRoot().captureToImage().toPixelMap()
+        return pixels[bounds.center.x.toInt(), bounds.top.toInt() + edge].toArgb()
     }
 
     private fun isTab() = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)

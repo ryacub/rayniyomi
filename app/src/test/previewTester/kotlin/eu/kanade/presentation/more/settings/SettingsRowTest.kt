@@ -5,12 +5,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -18,9 +27,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasTestTag
@@ -29,6 +41,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -38,6 +51,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsMainScreen
+import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.SETTINGS_ROW_END_ARROW_TAG
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
@@ -56,6 +70,7 @@ import kotlinx.coroutines.flow.flowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -347,6 +362,68 @@ class SettingsRowTest {
     }
 
     @Test
+    fun focusedRowHasAPrimaryOutline() {
+        val primary = setKeyboardContent {
+            Column {
+                TextPreferenceWidget(title = "First", onPreferenceClick = {})
+                TextPreferenceWidget(title = "Second", onPreferenceClick = {})
+            }
+        }
+
+        composeRule.onNodeWithText("First").requestFocus()
+        composeRule.waitForIdle()
+
+        assertEquals(primary, topEdge("First"))
+        assertNotEquals(primary, topEdge("Second"))
+    }
+
+    @Test
+    fun lockedRowDoesNotTakeTheOutlineOfItsButton() {
+        val primary = setKeyboardContent {
+            BasePreferenceWidget(
+                title = "Locked row",
+                lockedReason = "Needs a setting",
+                onClick = {},
+                widget = { TextButton(onClick = {}) { Text("Inner") } },
+            )
+        }
+
+        composeRule.onNodeWithText("Inner").requestFocus()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Inner").assertIsFocused()
+        assertNotEquals(primary, topEdge("Locked row"))
+    }
+
+    @Test
+    fun directCallersIgnoreTheReasonInTheOldLook() {
+        var clicks = 0
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Column {
+                    TextPreferenceWidget(title = "Text row", lockedReason = "Reason", onPreferenceClick = { clicks++ })
+                    SwitchPreferenceWidget(title = "Switch row", lockedReason = "Reason", onCheckedChanged = {
+                        clicks++
+                    })
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Reason", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Text row").performClick()
+        composeRule.onNodeWithText("Switch row").performClick()
+        composeRule.waitForIdle()
+        assertEquals(2, clicks)
+    }
+
+    @Test
+    fun plainTextRowIsNotDisabled() {
+        setNewLookContent { TextPreferenceWidget(title = "Plain row") }
+
+        composeRule.onNodeWithText("Plain row").assertIsEnabled()
+    }
+
+    @Test
     fun groupLabelIsAHeading() {
         var newLook by mutableStateOf(true)
         composeRule.setContent {
@@ -388,6 +465,23 @@ class SettingsRowTest {
                 CompositionLocalProvider(LocalNewSettingsLook provides true, content = content)
             }
         }
+    }
+
+    private fun setKeyboardContent(content: @Composable () -> Unit): Int {
+        lateinit var inputModeManager: InputModeManager
+        var primary = Color.Unspecified
+        setNewLookContent {
+            inputModeManager = LocalInputModeManager.current
+            primary = MaterialTheme.colorScheme.primary
+            content()
+        }
+        composeRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
+        return primary.toArgb()
+    }
+
+    private fun topEdge(title: String): Int {
+        val pixels = composeRule.onNodeWithText(title).captureToImage().toPixelMap()
+        return pixels[pixels.width / 2, 1].toArgb()
     }
 
     private fun endArrows() = composeRule.onAllNodesWithTag(SETTINGS_ROW_END_ARROW_TAG, useUnmergedTree = true)
