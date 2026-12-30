@@ -2,33 +2,18 @@ package eu.kanade.presentation.entries
 
 import android.app.Application
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.test.core.app.ApplicationProvider
-import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.Navigator
-import eu.kanade.domain.base.BasePreferences
-import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.presentation.entries.anime.AnimeScreen
-import eu.kanade.presentation.entries.manga.MangaScreen
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
-import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
-import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
-import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
-import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
-import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
-import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
-import io.mockk.every
 import io.mockk.mockk
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,8 +25,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
-import tachiyomi.domain.items.chapter.model.Chapter
-import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.service.LibraryPreferences
 
 @RunWith(RobolectricTestRunner::class)
@@ -63,24 +46,13 @@ class ContinueButtonTest {
     @Before
     fun setUp() {
         previousGraph = AppGraphHolder.graphOrNull
-        val store = InMemoryPreferenceStore()
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val basePreferences = BasePreferences(context, store)
-        val uiPreferences = UiPreferences(store).apply { dynamicEntryCoverTheming().set(false) }
-        val playerPreferences = PlayerPreferences(store)
-        val sourcePreferences = SourcePreferences(store)
-        AppGraphHolder.graph = mockk<AppGraph>(relaxed = true) {
-            every { this@mockk.basePreferences } returns basePreferences
-            every { this@mockk.uiPreferences } returns uiPreferences
-            every { this@mockk.playerPreferences } returns playerPreferences
-            every { this@mockk.sourcePreferences } returns sourcePreferences
-        }
+        installEntryScreenGraph()
         animeState = mutableStateOf(
             AnimeScreenModel.State.Success(
                 anime = Anime.create().copy(id = 1L, title = "Fixture Anime"),
                 source = mockk(relaxed = true),
                 isFromSource = false,
-                episodes = listOf("One", "Two", "Three").mapIndexed { index, name -> episode(index + 1L, name) },
+                episodes = listOf("One", "Two", "Three").mapIndexed { index, name -> testEpisode(index + 1L, name) },
                 seasons = emptyList(),
             ),
         )
@@ -89,7 +61,7 @@ class ContinueButtonTest {
                 manga = Manga.create().copy(id = 1L, title = "Fixture Manga"),
                 source = mockk(relaxed = true),
                 isFromSource = false,
-                chapters = (1L..3L).map(::chapter),
+                chapters = (1L..3L).map(::testChapter),
                 availableScanlators = emptySet(),
                 excludedScanlators = emptySet(),
             ),
@@ -100,18 +72,6 @@ class ContinueButtonTest {
     fun tearDown() {
         AppGraphHolder.graphOrNull = previousGraph
     }
-
-    private fun episode(id: Long, name: String) = EpisodeList.Item(
-        episode = Episode.create().copy(id = id, animeId = 1L, name = name, episodeNumber = id.toDouble()),
-        downloadState = AnimeDownload.State.NOT_DOWNLOADED,
-        downloadProgress = 0,
-    )
-
-    private fun chapter(id: Long) = ChapterList.Item(
-        chapter = Chapter.create().copy(id = id, mangaId = 1L, name = "Chapter $id", chapterNumber = id.toDouble()),
-        downloadState = MangaDownload.State.NOT_DOWNLOADED,
-        downloadProgress = 0,
-    )
 
     private fun continueButton() =
         composeRule.onNode(hasText("Start") or hasText("Resume", substring = true), useUnmergedTree = true)
@@ -127,7 +87,7 @@ class ContinueButtonTest {
     private fun setScreen(content: @Composable () -> Unit) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
-                Navigator(HostScreen(content))
+                Navigator(EntryHostScreen(content))
             }
         }
         composeRule.waitForIdle()
@@ -176,7 +136,7 @@ class ContinueButtonTest {
     private fun showOnlySeenEpisodesByRange() {
         val state = animeState.value
         val episodes = (1L..4L).map { id ->
-            episode(id, "Episode $id").let { it.copy(episode = it.episode.copy(seen = id < 4L)) }
+            testEpisode(id).let { it.copy(episode = it.episode.copy(seen = id < 4L)) }
         }
         animeState.value = state.copy(episodes = episodes, episodeRange = EntryNumberRange(1, 3))
         assertEquals(3, animeState.value.processedEpisodes.size)
@@ -185,7 +145,7 @@ class ContinueButtonTest {
     private fun showOnlyReadChaptersByRange() {
         val state = mangaState.value
         val chapters = (1L..4L).map { id ->
-            chapter(id).let { it.copy(chapter = it.chapter.copy(read = id < 4L)) }
+            testChapter(id).let { it.copy(chapter = it.chapter.copy(read = id < 4L)) }
         }
         mangaState.value = state.copy(chapters = chapters, chapterRange = EntryNumberRange(1, 3))
         assertEquals(3, mangaState.value.processedChapters.size)
@@ -348,38 +308,10 @@ class ContinueButtonTest {
 
     @Composable
     private fun MangaHost(isTabletUi: Boolean) {
-        MangaScreen(
+        TestMangaScreen(
             state = mangaState.value,
-            snackbarHostState = SnackbarHostState(),
-            nextUpdate = null,
             isTabletUi = isTabletUi,
-            chapterSwipeStartAction = LibraryPreferences.ChapterSwipeAction.Disabled,
-            chapterSwipeEndAction = LibraryPreferences.ChapterSwipeAction.Disabled,
             navigateUp = { navigateUpCalls++ },
-            onChapterClicked = { _, _ -> },
-            onDownloadChapter = null,
-            onAddToLibraryClicked = {},
-            onWebViewClicked = null,
-            onWebViewLongClicked = null,
-            onTrackingClicked = {},
-            onTagSearch = {},
-            onFilterButtonClicked = {},
-            onRefresh = {},
-            onContinueReading = {},
-            onSearch = { _, _ -> },
-            onCoverClicked = {},
-            onShareClicked = null,
-            onDownloadActionClicked = null,
-            onEditCategoryClicked = null,
-            onEditFetchIntervalClicked = null,
-            onMigrateClicked = null,
-            onMultiBookmarkClicked = { _, _ -> },
-            onMultiMarkAsReadClicked = { _, _ -> },
-            onMarkPreviousAsReadClicked = {},
-            onMultiDeleteClicked = {},
-            onChapterSwipe = { _, _ -> },
-            onTranslationChapter = null,
-            onChapterSelected = { _, _, _, _ -> },
             onAllChapterSelected = { selected ->
                 mangaAllSelectedCalls += selected
                 if (!selected) {
@@ -389,50 +321,15 @@ class ContinueButtonTest {
                     )
                 }
             },
-            onInvertSelection = {},
         )
     }
 
     @Composable
     private fun AnimeHost(isTabletUi: Boolean) {
-        AnimeScreen(
+        TestAnimeScreen(
             state = animeState.value,
-            relatedAnime = emptyList(),
-            onRelatedClick = {},
-            onRelatedLongClick = {},
-            snackbarHostState = SnackbarHostState(),
-            nextUpdate = null,
             isTabletUi = isTabletUi,
-            episodeSwipeStartAction = LibraryPreferences.EpisodeSwipeAction.Disabled,
-            episodeSwipeEndAction = LibraryPreferences.EpisodeSwipeAction.Disabled,
-            showNextEpisodeAirTime = false,
-            alwaysUseExternalPlayer = false,
             navigateUp = { navigateUpCalls++ },
-            onEpisodeClicked = { _, _ -> },
-            onDownloadEpisode = null,
-            onAddToLibraryClicked = {},
-            onWebViewClicked = null,
-            onWebViewLongClicked = null,
-            onTrackingClicked = null,
-            onTagSearch = {},
-            onFilterButtonClicked = {},
-            onRefresh = {},
-            onContinueWatching = {},
-            onSearch = { _, _ -> },
-            onCoverClicked = {},
-            onShareClicked = null,
-            onDownloadActionClicked = null,
-            onEditCategoryClicked = null,
-            onEditFetchIntervalClicked = null,
-            onMigrateClicked = null,
-            changeAnimeSkipIntro = null,
-            onMultiBookmarkClicked = { _, _ -> },
-            onMultiFillermarkClicked = { _, _ -> },
-            onMultiMarkAsSeenClicked = { _, _ -> },
-            onMarkPreviousAsSeenClicked = {},
-            onMultiDeleteClicked = {},
-            onEpisodeSwipe = { _, _ -> },
-            onEpisodeSelected = { _, _, _, _ -> },
             onAllEpisodeSelected = { selected ->
                 allSelectedCalls += selected
                 if (!selected) {
@@ -442,16 +339,6 @@ class ContinueButtonTest {
                     )
                 }
             },
-            onInvertSelection = {},
-            onSeasonClicked = {},
-            onContinueWatchingClicked = null,
         )
-    }
-
-    private class HostScreen(private val content: @Composable () -> Unit) : Screen {
-        override val key = "host"
-
-        @Composable
-        override fun Content() = content()
     }
 }
