@@ -109,7 +109,12 @@ private fun MainButtonSample() {
     Column {
         MainButton(text = "Create backup", onClick = {})
         MainButton(text = "Restore", onClick = {}, enabled = false, lockedReason = "Select a backup file first")
-        MainButton(text = "Delete downloads", onClick = {}, colors = redActionButtonColors(colors.surface))
+        MainButton(
+            text = "Delete downloads",
+            onClick = {},
+            colors = redActionButtonColors(colors.surface),
+            containerColor = colors.surface,
+        )
         MainButton(
             text = "Clear database",
             onClick = {},

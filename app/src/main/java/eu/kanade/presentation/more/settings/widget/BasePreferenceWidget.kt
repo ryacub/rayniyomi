@@ -67,8 +67,8 @@ internal fun BasePreferenceWidget(
     val locked = newLook && !lockedReason.isNullOrBlank()
     val active = enabled && !locked
     val dim = if (newLook && !active) Modifier.alpha(DISABLED_ALPHA) else Modifier
-    // A row without a click would take the outline of a button inside it.
-    val ring = if (onClick != null) Modifier.focusRing(RoundedCornerShape(24.dp)) else Modifier
+    // A row that cannot take focus would show the outline of a button inside it.
+    val ring = if (active && onClick != null) Modifier.focusRing(RoundedCornerShape(24.dp)) else Modifier
     val action = if (newLook) {
         ring.then(Modifier.rowAction(onClick, toggled, active))
     } else {
