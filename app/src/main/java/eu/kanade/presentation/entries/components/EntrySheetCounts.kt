@@ -219,11 +219,15 @@ internal fun entryFilterSummary(
     downloadedOnly: Boolean,
     range: EntryNumberRange?,
     hiddenScanlators: Int = 0,
+    searchActive: Boolean = false,
+    activeTrackers: Int = 0,
 ): EntryFilterSummary {
     val line = when {
-        count.shown == 0 && count.total > 0 && chosenWords.size == 2 && range == null ->
+        count.shown == 0 && count.total > 0 && chosenWords.size == 2 && range == null &&
+            !searchActive && activeTrackers == 0 ->
             FilterHeaderLine.NoneMatches(chosenWords[0], chosenWords[1])
-        downloadedOnly && chosenWords.size == 1 && range == null -> FilterHeaderLine.DownloadedOnly
+        downloadedOnly && chosenWords.size == 1 && range == null && activeTrackers == 0 ->
+            FilterHeaderLine.DownloadedOnly
         count.total > 0 && count.shown == count.total && hiddenScanlators > 0 ->
             FilterHeaderLine.ScanlatorsHidden(hiddenScanlators)
         count.total > 0 && count.shown == count.total -> FilterHeaderLine.AllShown
@@ -233,7 +237,7 @@ internal fun entryFilterSummary(
         shown = count.shown,
         total = count.total,
         line = line,
-        resetEnabled = range != null || chosenWords.size > (if (downloadedOnly) 1 else 0),
+        resetEnabled = range != null || chosenWords.size + activeTrackers > (if (downloadedOnly) 1 else 0),
         range = range,
         showRangeRow = count.total > RANGE_ROW_THRESHOLD || range != null,
     )

@@ -3,6 +3,8 @@ package eu.kanade.presentation.library.manga
 import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
@@ -45,11 +47,13 @@ class MangaLibraryDisplayPageTest {
     }
 
     @Test
-    fun `with the new interface the Card grid chip is selected and the chips checkbox shows`() {
+    fun `with the new interface the Card tile is selected and the category chips switch shows`() {
         setPage(LibraryDisplayMode.CardGrid, newUi = true)
 
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.all_display_card_grid)).assertIsSelected()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_show_category_chips)).assertExists()
+        composeRule.onNode(
+            hasText(context.stringResource(AYMR.strings.library_sheet_layout_card)) and isSelectable(),
+        ).assertIsSelected()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_category_chips)).assertExists()
     }
 
     @Test

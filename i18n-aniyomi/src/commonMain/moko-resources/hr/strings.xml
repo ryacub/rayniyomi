@@ -425,6 +425,7 @@
     <string name="download_ahead_info">Radi samo ako je trenutačno i sljedeće poglavlje/epizoda već preuzeto.</string>
     <string name="non_library_settings">Svi pročitani/gledani unosi</string>
     <string name="action_sort_last_manga_update">Zadnje aktualiziranje mange</string>
+    <string name="library_sheet_sort_last_manga_update">Zadnje aktualiziranje mange</string>
     <string name="action_show_manga">Prikaži manga</string>
     <string name="action_display_show_continue_reading_button">Gumb za nastavljanje gledanja/čitanja</string>
     <string name="pref_update_only_completely_read">Preskoči unose s nepogledanim epizodama/nepročitanim poglavljima</string>

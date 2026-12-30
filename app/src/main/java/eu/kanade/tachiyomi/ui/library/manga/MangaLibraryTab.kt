@@ -310,6 +310,8 @@ data object MangaLibraryTab : Tab {
                     },
                     onClickFilter = screenModel::showSettingsDialog,
                     showFilterAction = !newUi,
+                    onClickDisplayOptions = { screenModel.showSettingsDialog(AllSettingsPage.DISPLAY) }
+                        .takeIf { newUi },
                     onClickSearchHelp = screenModel::showSearchHelp,
                     onClickRefresh = {
                         onClickRefresh(
@@ -471,7 +473,13 @@ data object MangaLibraryTab : Tab {
         val onDismissRequest = screenModel::closeDialog
         when (val dialog = state.dialog) {
             is MangaLibraryScreenModel.Dialog.SettingsSheet -> run {
-                val category = state.categories.getOrNull(screenModel.activeCategoryIndex)
+                // With the new UI the sheet keeps the category it opened on, looked up fresh so
+                // sort changes show even while a filter hides that category (for example Default).
+                val category = if (newUi) {
+                    state.settingsCategory(dialog)
+                } else {
+                    state.categories.getOrNull(screenModel.activeCategoryIndex)
+                }
                 if (category == null) {
                     onDismissRequest()
                     return@run
@@ -483,6 +491,7 @@ data object MangaLibraryTab : Tab {
                     shownDisplayMode = shownDisplayMode,
                     initialPage = dialog.page.index,
                     newUi = newUi,
+                    sheetInfo = remember(state, category) { state.sheetInfo(category) },
                 )
             }
             is MangaLibraryScreenModel.Dialog.SearchHelp -> {

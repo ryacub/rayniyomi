@@ -104,4 +104,12 @@
         <item quantity="one">season, all shown</item>
         <item quantity="other">seasons, all shown</item>
     </plurals>
+    <plurals name="library_sheet_of_titles">
+        <item quantity="one">of %1$s title</item>
+        <item quantity="other">of %1$s titles</item>
+    </plurals>
+    <plurals name="library_sheet_titles_all_shown">
+        <item quantity="one">title, all shown</item>
+        <item quantity="other">titles, all shown</item>
+    </plurals>
 </resources>

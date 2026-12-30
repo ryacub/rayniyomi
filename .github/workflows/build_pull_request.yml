@@ -211,11 +211,21 @@ jobs:
       - name: Set up gradle
         uses: gradle/actions/setup-gradle@94baf225fe0a508e581a564467443d0e2379123b # v4.3.0
 
+      - name: Read the Robolectric version
+        id: robolectric
+        run: python3 scripts/robolectric_version.py >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Robolectric native library
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.gradle/caches/modules-2/files-2.1/org.robolectric/nativeruntime-dist-compat
+          key: robolectric-native-${{ steps.robolectric.outputs.version }}
+
       - name: Check preview determinism
         run: python3 scripts/check_preview_determinism.py
 
       - name: Run hand-written preview tests
-        run: ./gradlew :app:testStableDebugUnitTest --tests '*BrowseRedesignRecentSearchesTest' --tests '*BrowseSourceKeyboardLayoutTest' --tests '*DeepLinkNoResultsTest' --tests '*MigrationJobQueueTest' --tests '*MigrateSeasonSelectSnackbarTest' --tests '*ExtensionDetailsSourceTitleTest' --tests '*CollapsingHeaderColumnTest' --tests '*LibraryToolsRowTest' --tests '*LibraryContentToolsRowTest' --tests '*ContinueRowFadeMaskTest' --tests '*LibraryCategoryChipsTest' --tests '*LibraryDisplayPageTest' --tests '*LibrarySettingsSheetTest' --tests '*LibraryBadgesTest' --tests '*MediaChipRowTest' --tests '*LibraryChipRowTest' --tests '*UpdatesCategoryFilterContentTest' --tests '*UpcomingCategoryFilterSheetTest' --tests '*EntrySettingsSheetPreviewTest' --tests '*EntryDynamicCoverThemeTest' --tests '*SettingsSheetTitleRowTest' --tests '*UpdatesMediaScaffoldTest' --tests '*HistoryMediaScreenTest' --tests '*BrowseExtensionButtonsTest' --tests '*BrowseExtensionProgressTest' --tests '*SelectedItemColorsTest' --tests '*RecoverySelectedRowColorsTest' --tests '*SmallNoteColorsTest' --tests '*SeekBarReadAheadTest' --tests '*DoomMatrixXmlThemeTest' --tests '*FilterPairTest' --tests '*.NumberRangeTest' --tests '*ContinueButtonTest' --tests '*SettingsLightNovelScreenTest' --tests '*DownloadQueueRowTest' -Prayniyomi.previewScreenshots=true --build-cache
+        run: ./gradlew :app:testStableDebugUnitTest --tests '*BrowseRedesignRecentSearchesTest' --tests '*BrowseSourceKeyboardLayoutTest' --tests '*DeepLinkNoResultsTest' --tests '*MigrationJobQueueTest' --tests '*MigrateSeasonSelectSnackbarTest' --tests '*ExtensionDetailsSourceTitleTest' --tests '*CollapsingHeaderColumnTest' --tests '*LibraryToolsRowTest' --tests '*LibraryContentToolsRowTest' --tests '*ContinueRowFadeMaskTest' --tests '*LibraryCategoryChipsTest' --tests '*LibraryDisplayPageTest' --tests '*LibrarySettingsSheetTest' --tests '*LibraryBadgesTest' --tests '*MediaChipRowTest' --tests '*LibraryChipRowTest' --tests '*UpdatesCategoryFilterContentTest' --tests '*UpcomingCategoryFilterSheetTest' --tests '*EntrySettingsSheetPreviewTest' --tests '*EntryDynamicCoverThemeTest' --tests '*SettingsSheetTitleRowTest' --tests '*UpdatesMediaScaffoldTest' --tests '*HistoryMediaScreenTest' --tests '*BrowseExtensionButtonsTest' --tests '*BrowseExtensionProgressTest' --tests '*SelectedItemColorsTest' --tests '*RecoverySelectedRowColorsTest' --tests '*SmallNoteColorsTest' --tests '*SeekBarReadAheadTest' --tests '*DoomMatrixXmlThemeTest' --tests '*FilterPairTest' --tests '*.NumberRangeTest' --tests '*ContinueButtonTest' --tests '*SettingsLightNovelScreenTest' --tests '*DownloadQueueRowTest' --tests '*LibrarySheetPartsTest' --tests '*SheetMarkRowTest' --tests '*LibraryToolbarTest' -Prayniyomi.previewScreenshots=true --build-cache
 
       - name: Verify shared and preview screenshots
         run: ./gradlew :presentation-core:testDebugUnitTest :app:testStableDebugUnitTest --tests '*RoborazziPreviewParameterizedTests*' -Prayniyomi.previewScreenshots=true -Proborazzi.test.verify=true --continue --build-cache
@@ -249,6 +259,16 @@ jobs:
 
       - name: Set up gradle
         uses: gradle/actions/setup-gradle@94baf225fe0a508e581a564467443d0e2379123b # v4.3.0
+
+      - name: Read the Robolectric version
+        id: robolectric
+        run: python3 scripts/robolectric_version.py >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Robolectric native library
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.gradle/caches/modules-2/files-2.1/org.robolectric/nativeruntime-dist-compat
+          key: robolectric-native-${{ steps.robolectric.outputs.version }}
 
       - name: Run unit tests
         run: ./gradlew :app:testStableDebugUnitTest :data:testDebugUnitTest :source-api:testAndroidHostTest :cloudstream-runtime-contract:test :cloudstream-runtime-host:testDebugUnitTest :cloudstream-runtime:testDebugUnitTest --build-cache

@@ -420,6 +420,7 @@
     <string name="download_ahead_info">Só funciona se o capítulo/episódio atual + o próximo já estiverem baixados.</string>
     <string name="non_library_settings">Todas as entradas lidas/assistidas</string>
     <string name="action_sort_last_manga_update">Última atualização do mangá</string>
+    <string name="library_sheet_sort_last_manga_update">Última atualização do mangá</string>
     <string name="action_show_manga">Mostrar mangá</string>
     <string name="action_display_show_continue_reading_button">Botão Continuar assistindo/lendo</string>
     <string name="pref_update_only_completely_read">Pular itens com episódios/capítulos não lidos</string>

@@ -72,6 +72,8 @@ internal fun PillBox(
     modifier: Modifier = Modifier,
     idleBorder: BorderStroke? = null,
     minHeight: Dp = 54.dp,
+    horizontalPadding: Dp = 14.dp,
+    inset: Dp = 0.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -86,13 +88,14 @@ internal fun PillBox(
         Box(
             Modifier
                 .matchParentSize()
+                .padding(horizontal = inset)
                 .clip(PillShape)
                 .then(if (border != null) Modifier.border(border, PillShape) else Modifier)
                 .background(if (filled) colorScheme.secondaryContainer else Color.Transparent)
                 .indication(interactionSource, LocalIndication.current),
         )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = inset + horizontalPadding, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = content,

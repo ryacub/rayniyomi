@@ -41,6 +41,20 @@ class CiWorkflowTieringTest(unittest.TestCase):
         self.assertIn("branches:\n      - main", workflow)
         self.assertNotIn("branches:\n      - '*'", workflow)
 
+    def test_pr_jobs_restore_the_native_library_that_main_saves(self) -> None:
+        main = read_workflow("test_library_cache.yml")
+        saved = read_step(read_job(main, "save"), "Restore or save the library")
+        place = re.search(r"          path: .*\n          key: .*", saved)
+        assert place is not None
+
+        self.assertIn("branches:\n      - main", main)
+        pull_request = read_workflow("build_pull_request.yml")
+        for job_id in ("preview_screenshots", "test"):
+            job = read_job(pull_request, job_id)
+            restored = read_step(job, "Restore the Robolectric native library")
+            self.assertIn(place.group(0), restored)
+            self.assertLess(job.index("Restore the Robolectric"), job.index("run: ./gradlew"))
+
     def test_emulator_workflows_are_removed(self) -> None:
         self.assertFalse((ROOT / ".github" / "workflows" / "theme_instrumentation_pr.yml").exists())
 
