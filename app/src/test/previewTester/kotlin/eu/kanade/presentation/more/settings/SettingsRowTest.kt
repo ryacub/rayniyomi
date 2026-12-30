@@ -38,12 +38,14 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
+import eu.kanade.presentation.more.settings.widget.SETTINGS_ROW_END_ARROW_TAG
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.setting.PlayerSettingsScreen
+import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.every
 import io.mockk.mockk
@@ -61,6 +63,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
 @RunWith(RobolectricTestRunner::class)
@@ -75,6 +78,7 @@ class SettingsRowTest {
 
     private val testUiPreferences = UiPreferences(InMemoryPreferenceStore())
     private val testSourcePreferences = SourcePreferences(InMemoryPreferenceStore())
+    private val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
 
     @Before
     fun setUp() {
@@ -105,6 +109,20 @@ class SettingsRowTest {
 
         composeRule.onNodeWithText(string(AYMR.strings.pref_player_internal)).assertIsDisplayed()
         endArrows().assertCountEquals(0)
+    }
+
+    @Test
+    fun settingsScreenRowsAreButtonsInTheNewLook() {
+        openSettings(newUi = true)
+
+        composeRule.onNodeWithText(string(MR.strings.pref_category_appearance)).assert(isButton)
+    }
+
+    @Test
+    fun settingsScreenRowsKeepTheOldLook() {
+        openSettings(newUi = false)
+
+        composeRule.onNodeWithText(string(MR.strings.pref_category_appearance)).assert(!isButton)
     }
 
     @Test
@@ -338,6 +356,15 @@ class SettingsRowTest {
         }
     }
 
+    private fun openSettings(newUi: Boolean) {
+        testUiPreferences.newUi().set(newUi)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Navigator(SettingsScreen())
+            }
+        }
+    }
+
     private fun setNewLookContent(content: @Composable () -> Unit) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
@@ -346,10 +373,10 @@ class SettingsRowTest {
         }
     }
 
-    private fun endArrows() = composeRule.onAllNodesWithTag(END_ARROW_TAG, useUnmergedTree = true)
+    private fun endArrows() = composeRule.onAllNodesWithTag(SETTINGS_ROW_END_ARROW_TAG, useUnmergedTree = true)
 
     private fun endArrowsOfRow(title: String) = composeRule.onAllNodes(
-        hasTestTag(END_ARROW_TAG) and hasParent(hasAnyChild(hasText(title))),
+        hasTestTag(SETTINGS_ROW_END_ARROW_TAG) and hasParent(hasAnyChild(hasText(title))),
         useUnmergedTree = true,
     )
 
@@ -365,8 +392,4 @@ class SettingsRowTest {
 
     private fun string(resource: StringResource) =
         ApplicationProvider.getApplicationContext<Application>().stringResource(resource)
-
-    private companion object {
-        const val END_ARROW_TAG = "settingsRowEndArrow"
-    }
 }

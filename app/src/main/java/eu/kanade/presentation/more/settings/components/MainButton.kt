@@ -62,11 +62,13 @@ fun MainButton(
     enabled: Boolean = true,
     lockedReason: String? = null,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
+    containerColor: Color = MaterialTheme.colorScheme.background,
 ) {
     val reason = lockedReason?.takeIf { !enabled && it.isNotBlank() }
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(containerColor)
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
             ),
@@ -108,9 +110,12 @@ private fun MainButtonSample() {
         MainButton(text = "Create backup", onClick = {})
         MainButton(text = "Restore", onClick = {}, enabled = false, lockedReason = "Select a backup file first")
         MainButton(text = "Delete downloads", onClick = {}, colors = redActionButtonColors(colors.surface))
-        Column(modifier = Modifier.background(colors.surfaceContainer)) {
-            MainButton(text = "Clear database", onClick = {}, colors = redActionButtonColors(colors.surfaceContainer))
-        }
+        MainButton(
+            text = "Clear database",
+            onClick = {},
+            colors = redActionButtonColors(colors.surfaceContainer),
+            containerColor = colors.surfaceContainer,
+        )
     }
 }
 

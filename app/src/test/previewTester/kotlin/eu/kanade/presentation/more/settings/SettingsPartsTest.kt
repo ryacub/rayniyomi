@@ -25,6 +25,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -136,17 +137,24 @@ class SettingsPartsTest {
 
     @Test
     fun textFieldShowsItsErrorAndLocksSave() {
-        val errorMessage = "Enter a number"
+        var errorMessage by mutableStateOf<String?>("Enter a number")
         setNewLookContent {
             Column {
                 SettingsTextField(value = "abc", onValueChange = {}, label = "Port", errorMessage = errorMessage)
-                MainButton(text = "Save", onClick = {}, enabled = errorMessage.isEmpty())
+                MainButton(text = "Save", onClick = {}, enabled = errorMessage == null)
             }
         }
 
-        composeRule.onNodeWithText(errorMessage, useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNode(hasSetTextAction()).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
+        composeRule.onNodeWithText("Enter a number", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Enter a number"))
         composeRule.onNodeWithText("Save").assertIsNotEnabled()
+
+        errorMessage = null
+
+        composeRule.onNodeWithText("Enter a number", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNode(hasSetTextAction()).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        composeRule.onNodeWithText("Save").assertIsEnabled()
     }
 
     @Test
