@@ -16,6 +16,7 @@ import eu.kanade.presentation.components.SheetPageTitleRow
 import eu.kanade.presentation.components.SheetRowIcon
 import eu.kanade.presentation.components.SheetToggleRow
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -31,7 +32,7 @@ internal fun ScanlatorPage(
         SheetPageTitleRow(
             title = stringResource(MR.strings.scanlator),
             onBack = onBack,
-            actionText = stringResource(tachiyomi.i18n.aniyomi.AYMR.strings.entry_sheet_show_all),
+            actionText = stringResource(AYMR.strings.entry_sheet_show_all),
             onAction = onShowAll,
             actionEnabled = excludedScanlators.isNotEmpty(),
         )

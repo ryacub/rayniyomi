@@ -17,8 +17,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -47,6 +50,7 @@ import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
+import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
 import io.mockk.mockk
 import org.junit.After
@@ -671,6 +675,178 @@ class EntryToolsRowScreenTest {
         composeRule.waitForIdle()
         val after = list().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         assertTrue("scroll changed from $before to $after", kotlin.math.abs(before - after) < 1f)
+    }
+
+    @Test
+    fun chapterFilterBadgeShowsTwoFiltersRangeAndHiddenScanlator() {
+        val state = mangaState()
+        val tablet = mutableStateOf(false)
+        show { TestMangaScreen(state.value, isTabletUi = tablet.value) }
+        listOf(false, true).forEach { isTablet ->
+            composeRule.runOnIdle {
+                tablet.value = isTablet
+                state.value = state.value.copy(
+                    manga = state.value.manga.copy(
+                        chapterFlags = Manga.CHAPTER_SORTING_NUMBER or
+                            Manga.CHAPTER_SHOW_UNREAD or
+                            Manga.CHAPTER_SHOW_DOWNLOADED,
+                    ),
+                    chapterRange = null,
+                    availableScanlators = emptySet(),
+                    excludedScanlators = emptySet(),
+                )
+            }
+            composeRule.waitForIdle()
+            assertFilterBadge(2)
+
+            composeRule.runOnIdle {
+                state.value = state.value.copy(
+                    manga = state.value.manga.copy(
+                        chapterFlags = Manga.CHAPTER_SORTING_NUMBER or Manga.CHAPTER_SHOW_UNREAD,
+                    ),
+                    chapterRange = EntryNumberRange.of(1, 10),
+                )
+            }
+            composeRule.waitForIdle()
+            assertFilterBadge(2)
+
+            composeRule.runOnIdle {
+                state.value = state.value.copy(
+                    manga = state.value.manga.copy(chapterFlags = Manga.CHAPTER_SORTING_NUMBER),
+                    chapterRange = null,
+                    availableScanlators = setOf("Alpha"),
+                    excludedScanlators = setOf("Alpha"),
+                )
+            }
+            composeRule.waitForIdle()
+            assertFilterBadge(1)
+        }
+    }
+
+    @Test
+    fun episodeFilterBadgeShowsFilterAndRange() {
+        val state = animeState()
+        val tablet = mutableStateOf(false)
+        show { TestAnimeScreen(state.value, isTabletUi = tablet.value) }
+        listOf(false, true).forEach { isTablet ->
+            composeRule.runOnIdle {
+                tablet.value = isTablet
+                state.value = state.value.copy(
+                    anime = state.value.anime.copy(
+                        episodeFlags = state.value.anime.episodeFlags or Anime.EPISODE_SHOW_UNSEEN,
+                    ),
+                    episodeRange = EntryNumberRange.of(1, 10),
+                )
+            }
+            composeRule.waitForIdle()
+            assertFilterBadge(2)
+        }
+    }
+
+    @Test
+    fun seasonFilterBadgeShowsTwoFiltersAndDownloadedOnly() {
+        val state = animeState(seasons = true)
+        val baseSeasonFlags = state.value.anime.seasonFlags
+        val tablet = mutableStateOf(false)
+        show { TestAnimeScreen(state.value, isTabletUi = tablet.value) }
+        listOf(false, true).forEach { isTablet ->
+            composeRule.runOnIdle {
+                tablet.value = isTablet
+                state.value = state.value.copy(
+                    anime = state.value.anime.copy(
+                        seasonFlags = baseSeasonFlags or
+                            Anime.SEASON_SHOW_DOWNLOADED or
+                            Anime.SEASON_SHOW_UNSEEN,
+                    ),
+                )
+            }
+            composeRule.waitForIdle()
+            assertFilterBadge(2)
+
+            composeRule.runOnIdle {
+                state.value = state.value.copy(
+                    anime = state.value.anime.copy(
+                        seasonFlags = baseSeasonFlags or Anime.SEASON_SHOW_DOWNLOADED,
+                    ),
+                )
+            }
+            composeRule.waitForIdle()
+            assertFilterBadge(1)
+        }
+    }
+
+    @Test
+    fun listHeaderHasNoFilterClickInNewLook() {
+        val mode = mutableStateOf(0)
+        val tablet = mutableStateOf(false)
+        val episodes = animeState()
+        val manga = mangaState()
+        val seasons = animeState(seasons = true)
+        show {
+            when (mode.value) {
+                0 -> TestAnimeScreen(episodes.value, isTabletUi = tablet.value)
+                1 -> TestMangaScreen(manga.value, isTabletUi = tablet.value)
+                else -> TestAnimeScreen(seasons.value, isTabletUi = tablet.value)
+            }
+        }
+        listOf(false, true).forEach { isTablet ->
+            listOf(0, 1, 2).forEach { kind ->
+                composeRule.runOnIdle {
+                    tablet.value = isTablet
+                    mode.value = kind
+                }
+                composeRule.waitForIdle()
+                val label = when (kind) {
+                    0 -> "40 episodes"
+                    1 -> "40 chapters"
+                    else -> "2 seasons"
+                }
+                composeRule.onNodeWithText(label)
+                    .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+            }
+        }
+    }
+
+    @Test
+    fun selectionDisablesBothButtonsAndMenuHasDisplayOptions() {
+        val state = mangaState()
+        val tablet = mutableStateOf(false)
+        show {
+            TestMangaScreen(
+                state.value,
+                isTabletUi = tablet.value,
+                onDisplayOptionsClicked = { displayCalls++ },
+            )
+        }
+        listOf(false, true).forEach { isTablet ->
+            composeRule.runOnIdle {
+                tablet.value = isTablet
+                state.value = state.value.copy(
+                    chapters = state.value.chapters.mapIndexed { index, item ->
+                        item.copy(selected = index == 0)
+                    },
+                )
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithContentDescription("Sort: Number").assertIsNotEnabled()
+            composeRule.onNodeWithContentDescription("Filter").assertIsNotEnabled()
+
+            composeRule.runOnIdle {
+                state.value = state.value.copy(
+                    chapters = state.value.chapters.map { it.copy(selected = false) },
+                )
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithContentDescription("More options").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("Display options").assertExists().performClick()
+            composeRule.runOnIdle { assertEquals(if (isTablet) 2 else 1, displayCalls) }
+        }
+    }
+
+    private fun assertFilterBadge(count: Int) {
+        composeRule.onNodeWithContentDescription("Filter, $count active").assertExists()
+        composeRule.onNodeWithText("Filter · $count").assertExists()
     }
 
     private fun animeState(

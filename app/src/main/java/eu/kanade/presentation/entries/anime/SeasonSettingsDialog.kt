@@ -171,7 +171,6 @@ fun SeasonSettingsDialog(
         val sample = visibleSeasons.firstOrNull()?.seasonAnime?.anime?.let {
             SeasonSample(title = it.title, number = it.seasonNumber)
         }
-        val cover = anime?.asAnimeCover()
         val footer: @Composable () -> Unit = {
             EntryOnlyForFooter(title = anime?.title, onSetAsDefault = { showSetAsDefaultDialog = true })
         }

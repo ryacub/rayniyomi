@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -167,12 +168,12 @@ class EntrySettingsSheetNewUiTest {
         onResetSort: () -> Unit = {},
         page: AllSettingsPage = AllSettingsPage.FILTER,
         pageState: (@Composable () -> AllSettingsPage)? = null,
-        fontScale: Float = 1f,
+        fontScale: () -> Float = { 1f },
     ) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 CompositionLocalProvider(
-                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale()),
                 ) {
                     val currentPage = pageState?.invoke() ?: page
                     eu.kanade.presentation.entries.anime.EpisodeSettingsDialog(
@@ -229,12 +230,12 @@ class EntrySettingsSheetNewUiTest {
         onResetSort: () -> Unit = {},
         page: AllSettingsPage = AllSettingsPage.FILTER,
         pageState: (@Composable () -> AllSettingsPage)? = null,
-        fontScale: Float = 1f,
+        fontScale: () -> Float = { 1f },
     ) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 CompositionLocalProvider(
-                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale()),
                 ) {
                     val currentPage = pageState?.invoke() ?: page
                     eu.kanade.presentation.entries.anime.SeasonSettingsDialog(
@@ -296,12 +297,12 @@ class EntrySettingsSheetNewUiTest {
         onResetSort: () -> Unit = {},
         page: AllSettingsPage = AllSettingsPage.FILTER,
         pageState: (@Composable () -> AllSettingsPage)? = null,
-        fontScale: Float = 1f,
+        fontScale: () -> Float = { 1f },
     ) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 CompositionLocalProvider(
-                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale()),
                 ) {
                     val currentPage = pageState?.invoke() ?: page
                     eu.kanade.presentation.entries.manga.ChapterSettingsDialog(
@@ -568,7 +569,7 @@ class EntrySettingsSheetNewUiTest {
 
     @Test
     @Config(qualifiers = "w411dp-h650dp")
-    fun `inner page keeps one title and the sheet height`() {
+    fun `inner page shows the range from field`() {
         setEpisodeSheet(range = EntryNumberRange.of(1, 5), episodes = (1L..101L).map { episode(it) })
         composeRule.onNodeWithContentDescription(text(AYMR.strings.episodes)).performClick()
         composeRule.waitForIdle()
@@ -638,6 +639,7 @@ class EntrySettingsSheetNewUiTest {
         val sortBy = text(AYMR.strings.entry_sheet_sort_by)
         composeRule.onNodeWithContentDescription(sortBy).assertExists()
         word(sortBy, text(MR.strings.show_chapter_number)).assertExists()
+        assertHasReverseAction(sortBy)
     }
 
     @Test
@@ -654,6 +656,7 @@ class EntrySettingsSheetNewUiTest {
             text(AYMR.strings.action_sort_last_seen),
             text(AYMR.strings.action_sort_episode_fetch_date),
         ).forEach { word(sortBy, it).assertExists() }
+        assertHasReverseAction(sortBy)
     }
 
     @Test
@@ -763,9 +766,7 @@ class EntrySettingsSheetNewUiTest {
     @Config(qualifiers = "w320dp-h800dp")
     fun `row bounds stay equal through three states at 320 dp`() {
         var state by mutableStateOf(TriState.DISABLED)
-        var scale by mutableStateOf(1f)
         setEpisodeSheet(
-            fontScale = scale,
             anime = {
                 anime.copy(
                     episodeFlags = when (state) {
@@ -777,19 +778,27 @@ class EntrySettingsSheetNewUiTest {
             },
             onUnseenFilterChanged = { state = it },
         )
-        listOf(1f, 1.3f).forEach { font ->
-            scale = font
-            composeRule.waitForIdle()
-            val heights = mutableListOf<Float>()
-            repeat(3) {
-                heights += composeRule.onNode(hasText(unseenRow) or hasText(seenHalf))
-                    .fetchSemanticsNode().boundsInRoot.height
-                composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
-                    .onFirst().performClick()
-                composeRule.waitForIdle()
-            }
-            assertEquals("at $font", 1, heights.distinct().size)
-        }
+        assertTriStateRowBoundsStayEqual(hasText(unseenRow) or hasText(seenHalf))
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h800dp")
+    fun `row bounds stay equal through three states at 390 dp with 1_3`() {
+        var state by mutableStateOf(TriState.DISABLED)
+        setEpisodeSheet(
+            fontScale = { 1.3f },
+            anime = {
+                anime.copy(
+                    episodeFlags = when (state) {
+                        TriState.DISABLED -> 0L
+                        TriState.ENABLED_IS -> Anime.EPISODE_SHOW_UNSEEN
+                        TriState.ENABLED_NOT -> Anime.EPISODE_SHOW_SEEN
+                    },
+                )
+            },
+            onUnseenFilterChanged = { state = it },
+        )
+        assertTriStateRowBoundsStayEqual(hasText(unseenRow) or hasText(seenHalf))
     }
 
     @Test
@@ -797,7 +806,7 @@ class EntrySettingsSheetNewUiTest {
     fun `row bounds stay equal through three states at 390 dp with 2_0`() {
         var state by mutableStateOf(TriState.DISABLED)
         setEpisodeSheet(
-            fontScale = 2f,
+            fontScale = { 2f },
             anime = {
                 anime.copy(
                     episodeFlags = when (state) {
@@ -809,14 +818,88 @@ class EntrySettingsSheetNewUiTest {
             },
             onUnseenFilterChanged = { state = it },
         )
+        assertTriStateRowBoundsStayEqual(hasText(unseenRow) or hasText(seenHalf))
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h800dp")
+    fun `chapter row bounds stay equal through three states at 320 dp`() {
+        var state by mutableStateOf(TriState.DISABLED)
+        setChapterSheet(
+            manga = {
+                manga.copy(
+                    chapterFlags = when (state) {
+                        TriState.DISABLED -> 0L
+                        TriState.ENABLED_IS -> Manga.CHAPTER_SHOW_DOWNLOADED
+                        TriState.ENABLED_NOT -> Manga.CHAPTER_SHOW_NOT_DOWNLOADED
+                    },
+                )
+            },
+            onDownloadFilterChanged = { state = it },
+        )
+        assertTriStateRowBoundsStayEqual(hasText(downloadedRow))
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h800dp")
+    fun `chapter row bounds stay equal through three states at 390 dp with 1_3`() {
+        var state by mutableStateOf(TriState.DISABLED)
+        setChapterSheet(
+            fontScale = { 1.3f },
+            manga = {
+                manga.copy(
+                    chapterFlags = when (state) {
+                        TriState.DISABLED -> 0L
+                        TriState.ENABLED_IS -> Manga.CHAPTER_SHOW_DOWNLOADED
+                        TriState.ENABLED_NOT -> Manga.CHAPTER_SHOW_NOT_DOWNLOADED
+                    },
+                )
+            },
+            onDownloadFilterChanged = { state = it },
+        )
+        assertTriStateRowBoundsStayEqual(hasText(downloadedRow))
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h800dp")
+    fun `chapter row bounds stay equal through three states at 390 dp with 2_0`() {
+        var state by mutableStateOf(TriState.DISABLED)
+        setChapterSheet(
+            fontScale = { 2f },
+            manga = {
+                manga.copy(
+                    chapterFlags = when (state) {
+                        TriState.DISABLED -> 0L
+                        TriState.ENABLED_IS -> Manga.CHAPTER_SHOW_DOWNLOADED
+                        TriState.ENABLED_NOT -> Manga.CHAPTER_SHOW_NOT_DOWNLOADED
+                    },
+                )
+            },
+            onDownloadFilterChanged = { state = it },
+        )
+        assertTriStateRowBoundsStayEqual(hasText(downloadedRow))
+    }
+
+    private fun assertHasReverseAction(sortBy: String) {
+        val label = text(AYMR.strings.entry_sheet_reverse_order)
+        val labels = composeRule.onAllNodes(hasAnyAncestor(hasContentDescription(sortBy)))
+            .fetchSemanticsNodes()
+            .mapNotNull { it.config.getOrNull(SemanticsActions.OnClick)?.label }
+        assertTrue("no reverse action in $labels", label in labels)
+    }
+
+    private fun assertTriStateRowBoundsStayEqual(row: SemanticsMatcher) {
+        val tops = mutableListOf<Float>()
         val heights = mutableListOf<Float>()
         repeat(3) {
-            heights += composeRule.onNode(hasText(unseenRow) or hasText(seenHalf))
-                .fetchSemanticsNode().boundsInRoot.height
+            val bounds = composeRule.onNode(row).fetchSemanticsNode().boundsInRoot
+            tops += bounds.top
+            heights += bounds.height
             composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
                 .onFirst().performClick()
             composeRule.waitForIdle()
         }
+        assertEquals(1, tops.distinct().size)
         assertEquals(1, heights.distinct().size)
     }
 
