@@ -30,6 +30,8 @@ internal data class LibraryFilterItem(
     val state: TriState,
     val word: StringResource?,
     val onToggle: (() -> Unit)?,
+    val mixedLine: String? = null,
+    val reservedMixedLine: String? = null,
 )
 
 internal enum class LibraryFilterKind(
@@ -90,6 +92,14 @@ internal enum class LibraryFilterKind(
         oppositeName = AYMR.strings.library_sheet_auto_schedule,
         onWord = AYMR.strings.library_sheet_word_custom_schedule,
         oppositeWord = AYMR.strings.library_sheet_word_auto_schedule,
+    ),
+    UNVIEWED(
+        icon = Icons.Outlined.VisibilityOff,
+        onName = AYMR.strings.all_filter_unviewed,
+        oppositeName = AYMR.strings.all_filter_viewed,
+        onWord = AYMR.strings.all_word_unviewed,
+        oppositeWord = AYMR.strings.all_word_viewed,
+        oppositeIcon = Icons.Outlined.Visibility,
     ),
 }
 

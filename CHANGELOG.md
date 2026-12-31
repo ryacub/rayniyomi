@@ -25,6 +25,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - "Update all" on the Extensions tab has the size and color of Update, and the filled buttons end on one line (new UI only) (#1672).
 - When an install or update finishes, the groups on the Extensions tab slide open and closed with their first or last row (new UI only) (#1672).
 - Show the anime and manga library settings as separate Filter, Sort and Display options sheets. Each choice is one row with a blue pill when it is on. Sort is one list with the first title of your library at the top, and Display shows your covers with their badges. Display options is in the menu, and the sort button shows "Sort: name" (new UI only) (#1657).
+- Show the All Library settings in separate Filter, Sort and Display options sheets. Combine each tracker's anime and manga filters in one row and show unfiltered covers and counts (new UI only) (#1659).
 - Show the Sort and Display tabs of the episode and chapter sheets as calm rows, reverse the order with a tap on the chosen sort, and add a sort Reset (new UI only) (#1707).
 - Show the season settings sheet with filter pairs, season counts, calm sort rows, layout tiles and a live cover card (new UI only) (#1658).
 - The download queue shows color only on the item that runs. An item that has not started has no bar, and messages are on the percentage line, so rows keep one height (new UI only) (#1669).

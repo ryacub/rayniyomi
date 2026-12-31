@@ -55,7 +55,7 @@ internal fun LibraryFilterPage(
         downloadedOnly = filters.any { it.onToggle == null },
         range = null,
         searchActive = searchActive,
-        activeTrackers = trackers.count { it.state != TriState.DISABLED },
+        activeTrackers = trackers.count { it.mixedLine != null || it.state != TriState.DISABLED },
     )
     EntryFilterHeader(
         summary = summary,
@@ -95,6 +95,10 @@ private fun FilterItemRow(item: LibraryFilterItem) {
         detail = stringResource(AYMR.strings.library_sheet_tap_again_off),
     )
     val text = when {
+        item.mixedLine != null -> SheetRowText(
+            item.offName,
+            detail = item.mixedLine,
+        )
         item.onToggle == null -> SheetRowText(
             item.offName,
             detail = stringResource(AYMR.strings.library_sheet_downloaded_locked),
@@ -106,8 +110,22 @@ private fun FilterItemRow(item: LibraryFilterItem) {
     SheetCheckRow(
         icon = item.shownIcon(),
         text = text,
-        state = if (item.state == TriState.DISABLED) ToggleableState.Off else ToggleableState.On,
-        otherTexts = if (item.onToggle == null) emptyList() else listOf(off, on, opposite) - text,
+        state = when {
+            item.mixedLine != null -> ToggleableState.Indeterminate
+            item.state == TriState.DISABLED -> ToggleableState.Off
+            else -> ToggleableState.On
+        },
+        otherTexts = when {
+            item.onToggle == null -> emptyList()
+            item.reservedMixedLine != null -> listOf(
+                off,
+                on,
+                opposite,
+                SheetRowText(item.offName, item.reservedMixedLine),
+            ) - text
+            item.mixedLine != null -> emptyList()
+            else -> listOf(off, on, opposite) - text
+        },
         onClick = item.onToggle,
     )
 }

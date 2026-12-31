@@ -44,10 +44,12 @@ import eu.kanade.presentation.library.all.AllUpdateStatus
 import eu.kanade.presentation.library.all.EMPTY_LIBRARY_FACE
 import eu.kanade.presentation.library.all.EmptyLibraryTopPadding
 import eu.kanade.presentation.library.components.LibrarySearchHelpDialog
+import eu.kanade.presentation.library.components.LibrarySheetInfo
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.components.LibraryToolbarProgress
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.library.components.LibraryUpdateSummarySheet
+import eu.kanade.presentation.library.components.shownCount
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
 import eu.kanade.presentation.more.settings.screen.SettingsLibraryScreen
 import eu.kanade.presentation.util.LibraryCoverKey
@@ -65,6 +67,7 @@ import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.library.all.ALL_DEFAULT_CATEGORY_KEY
 import eu.kanade.tachiyomi.ui.library.all.AllCategory
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryScreenModel
@@ -77,6 +80,7 @@ import eu.kanade.tachiyomi.ui.library.all.layoutToggleTarget
 import eu.kanade.tachiyomi.ui.library.all.selectionKind
 import eu.kanade.tachiyomi.ui.library.all.selectionWords
 import eu.kanade.tachiyomi.ui.library.all.sumProgress
+import eu.kanade.tachiyomi.ui.library.all.title
 import eu.kanade.tachiyomi.ui.library.all.updateSnackbar
 import eu.kanade.tachiyomi.ui.library.all.updateTargets
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -236,6 +240,7 @@ internal fun AllLibraryTabContent(
                 onClickSelectAll = { screenModel.selectAll(screenModel.activeCategoryIndex) },
                 onClickInvertSelection = { screenModel.invertSelection(screenModel.activeCategoryIndex) },
                 onClickFilter = screenModel::showSettingsDialog,
+                onClickDisplayOptions = { screenModel.showSettingsDialog(AllSettingsPage.DISPLAY) },
                 showFilterAction = false,
                 onClickSearchHelp = screenModel::showSearchHelp,
                 onClickRefresh = { onRefresh(state.categories.getOrNull(screenModel.activeCategoryIndex)) },
@@ -365,6 +370,7 @@ internal fun AllLibraryTabContent(
             page = dialog.page,
             onDismissRequest = onDismissRequest,
             screenModel = settingsScreenModel,
+            sheetInfo = state.allSheetInfo(screenModel.activeCategoryIndex),
         )
         AllLibraryScreenModel.Dialog.SearchHelp -> LibrarySearchHelpDialog(
             onDismissRequest = onDismissRequest,
@@ -420,4 +426,24 @@ internal object AllLibrarySettingsRequests {
     val events = Channel<Unit>()
 
     suspend fun request() = events.send(Unit)
+}
+
+internal fun AllLibraryScreenModel.State.allSheetInfo(page: Int): LibrarySheetInfo {
+    val category = categories.getOrNull(page)
+    val items = itemsForPage(page)
+    val total = if (category?.key == ALL_DEFAULT_CATEGORY_KEY) {
+        (unfilteredAnimeCategoryCounts[Category.UNCATEGORIZED_ID] ?: 0) +
+            (unfilteredMangaCategoryCounts[Category.UNCATEGORIZED_ID] ?: 0)
+    } else if (category != null) {
+        (category.animeCategoryId?.let { unfilteredAnimeCategoryCounts[it] } ?: 0) +
+            (category.mangaCategoryId?.let { unfilteredMangaCategoryCounts[it] } ?: 0)
+    } else {
+        0
+    }
+    return LibrarySheetInfo(
+        count = shownCount(items.size, total),
+        firstTitle = items.firstOrNull()?.title,
+        covers = unfilteredCovers,
+        searchActive = !searchQuery.isNullOrEmpty(),
+    )
 }

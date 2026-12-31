@@ -34,6 +34,31 @@ class AllLibraryRulesTest {
     }
 
     @Test
+    fun combinedTrackerFilterValuesCountEachTrackerOnce() {
+        assertEquals(
+            listOf(TriState.ENABLED_IS),
+            combinedTrackerFilterValues(
+                anime = mapOf(1L to TriState.ENABLED_IS),
+                manga = mapOf(1L to TriState.ENABLED_NOT),
+            ),
+        )
+        assertEquals(
+            listOf(TriState.ENABLED_IS, TriState.ENABLED_IS),
+            combinedTrackerFilterValues(
+                anime = mapOf(1L to TriState.ENABLED_IS),
+                manga = mapOf(2L to TriState.ENABLED_NOT),
+            ),
+        )
+        assertEquals(
+            listOf(TriState.DISABLED),
+            combinedTrackerFilterValues(
+                anime = mapOf(1L to TriState.DISABLED),
+                manga = emptyMap(),
+            ),
+        )
+    }
+
+    @Test
     fun `progress sums both jobs`() {
         val anime = LibraryUpdateProgress(listOf("a1"), completed = 2, total = 5)
         val manga = LibraryUpdateProgress(listOf("m1", "m2"), completed = 3, total = 7)

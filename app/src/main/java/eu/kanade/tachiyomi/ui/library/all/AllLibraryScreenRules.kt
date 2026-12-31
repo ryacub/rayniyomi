@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.library.all
 
+import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.library.model.LibraryDisplayMode
 
 data class ContinueProgress(val seen: Long, val fraction: Float)
@@ -22,6 +23,15 @@ fun categoryTabsVisible(showCategoryTabs: Boolean, categoryCount: Int, searchQue
 
 fun showCountPills(showItemCount: Boolean, searchQuery: String?): Boolean {
     return showItemCount || !searchQuery.isNullOrEmpty()
+}
+
+internal fun combinedTrackerFilterValues(
+    anime: Map<Long, TriState>,
+    manga: Map<Long, TriState>,
+): List<TriState> = (anime.keys + manga.keys).map { id ->
+    val animeActive = anime[id]?.let { it != TriState.DISABLED } == true
+    val mangaActive = manga[id]?.let { it != TriState.DISABLED } == true
+    if (animeActive || mangaActive) TriState.ENABLED_IS else TriState.DISABLED
 }
 
 enum class SelectionWords { ANIME, MANGA, MIXED }

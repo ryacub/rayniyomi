@@ -1,9 +1,15 @@
 package eu.kanade.presentation.library.all
 
 import android.app.Application
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -11,10 +17,10 @@ import androidx.test.core.app.ApplicationProvider
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
-import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.AnimeTracker
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.MangaTracker
+import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySettingsScreenModel
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySort
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySortType
@@ -83,53 +89,147 @@ class AllLibrarySettingsSheetTest {
         uiPreferences.allFilterTrackedManga(42).set(TriState.DISABLED)
         setDialog(AllSettingsPage.FILTER, listOf(tracker))
 
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_filter)).assertExists()
+        composeRule.onAllNodesWithText("Anime").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Manga").assertCountEquals(0)
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsEnabled()
         composeRule.onNodeWithText("AniList").performScrollTo().performClick()
 
         assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedAnime(42).get())
         assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedManga(42).get())
+        composeRule.onNodeWithText(
+            context.stringResource(
+                AYMR.strings.library_sheet_tap_again,
+                context.stringResource(AYMR.strings.library_sheet_not_on_tracker, "AniList"),
+            ),
+        ).assertExists()
+    }
+
+    @Test
+    fun `matching tracker filters cycle together`() {
+        val tracker = mockk<BaseTracker>(moreInterfaces = arrayOf(AnimeTracker::class, MangaTracker::class))
+        every { tracker.id } returns 45L
+        every { tracker.name } returns "AniList"
+        uiPreferences.allFilterTrackedAnime(45).set(TriState.DISABLED)
+        uiPreferences.allFilterTrackedManga(45).set(TriState.DISABLED)
+        setDialog(AllSettingsPage.FILTER, listOf(tracker))
+
+        composeRule.onNodeWithText("AniList").performScrollTo().performClick()
+        assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedAnime(45).get())
+        assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedManga(45).get())
+
+        composeRule.onNodeWithText("On AniList").performScrollTo().performClick()
+        assertEquals(TriState.ENABLED_NOT, uiPreferences.allFilterTrackedAnime(45).get())
+        assertEquals(TriState.ENABLED_NOT, uiPreferences.allFilterTrackedManga(45).get())
+
+        composeRule.onNodeWithText("Not on AniList").performScrollTo().performClick()
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedAnime(45).get())
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedManga(45).get())
+    }
+
+    @Test
+    fun `anime only tracker clears a saved manga filter`() {
+        val tracker = mockk<BaseTracker>(moreInterfaces = arrayOf(AnimeTracker::class))
+        every { tracker.id } returns 43L
+        every { tracker.name } returns "Simkl"
+        uiPreferences.allFilterTrackedAnime(43).set(TriState.DISABLED)
+        uiPreferences.allFilterTrackedManga(43).set(TriState.ENABLED_NOT)
+        setDialog(AllSettingsPage.FILTER, listOf(tracker))
+
+        composeRule.onNodeWithText(
+            context.stringResource(AYMR.strings.library_sheet_tracker_mismatch, "Simkl"),
+        ).assertExists()
+        composeRule.onNodeWithText("Simkl").performScrollTo().performClick()
+
+        assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedAnime(43).get())
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedManga(43).get())
+    }
+
+    @Test
+    fun `manga only tracker clears a saved anime filter`() {
+        val tracker = mockk<BaseTracker>(moreInterfaces = arrayOf(MangaTracker::class))
+        every { tracker.id } returns 44L
+        every { tracker.name } returns "Komga"
+        uiPreferences.allFilterTrackedAnime(44).set(TriState.ENABLED_IS)
+        uiPreferences.allFilterTrackedManga(44).set(TriState.DISABLED)
+        setDialog(AllSettingsPage.FILTER, listOf(tracker))
+
+        composeRule.onNodeWithText(
+            context.stringResource(AYMR.strings.library_sheet_tracker_mismatch, "Komga"),
+        ).assertExists()
+        composeRule.onNodeWithText("Komga").performScrollTo().performClick()
+
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedAnime(44).get())
+        assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedManga(44).get())
     }
 
     @Test
     fun `compact selection and reset update the shown display mode`() {
         setDialog(AllSettingsPage.DISPLAY)
-        val compact = context.stringResource(MR.strings.action_display_grid)
-        val card = context.stringResource(AYMR.strings.all_display_card_grid)
+        val compact = context.stringResource(AYMR.strings.entry_sheet_layout_compact)
+        val card = context.stringResource(AYMR.strings.library_sheet_layout_card)
 
-        composeRule.onNodeWithText(compact).performScrollTo().performClick()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_display_options)).assertExists()
+        composeRule.onAllNodesWithText("Anime").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Manga").assertCountEquals(0)
+        composeRule.onNode(isSelectable() and hasText(compact)).performScrollTo().performClick()
 
-        composeRule.onNodeWithText(compact).assertIsSelected()
+        composeRule.onNode(isSelectable() and hasText(compact)).assertIsSelected()
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
-        composeRule.onNodeWithText(card).assertIsSelected()
-        composeRule.onNodeWithText(compact).assertIsNotSelected()
+        composeRule.onNode(isSelectable() and hasText(card)).assertIsSelected()
+        composeRule.onNode(isSelectable() and hasText(compact)).assertIsNotSelected()
     }
 
     @Test
-    fun `filterTabShowsHintAndIncludedBadge`() {
+    fun `filterShowsViewedStateDetail`() {
         uiPreferences.allFilterUnviewed().set(TriState.ENABLED_IS)
         setDialog(AllSettingsPage.FILTER)
 
-        composeRule.onNodeWithText("Tap to include, tap again to exclude").assertExists()
-        composeRule.onNodeWithText(context.stringResource(MR.strings.updates_filter_state_included)).assertExists()
+        composeRule.onNodeWithText(
+            context.stringResource(
+                AYMR.strings.library_sheet_tap_again,
+                context.stringResource(AYMR.strings.all_filter_viewed),
+            ),
+        ).assertExists()
     }
 
     @Test
-    fun `sortTabShowsHintAndMarksActiveSelected`() {
+    fun `sortMarksAlphabeticalSelected`() {
         setDialog(AllSettingsPage.SORT)
 
-        composeRule.onNodeWithText("Tap the active option to reverse the order").assertExists()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.all_sort_alphabetically)).assertIsSelected()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.all_sort_sheet_alphabetical)).assertIsSelected()
     }
 
     @Test
     fun `sortTapOnActiveReversesDirection`() {
         setDialog(AllSettingsPage.SORT)
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_sort)).assertExists()
+        composeRule.onAllNodesWithText("Anime").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Manga").assertCountEquals(0)
 
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.all_sort_alphabetically)).performClick()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.all_sort_sheet_alphabetical))
+            .performScrollTo()
+            .performClick()
 
         assertEquals(
             AllLibrarySort(AllLibrarySortType.ALPHABETICAL, isAscending = false),
             uiPreferences.allSorting().get(),
         )
+    }
+
+    @Test
+    fun `random sort shows shuffle again after selection`() {
+        setDialog(AllSettingsPage.SORT)
+
+        composeRule.onNodeWithText(context.stringResource(AllLibrarySortType.RANDOM.shortLabelRes))
+            .performScrollTo()
+            .performClick()
+
+        assertEquals(AllLibrarySortType.RANDOM, uiPreferences.allSorting().get().type)
+        composeRule.onNodeWithText(
+            context.stringResource(AYMR.strings.library_sheet_shuffle_again),
+            useUnmergedTree = true,
+        ).performScrollTo().assertIsDisplayed()
     }
 
     @Test

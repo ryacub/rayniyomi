@@ -85,7 +85,7 @@ private fun MangaSortPreviewPage(
 }
 
 @Composable
-private fun LibrarySheetPreviewFrame(
+internal fun LibrarySheetPreviewFrame(
     page: Int,
     fontScale: Float,
     content: @Composable (page: Int) -> Unit,

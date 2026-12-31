@@ -424,6 +424,7 @@
     <string name="label_novels">Novels</string>
     <string name="library_open_light_novels">Open light novels</string>
     <string name="all_sort_alphabetically">Alphabetically</string>
+    <string name="all_sort_sheet_alphabetical">Alphabetical</string>
     <string name="all_sort_total">Total episodes and chapters</string>
     <string name="all_sort_last_viewed">Last viewed</string>
     <string name="all_sort_last_update">Last update check</string>
@@ -529,6 +530,7 @@
     <string name="library_sheet_auto_schedule">Auto schedule</string>
     <string name="library_sheet_on_tracker">On %1$s</string>
     <string name="library_sheet_not_on_tracker">Not on %1$s</string>
+    <string name="library_sheet_tracker_mismatch">Anime and manga differ. Tap: On %1$s</string>
     <string name="library_sheet_word_custom_schedule">on a custom schedule</string>
     <string name="library_sheet_word_auto_schedule">on an auto schedule</string>
     <string name="settings_sheet_include">Include %1$s</string>
@@ -561,6 +563,9 @@
     <string name="all_delete_downloaded">Downloaded episodes and chapters</string>
     <string name="all_trackers">Trackers</string>
     <string name="all_filter_unviewed">Unviewed</string>
+    <string name="all_filter_viewed">Viewed</string>
+    <string name="all_word_unviewed">unviewed</string>
+    <string name="all_word_viewed">viewed</string>
     <string name="all_display_card_grid">Card grid</string>
     <string name="all_display_download_badge">Downloaded episodes and chapters</string>
     <string name="all_display_unviewed_badge">Unviewed episodes and chapters</string>

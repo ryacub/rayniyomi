@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import cafe.adriel.voyager.navigator.Navigator
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.presentation.library.all.AllLibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryToolsRow
 import eu.kanade.presentation.library.manga.MangaLibrarySettingsDialog
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
@@ -190,6 +191,76 @@ class LibraryControlsAndroidTest {
                         )
                         assertEquals(
                             "The new sheet grid slider must preserve the list size",
+                            4,
+                            preferences.libraryListSize().get(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun allLibraryListSizeSliderWritesListRowsAndPreservesGridColumns() {
+        val preferences = appGraph.libraryPreferences
+        val uiPreferences = appGraph.uiPreferences
+        val orientation = composeRule.activity.resources.configuration.orientation
+        val columns = if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            uiPreferences.allLandscapeColumns()
+        } else {
+            uiPreferences.allPortraitColumns()
+        }
+        withPreference(preferences.displayMode(), LibraryDisplayMode.List) {
+            withPreference(preferences.libraryListSize(), 4) {
+                withPreference(columns, 3) {
+                    setContent {
+                        AllLibrarySettingsDialog(
+                            page = AllSettingsPage.DISPLAY,
+                            onDismissRequest = {},
+                            screenModel = metroViewModel(),
+                        )
+                    }
+                    composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+                        .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+                    composeRule.runOnIdle {
+                        assertEquals(
+                            "The All sheet must write the shared list size",
+                            7,
+                            preferences.libraryListSize().get(),
+                        )
+                        assertEquals("The All sheet must preserve its grid columns", 3, columns.get())
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun allLibraryGridColumnsSliderWritesColumnsAndPreservesListSize() {
+        val preferences = appGraph.libraryPreferences
+        val uiPreferences = appGraph.uiPreferences
+        val orientation = composeRule.activity.resources.configuration.orientation
+        val columns = if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            uiPreferences.allLandscapeColumns()
+        } else {
+            uiPreferences.allPortraitColumns()
+        }
+        withPreference(preferences.displayMode(), LibraryDisplayMode.ComfortableGrid) {
+            withPreference(preferences.libraryListSize(), 4) {
+                withPreference(columns, 3) {
+                    setContent {
+                        AllLibrarySettingsDialog(
+                            page = AllSettingsPage.DISPLAY,
+                            onDismissRequest = {},
+                            screenModel = metroViewModel(),
+                        )
+                    }
+                    composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+                        .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+                    composeRule.runOnIdle {
+                        assertEquals("The All sheet must write its grid columns", 7, columns.get())
+                        assertEquals(
+                            "The All sheet must preserve the shared list size",
                             4,
                             preferences.libraryListSize().get(),
                         )

@@ -13,6 +13,7 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.library.components.SHEET_COVERS
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
@@ -27,6 +28,8 @@ import eu.kanade.tachiyomi.ui.library.libraryFilterCount
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryActions
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +54,9 @@ import tachiyomi.domain.category.anime.interactor.GetVisibleAnimeCategories
 import tachiyomi.domain.category.manga.interactor.GetVisibleMangaCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
+import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
+import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryFilter
 import tachiyomi.domain.library.model.newUiDisplayMode
@@ -193,13 +198,13 @@ class AllLibraryScreenModel(
                 prefs.completed,
                 prefs.intervalCustom,
             )
-            val activeFilters =
-                listOf(prefs.downloaded) + nonDownloadedFilters + animeFilter.values + mangaFilter.values
+            val trackedFilters = combinedTrackerFilterValues(animeFilter, mangaFilter)
+            val activeFilters = listOf(prefs.downloaded) + nonDownloadedFilters + trackedFilters
             activeFilters.any { it != TriState.DISABLED } to libraryFilterCount(
                 downloadedOnly = prefs.downloadedOnly,
                 downloaded = prefs.downloaded,
                 filters = nonDownloadedFilters,
-                trackedFilters = animeFilter.values + mangaFilter.values,
+                trackedFilters = trackedFilters,
             )
         }
             .distinctUntilChanged()
@@ -209,10 +214,33 @@ class AllLibraryScreenModel(
             .launchIn(viewModelScope)
 
         combine(getLibraryAnime.subscribe(), getLibraryManga.subscribe()) { anime, manga ->
-            chipCounts(anime.map { it.id }, manga.map { it.id })
+            UnfilteredLibrary(
+                countsAnime = anime.groupingBy { it.category }.eachCount(),
+                countsManga = manga.groupingBy { it.category }.eachCount(),
+                covers = (
+                    anime.asSequence().distinctBy {
+                        it.id
+                    }.take(SHEET_COVERS).map { it.anime.asAnimeCover() }.toList() +
+                        manga.asSequence().distinctBy {
+                            it.id
+                        }.take(SHEET_COVERS).map { it.manga.asMangaCover() }.toList()
+                    )
+                    .take(SHEET_COVERS)
+                    .toImmutableList(),
+                chipCounts = chipCounts(anime.map { it.id }, manga.map { it.id }),
+            )
         }
             .distinctUntilChanged()
-            .onEach { counts -> mutableState.update { it.copy(counts = counts) } }
+            .onEach { unfiltered ->
+                mutableState.update {
+                    it.copy(
+                        counts = unfiltered.chipCounts,
+                        unfilteredAnimeCategoryCounts = unfiltered.countsAnime,
+                        unfilteredMangaCategoryCounts = unfiltered.countsManga,
+                        unfilteredCovers = unfiltered.covers,
+                    )
+                }
+            }
             .launchIn(viewModelScope)
     }
 
@@ -559,6 +587,13 @@ class AllLibraryScreenModel(
         val mangaFilter: Map<Long, TriState>,
     )
 
+    private data class UnfilteredLibrary(
+        val countsAnime: Map<Long, Int>,
+        val countsManga: Map<Long, Int>,
+        val covers: ImmutableList<Any>,
+        val chipCounts: Map<LibraryMedia, Int>,
+    )
+
     @Immutable
     private data class ItemPreferences(
         val downloadBadge: Boolean,
@@ -597,6 +632,9 @@ class AllLibraryScreenModel(
         val sort: AllLibrarySort = AllLibrarySort.default,
         val continueItems: List<AllLibraryItem> = emptyList(),
         val counts: Map<LibraryMedia, Int> = emptyMap(),
+        val unfilteredAnimeCategoryCounts: Map<Long, Int> = emptyMap(),
+        val unfilteredMangaCategoryCounts: Map<Long, Int> = emptyMap(),
+        val unfilteredCovers: ImmutableList<Any> = persistentListOf(),
         val animeCategories: List<Category> = emptyList(),
         val mangaCategories: List<Category> = emptyList(),
         val dialog: Dialog? = null,
