@@ -10,11 +10,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import eu.kanade.presentation.more.settings.LocalNewSettingsLook
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 
 @Composable
@@ -46,7 +48,19 @@ fun TextPreferenceWidget(
                     text = secondLine,
                     modifier = Modifier
                         .padding(horizontal = PrefsHorizontalPadding)
-                        .then(if (newLook) Modifier else Modifier.secondaryItemAlpha()),
+                        .then(
+                            if (newLook) {
+                                if (!enabled &&
+                                    lockedReason.isNullOrBlank()
+                                ) {
+                                    Modifier.alpha(DISABLED_ALPHA)
+                                } else {
+                                    Modifier
+                                }
+                            } else {
+                                Modifier.secondaryItemAlpha()
+                            },
+                        ),
                     color = if (newLook) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 10,

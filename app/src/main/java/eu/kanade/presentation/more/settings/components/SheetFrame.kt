@@ -34,7 +34,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
-internal fun SheetTitle(title: String, info: String? = null) {
+internal fun SheetTitle(title: String) {
     Column {
         Box(
             modifier = Modifier
@@ -42,14 +42,6 @@ internal fun SheetTitle(title: String, info: String? = null) {
                 .semantics(mergeDescendants = true) { heading() },
         ) {
             SettingsSheetTitleRow(title = title, trailing = null)
-        }
-        if (info != null) {
-            Text(
-                text = info,
-                modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

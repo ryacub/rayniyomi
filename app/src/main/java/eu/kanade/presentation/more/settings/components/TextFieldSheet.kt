@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,7 +80,7 @@ internal fun TextFieldSheetContent(
     onCancel: () -> Unit,
 ) {
     SheetScrollBody(
-        title = { SheetTitle(title, info) },
+        title = { SheetTitle(title) },
         buttons = {
             SheetButtons(
                 confirmText = stringResource(MR.strings.action_ok),
@@ -89,6 +90,14 @@ internal fun TextFieldSheetContent(
             )
         },
     ) {
+        if (info != null) {
+            Text(
+                text = info,
+                modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         SettingsTextField(
             value = text,
             onValueChange = onTextChange,

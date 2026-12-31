@@ -7,7 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,6 +33,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -51,7 +52,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
+import androidx.preference.MultiSelectListPreference
 import androidx.test.core.app.ApplicationProvider
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
@@ -540,6 +543,107 @@ class SettingsSheetsTest {
     }
 
     @Test
+    fun sourceSeveralChoicesUseSheetThroughPage() {
+        val context = RuntimeEnvironment.getApplication()
+        val shared = context.getSharedPreferences("r1317_source_several", Context.MODE_PRIVATE)
+        shared.edit().clear().putStringSet("genres", setOf("a")).commit()
+        val screen = buildSourcePreferenceScreen(context, shared) { parent ->
+            parent.addPreference(
+                MultiSelectListPreference(context).apply {
+                    key = "genres"
+                    title = "Genres"
+                    entries = arrayOf("Action", "Comedy")
+                    entryValues = arrayOf("a", "b")
+                },
+            )
+        }
+        setNewLookContent {
+            SourcePreferencesContent(
+                preferenceScreen = screen,
+                sourcePreferences = shared,
+                contentPadding = PaddingValues(0.dp),
+                newUi = true,
+            )
+        }
+
+        composeRule.onNodeWithText("Genres").performClick()
+        composeRule.onNode(hasText("Genres") and isHeading()).assertIsDisplayed()
+        composeRule.onNode(hasText("Comedy") and isToggleable()).performClick()
+        composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(setOf("a", "b"), shared.getStringSet("genres", emptySet()))
+    }
+
+    @Test
+    fun sourceSeveralChoicesRefusalKeepsTheOldSet() {
+        val context = RuntimeEnvironment.getApplication()
+        val shared = context.getSharedPreferences("r1317_source_several_reject", Context.MODE_PRIVATE)
+        shared.edit().clear().putStringSet("genres", setOf("a")).commit()
+        var rejected = 0
+        val screen = buildSourcePreferenceScreen(context, shared) { parent ->
+            parent.addPreference(
+                MultiSelectListPreference(context).apply {
+                    key = "genres"
+                    title = "Genres"
+                    entries = arrayOf("Action", "Comedy")
+                    entryValues = arrayOf("a", "b")
+                    onPreferenceChangeListener = AndroidPreference.OnPreferenceChangeListener { _, _ -> false }
+                },
+            )
+        }
+        setNewLookContent {
+            SourcePreferencesContent(
+                preferenceScreen = screen,
+                sourcePreferences = shared,
+                contentPadding = PaddingValues(0.dp),
+                newUi = true,
+                onChangeRejected = { rejected++ },
+            )
+        }
+
+        composeRule.onNodeWithText("Genres").performClick()
+        composeRule.onNode(hasText("Comedy") and isToggleable()).performClick()
+        composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(setOf("a"), shared.getStringSet("genres", emptySet()))
+        assertEquals(1, rejected)
+    }
+
+    @Test
+    fun sourceTextUsesSheetThroughPage() {
+        val context = RuntimeEnvironment.getApplication()
+        val shared = context.getSharedPreferences("r1317_source_text", Context.MODE_PRIVATE)
+        shared.edit().clear().commit()
+        val screen = buildSourcePreferenceScreen(context, shared) { parent ->
+            parent.addPreference(
+                EditTextPreference(context).apply {
+                    key = "server"
+                    title = "Server"
+                    text = "https://old"
+                },
+            )
+        }
+        setNewLookContent {
+            SourcePreferencesContent(
+                preferenceScreen = screen,
+                sourcePreferences = shared,
+                contentPadding = PaddingValues(0.dp),
+                newUi = true,
+            )
+        }
+
+        composeRule.onNodeWithText("Server").performClick()
+        composeRule.onNode(hasText("Server") and isHeading()).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(MR.strings.pref_source_preference_clear_text)).performClick()
+        composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("", shared.getString("server", null))
+    }
+
+    @Test
     fun sourceSeveralKeepsUnknownStoredValues() {
         var selected by mutableStateOf(setOf("a", "unknown"))
         setNewLookContent {
@@ -562,13 +666,12 @@ class SettingsSheetsTest {
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
         composeRule.waitForIdle()
 
-        assertTrue("unknown" in selected)
+        assertEquals(setOf("a", "b", "unknown"), selected)
     }
 
     @Test
     fun sourceTextAcceptsAnEmptyValue() {
         var confirmed: String? = null
-        var native: EditText? = null
         setNewLookContent {
             SourcePreferenceEditTextDialog(
                 model = SourcePreferenceEditTextUiModel(
@@ -577,7 +680,6 @@ class SettingsSheetsTest {
                     dialogTitle = "Server",
                     currentValue = "https://old",
                     enabled = true,
-                    onBindEditText = { native = it },
                 ),
                 onValueConfirmed = {
                     confirmed = it
@@ -713,6 +815,145 @@ class SettingsSheetsTest {
     }
 
     @Test
+    fun longInfoScrollsWithTheTextField() {
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(
+                    LocalNewSettingsLook provides true,
+                    LocalDensity provides Density(density, 2f),
+                ) {
+                    Surface(Modifier.width(320.dp).height(470.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        TextFieldSheetContent(
+                            title = "Whitelist",
+                            info = "Enter the words or phrases to allow. Separate each one with a comma. " +
+                                "Leave it empty to allow every word.",
+                            text = TextFieldValue(""),
+                            onTextChange = {},
+                            isSecret = false,
+                            singleLine = true,
+                            error = null,
+                            confirmEnabled = true,
+                            onConfirm = {},
+                            onCancel = {},
+                        )
+                    }
+                }
+            }
+        }
+        val fieldMatcher = hasSetTextAction() and hasText("Whitelist")
+        composeRule.onNode(hasScrollAction()).performScrollToNode(fieldMatcher)
+        composeRule.onNode(fieldMatcher).assertIsDisplayed()
+        val ok = composeRule.onNodeWithText(string(MR.strings.action_ok))
+        ok.assertIsDisplayed()
+        val cancel = composeRule.onNodeWithText(string(MR.strings.action_cancel))
+        cancel.assertIsDisplayed()
+        val bounds = ok.getBoundsInRoot()
+        assertTrue((bounds.bottom - bounds.top).value >= 48f)
+    }
+
+    @Test
+    fun onlyTheChosenRowsHavePillAndCheckWithTwoValues() = choicePillAndCheck(2)
+
+    @Test
+    fun onlyTheChosenRowsHavePillAndCheckWithEightValues() = choicePillAndCheck(8)
+
+    private fun choicePillAndCheck(count: Int) {
+        val entries = (1..count).associate { "v$it" to "Choice $it" }
+        val chosen = "v$count"
+        var surfaceColor = androidx.compose.ui.graphics.Color.Unspecified
+        var secondaryContainer = androidx.compose.ui.graphics.Color.Unspecified
+        var onSecondaryContainer = androidx.compose.ui.graphics.Color.Unspecified
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                surfaceColor = MaterialTheme.colorScheme.surfaceContainer
+                secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
+                onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
+                CompositionLocalProvider(LocalNewSettingsLook provides true) {
+                    Surface(Modifier.width(320.dp), color = surfaceColor) {
+                        ChoiceSheetContent(
+                            title = "Pick",
+                            entries = entries,
+                            selected = chosen,
+                            onChoose = {},
+                        )
+                    }
+                }
+            }
+        }
+        val density = composeRule.density.density
+        val pixels = composeRule.onRoot().captureToImage().toPixelMap()
+        entries.forEach { (key, label) ->
+            val bounds = composeRule.onNodeWithText(label).getBoundsInRoot()
+            val middleX = ((bounds.left + bounds.right).value * density / 2).toInt()
+            val topY = (bounds.top.value * density + 3 * density).toInt()
+            val isChosen = key == chosen
+            val pill = pixels[middleX, topY].toArgb()
+            assertEquals(if (isChosen) secondaryContainer.toArgb() else surfaceColor.toArgb(), pill)
+            var markPixels = 0
+            val startX = ((bounds.right.value - 36 * density) * density).toInt()
+            val endX = (bounds.right.value * density).toInt()
+            val startY = (bounds.top.value * density).toInt()
+            val endY = (bounds.bottom.value * density).toInt()
+            for (x in startX.coerceAtLeast(0) until endX.coerceAtMost(pixels.width)) {
+                for (y in startY.coerceAtLeast(0) until endY.coerceAtMost(pixels.height)) {
+                    if (pixels[x, y].toArgb() == onSecondaryContainer.toArgb()) markPixels++
+                }
+            }
+            if (isChosen) assertTrue(markPixels > 0) else assertEquals(0, markPixels)
+        }
+    }
+
+    @Test
+    fun severalChoiceRowsHavePillAndCheck() {
+        var surfaceColor = androidx.compose.ui.graphics.Color.Unspecified
+        var secondaryContainer = androidx.compose.ui.graphics.Color.Unspecified
+        var onSecondaryContainer = androidx.compose.ui.graphics.Color.Unspecified
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                surfaceColor = MaterialTheme.colorScheme.surfaceContainer
+                secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
+                onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
+                CompositionLocalProvider(LocalNewSettingsLook provides true) {
+                    Surface(Modifier.width(320.dp), color = surfaceColor) {
+                        MultiChoiceSheetContent(
+                            title = "Several",
+                            entries = mapOf("a" to "Alpha", "b" to "Beta", "c" to "Gamma"),
+                            selected = setOf("a", "b"),
+                            onToggle = {},
+                            onConfirm = {},
+                            onCancel = {},
+                        )
+                    }
+                }
+            }
+        }
+        val density = composeRule.density.density
+        val pixels = composeRule.onRoot().captureToImage().toPixelMap()
+        listOf("a" to "Alpha", "b" to "Beta", "c" to "Gamma").forEach { (key, label) ->
+            val bounds = composeRule.onNodeWithText(label).getBoundsInRoot()
+            val middleX = ((bounds.left + bounds.right).value * density / 2).toInt()
+            val topY = (bounds.top.value * density + 3 * density).toInt()
+            val isChosen = key in setOf("a", "b")
+            assertEquals(
+                if (isChosen) secondaryContainer.toArgb() else surfaceColor.toArgb(),
+                pixels[middleX, topY].toArgb(),
+            )
+            var markPixels = 0
+            val startX = ((bounds.right.value - 36 * density) * density).toInt()
+            val endX = (bounds.right.value * density).toInt()
+            val startY = (bounds.top.value * density).toInt()
+            val endY = (bounds.bottom.value * density).toInt()
+            for (x in startX.coerceAtLeast(0) until endX.coerceAtMost(pixels.width)) {
+                for (y in startY.coerceAtLeast(0) until endY.coerceAtMost(pixels.height)) {
+                    if (pixels[x, y].toArgb() == onSecondaryContainer.toArgb()) markPixels++
+                }
+            }
+            if (isChosen) assertTrue(markPixels > 0) else assertEquals(0, markPixels)
+        }
+    }
+
+    @Test
     fun oldLookKeepsTheDialogs() {
         setNewLookContent(newLook = false) {
             Column {
@@ -731,9 +972,57 @@ class SettingsSheetsTest {
         composeRule.onNode(
             isSelectable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton),
         ).assertDoesNotExist()
-        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.onNodeWithText(string(MR.strings.action_cancel)).performClick()
+    }
 
-        composeRule.activityRule.scenario.recreate()
+    @Test
+    fun oldLookKeepsSeveralChoicesDialog() {
+        setNewLookContent(newLook = false) {
+            MultiSelectListPreferenceWidget(
+                preference = multiPref("Several"),
+                values = setOf("a"),
+                onValuesChange = {},
+            )
+        }
+        composeRule.onNodeWithText("Several").performClick()
+        composeRule.onNodeWithText(string(MR.strings.action_cancel)).assertIsDisplayed()
+        composeRule.onNode(hasText("Several") and isHeading()).assertDoesNotExist()
+        composeRule.onNodeWithText(string(MR.strings.action_cancel)).performClick()
+    }
+
+    @Test
+    fun oldLookKeepsTextDialog() {
+        setNewLookContent(newLook = false) {
+            EditTextPreferenceWidget(
+                title = "Name",
+                subtitle = null,
+                icon = null,
+                value = "abc",
+                onConfirm = { true },
+            )
+        }
+        composeRule.onNodeWithText("Name").performClick()
+        composeRule.onNodeWithText(string(MR.strings.action_cancel)).assertIsDisplayed()
+        composeRule.onNode(hasText("Name") and isHeading()).assertDoesNotExist()
+        composeRule.onNodeWithText(string(MR.strings.action_cancel)).performClick()
+    }
+
+    @Test
+    fun oldLookKeepsThreeStateDialog() {
+        setNewLookContent(newLook = false) {
+            TriStateListDialog(
+                title = "Categories",
+                items = listOf("Watching"),
+                initialChecked = emptyList(),
+                initialInversed = emptyList(),
+                itemLabel = { it },
+                onDismissRequest = {},
+                onValueChanged = { _, _ -> },
+            )
+        }
+        composeRule.onNodeWithText(string(MR.strings.action_cancel)).assertIsDisplayed()
+        composeRule.onNode(hasText("Categories") and isHeading()).assertDoesNotExist()
+        composeRule.onNodeWithText(string(MR.strings.action_cancel)).performClick()
     }
 
     @Test
@@ -897,6 +1186,8 @@ class SettingsSheetsTest {
         val cancelSmall = composeRule.onNodeWithText(cancel).getBoundsInRoot()
         val okSmall = composeRule.onNodeWithText(ok).getBoundsInRoot()
         assertEquals(cancelSmall.top, okSmall.top)
+        assertTrue((cancelSmall.bottom - cancelSmall.top).value >= 48f)
+        assertTrue((okSmall.bottom - okSmall.top).value >= 48f)
 
         fontScale = 2f
         composeRule.waitForIdle()
@@ -966,7 +1257,7 @@ class SettingsSheetsTest {
             }
         }
         val group = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
-        composeRule.onNode(group and androidx.compose.ui.test.hasContentDescription("Pick")).assertIsDisplayed()
+        composeRule.onNode(group and hasContentDescription("Pick")).assertIsDisplayed()
         composeRule.onNode(
             hasText("Alpha") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton),
         )
