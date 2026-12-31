@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -59,10 +61,12 @@ import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.test.core.app.ApplicationProvider
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.components.ChoiceSheetContent
 import eu.kanade.presentation.more.settings.components.MultiChoiceSheetContent
+import eu.kanade.presentation.more.settings.components.QuestionSheet
 import eu.kanade.presentation.more.settings.components.QuestionSheetContent
 import eu.kanade.presentation.more.settings.components.TextFieldSheetContent
 import eu.kanade.presentation.more.settings.components.ThreeStateSheetContent
@@ -1335,7 +1339,7 @@ class SettingsSheetsTest {
             TachiyomiPreviewTheme {
                 CompositionLocalProvider(LocalNewSettingsLook provides true) {
                     if (show) {
-                        eu.kanade.presentation.more.settings.components.QuestionSheet(
+                        QuestionSheet(
                             title = "Remove?",
                             text = "This cannot be undone.",
                             confirmText = "Remove",
@@ -1456,6 +1460,47 @@ class SettingsSheetsTest {
         ok.assertIsDisplayed()
     }
 
+    @Test
+    fun focusedFieldSurvivesCrossingThePinnedHeightLimit() {
+        var height by mutableStateOf(221.dp)
+        var text by mutableStateOf(TextFieldValue("abc"))
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(
+                    LocalNewSettingsLook provides true,
+                    LocalDensity provides Density(density, 1f),
+                ) {
+                    Surface(
+                        Modifier.width(320.dp).height(height),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        TextFieldSheetContent(
+                            title = "Name",
+                            info = "Some info",
+                            text = text,
+                            onTextChange = { text = it },
+                            isSecret = false,
+                            singleLine = true,
+                            error = null,
+                            confirmEnabled = true,
+                            onConfirm = {},
+                            onCancel = {},
+                        )
+                    }
+                }
+            }
+        }
+        val field = composeRule.onNode(hasSetTextAction())
+        field.performClick()
+        field.assertIsFocused()
+        height = 219.dp
+        composeRule.waitForIdle()
+        field.assertIsFocused()
+        field.performTextReplacement("xyz")
+        assertEquals("xyz", editableText())
+    }
+
     @Composable
     private fun Choice(value: String, entries: Map<String, String>, onValueChange: (String) -> Unit) {
         ListPreferenceWidget(
@@ -1518,7 +1563,7 @@ class SettingsSheetsTest {
         surfaceColor: Color,
         secondaryContainer: Color,
         onSecondaryContainer: Color,
-        pixels: androidx.compose.ui.graphics.PixelMap,
+        pixels: PixelMap,
         density: Float,
     ) {
         val bounds = composeRule.onNodeWithText(label).getBoundsInRoot()
@@ -1549,7 +1594,7 @@ class SettingsSheetsTest {
         assertEquals((full.bottom - full.top).value, (shown.bottom - shown.top).value, 0.5f)
     }
 
-    private fun string(resource: dev.icerock.moko.resources.StringResource) =
+    private fun string(resource: StringResource) =
         ApplicationProvider.getApplicationContext<Application>().stringResource(resource)
 
     private class TestPreference<T>(initial: T) : PreferenceData<T> {

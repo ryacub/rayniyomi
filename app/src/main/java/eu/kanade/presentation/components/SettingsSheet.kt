@@ -3,6 +3,7 @@ package eu.kanade.presentation.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,11 +33,20 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -79,6 +89,11 @@ fun SettingsSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val focusRequester = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
@@ -90,7 +105,6 @@ fun SettingsSheet(
         properties = if (onBack == null) ModalBottomSheetDefaults.properties else NoBackDismissProperties,
     ) {
         if (onBack != null) {
-            val scope = rememberCoroutineScope()
             BackHandler {
                 if (!onBack()) {
                     scope.launch {
@@ -103,6 +117,20 @@ fun SettingsSheet(
         // The cap sits on this column: a heightIn on the sheet itself leaves the sheet pinned to the top.
         Column(
             Modifier
+                .onPreviewKeyEvent { event ->
+                    if (event.key != Key.Escape) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) {
+                        if (onBack == null || !onBack()) {
+                            scope.launch {
+                                sheetState.hide()
+                                onDismissRequest()
+                            }
+                        }
+                    }
+                    true
+                }
+                .focusRequester(focusRequester)
+                .focusable()
                 .then(if (imeInset) Modifier.imePadding() else Modifier)
                 .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.78f)
                 .navigationBarsPadding(),

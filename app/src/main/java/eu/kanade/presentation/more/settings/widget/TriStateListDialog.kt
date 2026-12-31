@@ -23,8 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.toMutableStateList
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,23 +48,35 @@ fun <T> TriStateListDialog(
     onDismissRequest: () -> Unit,
     onValueChanged: (newIncluded: List<T>, newExcluded: List<T>) -> Unit,
 ) {
-    val selected = remember {
-        items
-            .map {
-                when (it) {
-                    in initialChecked -> TriState.ENABLED_IS
-                    in initialInversed -> TriState.ENABLED_NOT
-                    else -> TriState.DISABLED
+    val changes = rememberSaveable(
+        saver = mapSaver(
+            save = { map -> map.mapKeys { it.key.toString() }.mapValues { it.value.name } },
+            restore = { saved ->
+                mutableStateMapOf<Int, TriState>().apply {
+                    saved.forEach { (index, state) ->
+                        put(index.toInt(), TriState.valueOf(state as String))
+                    }
                 }
-            }
-            .toMutableStateList()
+            },
+        ),
+    ) {
+        mutableStateMapOf<Int, TriState>()
     }
+    fun stateAt(index: Int, item: T): TriState {
+        return changes[index] ?: when (item) {
+            in initialChecked -> TriState.ENABLED_IS
+            in initialInversed -> TriState.ENABLED_NOT
+            else -> TriState.DISABLED
+        }
+    }
+    val states = items.mapIndexed(::stateAt)
+    if (items.isEmpty()) return
     val confirm = {
         val included = items.mapIndexedNotNull { index, category ->
-            if (selected[index] == TriState.ENABLED_IS) category else null
+            if (states[index] == TriState.ENABLED_IS) category else null
         }
         val excluded = items.mapIndexedNotNull { index, category ->
-            if (selected[index] == TriState.ENABLED_NOT) category else null
+            if (states[index] == TriState.ENABLED_NOT) category else null
         }
         onValueChanged(included, excluded)
     }
@@ -72,9 +85,9 @@ fun <T> TriStateListDialog(
             title = title,
             message = message,
             items = items,
-            states = selected,
+            states = states,
             itemLabel = itemLabel,
-            onToggle = { index -> selected[index] = selected[index].next() },
+            onToggle = { index -> changes[index] = states[index].next() },
             onConfirm = confirm,
             onDismissRequest = onDismissRequest,
         )
@@ -96,12 +109,12 @@ fun <T> TriStateListDialog(
                     val listState = rememberLazyListState()
                     LazyColumn(state = listState) {
                         itemsIndexed(items = items) { index, item ->
-                            val state = selected[index]
+                            val state = states[index]
                             Row(
                                 modifier = Modifier
                                     .clip(MaterialTheme.shapes.small)
                                     .clickable {
-                                        selected[index] = state.next()
+                                        changes[index] = state.next()
                                     }
                                     .defaultMinSize(minHeight = 48.dp)
                                     .fillMaxWidth(),
