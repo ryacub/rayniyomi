@@ -30,6 +30,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - The download queue shows color only on the item that runs. An item that has not started has no bar, and messages are on the percentage line, so rows keep one height (new UI only) (#1669).
 - Anime and manga title pages fade out below the filled header, so there is no hard line (new UI only) (#1670).
 - Settings pages have calmer rows. Long names show in full, group labels use the accent color, and an arrow marks category, extension repo and player settings rows that open another page (new UI only) (#1678).
+- Choices, texts and category filters in Settings and in extension source settings open as bottom sheets, with one row style and a blue pill on what is chosen (new UI only) (#1679).
 
 ### Improved
 

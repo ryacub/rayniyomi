@@ -23,20 +23,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.toMutableStateList
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.more.settings.LocalNewSettingsLook
+import eu.kanade.presentation.more.settings.components.ThreeStateSheet
+import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-
-private enum class State {
-    CHECKED,
-    INVERSED,
-    UNCHECKED,
-}
 
 @SuppressLint("ComposeParameterOrder")
 @Composable
@@ -50,16 +48,50 @@ fun <T> TriStateListDialog(
     onDismissRequest: () -> Unit,
     onValueChanged: (newIncluded: List<T>, newExcluded: List<T>) -> Unit,
 ) {
-    val selected = remember {
-        items
-            .map {
-                when (it) {
-                    in initialChecked -> State.CHECKED
-                    in initialInversed -> State.INVERSED
-                    else -> State.UNCHECKED
+    val changes = rememberSaveable(
+        saver = mapSaver(
+            save = { map -> map.mapKeys { it.key.toString() }.mapValues { it.value.name } },
+            restore = { saved ->
+                mutableStateMapOf<Int, TriState>().apply {
+                    saved.forEach { (index, state) ->
+                        put(index.toInt(), TriState.valueOf(state as String))
+                    }
                 }
-            }
-            .toMutableStateList()
+            },
+        ),
+    ) {
+        mutableStateMapOf<Int, TriState>()
+    }
+    fun stateAt(index: Int, item: T): TriState {
+        return changes[index] ?: when (item) {
+            in initialChecked -> TriState.ENABLED_IS
+            in initialInversed -> TriState.ENABLED_NOT
+            else -> TriState.DISABLED
+        }
+    }
+    val states = items.mapIndexed(::stateAt)
+    if (items.isEmpty()) return
+    val confirm = {
+        val included = items.mapIndexedNotNull { index, category ->
+            if (states[index] == TriState.ENABLED_IS) category else null
+        }
+        val excluded = items.mapIndexedNotNull { index, category ->
+            if (states[index] == TriState.ENABLED_NOT) category else null
+        }
+        onValueChanged(included, excluded)
+    }
+    if (LocalNewSettingsLook.current) {
+        ThreeStateSheet(
+            title = title,
+            message = message,
+            items = items,
+            states = states,
+            itemLabel = itemLabel,
+            onToggle = { index -> changes[index] = states[index].next() },
+            onConfirm = confirm,
+            onDismissRequest = onDismissRequest,
+        )
+        return
     }
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -77,16 +109,12 @@ fun <T> TriStateListDialog(
                     val listState = rememberLazyListState()
                     LazyColumn(state = listState) {
                         itemsIndexed(items = items) { index, item ->
-                            val state = selected[index]
+                            val state = states[index]
                             Row(
                                 modifier = Modifier
                                     .clip(MaterialTheme.shapes.small)
                                     .clickable {
-                                        selected[index] = when (state) {
-                                            State.UNCHECKED -> State.CHECKED
-                                            State.CHECKED -> State.INVERSED
-                                            State.INVERSED -> State.UNCHECKED
-                                        }
+                                        changes[index] = state.next()
                                     }
                                     .defaultMinSize(minHeight = 48.dp)
                                     .fillMaxWidth(),
@@ -95,22 +123,16 @@ fun <T> TriStateListDialog(
                                 Icon(
                                     modifier = Modifier.padding(end = 20.dp),
                                     imageVector = when (state) {
-                                        State.UNCHECKED -> Icons.Rounded.CheckBoxOutlineBlank
-                                        State.CHECKED -> Icons.Rounded.CheckBox
-                                        State.INVERSED -> Icons.Rounded.DisabledByDefault
+                                        TriState.DISABLED -> Icons.Rounded.CheckBoxOutlineBlank
+                                        TriState.ENABLED_IS -> Icons.Rounded.CheckBox
+                                        TriState.ENABLED_NOT -> Icons.Rounded.DisabledByDefault
                                     },
-                                    tint = if (state == State.UNCHECKED) {
+                                    tint = if (state == TriState.DISABLED) {
                                         LocalContentColor.current
                                     } else {
                                         MaterialTheme.colorScheme.primary
                                     },
-                                    contentDescription = stringResource(
-                                        when (state) {
-                                            State.UNCHECKED -> MR.strings.disabled
-                                            State.CHECKED -> MR.strings.disabled
-                                            State.INVERSED -> MR.strings.disabled
-                                        },
-                                    ),
+                                    contentDescription = stringResource(MR.strings.disabled),
                                 )
                                 Text(text = itemLabel(item))
                             }
@@ -129,15 +151,7 @@ fun <T> TriStateListDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = {
-                    val included = items.mapIndexedNotNull { index, category ->
-                        if (selected[index] == State.CHECKED) category else null
-                    }
-                    val excluded = items.mapIndexedNotNull { index, category ->
-                        if (selected[index] == State.INVERSED) category else null
-                    }
-                    onValueChanged(included, excluded)
-                },
+                onClick = confirm,
             ) {
                 Text(text = stringResource(MR.strings.action_ok))
             }

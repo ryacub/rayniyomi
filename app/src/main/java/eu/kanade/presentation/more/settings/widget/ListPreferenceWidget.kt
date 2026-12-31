@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.more.settings.LocalNewSettingsLook
+import eu.kanade.presentation.more.settings.components.ChoiceSheet
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.i18n.stringResource
@@ -47,7 +49,15 @@ fun <T> ListPreferenceWidget(
         enabled = enabled,
     )
 
-    if (isDialogShown) {
+    if (isDialogShown && LocalNewSettingsLook.current) {
+        ChoiceSheet(
+            title = title,
+            entries = entries,
+            selected = value,
+            onSelect = onValueChange,
+            onDismissRequest = { isDialogShown = false },
+        )
+    } else if (isDialogShown) {
         AlertDialog(
             onDismissRequest = { isDialogShown = false },
             title = { Text(text = title) },

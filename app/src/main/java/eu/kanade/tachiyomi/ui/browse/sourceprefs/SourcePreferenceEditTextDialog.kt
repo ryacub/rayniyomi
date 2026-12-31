@@ -32,6 +32,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.widget.doAfterTextChanged
+import eu.kanade.presentation.components.SettingsSheet
+import eu.kanade.presentation.more.settings.components.SheetButtons
+import eu.kanade.presentation.more.settings.components.SheetScrollBody
+import eu.kanade.presentation.more.settings.components.SheetTitle
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.widget.TachiyomiTextInputEditText
 import eu.kanade.tachiyomi.widget.TachiyomiTextInputEditText.Companion.setIncognito
@@ -57,12 +61,8 @@ internal fun SourcePreferenceEditTextDialog(
     var validationError by rememberSaveable { mutableStateOf<String?>(null) }
     var draft by rememberSaveable { mutableStateOf(model.currentValue) }
 
-    val clearDescription = stringResource(MR.strings.pref_source_preference_clear_text)
-    val inputDescriptionFormat = stringResource(MR.strings.pref_source_preference_input_a11y)
     val dialogTitleFallback = stringResource(MR.strings.pref_source_preference_dialog_title_fallback)
     val invalidInputMessage = stringResource(MR.strings.pref_source_preference_invalid_input)
-    val noneText = stringResource(MR.strings.none)
-    val scope = rememberCoroutineScope()
 
     TextPreferenceWidget(
         modifier = Modifier.semantics {
@@ -89,108 +89,82 @@ internal fun SourcePreferenceEditTextDialog(
     val confirmFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
     var editTextRef by remember { mutableStateOf<EditText?>(null) }
-    var inputFocused by remember { mutableStateOf(false) }
     val dialogTitle = model.dialogTitle
         ?.takeUnless { it.isBlank() }
         ?: model.title.takeUnless { it.isBlank() }
         ?: dialogTitleFallback
 
-    AlertDialog(
-        onDismissRequest = { showDialog = false },
-        title = { Text(text = dialogTitle) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (newUi) {
-                    Text(
-                        text = model.title.ifBlank { dialogTitleFallback },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                AndroidView(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (newUi) {
-                                Modifier
-                                    .border(
-                                        width = if (inputFocused) 2.dp else 1.dp,
-                                        color = if (inputFocused) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.outline
-                                        },
-                                        shape = RoundedCornerShape(4.dp),
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                            } else {
-                                Modifier
+    val confirm = {
+        val candidate = editTextRef?.text?.toString().orEmpty()
+        if (onValueConfirmed(candidate)) {
+            validationError = null
+            showDialog = false
+        } else {
+            validationError = invalidInputMessage
+        }
+    }
+    val dismiss = {
+        validationError = null
+        showDialog = false
+    }
+    val fields: @Composable (Modifier) -> Unit = { modifier ->
+        SourceEditTextFields(
+            model = model,
+            draft = draft,
+            validationError = validationError,
+            newUi = newUi,
+            inputFocus = inputFocus,
+            clearFocus = clearFocus,
+            confirmFocus = confirmFocus,
+            onDraftChange = {
+                draft = it
+                validationError = null
+            },
+            onEditText = { editTextRef = it },
+            onClear = {
+                editTextRef?.setText("")
+                draft = ""
+                validationError = null
+            },
+            modifier = modifier,
+        )
+    }
+
+    if (newUi) {
+        SettingsSheet(
+            onDismissRequest = dismiss,
+            imeInset = true,
+        ) {
+            SheetScrollBody(
+                title = { SheetTitle(dialogTitle) },
+                buttons = {
+                    SheetButtons(
+                        confirmText = stringResource(MR.strings.action_ok),
+                        onConfirm = confirm,
+                        onCancel = dismiss,
+                        confirmModifier = Modifier
+                            .focusRequester(confirmFocus)
+                            .focusProperties {
+                                next = cancelFocus
+                                down = cancelFocus
                             },
-                        )
-                        .focusRequester(inputFocus)
-                        .focusProperties {
-                            next = clearFocus
-                            down = clearFocus
-                        }
-                        .semantics {
-                            contentDescription = inputDescriptionFormat.format(model.title, draft)
-                            stateDescription = draft.ifBlank { noneText }
-                            if (!model.enabled) disabled()
-                            validationError?.let { error(it) }
-                        },
-                    factory = { context ->
-                        TachiyomiTextInputEditText(context).apply {
-                            inputType = InputType.TYPE_CLASS_TEXT
-                            setIncognito(scope)
-                            if (newUi) {
-                                background = null
-                                setOnFocusChangeListener { _, hasFocus -> inputFocused = hasFocus }
-                            }
-                            model.onBindEditText?.invoke(this)
-                            setText(model.currentValue)
-                            setSelection(text?.length ?: 0)
-                            doAfterTextChanged {
-                                draft = it?.toString().orEmpty()
-                                validationError = null
-                            }
-                            editTextRef = this
-                        }
-                    },
-                    update = { editText ->
-                        editTextRef = editText
-                        if (editText.text?.toString() != draft) {
-                            editText.setText(draft)
-                            editText.setSelection(editText.text?.length ?: 0)
-                        }
-                    },
-                )
-                TextButton(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(clearFocus)
-                        .focusProperties {
-                            next = confirmFocus
-                            down = confirmFocus
-                        }
-                        .semantics { contentDescription = clearDescription },
-                    onClick = {
-                        editTextRef?.setText("")
-                        draft = ""
-                        validationError = null
-                    },
-                ) {
-                    Text(text = clearDescription)
-                }
-                validationError?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.error,
+                        cancelModifier = Modifier.focusRequester(cancelFocus),
                     )
+                },
+            ) {
+                fields(Modifier.padding(horizontal = 24.dp))
+                LaunchedEffect(Unit) {
+                    inputFocus.requestFocus()
                 }
             }
-        },
+        }
+        return
+    }
+
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(text = dialogTitle) },
+        text = { fields(Modifier) },
         confirmButton = {
             TextButton(
                 modifier = Modifier
@@ -199,15 +173,7 @@ internal fun SourcePreferenceEditTextDialog(
                         next = cancelFocus
                         down = cancelFocus
                     },
-                onClick = {
-                    val candidate = editTextRef?.text?.toString().orEmpty()
-                    if (onValueConfirmed(candidate)) {
-                        validationError = null
-                        showDialog = false
-                    } else {
-                        validationError = invalidInputMessage
-                    }
-                },
+                onClick = confirm,
             ) {
                 Text(text = stringResource(MR.strings.action_ok))
             }
@@ -215,10 +181,7 @@ internal fun SourcePreferenceEditTextDialog(
         dismissButton = {
             TextButton(
                 modifier = Modifier.focusRequester(cancelFocus),
-                onClick = {
-                    validationError = null
-                    showDialog = false
-                },
+                onClick = dismiss,
             ) {
                 Text(text = stringResource(MR.strings.action_cancel))
             }
@@ -227,5 +190,113 @@ internal fun SourcePreferenceEditTextDialog(
 
     LaunchedEffect(showDialog) {
         if (showDialog) inputFocus.requestFocus()
+    }
+}
+
+@Composable
+private fun SourceEditTextFields(
+    model: SourcePreferenceEditTextUiModel,
+    draft: String,
+    validationError: String?,
+    newUi: Boolean,
+    inputFocus: FocusRequester,
+    clearFocus: FocusRequester,
+    confirmFocus: FocusRequester,
+    onDraftChange: (String) -> Unit,
+    onEditText: (EditText) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val clearDescription = stringResource(MR.strings.pref_source_preference_clear_text)
+    val inputDescriptionFormat = stringResource(MR.strings.pref_source_preference_input_a11y)
+    val noneText = stringResource(MR.strings.none)
+    val scope = rememberCoroutineScope()
+    var inputFocused by remember { mutableStateOf(false) }
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (newUi) {
+            Text(
+                text = model.title.ifBlank { stringResource(MR.strings.pref_source_preference_dialog_title_fallback) },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        AndroidView(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (newUi) {
+                        Modifier
+                            .border(
+                                width = if (inputFocused) 2.dp else 1.dp,
+                                color = if (inputFocused) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline
+                                },
+                                shape = RoundedCornerShape(4.dp),
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    } else {
+                        Modifier
+                    },
+                )
+                .focusRequester(inputFocus)
+                .focusProperties {
+                    next = clearFocus
+                    down = clearFocus
+                }
+                .semantics {
+                    contentDescription = inputDescriptionFormat.format(model.title, draft)
+                    stateDescription = draft.ifBlank { noneText }
+                    if (!model.enabled) disabled()
+                    validationError?.let { error(it) }
+                },
+            factory = { context ->
+                TachiyomiTextInputEditText(context).apply {
+                    inputType = InputType.TYPE_CLASS_TEXT
+                    setIncognito(scope)
+                    if (newUi) {
+                        background = null
+                        setOnFocusChangeListener { _, hasFocus -> inputFocused = hasFocus }
+                    }
+                    model.onBindEditText?.invoke(this)
+                    setText(model.currentValue)
+                    setSelection(text?.length ?: 0)
+                    doAfterTextChanged {
+                        onDraftChange(it?.toString().orEmpty())
+                    }
+                    onEditText(this)
+                }
+            },
+            update = { editText ->
+                onEditText(editText)
+                if (editText.text?.toString() != draft) {
+                    editText.setText(draft)
+                    editText.setSelection(editText.text?.length ?: 0)
+                }
+            },
+        )
+        TextButton(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(clearFocus)
+                .focusProperties {
+                    next = confirmFocus
+                    down = confirmFocus
+                }
+                .semantics { contentDescription = clearDescription },
+            onClick = onClear,
+        ) {
+            Text(text = clearDescription)
+        }
+        validationError?.let {
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,11 +32,21 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -74,9 +85,11 @@ fun SettingsSheet(
     coverPage: (@Composable () -> Unit)? = null,
     coverPageVisible: Boolean = false,
     onBack: (() -> Boolean)? = null,
+    imeInset: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
@@ -87,8 +100,11 @@ fun SettingsSheet(
         dragHandle = null,
         properties = if (onBack == null) ModalBottomSheetDefaults.properties else NoBackDismissProperties,
     ) {
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+        }
         if (onBack != null) {
-            val scope = rememberCoroutineScope()
             BackHandler {
                 if (!onBack()) {
                     scope.launch {
@@ -101,6 +117,22 @@ fun SettingsSheet(
         // The cap sits on this column: a heightIn on the sheet itself leaves the sheet pinned to the top.
         Column(
             Modifier
+                .onPreviewKeyEvent { event ->
+                    if (event.key != Key.Escape) return@onPreviewKeyEvent false
+                    if (event.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent true
+                    if (event.type == KeyEventType.KeyDown) {
+                        if (onBack == null || !onBack()) {
+                            scope.launch {
+                                sheetState.hide()
+                                onDismissRequest()
+                            }
+                        }
+                    }
+                    true
+                }
+                .focusRequester(focusRequester)
+                .focusTarget()
+                .then(if (imeInset) Modifier.imePadding() else Modifier)
                 .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.78f)
                 .navigationBarsPadding(),
         ) {

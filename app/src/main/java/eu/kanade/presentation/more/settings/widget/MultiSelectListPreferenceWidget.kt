@@ -11,7 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.window.DialogProperties
+import eu.kanade.presentation.more.settings.LocalNewSettingsLook
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.components.MultiChoiceSheet
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.i18n.stringResource
@@ -36,6 +38,22 @@ fun MultiSelectListPreferenceWidget(
             preference.entries.keys
                 .filter { values.contains(it) }
                 .toMutableStateList()
+        }
+        if (LocalNewSettingsLook.current) {
+            MultiChoiceSheet(
+                title = preference.title,
+                entries = preference.entries,
+                selected = selected,
+                onToggle = { key ->
+                    if (key in selected) selected.remove(key) else selected.add(key)
+                },
+                onConfirm = {
+                    onValuesChange(selected.toMutableSet())
+                    isDialogShown = false
+                },
+                onDismissRequest = { isDialogShown = false },
+            )
+            return
         }
         AlertDialog(
             onDismissRequest = { isDialogShown = false },

@@ -531,6 +531,8 @@
     <string name="library_sheet_not_on_tracker">Not on %1$s</string>
     <string name="library_sheet_word_custom_schedule">on a custom schedule</string>
     <string name="library_sheet_word_auto_schedule">on an auto schedule</string>
+    <string name="settings_sheet_include">Include %1$s</string>
+    <string name="settings_sheet_exclude">Exclude %1$s</string>
     <string name="library_hero_continue_playback">Continue playback</string>
     <string name="library_hero_continue_reading">Continue reading</string>
     <string name="library_hero_episode_number">Ep. %1$s</string>
