@@ -15,6 +15,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -31,6 +33,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.ui.UiPreferences
@@ -148,22 +154,46 @@ class EntryToolsRowScreenTest {
     fun rowSoftEdgeShowsOnlyWhileAnItemIsUnderIt() {
         val state = animeState(count = 40)
         show { TestAnimeScreen(state.value, isTabletUi = false) }
-        val before = shade(350, 72)
-        assertTrue("before edge $before", before > 0.98f)
+        assertTrue(shade(2, sortBounds().bottom + 1) >= 0.98f)
+
         list().performScrollToIndex(20)
         composeRule.waitForIdle()
-        val after = shade(350, 72)
-        assertTrue("after edge $after", after < 0.9f)
+
+        val bottom = sortBounds().bottom
+        assertEquals(112, bottom)
+        assertTrue(shade(2, bottom) <= 0.1f)
+        assertTrue(shade(2, bottom + 10) in 0.425f..0.625f)
+        assertTrue(shade(2, bottom + 21) >= 0.98f)
     }
 
     @Test
     fun titleBarFadeDoesNotDrawOverTheRow() {
         val state = animeState(count = 40)
         show { TestAnimeScreen(state.value, isTabletUi = false) }
-        list().performScrollToIndex(20)
-        composeRule.waitForIdle()
-        val rowShade = shade(350, 72)
-        assertEquals(0f, rowShade, 0.05f)
+        assertPinnedRowKeepsItsPixels()
+    }
+
+    @Test
+    fun mangaTitleBarFadeDoesNotDrawOverTheRow() {
+        val state = mangaState()
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        assertPinnedRowKeepsItsPixels()
+    }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h600dp-mdpi")
+    fun tabletAnimeFadeDoesNotDrawOverTheRow() {
+        val state = animeState(count = 40)
+        show { TestAnimeScreen(state.value, isTabletUi = true) }
+        assertPinnedRowKeepsItsPixels()
+    }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h600dp-mdpi")
+    fun tabletMangaFadeDoesNotDrawOverTheRow() {
+        val state = mangaState()
+        show { TestMangaScreen(state.value, isTabletUi = true) }
+        assertPinnedRowKeepsItsPixels()
     }
 
     @Test
@@ -182,7 +212,7 @@ class EntryToolsRowScreenTest {
         val state = animeState(episodes = emptyList())
         show { TestAnimeScreen(state.value, isTabletUi = false) }
         composeRule.onNodeWithContentDescription("Sort: Number").assertExists()
-        assertTrue("edge with no items", shade(350, 72) > 0.98f)
+        assertTrue(shade(2, sortBounds().bottom + 1) >= 0.98f)
     }
 
     @Test
@@ -253,6 +283,344 @@ class EntryToolsRowScreenTest {
         composeRule.runOnIdle { assertEquals(0, itemCalls) }
     }
 
+    @Test
+    fun mangaSortFilterAndDisplayCallbacksAreSeparate() {
+        val state = mangaState()
+        show { TestMangaScreen(state.value, isTabletUi = false, onSortButtonClicked = { sortCalls++ }, onFilterButtonClicked = { filterCalls++ }, onDisplayOptionsClicked = { displayCalls++ }) }
+        composeRule.onNodeWithContentDescription("Sort: Number").performClick()
+        composeRule.onNodeWithContentDescription("Filter").performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, sortCalls)
+            assertEquals(1, filterCalls)
+            assertEquals(0, displayCalls)
+        }
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Display options").performClick()
+        composeRule.runOnIdle { assertEquals(1, displayCalls) }
+    }
+
+    @Test
+    fun mangaRowPinsAtTheTitleBarAfterALongScroll() {
+        val state = mangaState(count = 1100)
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        list().performScrollToIndex(100)
+        composeRule.waitForIdle()
+        assertEquals(64, composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds().top)
+        composeRule.onAllNodesWithContentDescription("Sort: Number").assertCountEquals(1)
+    }
+
+    @Test
+    fun mangaRowSoftEdgeShowsOnlyWhileAnItemIsUnderIt() {
+        val state = mangaState(count = 40)
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        assertTrue(shade(2, sortBounds().bottom + 1) >= 0.98f)
+        list().performScrollToIndex(20)
+        composeRule.waitForIdle()
+        val bottom = sortBounds().bottom
+        assertEquals(112, bottom)
+        assertTrue(shade(2, bottom) <= 0.1f)
+        assertTrue(shade(2, bottom + 10) in 0.425f..0.625f)
+        assertTrue(shade(2, bottom + 21) >= 0.98f)
+    }
+
+    @Test
+    fun mangaScreenThatStartsScrolledShowsThePinnedRow() {
+        val state = mangaState(count = 40)
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        list().performScrollToIndex(20)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Sort: Number").assertExists()
+    }
+
+    @Test
+    fun rowStaysDuringRefresh() {
+        val state = animeState()
+        show { TestAnimeScreen(state.value, isTabletUi = false) }
+        composeRule.runOnIdle { state.value = state.value.copy(isRefreshingData = true) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Sort: Number").assertExists()
+        composeRule.onNodeWithText("Filter").assertExists()
+    }
+
+    @Test
+    fun mangaRowStaysDuringRefresh() {
+        val state = mangaState()
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        composeRule.runOnIdle { state.value = state.value.copy(isRefreshingData = true) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Sort: Number").assertExists()
+        composeRule.onNodeWithText("Filter").assertExists()
+    }
+
+    @Test
+    fun mangaRowStaysWithAnEmptyListAndHasNoEdge() {
+        val state = mangaState(count = 0)
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        composeRule.onNodeWithContentDescription("Sort: Number").assertExists()
+        assertTrue(shade(2, sortBounds().bottom + 1) >= 0.98f)
+    }
+
+    @Test
+    fun mangaSelectionBlocksTapsAndKeepsRowBounds() {
+        val state = mangaState()
+        show { TestMangaScreen(state.value, isTabletUi = false, onSortButtonClicked = { sortCalls++ }) }
+        val before = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
+        composeRule.runOnIdle {
+            state.value = state.value.copy(
+                chapters = state.value.chapters.mapIndexed { index, item -> item.copy(selected = index == 0) },
+            )
+        }
+        composeRule.waitForIdle()
+        val after = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
+        assertEquals(before, after)
+        composeRule.onNodeWithContentDescription("Sort: Number").performTouchInput { click(center) }
+        composeRule.runOnIdle { assertEquals(0, sortCalls) }
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h900dp-mdpi")
+    fun mangaRowIsInTheListPaneAt840dp() {
+        val state = mangaState()
+        show { TestMangaScreen(state.value, isTabletUi = true) }
+        val bounds = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
+        assertTrue("row left was ${bounds.left}", bounds.left > 400f)
+    }
+
+    @Test
+    fun mangaDownloadedOnlyLockAloneCountsOne() {
+        AppGraphHolder.graph.basePreferences.downloadedOnly().set(true)
+        val state = mangaState()
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        composeRule.onNodeWithText("Filter · 1").assertExists()
+    }
+
+    @Test
+    fun mangaOldLookHasTheFilterIconAndNoRow() {
+        uiPreferences.newUi().set(false)
+        val state = mangaState()
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        composeRule.onAllNodesWithContentDescription("Filter").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Sort: Number").assertCountEquals(0)
+    }
+
+    @Test
+    fun animeTappingSortAndFilterWhilePinnedCallsTheirCallbacks() {
+        val state = animeState(count = 1100)
+        show { TestAnimeScreen(state.value, isTabletUi = false, onSortButtonClicked = { sortCalls++ }, onFilterButtonClicked = { filterCalls++ }) }
+        list().performScrollToIndex(100)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Sort: Number").performTouchInput { click(center) }
+        composeRule.onNodeWithContentDescription("Filter").performTouchInput { click(center) }
+        composeRule.runOnIdle {
+            assertEquals(1, sortCalls)
+            assertEquals(1, filterCalls)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h900dp-mdpi")
+    fun tabletAnimeTappingSortAndFilterWhilePinnedCallsTheirCallbacks() {
+        val state = animeState(count = 1100)
+        show { TestAnimeScreen(state.value, isTabletUi = true, onSortButtonClicked = { sortCalls++ }, onFilterButtonClicked = { filterCalls++ }) }
+        list().performScrollToIndex(100)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Sort: Number").performTouchInput { click(center) }
+        composeRule.onNodeWithContentDescription("Filter").performTouchInput { click(center) }
+        composeRule.runOnIdle {
+            assertEquals(1, sortCalls)
+            assertEquals(1, filterCalls)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h900dp-mdpi")
+    fun tabletMangaTappingSortAndFilterWhilePinnedCallsTheirCallbacks() {
+        val state = mangaState(count = 1100)
+        show { TestMangaScreen(state.value, isTabletUi = true, onSortButtonClicked = { sortCalls++ }, onFilterButtonClicked = { filterCalls++ }) }
+        list().performScrollToIndex(100)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Sort: Number").performTouchInput { click(center) }
+        composeRule.onNodeWithContentDescription("Filter").performTouchInput { click(center) }
+        composeRule.runOnIdle {
+            assertEquals(1, sortCalls)
+            assertEquals(1, filterCalls)
+        }
+    }
+
+    @Test
+    fun animeTappingPinnedRowDoesNotReachTheItemUnderIt() {
+        val state = animeState(count = 1100)
+        show { TestAnimeScreen(state.value, isTabletUi = false, onEpisodeClicked = { itemCalls++ }) }
+        list().performScrollToIndex(100)
+        composeRule.waitForIdle()
+        val bounds = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
+        composeRule.onRoot().performTouchInput { click(Offset((bounds.left + bounds.right) / 2f, (bounds.top + bounds.bottom) / 2f)) }
+        composeRule.runOnIdle { assertEquals(0, itemCalls) }
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h900dp-mdpi")
+    fun tabletAnimeTappingPinnedRowDoesNotReachTheItemUnderIt() {
+        val state = animeState(count = 1100)
+        show { TestAnimeScreen(state.value, isTabletUi = true, onEpisodeClicked = { itemCalls++ }) }
+        list().performScrollToIndex(100)
+        composeRule.waitForIdle()
+        val bounds = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
+        composeRule.onRoot().performTouchInput { click(Offset((bounds.left + bounds.right) / 2f, (bounds.top + bounds.bottom) / 2f)) }
+        composeRule.runOnIdle { assertEquals(0, itemCalls) }
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h900dp-mdpi")
+    fun tabletMangaTappingPinnedRowDoesNotReachTheItemUnderIt() {
+        val state = mangaState(count = 1100)
+        show { TestMangaScreen(state.value, isTabletUi = true, onChapterClicked = { itemCalls++ }) }
+        list().performScrollToIndex(100)
+        composeRule.waitForIdle()
+        val bounds = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
+        composeRule.onRoot().performTouchInput { click(Offset((bounds.left + bounds.right) / 2f, (bounds.top + bounds.bottom) / 2f)) }
+        composeRule.runOnIdle { assertEquals(0, itemCalls) }
+    }
+
+    @Test
+    fun fastScrollerStartsBelowThePinnedRow() {
+        val state = animeState(count = 1100)
+        show { TestAnimeScreen(state.value, isTabletUi = false) }
+        composeRule.mainClock.autoAdvance = false
+        try {
+            list().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 400f) }
+            composeRule.mainClock.advanceTimeBy(250)
+            val bitmap = composeRule.runOnIdle { view.toBitmap() }
+            var firstThumbY: Int? = null
+            for (y in 60 until 220) {
+                for (x in 360 until bitmap.width) {
+                    val pixel = bitmap.getPixel(x, y)
+                    val red = android.graphics.Color.red(pixel)
+                    val blue = android.graphics.Color.blue(pixel)
+                    if (blue - red > 25 && blue > 120) {
+                        firstThumbY = y
+                        break
+                    }
+                }
+                if (firstThumbY != null) break
+            }
+            assertTrue("no scroller thumb found", firstThumbY != null)
+            assertTrue("thumb started at $firstThumbY, row bottom 112", firstThumbY!! >= 112)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun keyboardFocusLeavesNoItemUnderTheRow() {
+        val state = animeState(count = 1100)
+        show { TestAnimeScreen(state.value, isTabletUi = false) }
+        list().performScrollToIndex(100)
+        composeRule.waitForIdle()
+        val rowBottom = sortBounds().bottom
+        composeRule.onAllNodesWithText("Episode ", substring = true)[0].requestFocus()
+        composeRule.waitForIdle()
+        repeat(30) {
+            composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+            composeRule.waitForIdle()
+            composeRule.onAllNodes(isFocused()).fetchSemanticsNodes().forEach { node ->
+                val texts = node.config.getOrNull(SemanticsProperties.Text)?.map { it.text }.orEmpty()
+                if (texts.any { it.startsWith("Episode ") }) {
+                    assertTrue(
+                        "focused item top ${node.boundsInRoot.top} under row $rowBottom",
+                        node.boundsInRoot.top >= rowBottom - 1f,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun mangaFastScrollerStartsBelowThePinnedRow() {
+        val state = mangaState(count = 1100)
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        composeRule.mainClock.autoAdvance = false
+        try {
+            list().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 400f) }
+            composeRule.mainClock.advanceTimeBy(250)
+            val bitmap = composeRule.runOnIdle { view.toBitmap() }
+            var firstThumbY: Int? = null
+            for (y in 60 until 220) {
+                for (x in 360 until bitmap.width) {
+                    val pixel = bitmap.getPixel(x, y)
+                    val red = android.graphics.Color.red(pixel)
+                    val blue = android.graphics.Color.blue(pixel)
+                    if (blue - red > 25 && blue > 120) {
+                        firstThumbY = y
+                        break
+                    }
+                }
+                if (firstThumbY != null) break
+            }
+            assertTrue("no scroller thumb found", firstThumbY != null)
+            assertTrue("thumb started at $firstThumbY, row bottom 112", firstThumbY!! >= 112)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun mangaKeyboardFocusLeavesNoItemUnderTheRow() {
+        val state = mangaState(count = 1100)
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        list().performScrollToIndex(100)
+        composeRule.waitForIdle()
+        val rowBottom = sortBounds().bottom
+        composeRule.onAllNodesWithText("Chapter ", substring = true)[0].requestFocus()
+        composeRule.waitForIdle()
+        repeat(30) {
+            composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+            composeRule.waitForIdle()
+            composeRule.onAllNodes(isFocused()).fetchSemanticsNodes().forEach { node ->
+                val texts = node.config.getOrNull(SemanticsProperties.Text)?.map { it.text }.orEmpty()
+                if (texts.any { it.startsWith("Chapter ") }) {
+                    assertTrue(
+                        "focused item top ${node.boundsInRoot.top} under row $rowBottom",
+                        node.boundsInRoot.top >= rowBottom - 1f,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun rowStaysWhenFiltersHideEveryItem() {
+        val state = animeState()
+        show { TestAnimeScreen(state.value, isTabletUi = false) }
+        composeRule.runOnIdle { state.value = state.value.copy(episodes = emptyList()) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Sort: Number").assertExists()
+        assertTrue(shade(2, sortBounds().bottom + 1) >= 0.98f)
+    }
+
+    @Test
+    fun mangaRowStaysWhenFiltersHideEveryItem() {
+        val state = mangaState()
+        show { TestMangaScreen(state.value, isTabletUi = false) }
+        composeRule.runOnIdle { state.value = state.value.copy(chapters = emptyList()) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Sort: Number").assertExists()
+        assertTrue(shade(2, sortBounds().bottom + 1) >= 0.98f)
+    }
+
+    @Test
+    fun focusOnPinnedButtonDoesNotScrollTheList() {
+        val state = animeState(count = 1100)
+        show { TestAnimeScreen(state.value, isTabletUi = false) }
+        list().performScrollToIndex(100)
+        composeRule.waitForIdle()
+        val before = list().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        composeRule.onNodeWithContentDescription("Sort: Number").requestFocus()
+        composeRule.waitForIdle()
+        val after = list().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("scroll changed from $before to $after", kotlin.math.abs(before - after) < 1f)
+    }
+
     private fun animeState(
         count: Int = 40,
         episodes: List<eu.kanade.tachiyomi.ui.entries.anime.EpisodeList.Item>? = null,
@@ -321,6 +689,42 @@ class EntryToolsRowScreenTest {
         composeRule.waitForIdle()
         val scrolled = fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         assertTrue("the pane did not scroll", scrolled > 0f)
+    }
+
+    private fun sortBounds() = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
+
+    private fun assertPinnedRowKeepsItsPixels() {
+        val before = rowPixels()
+        val width = before.size / sortBounds().height()
+        assertTrue(
+            "the fade band has no outline pixel",
+            before.take(width * 20).any { android.graphics.Color.red(it) >= 100 },
+        )
+
+        list().performScrollToIndex(20)
+        composeRule.waitForIdle()
+
+        assertEquals(64, sortBounds().top)
+        val after = rowPixels()
+        assertEquals(before.size, after.size)
+        val largest = before.indices.maxOf { channelDifference(before[it], after[it]) }
+        // Glyph pixels can differ by 1 between two positions. The fade changes the button outline by about 80.
+        assertTrue("largest channel difference was $largest", largest <= 2)
+    }
+
+    private fun channelDifference(first: Int, second: Int): Int =
+        listOf(16, 8, 0).maxOf { shift ->
+            kotlin.math.abs(((first shr shift) and 0xFF) - ((second shr shift) and 0xFF))
+        }
+
+    private fun rowPixels(): IntArray {
+        val sort = sortBounds()
+        val filter = composeRule.onNodeWithContentDescription("Filter").pixelBounds()
+        val width = filter.right - sort.left
+        val pixels = IntArray(width * sort.height())
+        composeRule.runOnIdle { view.toBitmap() }
+            .getPixels(pixels, 0, width, sort.left, sort.top, width, sort.height())
+        return pixels
     }
 
     private fun shade(x: Int, y: Int): Float {

@@ -27,6 +27,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -223,7 +224,7 @@ class EntryToolbarSoftEdgeTest {
         assertNoFade(LIST_PANE_X)
 
         list().scrollDown()
-        assertFade(LIST_PANE_X)
+        assertPinnedRowFade(LIST_PANE_X)
         assertNoFade(START_PANE_X)
     }
 
@@ -246,7 +247,7 @@ class EntryToolbarSoftEdgeTest {
         assertNoFade(LIST_PANE_X)
 
         list().scrollDown()
-        assertFade(LIST_PANE_X)
+        assertPinnedRowFade(LIST_PANE_X)
         assertNoFade(START_PANE_X)
     }
 
@@ -270,9 +271,9 @@ class EntryToolbarSoftEdgeTest {
         show { TestMangaScreen(state.value, isTabletUi = false, onChapterClicked = { chapterClicks++ }) }
         list().performScrollToIndex(10)
         composeRule.waitForIdle()
-        assertFade(START_PANE_X)
+        val rowBottom = assertPinnedRowFade(START_PANE_X)
 
-        composeRule.onRoot().performTouchInput { click(Offset(200f, TOOLBAR_HEIGHT + 10f)) }
+        composeRule.onRoot().performTouchInput { click(Offset(200f, rowBottom + 10f)) }
 
         composeRule.runOnIdle { assertEquals(1, chapterClicks) }
     }
@@ -392,8 +393,12 @@ class EntryToolbarSoftEdgeTest {
         assertNoFade(START_PANE_X)
         assertNoFade(LIST_PANE_X)
 
-        list().scrollDown()
+        list().scrollDown(4f)
         assertFade(LIST_PANE_X)
+        assertNoFade(START_PANE_X)
+
+        list().scrollDown()
+        assertPinnedRowFade(LIST_PANE_X)
         assertNoFade(START_PANE_X)
 
         list().performScrollToIndex(0)
@@ -445,8 +450,8 @@ class EntryToolbarSoftEdgeTest {
 
     private fun infoPane() = composeRule.onNode(hasScrollAction() and !hasScrollToIndexAction())
 
-    private fun SemanticsNodeInteraction.scrollDown() {
-        performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 200f) }
+    private fun SemanticsNodeInteraction.scrollDown(distance: Float = 200f) {
+        performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, distance) }
         composeRule.waitForIdle()
         val scrolled = fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         assertTrue("the pane did not scroll", scrolled > 0f)
@@ -462,11 +467,21 @@ class EntryToolbarSoftEdgeTest {
         assertTrue("shade at ($x, $y) was $actual, expected $expected", actual in expected)
     }
 
-    private fun assertFade(x: Int) {
-        assertShade(0f..0.1f, x, TOOLBAR_HEIGHT - 1)
-        assertShade(0f..0.1f, x, TOOLBAR_HEIGHT)
-        assertShade(0.425f..0.625f, x, TOOLBAR_HEIGHT + 10)
-        assertShade(0.98f..1f, x, TOOLBAR_HEIGHT + 21)
+    private fun assertFade(x: Int, top: Int = TOOLBAR_HEIGHT) {
+        assertShade(0f..0.1f, x, top - 1)
+        assertShade(0f..0.1f, x, top)
+        assertShade(0.425f..0.625f, x, top + 10)
+        assertShade(0.98f..1f, x, top + 21)
+    }
+
+    /** The pinned row covers the title bar fade and draws the only soft edge. Returns the row's bottom. */
+    private fun assertPinnedRowFade(x: Int): Int {
+        val row = composeRule.onNodeWithContentDescription("Sort: ", substring = true).pixelBounds()
+        assertEquals(TOOLBAR_HEIGHT, row.top)
+        assertEquals(TOOLBAR_HEIGHT + 48, row.bottom)
+        assertShade(0f..0.1f, x, TOOLBAR_HEIGHT + 10)
+        assertFade(x, row.bottom)
+        return row.bottom
     }
 
     private fun assertNoFade(x: Int) {
