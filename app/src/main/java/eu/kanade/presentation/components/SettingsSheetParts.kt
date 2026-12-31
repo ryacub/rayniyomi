@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -51,8 +50,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -73,18 +70,7 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
-internal data class FilterTrack(val color: Color, val bordered: Boolean)
-
 internal data class SheetChip(val label: String, val selected: Boolean, val onClick: () -> Unit)
-
-internal fun filterTrack(sheet: Color, colorScheme: ColorScheme, isDark: Boolean): FilterTrack {
-    val color = if (isDark) {
-        colorScheme.scrim.copy(alpha = 0.3f).compositeOver(sheet)
-    } else {
-        colorScheme.onSurface.copy(alpha = 0.1f).compositeOver(sheet)
-    }
-    return FilterTrack(color = color, bordered = sheet.luminance() < 0.005f)
-}
 
 @Composable
 internal fun CrossedIcon(icon: ImageVector, crossedOut: Boolean, tint: Color, size: Dp = 24.dp) {

@@ -300,7 +300,7 @@ internal fun ChapterSheetPreview(
     downloadFilter: TriState = TriState.DISABLED,
     hiddenScanlators: Int = 0,
     fontScale: Float = 1f,
-    lowContrastCover: Boolean = false,
+    coverHue: Float? = null,
     sheetWidthDp: Int = 411,
     sample: ChapterSample? = if (total > 0) ChapterSample("Romance Dawn", 1.0, 1_704_542_400_000L) else null,
 ) {
@@ -311,7 +311,7 @@ internal fun ChapterSheetPreview(
         title = title,
         onResetToDefaults = {},
         fontScale = fontScale,
-        lowContrastCover = lowContrastCover,
+        coverHue = coverHue,
         sheetWidthDp = sheetWidthDp,
     ) { current, footer ->
         EntrySheetPageColumn(footer) {
@@ -399,8 +399,8 @@ private fun ChapterSheetDisplayLargeText20Preview() {
 
 @PreviewLightDark
 @Composable
-private fun ChapterSheetLowContrastCoverPreview() {
-    ChapterSheetPreview(unreadFilter = TriState.ENABLED_IS, lowContrastCover = true)
+private fun ChapterSheetCoverColorsPreview() {
+    ChapterSheetPreview(unreadFilter = TriState.ENABLED_IS, coverHue = 220f)
 }
 
 @PreviewLightDark

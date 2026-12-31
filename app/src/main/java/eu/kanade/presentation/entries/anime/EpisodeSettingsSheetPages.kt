@@ -334,7 +334,7 @@ internal fun EpisodeSheetPreview(
     range: EntryNumberRange? = null,
     rangeDraft: RangeDraft? = null,
     fontScale: Float = 1f,
-    lowContrastCover: Boolean = false,
+    coverHue: Float? = null,
     sheetWidthDp: Int = 411,
     sortingMode: Long = Anime.EPISODE_SORTING_NUMBER,
     sortDescending: Boolean = false,
@@ -358,7 +358,7 @@ internal fun EpisodeSheetPreview(
         page = page,
         title = title,
         fontScale = fontScale,
-        lowContrastCover = lowContrastCover,
+        coverHue = coverHue,
         sheetWidthDp = sheetWidthDp,
         coverPage = rangeDraft?.let { draft ->
             {
@@ -541,8 +541,13 @@ private fun EpisodeSheetDisplayNoCoverPreview() {
 
 @PreviewLightDark
 @Composable
-private fun EpisodeSheetLowContrastCoverPreview() {
-    EpisodeSheetPreview(unseenFilter = TriState.ENABLED_IS, lowContrastCover = true)
+private fun EpisodeSheetCoverColorsPreview() {
+    EpisodeSheetPreview(
+        unseenFilter = TriState.ENABLED_IS,
+        downloadFilter = TriState.ENABLED_IS,
+        downloadLocked = true,
+        coverHue = 220f,
+    )
 }
 
 @PreviewLightDark

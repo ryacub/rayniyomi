@@ -3,7 +3,6 @@ package eu.kanade.presentation.components
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
 import eu.kanade.presentation.theme.colorscheme.CloudflareColorScheme
 import eu.kanade.presentation.theme.colorscheme.CottoncandyColorScheme
@@ -69,25 +68,9 @@ class SettingsSheetPartsTest {
         contrastRatio(background, text.compositeOver(background)) >= 4.5
 
     @Test
-    fun `the track is darker than the sheet or has a border`() {
-        val failing = failingVariants { scheme, isDark ->
-            val sheet = scheme.surfaceContainer
-            val track = filterTrack(sheet, scheme, isDark)
-            if (sheet.luminance() < 0.005f) {
-                track.bordered
-            } else {
-                !track.bordered && track.color.luminance() < sheet.luminance()
-            }
-        }
-        assertEquals(emptySet<String>(), failing)
-    }
-
-    @Test
-    fun `words meet 4_5 to 1 on the sheet and on the track`() {
-        val failingDimmedWords = failingVariants { scheme, isDark ->
-            val sheet = scheme.surfaceContainer
-            isReadable(scheme.onSurfaceVariant, sheet) &&
-                isReadable(scheme.onSurfaceVariant, filterTrack(sheet, scheme, isDark).color)
+    fun `words meet 4_5 to 1 on the sheet`() {
+        val failingDimmedWords = failingVariants { scheme, _ ->
+            isReadable(scheme.onSurfaceVariant, scheme.surfaceContainer)
         }
         assertEquals(emptySet<String>(), failingDimmedWords)
 
