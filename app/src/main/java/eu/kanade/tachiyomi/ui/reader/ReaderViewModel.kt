@@ -341,7 +341,7 @@ class ReaderViewModel(
      * Initializes this presenter with the given [mangaId] and [initialChapterId]. This method will
      * fetch the manga from the database and initialize the initial chapter.
      */
-    suspend fun init(mangaId: Long, initialChapterId: Long): Result<Boolean> {
+    suspend fun init(mangaId: Long, initialChapterId: Long, filterMangaId: Long? = null): Result<Boolean> {
         if (!needsInit()) return Result.success(true)
         return withIOContext {
             try {
@@ -353,7 +353,7 @@ class ReaderViewModel(
 
                     val context = application
                     chapterListManager.chapterId = chapterId
-                    chapterListManager.initChapterList(manga)
+                    chapterListManager.initChapterList(manga, filterMangaId)
                     chapterListManager.mangas.forEach { owner ->
                         val source = sourceManager.getOrStub(owner.source)
                         loaders[owner.id] = ChapterLoader(

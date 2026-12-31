@@ -136,6 +136,7 @@ class ReaderActivity : BaseActivity() {
         private const val KEY_SHOW_AUTO_SCROLL_PANEL = "reader_show_auto_scroll_panel"
         private const val KEY_IS_AUTO_SCROLL_RUNNING = "reader_is_auto_scroll_running"
         private const val KEY_SAVED_PAGE_REVEAL = "reader_saved_page_reveal"
+        const val FILTER_MANGA_ID_EXTRA = "filter_manga_id"
 
         fun newIntent(
             context: Context,
@@ -143,11 +144,13 @@ class ReaderActivity : BaseActivity() {
             chapterId: Long?,
             entry: ReaderEntry = ReaderEntry.Default,
             cover: CoverHandoff? = null,
+            filterMangaId: Long? = null,
         ): Intent {
             return Intent(context, ReaderActivity::class.java).apply {
                 putExtra("manga", mangaId)
                 putExtra("chapter", chapterId)
                 putExtra("entry", entry.name)
+                filterMangaId?.let { putExtra(FILTER_MANGA_ID_EXTRA, it) }
                 cover?.let {
                     putExtra("cover_left", it.left)
                     putExtra("cover_top", it.top)
@@ -254,7 +257,9 @@ class ReaderActivity : BaseActivity() {
             )
 
             lifecycleScope.launchNonCancellable {
-                val initResult = viewModel.init(manga, chapter)
+                val filterMangaId = intent.extras?.takeIf { it.containsKey(FILTER_MANGA_ID_EXTRA) }
+                    ?.getLong(FILTER_MANGA_ID_EXTRA)
+                val initResult = viewModel.init(manga, chapter, filterMangaId)
                 if (!initResult.getOrDefault(false)) {
                     val exception = initResult.exceptionOrNull() ?: IllegalStateException(
                         "Unknown err",

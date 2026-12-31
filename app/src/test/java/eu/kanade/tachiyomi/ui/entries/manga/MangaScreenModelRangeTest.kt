@@ -57,6 +57,7 @@ import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
+import tachiyomi.source.local.entries.manga.LocalMangaSource
 import java.util.Date
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -118,6 +119,140 @@ class MangaScreenModelRangeTest {
         model.success().processedChapters.map { it.id } shouldBe listOf(1L, 100L)
         model.success().chaptersBeforeRange.map { it.id } shouldBe listOf(1L, 100L, 101L)
         model.success().filterActive shouldBe true
+    }
+
+    @Test
+    fun `opened manga unread filter applies to both linked sources`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val model = loadedModel(
+            chapters = listOf(chapter(1)),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(2).copy(read = true)),
+        )
+
+        model.success().processedChapters.map { it.id } shouldBe listOf(1L)
+        model.success().filterActive shouldBe true
+    }
+
+    @Test
+    fun `swapped opened manga unread filter applies to both linked sources`() = runTest(vt.scheduler) {
+        val opened = partner.copy(chapterFlags = partner.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val model = loadedModel(
+            chapters = listOf(chapter(2, mangaId = opened.id)),
+            manga = opened,
+            linkedChapters = listOf(chapter(1, mangaId = manga.id).copy(read = true)),
+            linkedManga = manga,
+        )
+
+        model.success().processedChapters.map { it.id } shouldBe listOf(2L)
+        model.success().filterActive shouldBe true
+    }
+
+    @Test
+    fun `opened manga bookmark filter applies to both linked sources`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_BOOKMARKED)
+        val model = loadedModel(
+            chapters = listOf(chapter(1).copy(bookmark = true)),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(2).copy(bookmark = false)),
+        )
+
+        model.success().processedChapters.map { it.id } shouldBe listOf(1L)
+    }
+
+    @Test
+    fun `opened manga downloaded filter applies to both linked sources`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_DOWNLOADED)
+        val model = loadedModel(
+            chapters = listOf(chapter(1)),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(2)),
+        )
+
+        model.success().processedChapters shouldBe emptyList()
+    }
+
+    @Test
+    fun `linked local owner counts as downloaded for opened manga filter`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_DOWNLOADED)
+        val localPartner = partner.copy(source = LocalMangaSource.ID)
+        val model = loadedModel(
+            chapters = listOf(chapter(81)),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(82), linkedChapter(83)),
+            linkedManga = localPartner,
+        )
+
+        model.success().processedChapters.map { it.id } shouldContainExactlyInAnyOrder listOf(1082L, 1083L)
+    }
+
+    @Test
+    fun `local opened manga downloaded filter hides unowned remote chapters`() = runTest(vt.scheduler) {
+        val opened = manga.copy(source = LocalMangaSource.ID, chapterFlags = Manga.CHAPTER_SHOW_DOWNLOADED)
+        val localChapter = chapter(91, mangaId = opened.id)
+        val model = loadedModel(
+            chapters = listOf(localChapter),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(92), linkedChapter(93)),
+            linkedManga = partner,
+        )
+
+        model.success().processedChapters.map { it.id } shouldBe listOf(localChapter.id)
+    }
+
+    @Test
+    fun `filter setters and resets write only the opened linked manga`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val linked = partner.copy(chapterFlags = partner.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val model = loadedModel(
+            chapters = listOf(chapter(1)),
+            manga = opened,
+            linkedChapters = listOf(linkedChapter(2)),
+            linkedManga = linked,
+        )
+
+        model.setUnreadFilter(TriState.ENABLED_IS)
+        model.setDownloadedFilter(TriState.ENABLED_IS)
+        model.setBookmarkedFilter(TriState.ENABLED_IS)
+        model.resetChapterFilters(keepDownloaded = false)
+        model.resetToDefaultSettings()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { chapterFlags.awaitSetUnreadFilter(opened, Manga.CHAPTER_SHOW_UNREAD) }
+        coVerify(exactly = 1) { chapterFlags.awaitSetDownloadedFilter(opened, Manga.CHAPTER_SHOW_DOWNLOADED) }
+        coVerify(exactly = 1) { chapterFlags.awaitSetBookmarkFilter(opened, Manga.CHAPTER_SHOW_BOOKMARKED) }
+        coVerify(exactly = 1) { chapterFlags.awaitResetFilters(opened, false) }
+        coVerify(exactly = 1) { defaultFlags.await(opened) }
+        coVerify(exactly = 0) { chapterFlags.awaitSetUnreadFilter(match { it.id == linked.id }, any()) }
+        coVerify(exactly = 0) { chapterFlags.awaitSetDownloadedFilter(match { it.id == linked.id }, any()) }
+        coVerify(exactly = 0) { chapterFlags.awaitSetBookmarkFilter(match { it.id == linked.id }, any()) }
+        coVerify(exactly = 0) { chapterFlags.awaitResetFilters(match { it.id == linked.id }, any()) }
+        coVerify(exactly = 0) { defaultFlags.await(match { it.id == linked.id }) }
+    }
+
+    @Test
+    fun `reset restores linked rows with only the opened manga filters cleared`() = runTest(vt.scheduler) {
+        val opened = manga.copy(chapterFlags = manga.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val filteredPartner = partner.copy(chapterFlags = partner.chapterFlags or Manga.CHAPTER_SHOW_UNREAD)
+        val openedChapter = chapter(71)
+        val partnerChapter = linkedChapter(72).copy(read = true)
+        val model = loadedModel(
+            chapters = listOf(openedChapter),
+            manga = opened,
+            linkedChapters = listOf(partnerChapter),
+            linkedManga = filteredPartner,
+        )
+        model.success().processedChapters.map { it.id } shouldBe listOf(openedChapter.id)
+
+        model.resetChapterFilters(keepDownloaded = false)
+        updates.value = opened.copy(chapterFlags = opened.chapterFlags and Manga.CHAPTER_UNREAD_MASK.inv()) to
+            listOf(openedChapter)
+        advanceUntilIdle()
+
+        model.success().processedChapters.map { it.id } shouldContainExactlyInAnyOrder
+            listOf(openedChapter.id, partnerChapter.id)
+        model.success().filterActive shouldBe false
+        coVerify(exactly = 1) { chapterFlags.awaitResetFilters(opened, false) }
     }
 
     @Test
@@ -580,6 +715,7 @@ class MangaScreenModelRangeTest {
         manga: Manga = Companion.manga,
         chapterFlags: SetMangaChapterFlags = this@MangaScreenModelRangeTest.chapterFlags,
         linkedChapters: List<Chapter>? = null,
+        linkedManga: Manga = partner,
         hiddenScanlators: Set<String> = emptySet(),
         hiddenSources: Set<String> = emptySet(),
     ): MangaScreenModel {
@@ -590,6 +726,7 @@ class MangaScreenModelRangeTest {
                 chapters,
                 chapterFlags,
                 linkedChapters,
+                linkedManga,
                 hiddenScanlators,
                 sourcePreferences(hiddenSources),
             )
@@ -603,10 +740,11 @@ class MangaScreenModelRangeTest {
         chapters: List<Chapter>,
         chapterFlags: SetMangaChapterFlags,
         linkedChapters: List<Chapter>?,
+        linkedManga: Manga,
         hiddenScanlators: Set<String>,
         sourcePreferences: SourcePreferences,
     ): MangaScreenModel {
-        val link = linkedChapters?.let { MangaSourceLink(manga.id, partner.id) }
+        val link = linkedChapters?.let { MangaSourceLink(manga.id, linkedManga.id) }
         val linkRepository = mockk<MangaSourceLinkRepository>(relaxed = true) {
             coEvery { getForManga(manga.id) } returns link
             every { getForMangaAsFlow(manga.id) } returns flowOf(link)
@@ -615,9 +753,9 @@ class MangaScreenModelRangeTest {
             coEvery { subscribe(manga.id, any()) } returns updates
             coEvery { awaitManga(manga.id) } returns manga
             coEvery { awaitChapters(manga.id, any()) } returns chapters
-            coEvery { subscribe(partner.id, any()) } returns flowOf(partner to linkedChapters.orEmpty())
-            coEvery { awaitManga(partner.id) } returns partner
-            coEvery { awaitChapters(partner.id, any()) } returns linkedChapters.orEmpty()
+            coEvery { subscribe(linkedManga.id, any()) } returns flowOf(linkedManga to linkedChapters.orEmpty())
+            coEvery { awaitManga(linkedManga.id) } returns linkedManga
+            coEvery { awaitChapters(linkedManga.id, any()) } returns linkedChapters.orEmpty()
         }
         return MangaScreenModel(
             context = mockk(relaxed = true),

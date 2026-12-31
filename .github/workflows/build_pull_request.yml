@@ -283,6 +283,13 @@ jobs:
       - name: Run unit tests
         run: ./gradlew :app:testStableDebugUnitTest :data:testDebugUnitTest :source-api:testAndroidHostTest :cloudstream-runtime-contract:test :cloudstream-runtime-host:testDebugUnitTest :cloudstream-runtime:testDebugUnitTest --build-cache
 
+      # Gradle does not print suppressed exceptions. UncaughtExceptionsBeforeTest keeps its cause there.
+      - name: Show crashes that the test log leaves out
+        if: failure()
+        run: |
+          crashes=$(grep -r -A 30 --include='TEST-*.xml' 'Suppressed: ' . || true)
+          echo "${crashes:-No suppressed crash in the test reports.}"
+
       - name: Check Android lint
         run: ./gradlew :app:lintStableDebug --build-cache
 

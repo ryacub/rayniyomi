@@ -1,7 +1,6 @@
 package eu.kanade.presentation.entries.components
 
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.domain.items.chapter.model.applyFilters
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
@@ -155,22 +154,25 @@ internal fun chapterHalfCounts(
     linkedManga: Manga?,
     linkedChapters: List<ChapterList.Item>,
 ): ChapterHalfCounts {
-    val isLocal = manga.isLocal()
-    val linkedRows = linkedManga?.let { linkedChapters.applyFilters(it).toList() }.orEmpty()
-    fun rows(half: (ChapterList.Item) -> Boolean): Int =
-        chapterRowNumbers(chapters.filter(half), linkedManga, linkedRows).size
+    val isLocalManga = manga.isLocal()
+    val isLocalLinkedManga = linkedManga?.isLocal() == true
+    fun rows(half: (ChapterList.Item, Boolean) -> Boolean): Int {
+        val openedRows = chapters.filter { half(it, isLocalManga) }
+        val linkedRows = linkedChapters.filter { half(it, isLocalLinkedManga) }
+        return chapterRowNumbers(openedRows, linkedManga, linkedRows).size
+    }
     return ChapterHalfCounts(
         unread = HalfCounts(
-            first = rows { !it.chapter.read },
-            second = rows { it.chapter.read },
+            first = rows { item, _ -> !item.chapter.read },
+            second = rows { item, _ -> item.chapter.read },
         ),
         downloaded = HalfCounts(
-            first = rows { it.isDownloaded || isLocal },
-            second = rows { !(it.isDownloaded || isLocal) },
+            first = rows { item, isLocal -> item.isDownloaded || isLocal },
+            second = rows { item, isLocal -> !(item.isDownloaded || isLocal) },
         ),
         bookmarked = HalfCounts(
-            first = rows { it.chapter.bookmark },
-            second = rows { !it.chapter.bookmark },
+            first = rows { item, _ -> item.chapter.bookmark },
+            second = rows { item, _ -> !item.chapter.bookmark },
         ),
     )
 }

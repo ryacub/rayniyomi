@@ -38,6 +38,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Fixed
 
+- Linked manga chapter filters follow the entry that opened the title page or reader, and local chapters count as downloaded.
 - The release extension ABI check ignores unstable R8 synthetic parameter type names.
 
 - The icon of the selected navigation item, and the text of the selected media chip, selected updates and selected library cards, are readable in every built-in theme (#1660).
@@ -51,6 +52,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ### CI
 
 - Pull requests and main now run the unit tests of the domain, core common, light novel contract, light novel plugin and widget modules in a separate job. A failed test in these modules stops a release (#1719).
+- Main now runs the Cloudstream unit tests too, so that pull requests can reuse the saved test libraries. A failed unit test job prints the crashes that the test log leaves out (#1719).
 
 ### Other
 
