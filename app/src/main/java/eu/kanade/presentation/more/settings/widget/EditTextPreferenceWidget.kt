@@ -28,6 +28,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.window.DialogProperties
+import eu.kanade.presentation.more.settings.LocalNewSettingsLook
+import eu.kanade.presentation.more.settings.components.TextFieldSheet
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -56,7 +58,20 @@ fun EditTextPreferenceWidget(
         onPreferenceClick = { isDialogShown = true },
     )
 
-    if (isDialogShown) {
+    if (isDialogShown && LocalNewSettingsLook.current) {
+        TextFieldSheet(
+            title = title,
+            info = dialogSubtitle,
+            value = value,
+            isSecret = isSecret,
+            singleLine = singleLine,
+            canBeBlank = canBeBlank,
+            validate = validate,
+            errorMessage = errorMessage,
+            onConfirm = onConfirm,
+            onDismissRequest = { isDialogShown = false },
+        )
+    } else if (isDialogShown) {
         val scope = rememberCoroutineScope()
         val onDismissRequest = { isDialogShown = false }
         var textFieldValue by remember(value, isSecret) {

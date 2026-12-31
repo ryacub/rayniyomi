@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import eu.kanade.presentation.more.settings.components.MultiChoiceSheet
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.LabeledCheckbox
@@ -34,6 +35,7 @@ internal data class SourcePreferenceMultiSelectUiModel(
 internal fun SourcePreferenceMultiSelectDialog(
     model: SourcePreferenceMultiSelectUiModel,
     onValuesConfirmed: (Set<String>) -> Unit,
+    newUi: Boolean = false,
 ) {
     var draft by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
@@ -56,6 +58,24 @@ internal fun SourcePreferenceMultiSelectDialog(
     )
 
     val selected = draft ?: return
+
+    if (newUi) {
+        MultiChoiceSheet(
+            title = model.title,
+            entries = model.entries,
+            selected = selected,
+            onToggle = { key ->
+                val others = selected - key
+                draft = if (key in selected) others else others + key
+            },
+            onConfirm = {
+                onValuesConfirmed(selected.toSet())
+                draft = null
+            },
+            onDismissRequest = { draft = null },
+        )
+        return
+    }
 
     AlertDialog(
         onDismissRequest = { draft = null },

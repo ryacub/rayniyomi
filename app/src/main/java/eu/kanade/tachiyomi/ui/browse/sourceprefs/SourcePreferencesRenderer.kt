@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -53,15 +52,10 @@ import logcat.LogPriority
 import logcat.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
-import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
-import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.i18n.stringResource
 
 private val JOINED_SIDE_PADDING = 16.dp
 private val JOINED_ROW_MIN_HEIGHT = 64.dp
-
-// The row title and summary already carry SECONDARY_ALPHA, so divide it out to land on DISABLED_ALPHA.
-private const val DISABLED_ROW_ALPHA = DISABLED_ALPHA / SECONDARY_ALPHA
 
 private data class PreferenceSection(
     val title: String?,
@@ -108,6 +102,7 @@ fun SourcePreferencesContent(
 
     CompositionLocalProvider(
         LocalPreferenceMinHeight provides if (newUi) JOINED_ROW_MIN_HEIGHT else LocalPreferenceMinHeight.current,
+        eu.kanade.presentation.more.settings.LocalNewSettingsLook provides newUi,
     ) {
         ScrollbarLazyColumn(
             modifier = Modifier
@@ -171,9 +166,7 @@ private fun LazyListScope.joinedSections(sections: List<PreferenceSection>, onCh
                         section.entries.forEachIndexed { rowIndex, preference ->
                             key(preference.key ?: "pref_$rowIndex") {
                                 if (rowIndex > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                Box(if (preference.isEnabled) Modifier else Modifier.alpha(DISABLED_ROW_ALPHA)) {
-                                    SourcePreferenceRow(preference, newUi = true, onChangeRejected)
-                                }
+                                SourcePreferenceRow(preference, newUi = true, onChangeRejected)
                             }
                         }
                     }
@@ -264,6 +257,7 @@ private fun SourcePreferenceRow(preference: Preference, newUi: Boolean, onChange
                         onChangeRejected()
                     }
                 },
+                newUi = newUi,
             )
         }
 
@@ -320,6 +314,7 @@ private fun SourcePreferenceRow(preference: Preference, newUi: Boolean, onChange
                         keyFallback = missingKey,
                     ),
                     onPreferenceClick = null,
+                    enabled = preference.isEnabled || !newUi,
                 )
                 logcat(tag = "SourcePreferencesRenderer", priority = LogPriority.DEBUG) {
                     "Unsupported source preference rendered as informational row: " +

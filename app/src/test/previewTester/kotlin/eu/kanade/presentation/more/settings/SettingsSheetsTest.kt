@@ -1,6 +1,15 @@
 package eu.kanade.presentation.more.settings
 
 import android.app.Application
+import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.tachiyomi.di.AppGraph
+import eu.kanade.tachiyomi.di.AppGraphHolder
+import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.After
+import org.robolectric.RuntimeEnvironment
 import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
@@ -33,6 +42,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -48,12 +58,14 @@ import androidx.test.core.app.ApplicationProvider
 import eu.kanade.presentation.more.settings.components.ChoiceSheetContent
 import eu.kanade.presentation.more.settings.components.MultiChoiceSheetContent
 import eu.kanade.presentation.more.settings.components.QuestionSheetContent
+import eu.kanade.presentation.more.settings.components.ThreeStateSheetContent
 import eu.kanade.presentation.more.settings.components.TextFieldSheetContent
 import eu.kanade.presentation.more.settings.widget.EditTextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.ListPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.MultiSelectListPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceEditTextDialog
 import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceEditTextUiModel
 import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceMultiSelectDialog
@@ -68,6 +80,7 @@ import kotlinx.coroutines.flow.stateIn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,6 +89,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference as PreferenceData
+import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
 
 @RunWith(RobolectricTestRunner::class)
@@ -86,44 +100,62 @@ class SettingsSheetsTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test
-    fun oneChoiceWritesOnceAndCloses() {
-        listOf(2, 8).forEach { count ->
-            val entries = (1..count).associate { "v$it" to "Choice $it" }
-            var stored by mutableStateOf("v1")
-            val writes = mutableListOf<String>()
-            setNewLookContent {
-                ListPreferenceWidget(
-                    value = stored,
-                    title = "Pick one",
-                    subtitle = null,
-                    icon = null,
-                    entries = entries,
-                    onValueChange = {
-                        writes += it
-                        stored = it
-                    },
-                )
-            }
+    private var previousGraph: AppGraph? = null
 
-            composeRule.onNodeWithText("Pick one").performClick()
-            val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
-            composeRule.onNode(hasText("Choice 2") and radio).assertIsDisplayed().performClick()
-            composeRule.waitForIdle()
-
-            assertEquals(listOf("v2"), writes)
-            composeRule.onNodeWithText("Choice 1").assertDoesNotExist()
-            composeRule.onNodeWithText("Choice 2").assertIsDisplayed()
-
-            composeRule.onNodeWithText("Pick one").performClick()
-            composeRule.onNodeWithText("Cancel").assertDoesNotExist()
-            composeRule.onNode(hasText("Choice 2") and radio).performClick()
-            composeRule.waitForIdle()
-
-            assertEquals(1, writes.size)
-
-            composeRule.activityRule.scenario.recreate()
+    @Before
+    fun setUp() {
+        composeRule.activity.setTheme(R.style.Theme_Tachiyomi)
+        previousGraph = AppGraphHolder.graphOrNull
+        val basePreferences = BasePreferences(RuntimeEnvironment.getApplication(), InMemoryPreferenceStore())
+        AppGraphHolder.graph = mockk<AppGraph>(relaxed = true) {
+            every { this@mockk.basePreferences } returns basePreferences
+            every { uiPreferences } returns UiPreferences(InMemoryPreferenceStore())
         }
+    }
+
+    @After
+    fun tearDown() {
+        AppGraphHolder.graphOrNull = previousGraph
+    }
+
+    @Test
+    fun oneChoiceWritesOnceAndCloses() = oneChoice(2)
+
+    @Test
+    fun oneChoiceWritesOnceAndClosesWithEightValues() = oneChoice(8)
+
+    private fun oneChoice(count: Int) {
+        val entries = (1..count).associate { "v$it" to "Choice $it" }
+        var stored by mutableStateOf("v1")
+        val writes = mutableListOf<String>()
+        setNewLookContent {
+            ListPreferenceWidget(
+                value = stored,
+                title = "Pick one",
+                subtitle = null,
+                icon = null,
+                entries = entries,
+                onValueChange = {
+                    writes += it
+                    stored = it
+                },
+            )
+        }
+
+        composeRule.onNodeWithText("Pick one").performClick()
+        val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        composeRule.onNode(hasText("Choice 2") and radio).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("v2"), writes)
+        composeRule.onNodeWithText("Choice 1").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Pick one").performClick()
+        composeRule.onNodeWithText("Cancel").assertDoesNotExist()
+        composeRule.onNode(hasText("Choice 2") and radio).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, writes.size)
     }
 
     @Test
@@ -218,9 +250,13 @@ class SettingsSheetsTest {
             )
         }
 
+        composeRule.onNode(hasText("Watching") and isToggleable()).assertIsDisplayed()
         composeRule.onNode(hasText("Watching") and isToggleable()).performClick()
-        composeRule.onNodeWithText("Include Watching").assertDoesNotExist()
-        composeRule.onNodeWithText("Watching").assertIsDisplayed()
+        composeRule.onNode(hasText("Include Watching") and isToggleable()).assertIsDisplayed()
+        composeRule.onNode(hasText("Include Watching") and isToggleable()).performClick()
+        composeRule.onNode(hasText("Exclude Watching") and isToggleable()).assertIsDisplayed()
+        composeRule.onNode(hasText("Exclude Watching") and isToggleable()).performClick()
+        composeRule.onNode(hasText("Watching") and isToggleable()).assertIsDisplayed()
     }
 
     @Test
@@ -244,11 +280,9 @@ class SettingsSheetsTest {
             )
         }
 
-        val first = composeRule.onNode(hasText("First") and isToggleable())
-        val second = composeRule.onNode(hasText("Second") and isToggleable())
-        first.performClick()
-        second.performClick()
-        second.performClick()
+        composeRule.onNode(hasText("First") and isToggleable()).performClick()
+        composeRule.onNode(hasText("Second") and isToggleable()).performClick()
+        composeRule.onNode(hasText("Include Second") and isToggleable()).performClick()
         assertEquals(0, confirms)
 
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
@@ -369,10 +403,12 @@ class SettingsSheetsTest {
                     enabled = true,
                 ),
                 onValuesConfirmed = { selected = it },
+                newUi = true,
             )
         }
 
         composeRule.onNodeWithText("Genres").performClick()
+        composeRule.onNode(hasText("Genres") and isHeading()).assertIsDisplayed()
         composeRule.onNode(hasText("Comedy") and isToggleable()).performClick()
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
         composeRule.waitForIdle()
@@ -393,10 +429,12 @@ class SettingsSheetsTest {
                     enabled = true,
                 ),
                 onValuesConfirmed = { selected = it },
+                newUi = true,
             )
         }
 
         composeRule.onNodeWithText("Genres").performClick()
+        composeRule.onNode(hasText("Genres") and isHeading()).assertIsDisplayed()
         composeRule.onNode(hasText("Comedy") and isToggleable()).performClick()
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
         composeRule.waitForIdle()
@@ -419,10 +457,12 @@ class SettingsSheetsTest {
                     onBindEditText = { native = it },
                 ),
                 onValueConfirmed = { confirmed = it; true },
+                newUi = true,
             )
         }
 
         composeRule.onNodeWithText("Server").performClick()
+        composeRule.onNode(hasText("Server") and isHeading()).assertIsDisplayed()
         composeRule.runOnIdle { native!!.setText("") }
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
         composeRule.waitForIdle()
@@ -444,16 +484,53 @@ class SettingsSheetsTest {
                     onBindEditText = { native = it },
                 ),
                 onValueConfirmed = { false },
+                newUi = true,
             )
         }
 
         composeRule.onNodeWithText("Server").performClick()
+        composeRule.onNode(hasText("Server") and isHeading()).assertIsDisplayed()
         composeRule.runOnIdle { native!!.setText("https://new") }
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
         composeRule.waitForIdle()
 
         assertEquals("https://new", native!!.text.toString())
+        composeRule.onNodeWithText(string(MR.strings.pref_source_preference_invalid_input)).assertIsDisplayed()
         composeRule.onNodeWithText(string(MR.strings.action_ok)).assertIsDisplayed()
+    }
+
+    @Test
+    fun sourceTextDraftSurvivesRecreation() {
+        var native: EditText? = null
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(LocalNewSettingsLook provides true) {
+                    SourcePreferenceEditTextDialog(
+                        model = SourcePreferenceEditTextUiModel(
+                            title = "Server",
+                            subtitle = null,
+                            dialogTitle = "Server",
+                            currentValue = "https://old",
+                            enabled = true,
+                            onBindEditText = { native = it },
+                        ),
+                        onValueConfirmed = { true },
+                        newUi = true,
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("Server").performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { native!!.setText("https://new") }
+        composeRule.waitForIdle()
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasText("Server") and isHeading()).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals("https://new", native!!.text.toString()) }
     }
 
     @Test
@@ -478,7 +555,6 @@ class SettingsSheetsTest {
         composeRule.activityRule.scenario.recreate()
     }
 
-    @Composable
     @Test
     fun onlyTheChosenRowHasThePill() {
         var chosen by mutableStateOf("b")
@@ -552,6 +628,49 @@ class SettingsSheetsTest {
     }
 
     @Test
+    fun threeStateRowsKeepTheirPlace() {
+        var fontScale by mutableStateOf(1f)
+        var states by mutableStateOf(listOf(TriState.DISABLED, TriState.DISABLED, TriState.DISABLED))
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(
+                    LocalNewSettingsLook provides true,
+                    LocalDensity provides Density(density, fontScale),
+                ) {
+                    Surface(Modifier.width(320.dp)) {
+                        ThreeStateSheetContent(
+                            title = "Categories",
+                            message = null,
+                            items = listOf("One", "Two", "Three"),
+                            states = states,
+                            itemLabel = { it },
+                            onToggle = { index ->
+                                states = states.toMutableList().also { it[index] = it[index].next() }
+                            },
+                            onConfirm = {},
+                            onCancel = {},
+                        )
+                    }
+                }
+            }
+        }
+        for (scale in listOf(1f, 1.3f, 2f)) {
+            fontScale = scale
+            composeRule.waitForIdle()
+            val before = (0..2).map {
+                composeRule.onAllNodes(isToggleable())[it].getBoundsInRoot()
+            }
+            composeRule.onAllNodes(isToggleable())[1].performClick()
+            composeRule.waitForIdle()
+            val after = (0..2).map {
+                composeRule.onAllNodes(isToggleable())[it].getBoundsInRoot()
+            }
+            assertEquals(before, after)
+        }
+    }
+
+    @Test
     fun buttonsStackAtLargeText() {
         var fontScale by mutableStateOf(1f)
         composeRule.setContent {
@@ -603,18 +722,18 @@ class SettingsSheetsTest {
             TachiyomiPreviewTheme {
                 CompositionLocalProvider(LocalNewSettingsLook provides true) {
                     if (show) {
-                        QuestionSheetContent(
+                        eu.kanade.presentation.more.settings.components.QuestionSheet(
                             title = "Remove?",
                             text = "This cannot be undone.",
                             confirmText = "Remove",
                             onConfirm = { confirmed++ },
-                            onCancel = { show = false },
+                            onDismissRequest = { show = false },
                         )
                     }
                 }
             }
         }
-        androidx.test.espresso.Espresso.pressBack()
+        composeRule.onNodeWithText(string(MR.strings.action_cancel)).performClick()
         composeRule.waitForIdle()
         assertEquals(0, confirmed)
 
@@ -623,6 +742,7 @@ class SettingsSheetsTest {
         composeRule.onNodeWithText("Remove").performClick()
         composeRule.waitForIdle()
         assertEquals(1, confirmed)
+        composeRule.onNodeWithText("Remove").assertDoesNotExist()
     }
 
     @Test
