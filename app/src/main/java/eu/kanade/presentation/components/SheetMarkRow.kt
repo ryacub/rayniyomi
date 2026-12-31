@@ -46,6 +46,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.i18n.MR
+import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.i18n.stringResource
@@ -200,7 +201,7 @@ internal fun SheetChoiceRow(
     text: SheetRowText,
     chosen: Boolean,
     otherTexts: List<SheetRowText>,
-    actionLabel: String,
+    actionLabel: String?,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -209,11 +210,11 @@ internal fun SheetChoiceRow(
             selected = chosen,
             interactionSource = interactionSource,
             indication = null,
-            role = null,
+            role = if (actionLabel == null) Role.RadioButton else null,
             onClick = onClick,
         )
         .then(
-            if (chosen) {
+            if (chosen && actionLabel != null) {
                 Modifier.semantics { semanticsOnClick(label = actionLabel, action = null) }
             } else {
                 Modifier
@@ -227,6 +228,35 @@ internal fun SheetChoiceRow(
         action = action,
         icon = icon,
         otherTexts = otherTexts,
+    )
+}
+
+@Composable
+internal fun SheetFilterRow(
+    icon: SheetRowIcon?,
+    offName: String,
+    onName: String,
+    oppositeName: String,
+    state: TriState,
+    onClick: () -> Unit,
+) {
+    val off = SheetRowText(offName)
+    val on = SheetRowText(onName, detail = stringResource(AYMR.strings.library_sheet_tap_again, oppositeName))
+    val opposite = SheetRowText(
+        oppositeName,
+        detail = stringResource(AYMR.strings.library_sheet_tap_again_off),
+    )
+    val text = when (state) {
+        TriState.ENABLED_IS -> on
+        TriState.ENABLED_NOT -> opposite
+        TriState.DISABLED -> off
+    }
+    SheetCheckRow(
+        icon = icon,
+        text = text,
+        state = if (state == TriState.DISABLED) ToggleableState.Off else ToggleableState.On,
+        otherTexts = listOf(off, on, opposite) - text,
+        onClick = onClick,
     )
 }
 

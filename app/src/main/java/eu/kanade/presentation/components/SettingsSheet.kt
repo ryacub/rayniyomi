@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,6 +75,7 @@ fun SettingsSheet(
     coverPage: (@Composable () -> Unit)? = null,
     coverPageVisible: Boolean = false,
     onBack: (() -> Boolean)? = null,
+    imeInset: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -101,6 +103,7 @@ fun SettingsSheet(
         // The cap sits on this column: a heightIn on the sheet itself leaves the sheet pinned to the top.
         Column(
             Modifier
+                .then(if (imeInset) Modifier.imePadding() else Modifier)
                 .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.78f)
                 .navigationBarsPadding(),
         ) {
