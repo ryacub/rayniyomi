@@ -203,7 +203,7 @@ class MangaScreen(
                 }
             },
             onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
-            onFilterButtonClicked = screenModel::showSettingsDialog,
+            onFilterButtonClicked = { screenModel.showSettingsDialog() },
             onRefresh = screenModel::fetchAllFromSource,
             onContinueReading = { coverHandoff ->
                 scope.launch {
@@ -386,7 +386,7 @@ class MangaScreen(
                     },
                 )
             }
-            MangaScreenModel.Dialog.SettingsSheet -> {
+            is MangaScreenModel.Dialog.SettingsSheet -> {
                 val newUi = appGraph.uiPreferences.newUi().get()
                 val halfCounts = remember(
                     newUi,

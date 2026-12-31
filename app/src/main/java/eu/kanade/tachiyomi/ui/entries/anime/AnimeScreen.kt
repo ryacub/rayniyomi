@@ -189,7 +189,7 @@ class AnimeScreen(
                 }
             }.takeIf { successState.anime.fetchType == FetchType.Episodes },
             onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
-            onFilterButtonClicked = screenModel::showSettingsDialog,
+            onFilterButtonClicked = { screenModel.showSettingsDialog() },
             onRefresh = screenModel::fetchAllFromSource,
             onContinueWatching = {
                 scope.launchIO {
@@ -304,7 +304,7 @@ class AnimeScreen(
                     },
                 )
             }
-            AnimeScreenModel.Dialog.EpisodeSettingsSheet -> {
+            is AnimeScreenModel.Dialog.EpisodeSettingsSheet -> {
                 val newUi = appGraph.uiPreferences.newUi().get()
                 val libraryPreferences = remember { appGraph.libraryPreferences }
                 EntrySheetCoverTheme(
@@ -336,7 +336,7 @@ class AnimeScreen(
                     )
                 }
             }
-            AnimeScreenModel.Dialog.SeasonSettingsSheet -> {
+            is AnimeScreenModel.Dialog.SeasonSettingsSheet -> {
                 val newUi = appGraph.uiPreferences.newUi().get()
                 val libraryPreferences = remember { appGraph.libraryPreferences }
                 EntrySheetCoverTheme(

@@ -62,6 +62,7 @@ import eu.kanade.tachiyomi.ui.entries.common.SelectableEntryItem
 import eu.kanade.tachiyomi.ui.entries.common.entryUpdateContextFlow
 import eu.kanade.tachiyomi.ui.entries.common.fetchWindowFlow
 import eu.kanade.tachiyomi.ui.entries.common.selectedIds
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
@@ -1547,8 +1548,8 @@ class AnimeScreenModel(
         data class SetAnimeFetchInterval(val anime: Anime) : Dialog
         data class ShowQualities(val episode: Episode, val anime: Anime, val source: AnimeSource) : Dialog
         data object ChangeAnimeSkipIntro : Dialog
-        data object EpisodeSettingsSheet : Dialog
-        data object SeasonSettingsSheet : Dialog
+        data class EpisodeSettingsSheet(val page: AllSettingsPage = AllSettingsPage.FILTER) : Dialog
+        data class SeasonSettingsSheet(val page: AllSettingsPage = AllSettingsPage.FILTER) : Dialog
         data object TrackSheet : Dialog
         data object FullImages : Dialog
     }
@@ -1561,11 +1562,11 @@ class AnimeScreenModel(
         updateSuccessState { it.copy(dialog = Dialog.DeleteEpisodes(episodes)) }
     }
 
-    fun showSettingsDialog() {
+    fun showSettingsDialog(page: AllSettingsPage = AllSettingsPage.FILTER) {
         updateSuccessState {
             when (it.anime.fetchType) {
-                FetchType.Seasons -> it.copy(dialog = Dialog.SeasonSettingsSheet)
-                FetchType.Episodes -> it.copy(dialog = Dialog.EpisodeSettingsSheet)
+                FetchType.Seasons -> it.copy(dialog = Dialog.SeasonSettingsSheet(page))
+                FetchType.Episodes -> it.copy(dialog = Dialog.EpisodeSettingsSheet(page))
             }
         }
     }

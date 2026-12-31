@@ -14,6 +14,7 @@ import eu.kanade.presentation.components.RangeBlock
 import eu.kanade.presentation.components.RangeDraft
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import kotlinx.collections.immutable.toImmutableList
+import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.pluralStringResource
@@ -174,4 +175,10 @@ internal fun EntryRangePage(
 private fun rangeName(kind: EntryKind): String = when (kind) {
     EntryKind.EPISODE -> stringResource(AYMR.strings.episodes)
     EntryKind.CHAPTER -> stringResource(MR.strings.chapters)
+}
+
+internal fun nextFilterState(state: TriState): TriState = when (state) {
+    TriState.DISABLED -> TriState.ENABLED_IS
+    TriState.ENABLED_IS -> TriState.ENABLED_NOT
+    TriState.ENABLED_NOT -> TriState.DISABLED
 }
