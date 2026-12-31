@@ -34,12 +34,12 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import tachiyomi.domain.category.anime.interactor.GetVisibleAnimeCategories
 import tachiyomi.domain.category.manga.interactor.GetVisibleMangaCategories
 import tachiyomi.domain.category.model.Category
@@ -61,10 +61,10 @@ class AllLibrarySheetInfoTest {
 
     private var screenModel: AllLibraryScreenModel? = null
 
-    @Before
+    @BeforeEach
     fun setUp() = virtualTime.setUpMain()
 
-    @After
+    @AfterEach
     fun tearDown() {
         screenModel?.viewModelScope?.cancel()
         virtualTime.tearDownMain()
