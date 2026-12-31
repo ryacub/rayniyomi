@@ -6,6 +6,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -31,7 +32,12 @@ import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -210,9 +216,16 @@ class AllLibrarySettingsSheetTest {
         composeRule.onNode(isSelectable() and hasText(compact)).performScrollTo().performClick()
 
         composeRule.onNode(isSelectable() and hasText(compact)).assertIsSelected()
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
+        composeRule.onAllNodesWithText(compact, useUnmergedTree = true).assertCountEquals(2)
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_automatic_size)).assertExists()
+        val reset = composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset))
+        reset.assertIsEnabled()
+        reset.performClick()
         composeRule.onNode(isSelectable() and hasText(card)).assertIsSelected()
         composeRule.onNode(isSelectable() and hasText(compact)).assertIsNotSelected()
+        composeRule.onAllNodesWithText(card, useUnmergedTree = true).assertCountEquals(2)
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_automatic_size)).assertExists()
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsNotEnabled()
     }
 
     @Test
@@ -289,26 +302,42 @@ class AllLibrarySettingsSheetTest {
     @Test
     fun `random sort shows shuffle again after selection`() {
         val seedPreference = uiPreferences.allRandomSortSeed()
-        seedPreference.delete()
-        setDialog(AllSettingsPage.SORT)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val seedEmissions = mutableListOf<Int>()
+        val collection = scope.launch { seedPreference.changes().collect(seedEmissions::add) }
+        try {
+            setDialog(AllSettingsPage.SORT)
 
-        composeRule.onNodeWithText(context.stringResource(AllLibrarySortType.RANDOM.shortLabelRes))
-            .performScrollTo()
-            .performClick()
+            composeRule.onNodeWithText(context.stringResource(AllLibrarySortType.RANDOM.shortLabelRes))
+                .performScrollTo()
+                .performClick()
 
-        assertEquals(AllLibrarySort(AllLibrarySortType.RANDOM, isAscending = true), uiPreferences.allSorting().get())
-        assertTrue(seedPreference.isSet())
-        composeRule.onNodeWithText(
-            context.stringResource(AYMR.strings.library_sheet_shuffle_again),
-            useUnmergedTree = true,
-        ).performScrollTo().assertIsDisplayed()
+            assertEquals(
+                AllLibrarySort(AllLibrarySortType.RANDOM, isAscending = true),
+                uiPreferences.allSorting().get(),
+            )
+            assertEquals(2, seedEmissions.size)
+            composeRule.onNodeWithText(
+                context.stringResource(AYMR.strings.library_sheet_shuffle_again),
+                useUnmergedTree = true,
+            ).performScrollTo().assertIsDisplayed()
 
-        seedPreference.delete()
-        composeRule.onNodeWithText(context.stringResource(AllLibrarySortType.RANDOM.shortLabelRes))
-            .performScrollTo()
-            .performClick()
-        assertEquals(AllLibrarySort(AllLibrarySortType.RANDOM, isAscending = true), uiPreferences.allSorting().get())
-        assertTrue(seedPreference.isSet())
+            composeRule.onNodeWithText(context.stringResource(AllLibrarySortType.RANDOM.shortLabelRes))
+                .performScrollTo()
+                .performClick()
+            assertEquals(
+                AllLibrarySort(AllLibrarySortType.RANDOM, isAscending = true),
+                uiPreferences.allSorting().get(),
+            )
+            assertEquals(3, seedEmissions.size)
+            composeRule.onNodeWithText(
+                context.stringResource(AYMR.strings.library_sheet_shuffle_again),
+                useUnmergedTree = true,
+            ).performScrollTo().assertIsDisplayed()
+        } finally {
+            collection.cancel()
+            scope.cancel()
+        }
     }
 
     @Test
