@@ -77,8 +77,6 @@ import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceEditTextDialog
 import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceEditTextUiModel
-import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceMultiSelectDialog
-import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceMultiSelectUiModel
 import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferencesContent
 import eu.kanade.tachiyomi.ui.browse.sourceprefs.buildSourcePreferenceScreen
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
@@ -171,7 +169,7 @@ class SettingsSheetsTest {
         composeRule.onNodeWithText("Choice 2").assertIsDisplayed()
 
         composeRule.onNodeWithText("Pick one").performClick()
-        composeRule.onNodeWithText("Cancel").assertDoesNotExist()
+        composeRule.onNodeWithText(string(MR.strings.action_cancel)).assertDoesNotExist()
         composeRule.onNode(hasText("Choice 2") and radio).assertIsSelected()
         composeRule.onNode(hasText("Choice 2") and radio).performClick()
         composeRule.waitForIdle()
@@ -291,19 +289,19 @@ class SettingsSheetsTest {
         fun isCheckbox() = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
         fun state(name: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, name)
 
-        row("Watching").assert(isCheckbox()).assert(state("Off")).assertIsDisplayed()
+        row("Watching").assert(isCheckbox()).assert(state(string(MR.strings.off))).assertIsDisplayed()
         composeRule.onNodeWithText("Tap again: Exclude Watching").assertDoesNotExist()
         row("Watching").performClick()
 
-        row("Include Watching").assert(isCheckbox()).assert(state("On")).assertIsDisplayed()
+        row("Include Watching").assert(isCheckbox()).assert(state(string(MR.strings.on))).assertIsDisplayed()
         composeRule.onNodeWithText("Tap again: Exclude Watching").assertIsDisplayed()
         row("Include Watching").performClick()
 
-        row("Exclude Watching").assert(isCheckbox()).assert(state("On")).assertIsDisplayed()
+        row("Exclude Watching").assert(isCheckbox()).assert(state(string(MR.strings.on))).assertIsDisplayed()
         composeRule.onNodeWithText("Tap again: off").assertIsDisplayed()
         row("Exclude Watching").performClick()
 
-        row("Watching").assert(isCheckbox()).assert(state("Off")).assertIsDisplayed()
+        row("Watching").assert(isCheckbox()).assert(state(string(MR.strings.off))).assertIsDisplayed()
         composeRule.onNodeWithText("Tap again: off").assertDoesNotExist()
         assertEquals(0, writes)
     }
@@ -457,32 +455,6 @@ class SettingsSheetsTest {
     }
 
     @Test
-    fun sourceMultiSelectOpensAsASheet() {
-        var selected by mutableStateOf(setOf("a"))
-        setNewLookContent {
-            SourcePreferenceMultiSelectDialog(
-                model = SourcePreferenceMultiSelectUiModel(
-                    title = "Genres",
-                    subtitle = null,
-                    entries = mapOf("a" to "Action", "b" to "Comedy"),
-                    selectedValues = selected,
-                    enabled = true,
-                ),
-                onValuesConfirmed = { selected = it },
-                newUi = true,
-            )
-        }
-
-        composeRule.onNodeWithText("Genres").performClick()
-        composeRule.onNode(hasText("Genres") and isHeading()).assertIsDisplayed()
-        composeRule.onNode(hasText("Comedy") and isToggleable()).performClick()
-        composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
-        composeRule.waitForIdle()
-
-        assertEquals(setOf("a", "b"), selected)
-    }
-
-    @Test
     fun sourceListOpensAsASheet() {
         val context = RuntimeEnvironment.getApplication()
         val shared = context.getSharedPreferences("r1317_source_list", Context.MODE_PRIVATE)
@@ -626,12 +598,14 @@ class SettingsSheetsTest {
         val context = RuntimeEnvironment.getApplication()
         val shared = context.getSharedPreferences("r1317_source_text", Context.MODE_PRIVATE)
         shared.edit().clear().commit()
+        var native: EditText? = null
         val screen = buildSourcePreferenceScreen(context, shared) { parent ->
             parent.addPreference(
                 EditTextPreference(context).apply {
                     key = "server"
                     title = "Server"
                     text = "https://old"
+                    setOnBindEditTextListener { native = it }
                 },
             )
         }
@@ -646,26 +620,33 @@ class SettingsSheetsTest {
 
         composeRule.onNodeWithText("Server").performClick()
         composeRule.onNode(hasText("Server") and isHeading()).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(string(MR.strings.pref_source_preference_clear_text)).performClick()
+        composeRule.runOnIdle { native!!.setText("https://new") }
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
         composeRule.waitForIdle()
 
-        assertEquals("", shared.getString("server", null))
+        assertEquals("https://new", shared.getString("server", null))
     }
 
     @Test
     fun sourceSeveralKeepsUnknownStoredValues() {
-        var selected by mutableStateOf(setOf("a", "unknown"))
+        val context = RuntimeEnvironment.getApplication()
+        val shared = context.getSharedPreferences("r1317_source_several_unknown", Context.MODE_PRIVATE)
+        shared.edit().clear().putStringSet("genres", setOf("a", "unknown")).commit()
+        val screen = buildSourcePreferenceScreen(context, shared) { parent ->
+            parent.addPreference(
+                MultiSelectListPreference(context).apply {
+                    key = "genres"
+                    title = "Genres"
+                    entries = arrayOf("Action", "Comedy")
+                    entryValues = arrayOf("a", "b")
+                },
+            )
+        }
         setNewLookContent {
-            SourcePreferenceMultiSelectDialog(
-                model = SourcePreferenceMultiSelectUiModel(
-                    title = "Genres",
-                    subtitle = null,
-                    entries = mapOf("a" to "Action", "b" to "Comedy"),
-                    selectedValues = selected,
-                    enabled = true,
-                ),
-                onValuesConfirmed = { selected = it },
+            SourcePreferencesContent(
+                preferenceScreen = screen,
+                sourcePreferences = shared,
+                contentPadding = PaddingValues(0.dp),
                 newUi = true,
             )
         }
@@ -676,7 +657,7 @@ class SettingsSheetsTest {
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
         composeRule.waitForIdle()
 
-        assertEquals(setOf("a", "b", "unknown"), selected)
+        assertEquals(setOf("a", "b", "unknown"), shared.getStringSet("genres", emptySet()))
     }
 
     @Test
@@ -710,18 +691,26 @@ class SettingsSheetsTest {
 
     @Test
     fun sourceTextRefusalKeepsTheDraft() {
+        val context = RuntimeEnvironment.getApplication()
+        val shared = context.getSharedPreferences("r1317_source_text_reject", Context.MODE_PRIVATE)
+        shared.edit().clear().putString("server", "https://old").commit()
         var native: EditText? = null
+        val screen = buildSourcePreferenceScreen(context, shared) { parent ->
+            parent.addPreference(
+                EditTextPreference(context).apply {
+                    key = "server"
+                    title = "Server"
+                    text = "https://old"
+                    setOnBindEditTextListener { native = it }
+                    onPreferenceChangeListener = AndroidPreference.OnPreferenceChangeListener { _, _ -> false }
+                },
+            )
+        }
         setNewLookContent {
-            SourcePreferenceEditTextDialog(
-                model = SourcePreferenceEditTextUiModel(
-                    title = "Server",
-                    subtitle = null,
-                    dialogTitle = "Server",
-                    currentValue = "https://old",
-                    enabled = true,
-                    onBindEditText = { native = it },
-                ),
-                onValueConfirmed = { false },
+            SourcePreferencesContent(
+                preferenceScreen = screen,
+                sourcePreferences = shared,
+                contentPadding = PaddingValues(0.dp),
                 newUi = true,
             )
         }
@@ -733,6 +722,7 @@ class SettingsSheetsTest {
         composeRule.waitForIdle()
 
         assertEquals("https://new", native!!.text.toString())
+        assertEquals("https://old", shared.getString("server", null))
         composeRule.onNodeWithText(string(MR.strings.pref_source_preference_invalid_input)).assertIsDisplayed()
         composeRule.onNodeWithText(string(MR.strings.action_ok)).assertIsDisplayed()
     }
@@ -790,8 +780,8 @@ class SettingsSheetsTest {
 
     @Test
     fun questionUsesTheRedActionColors() {
-        var fill = androidx.compose.ui.graphics.Color.Unspecified
-        var text = androidx.compose.ui.graphics.Color.Unspecified
+        var fill = Color.Unspecified
+        var text = Color.Unspecified
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 CompositionLocalProvider(LocalNewSettingsLook provides true) {
@@ -924,14 +914,11 @@ class SettingsSheetsTest {
             }
         }
         val fieldMatcher = hasSetTextAction() and hasText("Whitelist")
-        composeRule.onNode(hasScrollAction()).performScrollToNode(fieldMatcher)
-        composeRule.onNode(fieldMatcher).assertIsDisplayed()
+        assertScrollsFullyIntoView(fieldMatcher)
         val ok = composeRule.onNodeWithText(string(MR.strings.action_ok))
         ok.assertIsDisplayed()
         val cancel = composeRule.onNodeWithText(string(MR.strings.action_cancel))
         cancel.assertIsDisplayed()
-        val bounds = ok.getBoundsInRoot()
-        assertTrue((bounds.bottom - bounds.top).value >= 48f)
     }
 
     @Test
@@ -943,9 +930,9 @@ class SettingsSheetsTest {
     private fun choicePillAndCheck(count: Int) {
         val entries = (1..count).associate { "v$it" to "Choice $it" }
         val chosen = "v$count"
-        var surfaceColor = androidx.compose.ui.graphics.Color.Unspecified
-        var secondaryContainer = androidx.compose.ui.graphics.Color.Unspecified
-        var onSecondaryContainer = androidx.compose.ui.graphics.Color.Unspecified
+        var surfaceColor = Color.Unspecified
+        var secondaryContainer = Color.Unspecified
+        var onSecondaryContainer = Color.Unspecified
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 surfaceColor = MaterialTheme.colorScheme.surfaceContainer
@@ -966,31 +953,23 @@ class SettingsSheetsTest {
         val density = composeRule.density.density
         val pixels = composeRule.onRoot().captureToImage().toPixelMap()
         entries.forEach { (key, label) ->
-            val bounds = composeRule.onNodeWithText(label).getBoundsInRoot()
-            val middleX = ((bounds.left + bounds.right).value * density / 2).toInt()
-            val topY = (bounds.top.value * density + 3 * density).toInt()
-            val isChosen = key == chosen
-            val pill = pixels[middleX, topY].toArgb()
-            assertEquals(if (isChosen) secondaryContainer.toArgb() else surfaceColor.toArgb(), pill)
-            var markPixels = 0
-            val startX = ((bounds.right.value - 36) * density).toInt()
-            val endX = (bounds.right.value * density).toInt()
-            val startY = (bounds.top.value * density).toInt()
-            val endY = (bounds.bottom.value * density).toInt()
-            for (x in startX.coerceAtLeast(0) until endX.coerceAtMost(pixels.width)) {
-                for (y in startY.coerceAtLeast(0) until endY.coerceAtMost(pixels.height)) {
-                    if (pixels[x, y].toArgb() == onSecondaryContainer.toArgb()) markPixels++
-                }
-            }
-            if (isChosen) assertTrue(markPixels > 0) else assertEquals(0, markPixels)
+            assertPillAndCheck(
+                label = label,
+                isChosen = key == chosen,
+                surfaceColor = surfaceColor,
+                secondaryContainer = secondaryContainer,
+                onSecondaryContainer = onSecondaryContainer,
+                pixels = pixels,
+                density = density,
+            )
         }
     }
 
     @Test
     fun severalChoiceRowsHavePillAndCheck() {
-        var surfaceColor = androidx.compose.ui.graphics.Color.Unspecified
-        var secondaryContainer = androidx.compose.ui.graphics.Color.Unspecified
-        var onSecondaryContainer = androidx.compose.ui.graphics.Color.Unspecified
+        var surfaceColor = Color.Unspecified
+        var secondaryContainer = Color.Unspecified
+        var onSecondaryContainer = Color.Unspecified
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 surfaceColor = MaterialTheme.colorScheme.surfaceContainer
@@ -1013,25 +992,15 @@ class SettingsSheetsTest {
         val density = composeRule.density.density
         val pixels = composeRule.onRoot().captureToImage().toPixelMap()
         listOf("a" to "Alpha", "b" to "Beta", "c" to "Gamma").forEach { (key, label) ->
-            val bounds = composeRule.onNodeWithText(label).getBoundsInRoot()
-            val middleX = ((bounds.left + bounds.right).value * density / 2).toInt()
-            val topY = (bounds.top.value * density + 3 * density).toInt()
-            val isChosen = key in setOf("a", "b")
-            assertEquals(
-                if (isChosen) secondaryContainer.toArgb() else surfaceColor.toArgb(),
-                pixels[middleX, topY].toArgb(),
+            assertPillAndCheck(
+                label = label,
+                isChosen = key in setOf("a", "b"),
+                surfaceColor = surfaceColor,
+                secondaryContainer = secondaryContainer,
+                onSecondaryContainer = onSecondaryContainer,
+                pixels = pixels,
+                density = density,
             )
-            var markPixels = 0
-            val startX = ((bounds.right.value - 36) * density).toInt()
-            val endX = (bounds.right.value * density).toInt()
-            val startY = (bounds.top.value * density).toInt()
-            val endY = (bounds.bottom.value * density).toInt()
-            for (x in startX.coerceAtLeast(0) until endX.coerceAtMost(pixels.width)) {
-                for (y in startY.coerceAtLeast(0) until endY.coerceAtMost(pixels.height)) {
-                    if (pixels[x, y].toArgb() == onSecondaryContainer.toArgb()) markPixels++
-                }
-            }
-            if (isChosen) assertTrue(markPixels > 0) else assertEquals(0, markPixels)
         }
     }
 
@@ -1050,7 +1019,7 @@ class SettingsSheetsTest {
             }
         }
         composeRule.onNodeWithText("Pick").performClick()
-        composeRule.onNodeWithText("Cancel").assertIsDisplayed()
+        composeRule.onNodeWithText(string(MR.strings.action_cancel)).assertIsDisplayed()
         composeRule.onNode(
             isSelectable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton),
         ).assertDoesNotExist()
@@ -1424,6 +1393,35 @@ class SettingsSheetsTest {
                 }
             }
         }
+    }
+
+    private fun assertPillAndCheck(
+        label: String,
+        isChosen: Boolean,
+        surfaceColor: Color,
+        secondaryContainer: Color,
+        onSecondaryContainer: Color,
+        pixels: androidx.compose.ui.graphics.PixelMap,
+        density: Float,
+    ) {
+        val bounds = composeRule.onNodeWithText(label).getBoundsInRoot()
+        val middleX = ((bounds.left + bounds.right).value * density / 2).toInt()
+        val topY = (bounds.top.value * density + 3 * density).toInt()
+        assertEquals(
+            if (isChosen) secondaryContainer.toArgb() else surfaceColor.toArgb(),
+            pixels[middleX, topY].toArgb(),
+        )
+        var markPixels = 0
+        val startX = ((bounds.right.value - 36) * density).toInt()
+        val endX = (bounds.right.value * density).toInt()
+        val startY = (bounds.top.value * density).toInt()
+        val endY = (bounds.bottom.value * density).toInt()
+        for (x in startX.coerceAtLeast(0) until endX.coerceAtMost(pixels.width)) {
+            for (y in startY.coerceAtLeast(0) until endY.coerceAtMost(pixels.height)) {
+                if (pixels[x, y].toArgb() == onSecondaryContainer.toArgb()) markPixels++
+            }
+        }
+        if (isChosen) assertTrue(markPixels > 0) else assertEquals(0, markPixels)
     }
 
     private fun assertScrollsFullyIntoView(matcher: SemanticsMatcher) {

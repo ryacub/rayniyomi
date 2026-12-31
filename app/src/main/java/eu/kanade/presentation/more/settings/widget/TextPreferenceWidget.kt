@@ -49,16 +49,10 @@ fun TextPreferenceWidget(
                     modifier = Modifier
                         .padding(horizontal = PrefsHorizontalPadding)
                         .then(
-                            if (newLook) {
-                                if (!enabled &&
-                                    lockedReason.isNullOrBlank()
-                                ) {
-                                    Modifier.alpha(DISABLED_ALPHA)
-                                } else {
-                                    Modifier
-                                }
-                            } else {
-                                Modifier.secondaryItemAlpha()
+                            when {
+                                !newLook -> Modifier.secondaryItemAlpha()
+                                enabled || !lockedReason.isNullOrBlank() -> Modifier
+                                else -> Modifier.alpha(DISABLED_ALPHA)
                             },
                         ),
                     color = if (newLook) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
