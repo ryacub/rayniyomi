@@ -3,6 +3,9 @@ package eu.kanade.tachiyomi.ui.more
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -26,8 +29,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
@@ -40,6 +45,8 @@ import dev.icerock.moko.resources.StringResource
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.more.lightNovelInstallErrorMessageRes
 import eu.kanade.presentation.more.lightNovelPluginDiagnosticMessage
 import eu.kanade.presentation.more.settings.widget.SETTINGS_ROW_END_ARROW_TAG
@@ -395,6 +402,92 @@ class MoreRedesignTest {
     }
 
     @Test
+    fun movedTabRowShowsOnlyWhenConfigured() {
+        var showMovedTab by mutableStateOf(true)
+        var clicks = 0
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                if (showMovedTab) {
+                    MoreScreenFixture(
+                        newLook = true,
+                        navStyle = NavStyle.MOVE_MANGA_TO_MORE,
+                        altTitle = "Manga library",
+                        onClickAlt = { clicks += 1 },
+                    )
+                } else {
+                    MoreScreenFixture(newLook = true)
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val movedTitle = "Manga library"
+        composeRule.onNodeWithText(movedTitle, useUnmergedTree = true).assertIsDisplayed()
+        endArrowsOfRow(movedTitle).assertCountEquals(1)
+        composeRule.onNodeWithText(movedTitle).performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, clicks)
+
+        showMovedTab = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(movedTitle, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun emptyPausedQueueShowsPausedOnly() {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                MoreScreenFixture(newLook = true, queue = DownloadQueueState.Paused(0))
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(MR.strings.paused), useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(label(MR.strings.label_download_queue), substring = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun moreScreenKeepsTheOldLookByDefault() {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                MoreScreenFixture(
+                    newLook = null,
+                    queue = DownloadQueueState.Paused(8),
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        val paused = "${string(MR.strings.paused)} • ${plural(MR.plurals.download_queue_summary, 8)}"
+        composeRule.onNodeWithText(paused, useUnmergedTree = true).assertIsDisplayed()
+        endArrowsOfRow(label(AYMR.strings.general_categories)).assertCountEquals(0)
+    }
+
+    @Test
+    fun activeRowsAreTallEnough() {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                MoreScreenFixture(newLook = true)
+            }
+        }
+        composeRule.waitForIdle()
+        listOf(
+            label(MR.strings.label_downloaded_only),
+            label(MR.strings.pref_incognito_mode),
+            label(MR.strings.label_download_queue),
+            label(AYMR.strings.general_categories),
+            label(MR.strings.label_stats),
+            label(MR.strings.label_data_storage),
+            label(MR.strings.label_settings),
+            label(AYMR.strings.label_player_settings),
+            label(MR.strings.pref_category_about),
+            label(MR.strings.label_help),
+        ).forEach { title ->
+            val bounds = composeRule.onNodeWithText(title).getBoundsInRoot()
+            val height = bounds.bottom - bounds.top
+            assertTrue("Expected $title to be at least 48 dp tall", height >= 48.dp)
+        }
+    }
+
+    @Test
     fun oldLookStaysTheSame() {
         openMore(
             newUi = false,
@@ -418,6 +511,59 @@ class MoreRedesignTest {
         val pluginTitle = label(AYMR.strings.pref_category_light_novels)
         composeRule.onNodeWithText(pluginTitle).assertIsEnabled()
         composeRule.onNodeWithText(pluginTitle).assertHasClickAction()
+    }
+
+    @Composable
+    private fun MoreScreenFixture(
+        newLook: Boolean?,
+        queue: DownloadQueueState = DownloadQueueState.Stopped,
+        navStyle: NavStyle? = null,
+        altTitle: String = "",
+        onClickAlt: () -> Unit = {},
+    ) {
+        val common: @Composable (Boolean) -> Unit = { look ->
+            MoreScreen(
+                downloadQueueStateProvider = { queue },
+                downloadedOnly = false,
+                onDownloadedOnlyChange = {},
+                incognitoMode = false,
+                onIncognitoModeChange = {},
+                navStyle = navStyle,
+                altTitle = altTitle,
+                onClickAlt = onClickAlt,
+                onClickDownloadQueue = {},
+                onClickCategories = {},
+                onClickStats = {},
+                onClickStorage = {},
+                onClickDataAndStorage = {},
+                onClickPlayerSettings = {},
+                onClickSettings = {},
+                onClickAbout = {},
+                newLook = look,
+            )
+        }
+        if (newLook == null) {
+            MoreScreen(
+                downloadQueueStateProvider = { queue },
+                downloadedOnly = false,
+                onDownloadedOnlyChange = {},
+                incognitoMode = false,
+                onIncognitoModeChange = {},
+                navStyle = navStyle,
+                altTitle = altTitle,
+                onClickAlt = onClickAlt,
+                onClickDownloadQueue = {},
+                onClickCategories = {},
+                onClickStats = {},
+                onClickStorage = {},
+                onClickDataAndStorage = {},
+                onClickPlayerSettings = {},
+                onClickSettings = {},
+                onClickAbout = {},
+            )
+        } else {
+            common(newLook)
+        }
     }
 
     private fun openMore(
