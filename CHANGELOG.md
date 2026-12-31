@@ -29,6 +29,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show the season settings sheet with filter pairs, season counts, calm sort rows, layout tiles and a live cover card (new UI only) (#1658).
 - The download queue shows color only on the item that runs. An item that has not started has no bar, and messages are on the percentage line, so rows keep one height (new UI only) (#1669).
 - Anime and manga title pages fade out below the filled header, so there is no hard line (new UI only) (#1670).
+- Settings pages have calmer rows. Long names show in full, group labels use the accent color, and an arrow marks category, extension repo and player settings rows that open another page (new UI only) (#1678).
 
 ### Improved
 

@@ -1,7 +1,13 @@
 package eu.kanade.presentation.more.settings.components
 
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -12,21 +18,28 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.focusRing
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -156,6 +169,48 @@ private fun trailingIcons(
                         ),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsTextFieldSample() {
+    val field = Modifier.fillMaxWidth()
+    Column(
+        modifier = Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        SettingsTextField(value = "My library", onValueChange = {}, label = "Name", modifier = field, onClear = {})
+        SettingsTextField(value = "abc", onValueChange = {}, label = "Port", modifier = field, errorMessage = "Use a number")
+        SettingsTextField(value = "secret", onValueChange = {}, label = "Password", modifier = field, isSecret = true)
+        SettingsTextField(value = "", onValueChange = {}, label = "Folder", modifier = field, helpText = "Optional")
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SettingsTextFieldPreview() {
+    TachiyomiPreviewTheme {
+        Surface {
+            Column { SettingsTextFieldSample() }
+        }
+    }
+}
+
+@Preview(name = "Light", widthDp = 320, heightDp = 640)
+@Preview(
+    name = "Dark",
+    widthDp = 320,
+    heightDp = 640,
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
+@Composable
+private fun SettingsTextFieldLargeTextPreview() {
+    TachiyomiPreviewTheme {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+            Surface {
+                Column(modifier = Modifier.width(320.dp)) { SettingsTextFieldSample() }
             }
         }
     }
