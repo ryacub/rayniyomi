@@ -35,14 +35,12 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 internal fun SheetTitle(title: String) {
-    Column {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) { heading() },
-        ) {
-            SettingsSheetTitleRow(title = title, trailing = null)
-        }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { heading() },
+    ) {
+        SettingsSheetTitleRow(title = title, trailing = null)
     }
 }
 

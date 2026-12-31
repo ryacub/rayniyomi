@@ -18,6 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -148,7 +150,7 @@ class SettingsSheetsTest {
             ListPreferenceWidget(
                 value = stored,
                 title = "Pick one",
-                subtitle = null,
+                subtitle = entries[stored],
                 icon = null,
                 entries = entries,
                 onValueChange = {
@@ -165,9 +167,11 @@ class SettingsSheetsTest {
 
         assertEquals(listOf("v2"), writes)
         composeRule.onNodeWithText("Choice 1").assertDoesNotExist()
+        composeRule.onNodeWithText("Choice 2").assertIsDisplayed()
 
         composeRule.onNodeWithText("Pick one").performClick()
         composeRule.onNodeWithText("Cancel").assertDoesNotExist()
+        composeRule.onNode(hasText("Choice 2") and radio).assertIsSelected()
         composeRule.onNode(hasText("Choice 2") and radio).performClick()
         composeRule.waitForIdle()
 
@@ -271,6 +275,7 @@ class SettingsSheetsTest {
         setNewLookContent {
             TriStateListDialog(
                 title = "Categories",
+                message = "Pick categories",
                 items = listOf("Watching"),
                 initialChecked = emptyList(),
                 initialInversed = emptyList(),
@@ -279,6 +284,7 @@ class SettingsSheetsTest {
                 onValueChanged = { _, _ -> writes++ },
             )
         }
+        composeRule.onNodeWithText("Pick categories").assertIsDisplayed()
         fun row(name: String) = composeRule.onNode(hasText(name) and isToggleable())
         fun isCheckbox() = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
         fun state(name: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, name)
@@ -815,6 +821,91 @@ class SettingsSheetsTest {
     }
 
     @Test
+    fun disabledSourceRowsDimTitleAndSummary() {
+        val context = RuntimeEnvironment.getApplication()
+        val shared = context.getSharedPreferences("r1317_source_dim", Context.MODE_PRIVATE)
+        shared.edit().clear().commit()
+        val screen = buildSourcePreferenceScreen(context, shared) { parent ->
+            parent.addPreference(
+                ListPreference(context).apply {
+                    key = "enabled"
+                    title = "Enabled row"
+                    summary = "Enabled summary"
+                    entries = arrayOf("One")
+                    entryValues = arrayOf("1")
+                },
+            )
+            parent.addPreference(
+                ListPreference(context).apply {
+                    key = "disabled"
+                    title = "Disabled row"
+                    summary = "Disabled summary"
+                    entries = arrayOf("One")
+                    entryValues = arrayOf("1")
+                    isEnabled = false
+                },
+            )
+        }
+        var background = Color.Unspecified
+        var titleColor = Color.Unspecified
+        var summaryColor = Color.Unspecified
+        setNewLookContent {
+            background = MaterialTheme.colorScheme.surfaceContainerLow
+            titleColor = MaterialTheme.colorScheme.onSurface
+            summaryColor = MaterialTheme.colorScheme.onSurfaceVariant
+            SourcePreferencesContent(
+                preferenceScreen = screen,
+                sourcePreferences = shared,
+                contentPadding = PaddingValues(0.dp),
+                newUi = true,
+            )
+        }
+        val pixels = composeRule.onRoot().captureToImage().toPixelMap()
+        val density = composeRule.density.density
+        fun colorsIn(text: String): Set<Int> {
+            val bounds = composeRule.onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
+            val colors = mutableSetOf<Int>()
+            for (x in (bounds.left.value * density).toInt() until (bounds.right.value * density).toInt()) {
+                for (y in (bounds.top.value * density).toInt() until (bounds.bottom.value * density).toInt()) {
+                    if (x in 0 until pixels.width && y in 0 until pixels.height) {
+                        colors += pixels[x, y].toArgb()
+                    }
+                }
+            }
+            return colors
+        }
+        val enabledTitle = colorsIn("Enabled row")
+        val disabledTitle = colorsIn("Disabled row")
+        val enabledSummary = colorsIn("Enabled summary")
+        val disabledSummary = colorsIn("Disabled summary")
+        val summaryBounds = composeRule.onNodeWithText("Disabled summary", useUnmergedTree = true).getBoundsInRoot()
+        val sampleX = ((320 - 40) * density).toInt()
+        val sampleY = (((summaryBounds.top + summaryBounds.bottom).value / 2) * density).toInt()
+        val cardBackground = pixels[sampleX, sampleY]
+        val expectedSummary = summaryColor.copy(alpha = 0.38f).compositeOver(cardBackground).toArgb()
+        assertTrue("titles differ", disabledTitle != enabledTitle)
+        assertTrue("summaries differ", disabledSummary != enabledSummary)
+        assertTrue("disabled title blended", disabledTitle.any { it != titleColor.toArgb() })
+        assertTrue("disabled summary blended", disabledSummary.any { it != summaryColor.toArgb() })
+        fun distance(a: Int, b: Int): Int {
+            val ar = (a shr 16) and 0xFF
+            val ag = (a shr 8) and 0xFF
+            val ab = a and 0xFF
+            val br = (b shr 16) and 0xFF
+            val bg = (b shr 8) and 0xFF
+            val bb = b and 0xFF
+            return kotlin.math.abs(ar - br) + kotlin.math.abs(ag - bg) + kotlin.math.abs(ab - bb)
+        }
+        assertTrue(
+            "expected $expectedSummary near $disabledSummary",
+            disabledSummary.any {
+                distance(it, expectedSummary) <=
+                    4
+            },
+        )
+    }
+
+    @Test
     fun longInfoScrollsWithTheTextField() {
         composeRule.setContent {
             val density = LocalDensity.current.density
@@ -891,7 +982,7 @@ class SettingsSheetsTest {
             val pill = pixels[middleX, topY].toArgb()
             assertEquals(if (isChosen) secondaryContainer.toArgb() else surfaceColor.toArgb(), pill)
             var markPixels = 0
-            val startX = ((bounds.right.value - 36 * density) * density).toInt()
+            val startX = ((bounds.right.value - 36) * density).toInt()
             val endX = (bounds.right.value * density).toInt()
             val startY = (bounds.top.value * density).toInt()
             val endY = (bounds.bottom.value * density).toInt()
@@ -940,7 +1031,7 @@ class SettingsSheetsTest {
                 pixels[middleX, topY].toArgb(),
             )
             var markPixels = 0
-            val startX = ((bounds.right.value - 36 * density) * density).toInt()
+            val startX = ((bounds.right.value - 36) * density).toInt()
             val endX = (bounds.right.value * density).toInt()
             val startY = (bounds.top.value * density).toInt()
             val endY = (bounds.bottom.value * density).toInt()
@@ -1023,47 +1114,6 @@ class SettingsSheetsTest {
         composeRule.onNodeWithText(string(MR.strings.action_cancel)).assertIsDisplayed()
         composeRule.onNode(hasText("Categories") and isHeading()).assertDoesNotExist()
         composeRule.onNodeWithText(string(MR.strings.action_cancel)).performClick()
-    }
-
-    @Test
-    fun onlyTheChosenRowHasThePill() {
-        var chosen by mutableStateOf("b")
-        var surfaceColor = androidx.compose.ui.graphics.Color.Unspecified
-        var secondaryContainer = androidx.compose.ui.graphics.Color.Unspecified
-        composeRule.setContent {
-            TachiyomiPreviewTheme {
-                surfaceColor = MaterialTheme.colorScheme.surfaceContainer
-                secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
-                CompositionLocalProvider(LocalNewSettingsLook provides true) {
-                    Surface(Modifier.width(320.dp), color = surfaceColor) {
-                        ChoiceSheetContent(
-                            title = "Pick",
-                            entries = mapOf("a" to "Alpha", "b" to "Beta", "c" to "Gamma"),
-                            selected = chosen,
-                            onChoose = { chosen = it },
-                        )
-                    }
-                }
-            }
-        }
-        val density = composeRule.density.density
-        val beta = composeRule.onNodeWithText("Beta").getBoundsInRoot()
-        val alpha = composeRule.onNodeWithText("Alpha").getBoundsInRoot()
-        val pixels = composeRule.onRoot().captureToImage().toPixelMap()
-        val chosenPixel = pixels[
-            ((beta.left + beta.right).value * density / 2).toInt(), (
-                beta.top.value * density +
-                    3 * density
-                ).toInt(),
-        ].toArgb()
-        val plainPixel = pixels[
-            ((alpha.left + alpha.right).value * density / 2).toInt(), (
-                alpha.top.value * density +
-                    3 * density
-                ).toInt(),
-        ].toArgb()
-        assertEquals(secondaryContainer.toArgb(), chosenPixel)
-        assertEquals(surfaceColor.toArgb(), plainPixel)
     }
 
     @Test

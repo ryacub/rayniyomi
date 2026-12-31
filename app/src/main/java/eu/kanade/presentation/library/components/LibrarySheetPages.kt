@@ -96,7 +96,7 @@ private fun FilterItemRow(item: LibraryFilterItem) {
                 item.offName,
                 detail = stringResource(AYMR.strings.library_sheet_downloaded_locked),
             ),
-            state = ToggleableState.Off,
+            state = if (item.state == TriState.DISABLED) ToggleableState.Off else ToggleableState.On,
             otherTexts = emptyList(),
             onClick = null,
         )
