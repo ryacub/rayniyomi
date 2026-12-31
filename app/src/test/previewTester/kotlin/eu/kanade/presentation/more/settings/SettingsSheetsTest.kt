@@ -427,13 +427,13 @@ class SettingsSheetsTest {
     }
 
     @Test
-    fun secretStartsEmptyAndHidden() {
+    fun hiddenFieldStartsEmptyAndRevealsOnEye() {
         setNewLookContent {
             EditTextPreferenceWidget(
                 title = "Token",
                 subtitle = null,
                 icon = null,
-                value = "secret",
+                value = "stored-value",
                 isSecret = true,
                 onConfirm = { true },
             )
