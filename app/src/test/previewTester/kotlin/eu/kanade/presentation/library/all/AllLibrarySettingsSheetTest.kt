@@ -1,11 +1,14 @@
 package eu.kanade.presentation.library.all
 
 import android.app.Application
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -81,28 +84,40 @@ class AllLibrarySettingsSheetTest {
     }
 
     @Test
-    fun `mixed tracker tap enables both media filters`() {
+    fun `all mixed tracker pairs show mismatch and enable both media filters`() {
         val tracker = mockk<BaseTracker>(moreInterfaces = arrayOf(AnimeTracker::class, MangaTracker::class))
         every { tracker.id } returns 42L
         every { tracker.name } returns "AniList"
-        uiPreferences.allFilterTrackedAnime(42).set(TriState.ENABLED_IS)
-        uiPreferences.allFilterTrackedManga(42).set(TriState.DISABLED)
         setDialog(AllSettingsPage.FILTER, listOf(tracker))
 
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_filter)).assertExists()
         composeRule.onAllNodesWithText("Anime").assertCountEquals(0)
         composeRule.onAllNodesWithText("Manga").assertCountEquals(0)
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsEnabled()
-        composeRule.onNodeWithText("AniList").performScrollTo().performClick()
+        val mismatch = context.stringResource(AYMR.strings.library_sheet_tracker_mismatch, "AniList")
+        val differentPairs = listOf(
+            TriState.DISABLED to TriState.ENABLED_IS,
+            TriState.DISABLED to TriState.ENABLED_NOT,
+            TriState.ENABLED_IS to TriState.DISABLED,
+            TriState.ENABLED_IS to TriState.ENABLED_NOT,
+            TriState.ENABLED_NOT to TriState.DISABLED,
+            TriState.ENABLED_NOT to TriState.ENABLED_IS,
+        )
+        differentPairs.forEach { (anime, manga) ->
+            uiPreferences.allFilterTrackedAnime(42).set(anime)
+            uiPreferences.allFilterTrackedManga(42).set(manga)
+            composeRule.waitForIdle()
 
-        assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedAnime(42).get())
-        assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedManga(42).get())
-        composeRule.onNodeWithText(
-            context.stringResource(
-                AYMR.strings.library_sheet_tap_again,
-                context.stringResource(AYMR.strings.library_sheet_not_on_tracker, "AniList"),
-            ),
-        ).assertExists()
+            composeRule.onNodeWithText(mismatch).assertExists()
+            assertEquals(
+                ToggleableState.Indeterminate,
+                composeRule.onNodeWithText("AniList").fetchSemanticsNode().config[SemanticsProperties.ToggleableState],
+            )
+            composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsEnabled()
+            composeRule.onNodeWithText("AniList").performScrollTo().performClick()
+
+            assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedAnime(42).get())
+            assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedManga(42).get())
+        }
     }
 
     @Test
@@ -118,11 +133,13 @@ class AllLibrarySettingsSheetTest {
         assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedAnime(45).get())
         assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedManga(45).get())
 
-        composeRule.onNodeWithText("On AniList").performScrollTo().performClick()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_on_tracker, "AniList"))
+            .performScrollTo().performClick()
         assertEquals(TriState.ENABLED_NOT, uiPreferences.allFilterTrackedAnime(45).get())
         assertEquals(TriState.ENABLED_NOT, uiPreferences.allFilterTrackedManga(45).get())
 
-        composeRule.onNodeWithText("Not on AniList").performScrollTo().performClick()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_not_on_tracker, "AniList"))
+            .performScrollTo().performClick()
         assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedAnime(45).get())
         assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedManga(45).get())
     }
@@ -143,6 +160,15 @@ class AllLibrarySettingsSheetTest {
 
         assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedAnime(43).get())
         assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedManga(43).get())
+
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_on_tracker, "Simkl"))
+            .performScrollTo().performClick()
+        assertEquals(TriState.ENABLED_NOT, uiPreferences.allFilterTrackedAnime(43).get())
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedManga(43).get())
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_not_on_tracker, "Simkl"))
+            .performScrollTo().performClick()
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedAnime(43).get())
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedManga(43).get())
     }
 
     @Test
@@ -161,6 +187,15 @@ class AllLibrarySettingsSheetTest {
 
         assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedAnime(44).get())
         assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedManga(44).get())
+
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_on_tracker, "Komga"))
+            .performScrollTo().performClick()
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedAnime(44).get())
+        assertEquals(TriState.ENABLED_NOT, uiPreferences.allFilterTrackedManga(44).get())
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_not_on_tracker, "Komga"))
+            .performScrollTo().performClick()
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedAnime(44).get())
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedManga(44).get())
     }
 
     @Test
@@ -201,6 +236,40 @@ class AllLibrarySettingsSheetTest {
     }
 
     @Test
+    fun `sort choices follow All order without tracker or airing`() {
+        setDialog(AllSettingsPage.SORT)
+        val choices = listOf(
+            context.stringResource(AllLibrarySortType.LAST_VIEWED.shortLabelRes),
+            context.stringResource(AllLibrarySortType.UNVIEWED.shortLabelRes),
+            context.stringResource(AllLibrarySortType.LATEST.shortLabelRes),
+            context.stringResource(AllLibrarySortType.FETCH_DATE.shortLabelRes),
+            context.stringResource(AllLibrarySortType.LAST_UPDATE.shortLabelRes),
+            context.stringResource(AYMR.strings.all_sort_sheet_alphabetical),
+            context.stringResource(AllLibrarySortType.TOTAL.shortLabelRes),
+            context.stringResource(AllLibrarySortType.DATE_ADDED.shortLabelRes),
+            context.stringResource(AllLibrarySortType.RANDOM.shortLabelRes),
+        )
+
+        val tops = choices.map { name ->
+            composeRule.onNodeWithText(name).getUnclippedBoundsInRoot().top
+        }
+        assertTrue("Sort row positions: ${choices.zip(tops)}", tops.zipWithNext().all { (first, next) -> first < next })
+        composeRule.onAllNodesWithText(
+            context.stringResource(AllLibrarySortType.TRACKER.shortLabelRes),
+        ).assertCountEquals(0)
+    }
+
+    @Test
+    fun `sort tracker choice appears when a tracker is logged in`() {
+        val tracker = mockk<BaseTracker>()
+        every { tracker.id } returns 5L
+        every { tracker.name } returns "AniList"
+        setDialog(AllSettingsPage.SORT, listOf(tracker))
+
+        composeRule.onNodeWithText(context.stringResource(AllLibrarySortType.TRACKER.shortLabelRes)).assertExists()
+    }
+
+    @Test
     fun `sortTapOnActiveReversesDirection`() {
         setDialog(AllSettingsPage.SORT)
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_sort)).assertExists()
@@ -219,17 +288,27 @@ class AllLibrarySettingsSheetTest {
 
     @Test
     fun `random sort shows shuffle again after selection`() {
+        val seedPreference = uiPreferences.allRandomSortSeed()
+        seedPreference.delete()
         setDialog(AllSettingsPage.SORT)
 
         composeRule.onNodeWithText(context.stringResource(AllLibrarySortType.RANDOM.shortLabelRes))
             .performScrollTo()
             .performClick()
 
-        assertEquals(AllLibrarySortType.RANDOM, uiPreferences.allSorting().get().type)
+        assertEquals(AllLibrarySort(AllLibrarySortType.RANDOM, isAscending = true), uiPreferences.allSorting().get())
+        assertTrue(seedPreference.isSet())
         composeRule.onNodeWithText(
             context.stringResource(AYMR.strings.library_sheet_shuffle_again),
             useUnmergedTree = true,
         ).performScrollTo().assertIsDisplayed()
+
+        seedPreference.delete()
+        composeRule.onNodeWithText(context.stringResource(AllLibrarySortType.RANDOM.shortLabelRes))
+            .performScrollTo()
+            .performClick()
+        assertEquals(AllLibrarySort(AllLibrarySortType.RANDOM, isAscending = true), uiPreferences.allSorting().get())
+        assertTrue(seedPreference.isSet())
     }
 
     @Test
@@ -272,5 +351,18 @@ class AllLibrarySettingsSheetTest {
         assertEquals(0, uiPreferences.allLandscapeColumns().get())
         assertTrue(libraryPreferences.unreadBadge().get())
         assertTrue(libraryPreferences.categoryTabs().get())
+    }
+
+    @Test
+    fun `display page writes category chip and item count preferences`() {
+        setDialog(AllSettingsPage.DISPLAY)
+        val categoryChips = context.stringResource(AYMR.strings.library_sheet_category_chips)
+        val itemCounts = context.stringResource(AYMR.strings.library_sheet_item_counts)
+
+        composeRule.onNodeWithText(categoryChips).performScrollTo().performClick()
+        composeRule.onNodeWithText(itemCounts).performScrollTo().performClick()
+
+        assertFalse(libraryPreferences.categoryTabs().get())
+        assertTrue(libraryPreferences.categoryNumberOfItems().get())
     }
 }
