@@ -31,6 +31,7 @@ import eu.kanade.domain.track.anime.interactor.TrackEpisode
 import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.entries.components.countsAsDownloaded
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.util.StateViewModel
 import eu.kanade.presentation.util.formattedMessage
@@ -1716,7 +1717,7 @@ class AnimeScreenModel(
                     }
                     .filter { (season) -> applyFilter(bookmarkedFilter) { season.hasBookmarks } }
                     .filter { (season) -> applyFilter(fillermarkedFilter) { season.hasFillermarks } }
-                    .filter { applyFilter(downloadedFilter) { it.downloadCount > 0 || it.seasonAnime.anime.isLocal() } }
+                    .filter { applyFilter(downloadedFilter) { it.countsAsDownloaded() } }
                     .sortedWith(compareBy(comparator) { it.seasonAnime })
                     .map {
                         val itemAnime = it.seasonAnime.anime

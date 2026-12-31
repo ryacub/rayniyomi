@@ -330,6 +330,20 @@ class EntrySheetCountsTest {
 
 
     @Test
+    fun `a local season counts as downloaded`() {
+        val local = seasonItem(1L).let { item ->
+            item.copy(
+                seasonAnime = item.seasonAnime.copy(
+                    anime = item.seasonAnime.anime.copy(source = LocalAnimeSource.ID),
+                ),
+                downloadCount = 0L,
+            )
+        }
+        local.countsAsDownloaded() shouldBe true
+        seasonItem(2L).countsAsDownloaded() shouldBe false
+    }
+
+    @Test
     fun `season summary gives the four header lines`() {
         seasonSummary(shown = 0, unseen = TriState.ENABLED_IS, completed = TriState.ENABLED_NOT).line shouldBe
             FilterHeaderLine.NoneMatches(

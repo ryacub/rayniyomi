@@ -82,6 +82,8 @@ internal fun activeFilterCount(
     rangeActive: Boolean = false,
 ): Int = filters.count { it != TriState.DISABLED } + listOf(scanlatorActive, rangeActive).count { it }
 
+internal fun AnimeSeasonItem.countsAsDownloaded(): Boolean = downloadCount > 0 || seasonAnime.anime.isLocal()
+
 internal fun episodeShownCount(
     visible: List<EpisodeList.Item>,
     all: List<EpisodeList.Item>,
