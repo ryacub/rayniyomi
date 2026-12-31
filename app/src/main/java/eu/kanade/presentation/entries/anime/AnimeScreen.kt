@@ -1018,8 +1018,12 @@ fun AnimeScreenLargeImpl(
                                 stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
                                     val sortName = stringResource(
                                         when (state.anime.fetchType) {
-                                            FetchType.Seasons -> seasonSortShortName(seasonSortKind(state.anime.seasonSorting))
-                                            FetchType.Episodes -> entrySortShortName(episodeSortKind(state.anime.sorting))
+                                            FetchType.Seasons -> seasonSortShortName(
+                                                seasonSortKind(state.anime.seasonSorting),
+                                            )
+                                            FetchType.Episodes -> entrySortShortName(
+                                                episodeSortKind(state.anime.sorting),
+                                            )
                                         },
                                     )
                                     val filterCount = when (state.anime.fetchType) {
