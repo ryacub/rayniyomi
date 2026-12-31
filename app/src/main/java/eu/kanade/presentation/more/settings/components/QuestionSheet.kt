@@ -57,10 +57,12 @@ private fun QuestionSheetPreview() {
     QuestionPreviewSample()
 }
 
-@Preview(name = "Light", widthDp = 320, heightDp = 640, fontScale = 2f)
+@Preview(name = "Light", widthDp = 320, heightDp = 640)
 @Composable
 private fun QuestionSheetLargeTextPreview() {
-    QuestionPreviewSample()
+    LargeTextPreviewContent {
+        QuestionPreviewSample()
+    }
 }
 
 @Composable

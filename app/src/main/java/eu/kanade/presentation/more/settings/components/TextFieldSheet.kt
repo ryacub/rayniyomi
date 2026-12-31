@@ -115,16 +115,20 @@ private fun TextFieldSheetSecretPreview() {
     TextFieldPreviewSample(error = null, isSecret = true)
 }
 
-@Preview(name = "Light", widthDp = 320, heightDp = 640, fontScale = 2f)
+@Preview(name = "Light", widthDp = 320, heightDp = 640)
 @Composable
 private fun TextFieldSheetErrorLargeTextPreview() {
-    TextFieldPreviewSample(error = "Enter a valid port", isSecret = false)
+    LargeTextPreviewContent {
+        TextFieldPreviewSample(error = "Enter a valid port", isSecret = false)
+    }
 }
 
-@Preview(name = "Light", widthDp = 320, heightDp = 640, fontScale = 2f)
+@Preview(name = "Light", widthDp = 320, heightDp = 640)
 @Composable
 private fun TextFieldSheetSecretLargeTextPreview() {
-    TextFieldPreviewSample(error = null, isSecret = true)
+    LargeTextPreviewContent {
+        TextFieldPreviewSample(error = null, isSecret = true)
+    }
 }
 
 @Composable

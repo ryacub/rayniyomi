@@ -189,17 +189,21 @@ private fun SeveralChoicesSample(selected: List<String>, onToggle: (String) -> U
     }
 }
 
-@Preview(name = "Light", widthDp = 320, heightDp = 640, fontScale = 2f)
+@Preview(name = "Light", widthDp = 320, heightDp = 640)
 @Composable
 private fun ChoiceSheetLargeTextPreview() {
-    ChoiceSheetSample(
-        entries = linkedMapOf("1" to "Chapter 1", "2" to "Chapter 2", "3" to "Chapter 3"),
-        selected = "2",
-    )
+    LargeTextPreviewContent {
+        ChoiceSheetSample(
+            entries = linkedMapOf("1" to "Chapter 1", "2" to "Chapter 2", "3" to "Chapter 3"),
+            selected = "2",
+        )
+    }
 }
 
-@Preview(name = "Light", widthDp = 320, heightDp = 640, fontScale = 2f)
+@Preview(name = "Light", widthDp = 320, heightDp = 640)
 @Composable
 private fun SeveralChoicesSheetLargeTextPreview() {
-    SeveralChoicesSample(selected = listOf("1"), onToggle = {})
+    LargeTextPreviewContent {
+        SeveralChoicesSample(selected = listOf("1"), onToggle = {})
+    }
 }

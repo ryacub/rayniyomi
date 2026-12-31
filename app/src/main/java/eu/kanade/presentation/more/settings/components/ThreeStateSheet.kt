@@ -101,10 +101,12 @@ private fun ThreeStateSheetPreview() {
     ThreeStatePreviewSample()
 }
 
-@Preview(name = "Light", widthDp = 320, heightDp = 640, fontScale = 2f)
+@Preview(name = "Light", widthDp = 320, heightDp = 640)
 @Composable
 private fun ThreeStateSheetLargeTextPreview() {
-    ThreeStatePreviewSample()
+    LargeTextPreviewContent {
+        ThreeStatePreviewSample()
+    }
 }
 
 @Composable
