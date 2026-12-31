@@ -253,6 +253,12 @@ class SettingsSheetsTest {
         composeRule.onNode(hasText("Several") and isHeading()).assertDoesNotExist()
         composeRule.onNodeWithText("Several").performClick()
         composeRule.onNode(hasText("Several") and isHeading()).assertIsDisplayed()
+        val checkbox = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+        fun state(name: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, name)
+        composeRule.onNode(hasText("Alpha") and isToggleable())
+            .assert(checkbox).assert(state(string(MR.strings.on)))
+        composeRule.onNode(hasText("Beta") and isToggleable())
+            .assert(checkbox).assert(state(string(MR.strings.off)))
         composeRule.onNode(hasText("Beta") and isToggleable()).performClick()
         composeRule.onNode(hasText("Gamma") and isToggleable()).performClick()
         composeRule.onNodeWithText(string(MR.strings.action_cancel)).performClick()
@@ -470,7 +476,7 @@ class SettingsSheetsTest {
                 },
             )
         }
-        setNewLookContent {
+        setNewLookContent(newLook = false) {
             SourcePreferencesContent(
                 preferenceScreen = screen,
                 sourcePreferences = shared,
@@ -505,7 +511,7 @@ class SettingsSheetsTest {
                 },
             )
         }
-        setNewLookContent {
+        setNewLookContent(newLook = false) {
             SourcePreferencesContent(
                 preferenceScreen = screen,
                 sourcePreferences = shared,
@@ -539,7 +545,7 @@ class SettingsSheetsTest {
                 },
             )
         }
-        setNewLookContent {
+        setNewLookContent(newLook = false) {
             SourcePreferencesContent(
                 preferenceScreen = screen,
                 sourcePreferences = shared,
@@ -574,7 +580,7 @@ class SettingsSheetsTest {
                 },
             )
         }
-        setNewLookContent {
+        setNewLookContent(newLook = false) {
             SourcePreferencesContent(
                 preferenceScreen = screen,
                 sourcePreferences = shared,
@@ -585,6 +591,7 @@ class SettingsSheetsTest {
         }
 
         composeRule.onNodeWithText("Genres").performClick()
+        composeRule.onNode(hasText("Genres") and isHeading()).assertIsDisplayed()
         composeRule.onNode(hasText("Comedy") and isToggleable()).performClick()
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
         composeRule.waitForIdle()
@@ -609,7 +616,7 @@ class SettingsSheetsTest {
                 },
             )
         }
-        setNewLookContent {
+        setNewLookContent(newLook = false) {
             SourcePreferencesContent(
                 preferenceScreen = screen,
                 sourcePreferences = shared,
@@ -642,7 +649,7 @@ class SettingsSheetsTest {
                 },
             )
         }
-        setNewLookContent {
+        setNewLookContent(newLook = false) {
             SourcePreferencesContent(
                 preferenceScreen = screen,
                 sourcePreferences = shared,
@@ -662,20 +669,22 @@ class SettingsSheetsTest {
 
     @Test
     fun sourceTextAcceptsAnEmptyValue() {
-        var confirmed: String? = null
-        setNewLookContent {
-            SourcePreferenceEditTextDialog(
-                model = SourcePreferenceEditTextUiModel(
-                    title = "Server",
-                    subtitle = null,
-                    dialogTitle = "Server",
-                    currentValue = "https://old",
-                    enabled = true,
-                ),
-                onValueConfirmed = {
-                    confirmed = it
-                    true
+        val context = RuntimeEnvironment.getApplication()
+        val shared = context.getSharedPreferences("r1317_source_text_empty", Context.MODE_PRIVATE)
+        shared.edit().clear().putString("server", "https://old").commit()
+        val screen = buildSourcePreferenceScreen(context, shared) { parent ->
+            parent.addPreference(
+                EditTextPreference(context).apply {
+                    key = "server"
+                    title = "Server"
                 },
+            )
+        }
+        setNewLookContent(newLook = false) {
+            SourcePreferencesContent(
+                preferenceScreen = screen,
+                sourcePreferences = shared,
+                contentPadding = PaddingValues(0.dp),
                 newUi = true,
             )
         }
@@ -686,7 +695,7 @@ class SettingsSheetsTest {
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
         composeRule.waitForIdle()
 
-        assertEquals("", confirmed)
+        assertEquals("", shared.getString("server", null))
     }
 
     @Test
@@ -706,7 +715,7 @@ class SettingsSheetsTest {
                 },
             )
         }
-        setNewLookContent {
+        setNewLookContent(newLook = false) {
             SourcePreferencesContent(
                 preferenceScreen = screen,
                 sourcePreferences = shared,
@@ -840,7 +849,7 @@ class SettingsSheetsTest {
                 },
             )
         }
-        setNewLookContent {
+        setNewLookContent(newLook = false) {
             SourcePreferencesContent(
                 preferenceScreen = screen,
                 sourcePreferences = shared,
