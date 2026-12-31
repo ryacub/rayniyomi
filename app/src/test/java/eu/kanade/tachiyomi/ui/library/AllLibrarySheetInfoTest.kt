@@ -1,8 +1,7 @@
 package eu.kanade.tachiyomi.ui.library
 
-import android.app.Application
+import android.content.Context
 import androidx.lifecycle.viewModelScope
-import androidx.test.core.app.ApplicationProvider
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.entries.components.ShownCount
@@ -41,9 +40,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import tachiyomi.domain.category.anime.interactor.GetVisibleAnimeCategories
 import tachiyomi.domain.category.manga.interactor.GetVisibleMangaCategories
 import tachiyomi.domain.category.model.Category
@@ -59,8 +55,6 @@ import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime
 import tachiyomi.domain.track.manga.interactor.GetTracksPerManga
 
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
 class AllLibrarySheetInfoTest {
 
     private val virtualTime = VirtualTime()
@@ -268,7 +262,7 @@ class AllLibrarySheetInfoTest {
             getTracksPerManga = getMangaTracks,
             animeActions = animeActions,
             mangaActions = mangaActions,
-            preferences = BasePreferences(ApplicationProvider.getApplicationContext<Application>(), preferenceStore),
+            preferences = BasePreferences(mockk<Context>(), preferenceStore),
             libraryPreferences = libraryPreferences,
             uiPreferences = uiPreferences,
             animeSourceManager = mockk<AnimeSourceManager>(),
