@@ -33,6 +33,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -52,6 +53,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
@@ -1305,6 +1307,69 @@ class SettingsSheetsTest {
             .assertIsSelected()
     }
 
+    @Test
+    @Config(qualifiers = "w640dp-h640dp-xhdpi")
+    fun severalChoicesScrollAtLargeTextInLandscape() {
+        var confirms = 0
+        setSizedContent(width = 640.dp, height = 220.dp, fontScale = 2f) {
+            MultiChoiceSheetContent(
+                title = "Several",
+                entries = (1..8).associate { "v$it" to "Row $it" },
+                selected = setOf("v1"),
+                onToggle = {},
+                onConfirm = { confirms++ },
+                onCancel = {},
+            )
+        }
+        assertScrollsFullyIntoView(hasText("Row 8") and isToggleable())
+        val ok = hasText(string(MR.strings.action_ok))
+        assertScrollsFullyIntoView(ok)
+        composeRule.onNode(ok).performClick()
+        composeRule.runOnIdle { assertEquals(1, confirms) }
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h640dp-xhdpi")
+    fun threeStatesScrollAtLargeTextInLandscape() {
+        var confirms = 0
+        setSizedContent(width = 640.dp, height = 220.dp, fontScale = 2f) {
+            ThreeStateSheetContent(
+                title = "Categories",
+                message = "Pick categories",
+                items = (1..8).map { "Row $it" },
+                states = List(8) { TriState.ENABLED_IS },
+                itemLabel = { it },
+                onToggle = {},
+                onConfirm = { confirms++ },
+                onCancel = {},
+            )
+        }
+        assertScrollsFullyIntoView(hasText("Include Row 8") and isToggleable())
+        val ok = hasText(string(MR.strings.action_ok))
+        assertScrollsFullyIntoView(ok)
+        composeRule.onNode(ok).performClick()
+        composeRule.runOnIdle { assertEquals(1, confirms) }
+    }
+
+    @Test
+    fun listButtonsStayFixedWithRoom() {
+        setSizedContent(width = 320.dp, height = 500.dp, fontScale = 1f) {
+            MultiChoiceSheetContent(
+                title = "Several",
+                entries = (1..20).associate { "v$it" to "Row $it" },
+                selected = setOf("v1"),
+                onToggle = {},
+                onConfirm = {},
+                onCancel = {},
+            )
+        }
+        val ok = composeRule.onNodeWithText(string(MR.strings.action_ok))
+        composeRule.onNodeWithText("Row 20").assertDoesNotExist()
+        ok.assertIsDisplayed()
+        assertScrollsFullyIntoView(hasText("Row 20") and isToggleable())
+        ok.assertIsDisplayed()
+    }
+
     @Composable
     private fun Choice(value: String, entries: Map<String, String>, onValueChange: (String) -> Unit) {
         ListPreferenceWidget(
@@ -1341,6 +1406,32 @@ class SettingsSheetsTest {
         val node = composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
         composeRule.runOnIdle { node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) }
         return results.single()
+    }
+
+    private fun setSizedContent(width: Dp, height: Dp, fontScale: Float, content: @Composable () -> Unit) {
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(
+                    LocalNewSettingsLook provides true,
+                    LocalDensity provides Density(density, fontScale),
+                ) {
+                    Surface(
+                        Modifier.width(width).height(height),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        content = content,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun assertScrollsFullyIntoView(matcher: SemanticsMatcher) {
+        composeRule.onNode(hasScrollAction()).performScrollToNode(matcher)
+        val node = composeRule.onNode(matcher)
+        val shown = node.getBoundsInRoot()
+        val full = node.getUnclippedBoundsInRoot()
+        assertEquals((full.bottom - full.top).value, (shown.bottom - shown.top).value, 0.5f)
     }
 
     private fun string(resource: dev.icerock.moko.resources.StringResource) =
