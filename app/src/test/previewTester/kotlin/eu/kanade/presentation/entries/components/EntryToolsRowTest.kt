@@ -28,6 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
@@ -89,13 +90,33 @@ class EntryToolsRowTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w320dp-h800dp-mdpi")
-    fun `only the name shows at 320 dp and font scale 2`() {
-        setRow(sortLabel = "Source order", width = 80, fontScale = 2f)
+    fun `full label fits at 320 dp and font scale 2`() {
+        setRow(sortLabel = "Source order", width = 320, fontScale = 2f)
         assertEquals(2f, seenFontScale)
-        val sort = composeRule.onNodeWithText("Source order").getUnclippedBoundsInRoot()
+        val sort = composeRule.onNodeWithText("Sort: Source order")
+            .assertExists()
+            .getUnclippedBoundsInRoot()
         val filter = composeRule.onNodeWithText(context.stringResource(MR.strings.action_filter))
             .getUnclippedBoundsInRoot()
+        assertTrue(filter.top >= sort.bottom)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h800dp-mdpi")
+    fun `a long name shows alone at 320 dp and font scale 2`() {
+        setRow(sortLabel = "Episode fetch date", width = 320, fontScale = 2f)
+        composeRule.onNodeWithText("Sort: Episode fetch date").assertDoesNotExist()
+        val sort = composeRule.onNodeWithText("Episode fetch date")
+            .assertExists()
+            .getUnclippedBoundsInRoot()
+        val filter = composeRule.onNodeWithText(context.stringResource(MR.strings.action_filter))
+            .getUnclippedBoundsInRoot()
+        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+        assertTrue(sort.left >= root.left && sort.right <= root.right)
+        assertTrue((sort.right - sort.left) > 1.dp)
         assertTrue(filter.top >= sort.bottom)
     }
 

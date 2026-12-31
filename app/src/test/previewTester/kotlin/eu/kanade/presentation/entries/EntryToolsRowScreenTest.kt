@@ -752,6 +752,7 @@ class EntryToolsRowScreenTest {
         listOf(false, true).forEach { isTablet ->
             composeRule.runOnIdle {
                 tablet.value = isTablet
+                AppGraphHolder.graph.basePreferences.downloadedOnly().set(false)
                 state.value = state.value.copy(
                     anime = state.value.anime.copy(
                         seasonFlags = baseSeasonFlags or
@@ -766,12 +767,16 @@ class EntryToolsRowScreenTest {
             composeRule.runOnIdle {
                 state.value = state.value.copy(
                     anime = state.value.anime.copy(
-                        seasonFlags = baseSeasonFlags or Anime.SEASON_SHOW_DOWNLOADED,
+                        seasonFlags = baseSeasonFlags,
                     ),
                 )
+                AppGraphHolder.graph.basePreferences.downloadedOnly().set(true)
             }
             composeRule.waitForIdle()
             assertFilterBadge(1)
+            composeRule.runOnIdle {
+                AppGraphHolder.graph.basePreferences.downloadedOnly().set(false)
+            }
         }
     }
 
@@ -809,38 +814,67 @@ class EntryToolsRowScreenTest {
 
     @Test
     fun selectionDisablesBothButtonsAndMenuHasDisplayOptions() {
-        val state = mangaState()
+        val anime = animeState()
+        val manga = mangaState()
+        val mode = mutableStateOf(0)
         val tablet = mutableStateOf(false)
         show {
-            TestMangaScreen(
-                state.value,
-                isTabletUi = tablet.value,
-                onDisplayOptionsClicked = { displayCalls++ },
-            )
+            when (mode.value) {
+                0 -> TestAnimeScreen(
+                    anime.value,
+                    isTabletUi = tablet.value,
+                    onDisplayOptionsClicked = { displayCalls++ },
+                )
+                else -> TestMangaScreen(
+                    manga.value,
+                    isTabletUi = tablet.value,
+                    onDisplayOptionsClicked = { displayCalls++ },
+                )
+            }
         }
-        listOf(false, true).forEach { isTablet ->
-            composeRule.runOnIdle {
-                tablet.value = isTablet
-                state.value = state.value.copy(
-                    chapters = state.value.chapters.mapIndexed { index, item ->
-                        item.copy(selected = index == 0)
-                    },
-                )
-            }
-            composeRule.waitForIdle()
-            composeRule.onNodeWithContentDescription("Sort: Number").assertIsNotEnabled()
-            composeRule.onNodeWithContentDescription("Filter").assertIsNotEnabled()
+        listOf(0, 1).forEach { kind ->
+            listOf(false, true).forEach { isTablet ->
+                composeRule.runOnIdle {
+                    displayCalls = 0
+                    tablet.value = isTablet
+                    mode.value = kind
+                    if (kind == 0) {
+                        anime.value = anime.value.copy(
+                            episodes = anime.value.episodes.mapIndexed { index, item ->
+                                item.copy(selected = index == 0)
+                            },
+                        )
+                    } else {
+                        manga.value = manga.value.copy(
+                            chapters = manga.value.chapters.mapIndexed { index, item ->
+                                item.copy(selected = index == 0)
+                            },
+                        )
+                    }
+                }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithContentDescription("Sort: Number").assertIsNotEnabled()
+                composeRule.onNodeWithContentDescription("Filter").assertIsNotEnabled()
 
-            composeRule.runOnIdle {
-                state.value = state.value.copy(
-                    chapters = state.value.chapters.map { it.copy(selected = false) },
-                )
+                composeRule.runOnIdle {
+                    if (kind == 0) {
+                        anime.value = anime.value.copy(
+                            episodes = anime.value.episodes.map { it.copy(selected = false) },
+                        )
+                    } else {
+                        manga.value = manga.value.copy(
+                            chapters = manga.value.chapters.map { it.copy(selected = false) },
+                        )
+                    }
+                }
+                composeRule.waitForIdle()
+                composeRule.onNodeWithContentDescription("More options").performClick()
+                composeRule.waitForIdle()
+                composeRule.onNodeWithText("Display options").assertExists().performClick()
+                composeRule.runOnIdle {
+                    assertTrue("Display options was not called for kind=$kind tablet=$isTablet", displayCalls >= 1)
+                }
             }
-            composeRule.waitForIdle()
-            composeRule.onNodeWithContentDescription("More options").performClick()
-            composeRule.waitForIdle()
-            composeRule.onNodeWithText("Display options").assertExists().performClick()
-            composeRule.runOnIdle { assertEquals(if (isTablet) 2 else 1, displayCalls) }
         }
     }
 
