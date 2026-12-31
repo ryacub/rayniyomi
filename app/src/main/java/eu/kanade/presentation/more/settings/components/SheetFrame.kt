@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.settings.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -26,11 +28,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.PairLayout
 import eu.kanade.presentation.components.SettingsSheetTitleRow
+import eu.kanade.presentation.components.SheetRowGap
 import eu.kanade.presentation.components.focusRing
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -98,7 +103,7 @@ internal fun SheetScrollBody(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BoxWithConstraints {
-        val pinned = maxHeight >= 220.dp * LocalDensity.current.fontScale
+        val pinned = fitsFixedParts(maxHeight)
         Column {
             if (pinned) title()
             Column(
@@ -114,6 +119,33 @@ internal fun SheetScrollBody(
         }
     }
 }
+
+@Composable
+internal fun SheetListBody(
+    title: @Composable () -> Unit,
+    buttons: @Composable () -> Unit,
+    rows: LazyListScope.() -> Unit,
+) {
+    BoxWithConstraints {
+        val pinned = fitsFixedParts(maxHeight)
+        Column {
+            if (pinned) title()
+            ScrollbarLazyColumn(
+                modifier = Modifier.weight(1f, fill = false),
+                contentPadding = PaddingValues(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(SheetRowGap),
+            ) {
+                if (!pinned) item { title() }
+                rows()
+                if (!pinned) item { buttons() }
+            }
+            if (pinned) buttons()
+        }
+    }
+}
+
+@Composable
+private fun fitsFixedParts(maxHeight: Dp): Boolean = maxHeight >= 220.dp * LocalDensity.current.fontScale
 
 @Composable
 internal fun LargeTextPreviewContent(content: @Composable () -> Unit) {

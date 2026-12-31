@@ -114,31 +114,28 @@ internal fun MultiChoiceSheetContent(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    Column {
-        SheetTitle(title)
-        ScrollbarLazyColumn(
-            modifier = Modifier.weight(1f, fill = false),
-            contentPadding = PaddingValues(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(SheetRowGap, Alignment.Top),
-        ) {
-            entries.entries.forEach { (key, value) ->
-                item(key = key) {
-                    val checked = key in selected
-                    SheetCheckRow(
-                        icon = null,
-                        text = SheetRowText(value),
-                        state = if (checked) ToggleableState.On else ToggleableState.Off,
-                        otherTexts = emptyList(),
-                        onClick = { onToggle(key) },
-                    )
-                }
+    SheetListBody(
+        title = { SheetTitle(title) },
+        buttons = {
+            SheetButtons(
+                confirmText = stringResource(MR.strings.action_ok),
+                onConfirm = onConfirm,
+                onCancel = onCancel,
+            )
+        },
+    ) {
+        entries.entries.forEach { (key, value) ->
+            item(key = key) {
+                val checked = key in selected
+                SheetCheckRow(
+                    icon = null,
+                    text = SheetRowText(value),
+                    state = if (checked) ToggleableState.On else ToggleableState.Off,
+                    otherTexts = emptyList(),
+                    onClick = { onToggle(key) },
+                )
             }
         }
-        SheetButtons(
-            confirmText = stringResource(MR.strings.action_ok),
-            onConfirm = onConfirm,
-            onCancel = onCancel,
-        )
     }
 }
 
