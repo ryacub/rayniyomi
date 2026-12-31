@@ -131,6 +131,33 @@ class CiWorkflowTieringTest(unittest.TestCase):
             job,
         )
 
+    def test_main_runs_the_unit_tests_whose_libraries_pull_requests_restore(self) -> None:
+        tasks = {}
+        for name in ("build_pull_request.yml", "build_push.yml"):
+            step = read_step(read_job(read_workflow(name), "test"), "Run unit tests")
+            tasks[name] = re.findall(r":[\w:-]+", step.split("./gradlew", 1)[1])
+
+        self.assertEqual(tasks["build_pull_request.yml"], tasks["build_push.yml"])
+
+    def test_a_failed_unit_test_job_prints_the_suppressed_crash(self) -> None:
+        for name in ("build_pull_request.yml", "build_push.yml"):
+            with self.subTest(workflow=name), tempfile.TemporaryDirectory() as folder:
+                step = read_step(read_job(read_workflow(name), "test"), "Show crashes that the test log leaves out")
+                self.assertIn("        if: failure()\n", step)
+                command = textwrap.dedent(step.split("run: |\n", 1)[1])
+
+                empty = subprocess.run(["bash", "-e", "-c", command], cwd=folder, capture_output=True, text=True)
+                self.assertEqual((0, "No suppressed crash in the test reports.\n"), (empty.returncode, empty.stdout))
+
+                report = Path(folder) / "app/build/test-results/unit/TEST-SampleTest.xml"
+                report.parent.mkdir(parents=True)
+                report.write_text("<failure>first\n\tSuppressed: java.lang.RuntimeException: cause\n\t\tat A.kt:1\n")
+                found = subprocess.run(["bash", "-e", "-c", command], cwd=folder, capture_output=True, text=True)
+                self.assertEqual(0, found.returncode)
+                self.assertIn("TEST-SampleTest.xml", found.stdout)
+                self.assertIn("java.lang.RuntimeException: cause", found.stdout)
+                self.assertIn("at A.kt:1", found.stdout)
+
     def test_module_unit_tests_run_on_pull_requests_and_main(self) -> None:
         job_condition = re.compile(r"^    if: .*$", re.MULTILINE)
 
