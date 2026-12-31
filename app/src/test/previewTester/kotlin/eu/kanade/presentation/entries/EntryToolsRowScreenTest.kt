@@ -2,7 +2,6 @@ package eu.kanade.presentation.entries
 
 import android.app.Application
 import android.view.View
-import aniyomi.domain.anime.SeasonAnime
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -13,16 +12,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,14 +30,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
+import aniyomi.domain.anime.SeasonAnime
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.pixelBounds
@@ -126,7 +126,11 @@ class EntryToolsRowScreenTest {
     @Test
     fun sortFilterAndDisplayCallbacksAreSeparate() {
         val state = animeState()
-        show { TestAnimeScreen(state.value, isTabletUi = false, onSortButtonClicked = { sortCalls++ }, onFilterButtonClicked = { filterCalls++ }, onDisplayOptionsClicked = { displayCalls++ }) }
+        show {
+            TestAnimeScreen(state.value, isTabletUi = false, onSortButtonClicked = {
+                sortCalls++
+            }, onFilterButtonClicked = { filterCalls++ }, onDisplayOptionsClicked = { displayCalls++ })
+        }
         composeRule.onNodeWithContentDescription("Sort: Number").performClick()
         composeRule.onNodeWithContentDescription("Filter").performClick()
         composeRule.runOnIdle {
@@ -261,7 +265,11 @@ class EntryToolsRowScreenTest {
     @Test
     fun tappingSortAndFilterWhilePinnedCallsTheirCallbacks() {
         val state = mangaState(count = 1100)
-        show { TestMangaScreen(state.value, isTabletUi = false, onSortButtonClicked = { sortCalls++ }, onFilterButtonClicked = { filterCalls++ }) }
+        show {
+            TestMangaScreen(state.value, isTabletUi = false, onSortButtonClicked = {
+                sortCalls++
+            }, onFilterButtonClicked = { filterCalls++ })
+        }
         list().performScrollToIndex(100)
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Sort: Number").performTouchInput { click(center) }
@@ -279,14 +287,25 @@ class EntryToolsRowScreenTest {
         list().performScrollToIndex(100)
         composeRule.waitForIdle()
         val bounds = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
-        composeRule.onRoot().performTouchInput { click(Offset((bounds.left + bounds.right) / 2f, (bounds.top + bounds.bottom) / 2f)) }
+        composeRule.onRoot().performTouchInput {
+            click(
+                Offset(
+                    (bounds.left + bounds.right) / 2f,
+                    (bounds.top + bounds.bottom) / 2f,
+                ),
+            )
+        }
         composeRule.runOnIdle { assertEquals(0, itemCalls) }
     }
 
     @Test
     fun mangaSortFilterAndDisplayCallbacksAreSeparate() {
         val state = mangaState()
-        show { TestMangaScreen(state.value, isTabletUi = false, onSortButtonClicked = { sortCalls++ }, onFilterButtonClicked = { filterCalls++ }, onDisplayOptionsClicked = { displayCalls++ }) }
+        show {
+            TestMangaScreen(state.value, isTabletUi = false, onSortButtonClicked = {
+                sortCalls++
+            }, onFilterButtonClicked = { filterCalls++ }, onDisplayOptionsClicked = { displayCalls++ })
+        }
         composeRule.onNodeWithContentDescription("Sort: Number").performClick()
         composeRule.onNodeWithContentDescription("Filter").performClick()
         composeRule.runOnIdle {
@@ -406,7 +425,11 @@ class EntryToolsRowScreenTest {
     @Test
     fun animeTappingSortAndFilterWhilePinnedCallsTheirCallbacks() {
         val state = animeState(count = 1100)
-        show { TestAnimeScreen(state.value, isTabletUi = false, onSortButtonClicked = { sortCalls++ }, onFilterButtonClicked = { filterCalls++ }) }
+        show {
+            TestAnimeScreen(state.value, isTabletUi = false, onSortButtonClicked = {
+                sortCalls++
+            }, onFilterButtonClicked = { filterCalls++ })
+        }
         list().performScrollToIndex(100)
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Sort: Number").performTouchInput { click(center) }
@@ -421,7 +444,11 @@ class EntryToolsRowScreenTest {
     @Config(qualifiers = "w840dp-h900dp-mdpi")
     fun tabletAnimeTappingSortAndFilterWhilePinnedCallsTheirCallbacks() {
         val state = animeState(count = 1100)
-        show { TestAnimeScreen(state.value, isTabletUi = true, onSortButtonClicked = { sortCalls++ }, onFilterButtonClicked = { filterCalls++ }) }
+        show {
+            TestAnimeScreen(state.value, isTabletUi = true, onSortButtonClicked = {
+                sortCalls++
+            }, onFilterButtonClicked = { filterCalls++ })
+        }
         list().performScrollToIndex(100)
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Sort: Number").performTouchInput { click(center) }
@@ -436,7 +463,11 @@ class EntryToolsRowScreenTest {
     @Config(qualifiers = "w840dp-h900dp-mdpi")
     fun tabletMangaTappingSortAndFilterWhilePinnedCallsTheirCallbacks() {
         val state = mangaState(count = 1100)
-        show { TestMangaScreen(state.value, isTabletUi = true, onSortButtonClicked = { sortCalls++ }, onFilterButtonClicked = { filterCalls++ }) }
+        show {
+            TestMangaScreen(state.value, isTabletUi = true, onSortButtonClicked = {
+                sortCalls++
+            }, onFilterButtonClicked = { filterCalls++ })
+        }
         list().performScrollToIndex(100)
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Sort: Number").performTouchInput { click(center) }
@@ -454,7 +485,14 @@ class EntryToolsRowScreenTest {
         list().performScrollToIndex(100)
         composeRule.waitForIdle()
         val bounds = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
-        composeRule.onRoot().performTouchInput { click(Offset((bounds.left + bounds.right) / 2f, (bounds.top + bounds.bottom) / 2f)) }
+        composeRule.onRoot().performTouchInput {
+            click(
+                Offset(
+                    (bounds.left + bounds.right) / 2f,
+                    (bounds.top + bounds.bottom) / 2f,
+                ),
+            )
+        }
         composeRule.runOnIdle { assertEquals(0, itemCalls) }
     }
 
@@ -466,7 +504,14 @@ class EntryToolsRowScreenTest {
         list().performScrollToIndex(100)
         composeRule.waitForIdle()
         val bounds = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
-        composeRule.onRoot().performTouchInput { click(Offset((bounds.left + bounds.right) / 2f, (bounds.top + bounds.bottom) / 2f)) }
+        composeRule.onRoot().performTouchInput {
+            click(
+                Offset(
+                    (bounds.left + bounds.right) / 2f,
+                    (bounds.top + bounds.bottom) / 2f,
+                ),
+            )
+        }
         composeRule.runOnIdle { assertEquals(0, itemCalls) }
     }
 
@@ -478,7 +523,14 @@ class EntryToolsRowScreenTest {
         list().performScrollToIndex(100)
         composeRule.waitForIdle()
         val bounds = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
-        composeRule.onRoot().performTouchInput { click(Offset((bounds.left + bounds.right) / 2f, (bounds.top + bounds.bottom) / 2f)) }
+        composeRule.onRoot().performTouchInput {
+            click(
+                Offset(
+                    (bounds.left + bounds.right) / 2f,
+                    (bounds.top + bounds.bottom) / 2f,
+                ),
+            )
+        }
         composeRule.runOnIdle { assertEquals(0, itemCalls) }
     }
 
@@ -735,6 +787,7 @@ class EntryToolsRowScreenTest {
 
 private class EventlessHost(private val content: @Composable () -> Unit) : cafe.adriel.voyager.core.screen.Screen {
     override val key = "eventless-host"
+
     @Composable
     override fun Content() = content()
 }

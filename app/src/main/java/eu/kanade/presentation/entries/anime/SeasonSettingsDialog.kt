@@ -24,8 +24,6 @@ import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.isLargeTextSheet
-import eu.kanade.presentation.library.components.librarySheetTitle
-import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.presentation.entries.components.EntryFilterRow
 import eu.kanade.presentation.entries.components.EntryOnlyForFooter
 import eu.kanade.presentation.entries.components.EntrySettingsSheet
@@ -33,8 +31,10 @@ import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
 import eu.kanade.presentation.entries.components.highestNumber
+import eu.kanade.presentation.library.components.librarySheetTitle
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime

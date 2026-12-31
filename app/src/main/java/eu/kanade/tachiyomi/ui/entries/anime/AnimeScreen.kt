@@ -60,10 +60,10 @@ import eu.kanade.tachiyomi.ui.browse.common.migration.migrationSuccessStep
 import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
 import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
-import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.entries.track.EntryType
 import eu.kanade.tachiyomi.ui.entries.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia

@@ -3,9 +3,9 @@ package eu.kanade.presentation.entries.anime
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.Notes
@@ -17,8 +17,8 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SortByAlpha
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -29,9 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import aniyomi.domain.anime.SeasonDisplayMode
@@ -51,13 +51,12 @@ import eu.kanade.presentation.components.SheetSlider
 import eu.kanade.presentation.components.SheetToggleRow
 import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.components.SortChoiceList
-import eu.kanade.presentation.library.components.LibrarySheetSection
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.EntryFilterSummary
-import eu.kanade.presentation.entries.components.EntryStateRow
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
 import eu.kanade.presentation.entries.components.EntrySortHeader
+import eu.kanade.presentation.entries.components.EntryStateRow
 import eu.kanade.presentation.entries.components.SeasonSortKind
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
@@ -68,6 +67,7 @@ import eu.kanade.presentation.entries.components.rememberItemNumberFormat
 import eu.kanade.presentation.entries.components.seasonSortKind
 import eu.kanade.presentation.entries.components.seasonSortOrderText
 import eu.kanade.presentation.entries.components.sortHeaderTitle
+import eu.kanade.presentation.library.components.LibrarySheetSection
 import eu.kanade.presentation.util.formatEpisodeNumber
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime

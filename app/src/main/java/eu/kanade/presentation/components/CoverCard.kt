@@ -36,7 +36,6 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.BadgeGroup
 import tachiyomi.presentation.core.i18n.stringResource
 
-
 /** A cover as the library shows it, with the given badges. It takes no taps. */
 @Composable
 internal fun CoverCard(

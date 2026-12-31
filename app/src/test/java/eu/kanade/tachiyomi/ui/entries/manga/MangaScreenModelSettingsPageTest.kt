@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.di.testAppGraph
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -44,7 +45,6 @@ import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
-import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MangaScreenModelSettingsPageTest {

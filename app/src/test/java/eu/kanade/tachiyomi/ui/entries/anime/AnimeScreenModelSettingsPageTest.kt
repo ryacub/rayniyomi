@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.di.testAppGraph
 import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.test.create
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import io.kotest.matchers.shouldBe
@@ -46,7 +47,6 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
-import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnimeScreenModelSettingsPageTest {

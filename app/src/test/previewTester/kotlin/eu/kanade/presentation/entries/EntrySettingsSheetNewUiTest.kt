@@ -22,21 +22,21 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -47,14 +47,14 @@ import eu.kanade.domain.entries.anime.model.downloadedFilter
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
 import eu.kanade.presentation.theme.colorscheme.contrastRatio
+import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
-import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
-import tachiyomi.domain.items.episode.model.Episode
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
+import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,14 +68,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
+import tachiyomi.core.common.i18n.pluralStringResource
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.core.common.i18n.pluralStringResource
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -174,29 +174,29 @@ class EntrySettingsSheetNewUiTest {
                 CompositionLocalProvider(
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
                 ) {
-                val currentPage = pageState?.invoke() ?: page
-                eu.kanade.presentation.entries.anime.EpisodeSettingsDialog(
-                    onDismissRequest = onDismissRequest,
-                    anime = anime(),
-                    onDownloadFilterChanged = onDownloadFilterChanged,
-                    onUnseenFilterChanged = onUnseenFilterChanged,
-                    onBookmarkedFilterChanged = onBookmarkedFilterChanged,
-                    onFillermarkedFilterChanged = onFillermarkedFilterChanged,
-                    onSortModeChanged = onSortModeChanged,
-                    onDisplayModeChanged = onDisplayModeChanged,
-                    onShowPreviewsEnabled = onShowPreviewsEnabled,
-                    onShowSummariesEnabled = onShowSummariesEnabled,
-                    onSetAsDefault = onSetAsDefault,
-                    episodes = episodes,
-                    visibleEpisodes = visibleEpisodes(),
-                    onResetFilters = onResetFilters,
-                    range = range,
-                    onRangeChanged = onRangeChanged,
-                    sortIsDefault = sortIsDefault(),
-                    onResetSort = onResetSort,
-                    newUi = newUi,
-                    page = currentPage,
-                )
+                    val currentPage = pageState?.invoke() ?: page
+                    eu.kanade.presentation.entries.anime.EpisodeSettingsDialog(
+                        onDismissRequest = onDismissRequest,
+                        anime = anime(),
+                        onDownloadFilterChanged = onDownloadFilterChanged,
+                        onUnseenFilterChanged = onUnseenFilterChanged,
+                        onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                        onFillermarkedFilterChanged = onFillermarkedFilterChanged,
+                        onSortModeChanged = onSortModeChanged,
+                        onDisplayModeChanged = onDisplayModeChanged,
+                        onShowPreviewsEnabled = onShowPreviewsEnabled,
+                        onShowSummariesEnabled = onShowSummariesEnabled,
+                        onSetAsDefault = onSetAsDefault,
+                        episodes = episodes,
+                        visibleEpisodes = visibleEpisodes(),
+                        onResetFilters = onResetFilters,
+                        range = range,
+                        onRangeChanged = onRangeChanged,
+                        sortIsDefault = sortIsDefault(),
+                        onResetSort = onResetSort,
+                        newUi = newUi,
+                        page = currentPage,
+                    )
                 }
             }
         }
@@ -236,34 +236,34 @@ class EntrySettingsSheetNewUiTest {
                 CompositionLocalProvider(
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
                 ) {
-                val currentPage = pageState?.invoke() ?: page
-                eu.kanade.presentation.entries.anime.SeasonSettingsDialog(
-                    onDismissRequest = {},
-                    anime = anime(),
-                    onDownloadFilterChanged = onDownloadFilterChanged,
-                    onUnseenFilterChanged = onUnseenFilterChanged,
-                    onStartedFilterChanged = onStartedFilterChanged,
-                    onCompletedFilterChanged = onCompletedFilterChanged,
-                    onBookmarkedFilterChanged = onBookmarkedFilterChanged,
-                    onFillermarkedFilterChanged = onFillermarkedFilterChanged,
-                    onSortModeChanged = onSortModeChanged,
-                    onDisplayGridModeChanged = onDisplayGridModeChanged,
-                    onDisplayGridSizeChanged = onDisplayGridSizeChanged,
-                    onOverlayDownloadedChanged = onOverlayDownloadedChanged,
-                    onOverlayUnseenChanged = onOverlayUnseenChanged,
-                    onOverlayLocalChanged = onOverlayLocalChanged,
-                    onOverlayLangChanged = onOverlayLangChanged,
-                    onOverlayContinueChanged = onOverlayContinueChanged,
-                    onDisplayModeChanged = onDisplayModeChanged,
-                    onSetAsDefault = onSetAsDefault,
-                    seasons = seasons,
-                    visibleSeasons = visibleSeasons(),
-                    onResetFilters = onResetFilters,
-                    sortIsDefault = sortIsDefault(),
-                    onResetSort = onResetSort,
-                    newUi = newUi,
-                    page = currentPage,
-                )
+                    val currentPage = pageState?.invoke() ?: page
+                    eu.kanade.presentation.entries.anime.SeasonSettingsDialog(
+                        onDismissRequest = {},
+                        anime = anime(),
+                        onDownloadFilterChanged = onDownloadFilterChanged,
+                        onUnseenFilterChanged = onUnseenFilterChanged,
+                        onStartedFilterChanged = onStartedFilterChanged,
+                        onCompletedFilterChanged = onCompletedFilterChanged,
+                        onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                        onFillermarkedFilterChanged = onFillermarkedFilterChanged,
+                        onSortModeChanged = onSortModeChanged,
+                        onDisplayGridModeChanged = onDisplayGridModeChanged,
+                        onDisplayGridSizeChanged = onDisplayGridSizeChanged,
+                        onOverlayDownloadedChanged = onOverlayDownloadedChanged,
+                        onOverlayUnseenChanged = onOverlayUnseenChanged,
+                        onOverlayLocalChanged = onOverlayLocalChanged,
+                        onOverlayLangChanged = onOverlayLangChanged,
+                        onOverlayContinueChanged = onOverlayContinueChanged,
+                        onDisplayModeChanged = onDisplayModeChanged,
+                        onSetAsDefault = onSetAsDefault,
+                        seasons = seasons,
+                        visibleSeasons = visibleSeasons(),
+                        onResetFilters = onResetFilters,
+                        sortIsDefault = sortIsDefault(),
+                        onResetSort = onResetSort,
+                        newUi = newUi,
+                        page = currentPage,
+                    )
                 }
             }
         }
@@ -303,32 +303,32 @@ class EntrySettingsSheetNewUiTest {
                 CompositionLocalProvider(
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
                 ) {
-                val currentPage = pageState?.invoke() ?: page
-                eu.kanade.presentation.entries.manga.ChapterSettingsDialog(
-                    onDismissRequest = onDismissRequest,
-                    manga = manga(),
-                    onDownloadFilterChanged = onDownloadFilterChanged,
-                    onUnreadFilterChanged = onUnreadFilterChanged,
-                    onBookmarkedFilterChanged = onBookmarkedFilterChanged,
-                    scanlatorFilterActive = scanlatorFilterActive,
-                    onScanlatorFilterClicked = {},
-                    onSortModeChanged = onSortModeChanged,
-                    onDisplayModeChanged = onDisplayModeChanged,
-                    onSetAsDefault = onSetAsDefault,
-                    onResetToDefault = onResetToDefault,
-                    shownCount = shownCount,
-                    highestChapterNumber = highestChapterNumber,
-                    scanlatorValue = scanlatorValue,
-                    onResetFilters = onResetFilters,
-                    rangeRows = rangeRows,
-                    range = range,
-                    onRangeChanged = onRangeChanged,
-                    firstChapter = firstChapter(),
-                    sortIsDefault = sortIsDefault(),
-                    onResetSort = onResetSort,
-                    newUi = newUi,
-                    page = currentPage,
-                )
+                    val currentPage = pageState?.invoke() ?: page
+                    eu.kanade.presentation.entries.manga.ChapterSettingsDialog(
+                        onDismissRequest = onDismissRequest,
+                        manga = manga(),
+                        onDownloadFilterChanged = onDownloadFilterChanged,
+                        onUnreadFilterChanged = onUnreadFilterChanged,
+                        onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                        scanlatorFilterActive = scanlatorFilterActive,
+                        onScanlatorFilterClicked = {},
+                        onSortModeChanged = onSortModeChanged,
+                        onDisplayModeChanged = onDisplayModeChanged,
+                        onSetAsDefault = onSetAsDefault,
+                        onResetToDefault = onResetToDefault,
+                        shownCount = shownCount,
+                        highestChapterNumber = highestChapterNumber,
+                        scanlatorValue = scanlatorValue,
+                        onResetFilters = onResetFilters,
+                        rangeRows = rangeRows,
+                        range = range,
+                        onRangeChanged = onRangeChanged,
+                        firstChapter = firstChapter(),
+                        sortIsDefault = sortIsDefault(),
+                        onResetSort = onResetSort,
+                        newUi = newUi,
+                        page = currentPage,
+                    )
                 }
             }
         }

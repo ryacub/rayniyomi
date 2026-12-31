@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.entries.manga.model.downloadedFilter
 import eu.kanade.presentation.components.RangeDraft
 import eu.kanade.presentation.components.RangeDraftSaver
@@ -33,9 +34,6 @@ import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.isLargeTextSheet
 import eu.kanade.presentation.components.toDraft
-import eu.kanade.presentation.library.components.librarySheetTitle
-import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
-import eu.kanade.presentation.entries.manga.components.ScanlatorPage
 import eu.kanade.presentation.entries.components.EntryFilterRow
 import eu.kanade.presentation.entries.components.EntryKind
 import eu.kanade.presentation.entries.components.EntryOnlyForFooter
@@ -45,10 +43,12 @@ import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.RangeRows
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
+import eu.kanade.presentation.entries.manga.components.ScanlatorPage
+import eu.kanade.presentation.library.components.librarySheetTitle
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import kotlinx.collections.immutable.persistentListOf
-import dev.icerock.moko.resources.StringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.i18n.MR

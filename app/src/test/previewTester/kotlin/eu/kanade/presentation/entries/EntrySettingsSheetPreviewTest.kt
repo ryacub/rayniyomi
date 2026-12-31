@@ -123,10 +123,10 @@ import eu.kanade.presentation.components.SettingsSheetBody
 import eu.kanade.presentation.components.SheetChoiceRow
 import eu.kanade.presentation.components.SheetRowText
 import eu.kanade.presentation.components.SheetToggleRow
-import eu.kanade.presentation.components.SortChoice
-import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.components.SideOrBelowRow
 import eu.kanade.presentation.components.SingleChoiceChips
+import eu.kanade.presentation.components.SortChoice
+import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
 import eu.kanade.presentation.components.filterTrack
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog

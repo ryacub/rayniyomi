@@ -516,217 +516,217 @@ private fun AnimeScreenSmallImpl(
                     toolbarBottom = topPadding,
                     state = toolsRowState,
                 ) { outerSpec ->
-                FastScrollLazyVerticalGrid(
-                    modifier = Modifier.fillMaxHeight(),
-                    state = itemListState,
-                    columns = if (gridSize == 0) GridCells.Adaptive(128.dp) else GridCells.Fixed(gridSize),
-                    topContentPadding = if (newUi) topPadding + toolsRowHeight else topPadding,
-                    contentPadding = PaddingValues(
-                        start = GRID_PADDING + contentPadding.calculateStartPadding(layoutDirection),
-                        end = GRID_PADDING + contentPadding.calculateEndPadding(layoutDirection),
-                        bottom = contentPadding.calculateBottomPadding(),
-                    ),
-                ) {
-                    item(
-                        key = EntryScreenItem.INFO_BOX,
-                        contentType = EntryScreenItem.INFO_BOX,
-                        span = { GridItemSpan(maxLineSpan) },
+                    FastScrollLazyVerticalGrid(
+                        modifier = Modifier.fillMaxHeight(),
+                        state = itemListState,
+                        columns = if (gridSize == 0) GridCells.Adaptive(128.dp) else GridCells.Fixed(gridSize),
+                        topContentPadding = if (newUi) topPadding + toolsRowHeight else topPadding,
+                        contentPadding = PaddingValues(
+                            start = GRID_PADDING + contentPadding.calculateStartPadding(layoutDirection),
+                            end = GRID_PADDING + contentPadding.calculateEndPadding(layoutDirection),
+                            bottom = contentPadding.calculateBottomPadding(),
+                        ),
                     ) {
-                        AnimeInfoBox(
-                            isTabletUi = false,
-                            appBarPadding = topPadding,
-                            anime = state.anime,
-                            sourceName = remember { state.source.getNameForAnimeInfo() },
-                            isStubSource = remember { state.source is StubAnimeSource },
-                            onCoverClick = onCoverClicked,
-                            doSearch = onSearch,
-                            modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                        )
-                    }
-
-                    item(
-                        key = EntryScreenItem.ACTION_ROW,
-                        contentType = EntryScreenItem.ACTION_ROW,
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        AnimeActionRow(
-                            favorite = state.anime.favorite,
-                            libraryConfirmations = state.libraryConfirmations,
-                            trackingCount = state.trackingCount,
-                            nextUpdate = nextUpdate,
-                            isUserIntervalMode = state.anime.fetchInterval < 0,
-                            onAddToLibraryClicked = onAddToLibraryClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
-                            onTrackingClicked = onTrackingClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
-                            onEditCategory = onEditCategoryClicked,
-                            modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                        )
-                    }
-
-                    item(
-                        key = EntryScreenItem.DESCRIPTION_WITH_TAG,
-                        contentType = EntryScreenItem.DESCRIPTION_WITH_TAG,
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        CompositionLocalProvider(LocalBringIntoViewSpec provides outerSpec) {
-                            ExpandableAnimeDescription(
-                                defaultExpandState = state.isFromSource,
-                                description = state.anime.description,
-                                tagsProvider = { state.anime.genre },
-                                onTagSearch = onTagSearch,
-                                onCopyTagToClipboard = onCopyTagToClipboard,
-                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                            )
-                        }
-                    }
-
-                    if (relatedAnime.isNotEmpty()) {
-                        item(key = "related-anime", span = { GridItemSpan(maxLineSpan) }) {
-                            CompositionLocalProvider(LocalBringIntoViewSpec provides outerSpec) {
-                                RelatedAnimeRows(relatedAnime, onRelatedClick, onRelatedLongClick)
-                            }
-                        }
-                    }
-
-                    item(
-                        key = EntryScreenItem.ITEM_HEADER,
-                        contentType = EntryScreenItem.ITEM_HEADER,
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        val missingEpisodesCount = remember(episodes) {
-                            episodes.map { it.episode.episodeNumber }.missingEntriesCount()
-                        }
-                        val missingSeasonsCount = remember(seasons) {
-                            seasons.map { it.seasonAnime.anime.seasonNumber }.missingEntriesCount()
-                        }
-                        ItemHeader(
-                            enabled = !isAnySelected,
-                            itemCount = when (state.anime.fetchType) {
-                                FetchType.Seasons -> seasons.size
-                                FetchType.Episodes -> episodes.size
-                            },
-                            missingItemsCount = maxOf(missingEpisodesCount, missingSeasonsCount),
-                            onClick = if (newUi) null else onFilterClicked,
-                            isManga = false,
-                            fetchType = state.anime.fetchType,
-                            onRefreshOutdatedList = onRefresh.takeIf { state.isListOutdated },
-                            modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                        )
-                    }
-
-                    if (newUi) {
-                        stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
-                            val sortName = stringResource(
-                                when (state.anime.fetchType) {
-                                    FetchType.Seasons -> seasonSortShortName(
-                                        seasonSortKind(state.anime.seasonSorting),
-                                    )
-                                    FetchType.Episodes -> entrySortShortName(
-                                        episodeSortKind(state.anime.sorting),
-                                    )
-                                },
-                            )
-                            val filterCount = when (state.anime.fetchType) {
-                                FetchType.Seasons -> activeFilterCount(
-                                    listOf(
-                                        state.anime.seasonDownloadedFilter,
-                                        state.anime.seasonUnseenFilter,
-                                        state.anime.seasonStartedFilter,
-                                        state.anime.seasonCompletedFilter,
-                                        state.anime.seasonBookmarkedFilter,
-                                        state.anime.seasonFillermarkedFilter,
-                                    ),
-                                )
-                                FetchType.Episodes -> activeFilterCount(
-                                    listOf(
-                                        state.anime.downloadedFilter,
-                                        state.anime.unseenFilter,
-                                        state.anime.bookmarkedFilter,
-                                        state.anime.fillermarkedFilter,
-                                    ),
-                                    rangeActive = state.episodeRange != null,
-                                )
-                            }
-                            EntryToolsRow(
-                                sortName = sortName,
-                                activeFilterCount = filterCount,
-                                enabled = !isAnySelected,
-                                hasItems = when (state.anime.fetchType) {
-                                    FetchType.Seasons -> seasons.isNotEmpty()
-                                    FetchType.Episodes -> episodes.isNotEmpty()
-                                },
-                                toolbarBottom = topPadding,
-                                state = toolsRowState,
-                                onClickSort = onSortButtonClicked,
-                                onClickFilter = onFilterClicked,
-                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                            )
-                        }
-                    }
-
-                    when (state.anime.fetchType) {
-                        FetchType.Seasons -> {
-                            sharedSeasons(
+                        item(
+                            key = EntryScreenItem.INFO_BOX,
+                            contentType = EntryScreenItem.INFO_BOX,
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            AnimeInfoBox(
+                                isTabletUi = false,
+                                appBarPadding = topPadding,
                                 anime = state.anime,
-                                seasons = seasons,
-                                containerHeight = containerHeightPx - toolbarHeight,
-                                onSeasonClicked = onSeasonClicked,
-                                onClickContinueWatching = onClickContinueWatching,
-                                listItemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                sourceName = remember { state.source.getNameForAnimeInfo() },
+                                isStubSource = remember { state.source is StubAnimeSource },
+                                onCoverClick = onCoverClicked,
+                                doSearch = onSearch,
+                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                             )
                         }
 
-                        FetchType.Episodes -> {
-                            if (state.airingTime > 0L) {
-                                item(
-                                    key = EntryScreenItem.AIRING_TIME,
-                                    contentType = EntryScreenItem.AIRING_TIME,
-                                    span = { GridItemSpan(maxLineSpan) },
-                                ) {
-                                    // Handles the second by second countdown
-                                    var timer by remember { mutableLongStateOf(state.airingTime) }
-                                    LaunchedEffect(key1 = timer) {
-                                        if (timer > 0L) {
-                                            delay(1000L)
-                                            timer -= 1000L
-                                        }
-                                    }
-                                    if (timer > 0L &&
-                                        showNextEpisodeAirTime &&
-                                        state.anime.status.toInt() != SAnime.COMPLETED
-                                    ) {
-                                        NextEpisodeAiringListItem(
-                                            title = stringResource(
-                                                AYMR.strings.display_mode_episode,
-                                                formatEpisodeNumber(state.airingEpisodeNumber),
-                                            ),
-                                            date = formatTime(state.airingTime, useDayFormat = true),
-                                            modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                                        )
-                                    }
+                        item(
+                            key = EntryScreenItem.ACTION_ROW,
+                            contentType = EntryScreenItem.ACTION_ROW,
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            AnimeActionRow(
+                                favorite = state.anime.favorite,
+                                libraryConfirmations = state.libraryConfirmations,
+                                trackingCount = state.trackingCount,
+                                nextUpdate = nextUpdate,
+                                isUserIntervalMode = state.anime.fetchInterval < 0,
+                                onAddToLibraryClicked = onAddToLibraryClicked,
+                                onWebViewClicked = onWebViewClicked,
+                                onWebViewLongClicked = onWebViewLongClicked,
+                                onTrackingClicked = onTrackingClicked,
+                                onEditIntervalClicked = onEditIntervalClicked,
+                                onEditCategory = onEditCategoryClicked,
+                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                            )
+                        }
+
+                        item(
+                            key = EntryScreenItem.DESCRIPTION_WITH_TAG,
+                            contentType = EntryScreenItem.DESCRIPTION_WITH_TAG,
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            CompositionLocalProvider(LocalBringIntoViewSpec provides outerSpec) {
+                                ExpandableAnimeDescription(
+                                    defaultExpandState = state.isFromSource,
+                                    description = state.anime.description,
+                                    tagsProvider = { state.anime.genre },
+                                    onTagSearch = onTagSearch,
+                                    onCopyTagToClipboard = onCopyTagToClipboard,
+                                    modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                )
+                            }
+                        }
+
+                        if (relatedAnime.isNotEmpty()) {
+                            item(key = "related-anime", span = { GridItemSpan(maxLineSpan) }) {
+                                CompositionLocalProvider(LocalBringIntoViewSpec provides outerSpec) {
+                                    RelatedAnimeRows(relatedAnime, onRelatedClick, onRelatedLongClick)
                                 }
                             }
+                        }
 
-                            sharedEpisodeItems(
-                                anime = state.anime,
-                                episodes = listItem,
-                                resumeEpisodeId = resumeEpisode?.id,
-                                isAnyEpisodeSelected = episodes.fastAny { it.selected },
-                                showSummaries = state.showSummaries,
-                                showPreviews = state.showPreviews,
-                                episodeSwipeStartAction = episodeSwipeStartAction,
-                                episodeSwipeEndAction = episodeSwipeEndAction,
-                                onEpisodeClicked = onEpisodeClicked,
-                                onDownloadEpisode = onDownloadEpisode,
-                                onEpisodeSelected = onEpisodeSelected,
-                                onEpisodeSwipe = onEpisodeSwipe,
-                                itemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                        item(
+                            key = EntryScreenItem.ITEM_HEADER,
+                            contentType = EntryScreenItem.ITEM_HEADER,
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            val missingEpisodesCount = remember(episodes) {
+                                episodes.map { it.episode.episodeNumber }.missingEntriesCount()
+                            }
+                            val missingSeasonsCount = remember(seasons) {
+                                seasons.map { it.seasonAnime.anime.seasonNumber }.missingEntriesCount()
+                            }
+                            ItemHeader(
+                                enabled = !isAnySelected,
+                                itemCount = when (state.anime.fetchType) {
+                                    FetchType.Seasons -> seasons.size
+                                    FetchType.Episodes -> episodes.size
+                                },
+                                missingItemsCount = maxOf(missingEpisodesCount, missingSeasonsCount),
+                                onClick = if (newUi) null else onFilterClicked,
+                                isManga = false,
+                                fetchType = state.anime.fetchType,
+                                onRefreshOutdatedList = onRefresh.takeIf { state.isListOutdated },
+                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                             )
                         }
+
+                        if (newUi) {
+                            stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
+                                val sortName = stringResource(
+                                    when (state.anime.fetchType) {
+                                        FetchType.Seasons -> seasonSortShortName(
+                                            seasonSortKind(state.anime.seasonSorting),
+                                        )
+                                        FetchType.Episodes -> entrySortShortName(
+                                            episodeSortKind(state.anime.sorting),
+                                        )
+                                    },
+                                )
+                                val filterCount = when (state.anime.fetchType) {
+                                    FetchType.Seasons -> activeFilterCount(
+                                        listOf(
+                                            state.anime.seasonDownloadedFilter,
+                                            state.anime.seasonUnseenFilter,
+                                            state.anime.seasonStartedFilter,
+                                            state.anime.seasonCompletedFilter,
+                                            state.anime.seasonBookmarkedFilter,
+                                            state.anime.seasonFillermarkedFilter,
+                                        ),
+                                    )
+                                    FetchType.Episodes -> activeFilterCount(
+                                        listOf(
+                                            state.anime.downloadedFilter,
+                                            state.anime.unseenFilter,
+                                            state.anime.bookmarkedFilter,
+                                            state.anime.fillermarkedFilter,
+                                        ),
+                                        rangeActive = state.episodeRange != null,
+                                    )
+                                }
+                                EntryToolsRow(
+                                    sortName = sortName,
+                                    activeFilterCount = filterCount,
+                                    enabled = !isAnySelected,
+                                    hasItems = when (state.anime.fetchType) {
+                                        FetchType.Seasons -> seasons.isNotEmpty()
+                                        FetchType.Episodes -> episodes.isNotEmpty()
+                                    },
+                                    toolbarBottom = topPadding,
+                                    state = toolsRowState,
+                                    onClickSort = onSortButtonClicked,
+                                    onClickFilter = onFilterClicked,
+                                    modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                )
+                            }
+                        }
+
+                        when (state.anime.fetchType) {
+                            FetchType.Seasons -> {
+                                sharedSeasons(
+                                    anime = state.anime,
+                                    seasons = seasons,
+                                    containerHeight = containerHeightPx - toolbarHeight,
+                                    onSeasonClicked = onSeasonClicked,
+                                    onClickContinueWatching = onClickContinueWatching,
+                                    listItemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                )
+                            }
+
+                            FetchType.Episodes -> {
+                                if (state.airingTime > 0L) {
+                                    item(
+                                        key = EntryScreenItem.AIRING_TIME,
+                                        contentType = EntryScreenItem.AIRING_TIME,
+                                        span = { GridItemSpan(maxLineSpan) },
+                                    ) {
+                                        // Handles the second by second countdown
+                                        var timer by remember { mutableLongStateOf(state.airingTime) }
+                                        LaunchedEffect(key1 = timer) {
+                                            if (timer > 0L) {
+                                                delay(1000L)
+                                                timer -= 1000L
+                                            }
+                                        }
+                                        if (timer > 0L &&
+                                            showNextEpisodeAirTime &&
+                                            state.anime.status.toInt() != SAnime.COMPLETED
+                                        ) {
+                                            NextEpisodeAiringListItem(
+                                                title = stringResource(
+                                                    AYMR.strings.display_mode_episode,
+                                                    formatEpisodeNumber(state.airingEpisodeNumber),
+                                                ),
+                                                date = formatTime(state.airingTime, useDayFormat = true),
+                                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                sharedEpisodeItems(
+                                    anime = state.anime,
+                                    episodes = listItem,
+                                    resumeEpisodeId = resumeEpisode?.id,
+                                    isAnyEpisodeSelected = episodes.fastAny { it.selected },
+                                    showSummaries = state.showSummaries,
+                                    showPreviews = state.showPreviews,
+                                    episodeSwipeStartAction = episodeSwipeStartAction,
+                                    episodeSwipeEndAction = episodeSwipeEndAction,
+                                    onEpisodeClicked = onEpisodeClicked,
+                                    onDownloadEpisode = onDownloadEpisode,
+                                    onEpisodeSelected = onEpisodeSelected,
+                                    onEpisodeSwipe = onEpisodeSwipe,
+                                    itemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                )
+                            }
+                        }
                     }
-                }
                 }
             }
         }
@@ -972,162 +972,162 @@ fun AnimeScreenLargeImpl(
                             toolbarBottom = topPadding,
                             state = toolsRowState,
                         ) {
-                        FastScrollLazyVerticalGrid(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .paneSoftEdge(
-                                    newUi,
-                                    toolbarColor,
-                                    topPadding,
-                                    itemListState,
-                                    limit = { toolsRowState.rowTop.toFloat() },
+                            FastScrollLazyVerticalGrid(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .paneSoftEdge(
+                                        newUi,
+                                        toolbarColor,
+                                        topPadding,
+                                        itemListState,
+                                        limit = { toolsRowState.rowTop.toFloat() },
+                                    ),
+                                state = itemListState,
+                                columns = if (gridSize == 0) GridCells.Adaptive(128.dp) else GridCells.Fixed(gridSize),
+                                topContentPadding = if (newUi) topPadding + toolsRowHeight else topPadding,
+                                contentPadding = PaddingValues(
+                                    start = GRID_PADDING,
+                                    end = GRID_PADDING,
+                                    top = contentPadding.calculateTopPadding(),
+                                    bottom = contentPadding.calculateBottomPadding(),
                                 ),
-                            state = itemListState,
-                            columns = if (gridSize == 0) GridCells.Adaptive(128.dp) else GridCells.Fixed(gridSize),
-                            topContentPadding = if (newUi) topPadding + toolsRowHeight else topPadding,
-                            contentPadding = PaddingValues(
-                                start = GRID_PADDING,
-                                end = GRID_PADDING,
-                                top = contentPadding.calculateTopPadding(),
-                                bottom = contentPadding.calculateBottomPadding(),
-                            ),
-                        ) {
-                            item(
-                                key = EntryScreenItem.ITEM_HEADER,
-                                contentType = EntryScreenItem.ITEM_HEADER,
-                                span = { GridItemSpan(maxLineSpan) },
                             ) {
-                                val missingEpisodesCount = remember(episodes) {
-                                    episodes.map { it.episode.episodeNumber }.missingEntriesCount()
-                                }
-                                val missingSeasonsCount = remember(seasons) {
-                                    seasons.map { it.seasonAnime.anime.seasonNumber }.missingEntriesCount()
-                                }
-                                ItemHeader(
-                                    enabled = !isAnySelected,
-                                    itemCount = when (state.anime.fetchType) {
-                                        FetchType.Seasons -> seasons.size
-                                        FetchType.Episodes -> episodes.size
-                                    },
-                                    missingItemsCount = maxOf(missingEpisodesCount, missingSeasonsCount),
-                                    onClick = if (newUi) null else onFilterButtonClicked,
-                                    isManga = false,
-                                    fetchType = state.anime.fetchType,
-                                    onRefreshOutdatedList = onRefresh.takeIf { state.isListOutdated },
-                                    modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                                )
-                            }
-
-                            if (newUi) {
-                                stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
-                                    val sortName = stringResource(
-                                        when (state.anime.fetchType) {
-                                            FetchType.Seasons -> seasonSortShortName(
-                                                seasonSortKind(state.anime.seasonSorting),
-                                            )
-                                            FetchType.Episodes -> entrySortShortName(
-                                                episodeSortKind(state.anime.sorting),
-                                            )
-                                        },
-                                    )
-                                    val filterCount = when (state.anime.fetchType) {
-                                        FetchType.Seasons -> activeFilterCount(
-                                            listOf(
-                                                state.anime.seasonDownloadedFilter,
-                                                state.anime.seasonUnseenFilter,
-                                                state.anime.seasonStartedFilter,
-                                                state.anime.seasonCompletedFilter,
-                                                state.anime.seasonBookmarkedFilter,
-                                                state.anime.seasonFillermarkedFilter,
-                                            ),
-                                        )
-                                        FetchType.Episodes -> activeFilterCount(
-                                            listOf(
-                                                state.anime.downloadedFilter,
-                                                state.anime.unseenFilter,
-                                                state.anime.bookmarkedFilter,
-                                                state.anime.fillermarkedFilter,
-                                            ),
-                                            rangeActive = state.episodeRange != null,
-                                        )
+                                item(
+                                    key = EntryScreenItem.ITEM_HEADER,
+                                    contentType = EntryScreenItem.ITEM_HEADER,
+                                    span = { GridItemSpan(maxLineSpan) },
+                                ) {
+                                    val missingEpisodesCount = remember(episodes) {
+                                        episodes.map { it.episode.episodeNumber }.missingEntriesCount()
                                     }
-                                    EntryToolsRow(
-                                        sortName = sortName,
-                                        activeFilterCount = filterCount,
+                                    val missingSeasonsCount = remember(seasons) {
+                                        seasons.map { it.seasonAnime.anime.seasonNumber }.missingEntriesCount()
+                                    }
+                                    ItemHeader(
                                         enabled = !isAnySelected,
-                                        hasItems = when (state.anime.fetchType) {
-                                            FetchType.Seasons -> seasons.isNotEmpty()
-                                            FetchType.Episodes -> episodes.isNotEmpty()
+                                        itemCount = when (state.anime.fetchType) {
+                                            FetchType.Seasons -> seasons.size
+                                            FetchType.Episodes -> episodes.size
                                         },
-                                        toolbarBottom = topPadding,
-                                        state = toolsRowState,
-                                        onClickSort = onSortButtonClicked,
-                                        onClickFilter = onFilterButtonClicked,
+                                        missingItemsCount = maxOf(missingEpisodesCount, missingSeasonsCount),
+                                        onClick = if (newUi) null else onFilterButtonClicked,
+                                        isManga = false,
+                                        fetchType = state.anime.fetchType,
+                                        onRefreshOutdatedList = onRefresh.takeIf { state.isListOutdated },
                                         modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                                     )
                                 }
-                            }
 
-                            when (state.anime.fetchType) {
-                                FetchType.Seasons -> {
-                                    sharedSeasons(
-                                        anime = state.anime,
-                                        seasons = seasons,
-                                        containerHeight = containerHeightPx - topBarHeight,
-                                        onSeasonClicked = onSeasonClicked,
-                                        onClickContinueWatching = onClickContinueWatching,
-                                        listItemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                                    )
+                                if (newUi) {
+                                    stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
+                                        val sortName = stringResource(
+                                            when (state.anime.fetchType) {
+                                                FetchType.Seasons -> seasonSortShortName(
+                                                    seasonSortKind(state.anime.seasonSorting),
+                                                )
+                                                FetchType.Episodes -> entrySortShortName(
+                                                    episodeSortKind(state.anime.sorting),
+                                                )
+                                            },
+                                        )
+                                        val filterCount = when (state.anime.fetchType) {
+                                            FetchType.Seasons -> activeFilterCount(
+                                                listOf(
+                                                    state.anime.seasonDownloadedFilter,
+                                                    state.anime.seasonUnseenFilter,
+                                                    state.anime.seasonStartedFilter,
+                                                    state.anime.seasonCompletedFilter,
+                                                    state.anime.seasonBookmarkedFilter,
+                                                    state.anime.seasonFillermarkedFilter,
+                                                ),
+                                            )
+                                            FetchType.Episodes -> activeFilterCount(
+                                                listOf(
+                                                    state.anime.downloadedFilter,
+                                                    state.anime.unseenFilter,
+                                                    state.anime.bookmarkedFilter,
+                                                    state.anime.fillermarkedFilter,
+                                                ),
+                                                rangeActive = state.episodeRange != null,
+                                            )
+                                        }
+                                        EntryToolsRow(
+                                            sortName = sortName,
+                                            activeFilterCount = filterCount,
+                                            enabled = !isAnySelected,
+                                            hasItems = when (state.anime.fetchType) {
+                                                FetchType.Seasons -> seasons.isNotEmpty()
+                                                FetchType.Episodes -> episodes.isNotEmpty()
+                                            },
+                                            toolbarBottom = topPadding,
+                                            state = toolsRowState,
+                                            onClickSort = onSortButtonClicked,
+                                            onClickFilter = onFilterButtonClicked,
+                                            modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                        )
+                                    }
                                 }
 
-                                FetchType.Episodes -> {
-                                    if (state.airingTime > 0L) {
-                                        item(
-                                            key = EntryScreenItem.AIRING_TIME,
-                                            contentType = EntryScreenItem.AIRING_TIME,
-                                        ) {
-                                            // Handles the second by second countdown reseting
-                                            var timer by remember { mutableLongStateOf(state.airingTime) }
-                                            LaunchedEffect(key1 = timer) {
-                                                if (timer > 0L) {
-                                                    delay(1000L)
-                                                    timer -= 1000L
-                                                }
-                                            }
-                                            if (timer > 0L &&
-                                                showNextEpisodeAirTime &&
-                                                state.anime.status.toInt() != SAnime.COMPLETED
-                                            ) {
-                                                NextEpisodeAiringListItem(
-                                                    title = stringResource(
-                                                        AYMR.strings.display_mode_episode,
-                                                        formatEpisodeNumber(state.airingEpisodeNumber),
-                                                    ),
-                                                    date = formatTime(state.airingTime, useDayFormat = true),
-                                                    modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                                                )
-                                            }
-                                        }
+                                when (state.anime.fetchType) {
+                                    FetchType.Seasons -> {
+                                        sharedSeasons(
+                                            anime = state.anime,
+                                            seasons = seasons,
+                                            containerHeight = containerHeightPx - topBarHeight,
+                                            onSeasonClicked = onSeasonClicked,
+                                            onClickContinueWatching = onClickContinueWatching,
+                                            listItemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                        )
                                     }
 
-                                    sharedEpisodeItems(
-                                        anime = state.anime,
-                                        episodes = listItem,
-                                        resumeEpisodeId = resumeEpisode?.id,
-                                        isAnyEpisodeSelected = episodes.fastAny { it.selected },
-                                        showSummaries = state.showSummaries,
-                                        showPreviews = state.showPreviews,
-                                        episodeSwipeStartAction = episodeSwipeStartAction,
-                                        episodeSwipeEndAction = episodeSwipeEndAction,
-                                        onEpisodeClicked = onEpisodeClicked,
-                                        onDownloadEpisode = onDownloadEpisode,
-                                        onEpisodeSelected = onEpisodeSelected,
-                                        onEpisodeSwipe = onEpisodeSwipe,
-                                        itemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                                    )
+                                    FetchType.Episodes -> {
+                                        if (state.airingTime > 0L) {
+                                            item(
+                                                key = EntryScreenItem.AIRING_TIME,
+                                                contentType = EntryScreenItem.AIRING_TIME,
+                                            ) {
+                                                // Handles the second by second countdown reseting
+                                                var timer by remember { mutableLongStateOf(state.airingTime) }
+                                                LaunchedEffect(key1 = timer) {
+                                                    if (timer > 0L) {
+                                                        delay(1000L)
+                                                        timer -= 1000L
+                                                    }
+                                                }
+                                                if (timer > 0L &&
+                                                    showNextEpisodeAirTime &&
+                                                    state.anime.status.toInt() != SAnime.COMPLETED
+                                                ) {
+                                                    NextEpisodeAiringListItem(
+                                                        title = stringResource(
+                                                            AYMR.strings.display_mode_episode,
+                                                            formatEpisodeNumber(state.airingEpisodeNumber),
+                                                        ),
+                                                        date = formatTime(state.airingTime, useDayFormat = true),
+                                                        modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        sharedEpisodeItems(
+                                            anime = state.anime,
+                                            episodes = listItem,
+                                            resumeEpisodeId = resumeEpisode?.id,
+                                            isAnyEpisodeSelected = episodes.fastAny { it.selected },
+                                            showSummaries = state.showSummaries,
+                                            showPreviews = state.showPreviews,
+                                            episodeSwipeStartAction = episodeSwipeStartAction,
+                                            episodeSwipeEndAction = episodeSwipeEndAction,
+                                            onEpisodeClicked = onEpisodeClicked,
+                                            onDownloadEpisode = onDownloadEpisode,
+                                            onEpisodeSelected = onEpisodeSelected,
+                                            onEpisodeSwipe = onEpisodeSwipe,
+                                            itemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                        )
+                                    }
                                 }
                             }
-                        }
                         }
                     },
                 )

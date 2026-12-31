@@ -65,4 +65,3 @@ internal fun SheetResetButton(onReset: () -> Unit, enabled: Boolean) {
         Text(stringResource(MR.strings.action_reset))
     }
 }
-

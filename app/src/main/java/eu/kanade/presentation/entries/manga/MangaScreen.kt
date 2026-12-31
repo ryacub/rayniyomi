@@ -483,147 +483,147 @@ private fun MangaScreenSmallImpl(
                 toolbarBottom = topPadding,
                 state = toolsRowState,
             ) { outerSpec ->
-            VerticalFastScroller(
-                listState = chapterListState,
-                topContentPadding = if (newUi) topPadding + toolsRowHeight else topPadding,
-                endContentPadding = contentPadding.calculateEndPadding(layoutDirection),
-            ) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxHeight(),
-                    state = chapterListState,
-                    contentPadding = PaddingValues(
-                        start = contentPadding.calculateStartPadding(layoutDirection),
-                        end = contentPadding.calculateEndPadding(layoutDirection),
-                        bottom = contentPadding.calculateBottomPadding(),
-                    ),
+                VerticalFastScroller(
+                    listState = chapterListState,
+                    topContentPadding = if (newUi) topPadding + toolsRowHeight else topPadding,
+                    endContentPadding = contentPadding.calculateEndPadding(layoutDirection),
                 ) {
-                    item(
-                        key = EntryScreenItem.INFO_BOX,
-                        contentType = EntryScreenItem.INFO_BOX,
+                    LazyColumn(
+                        modifier = Modifier.fillMaxHeight(),
+                        state = chapterListState,
+                        contentPadding = PaddingValues(
+                            start = contentPadding.calculateStartPadding(layoutDirection),
+                            end = contentPadding.calculateEndPadding(layoutDirection),
+                            bottom = contentPadding.calculateBottomPadding(),
+                        ),
                     ) {
-                        MangaInfoBox(
-                            isTabletUi = false,
-                            appBarPadding = topPadding,
-                            manga = state.manga,
-                            sourceName = remember { state.source.getNameForMangaInfo() },
-                            isStubSource = remember { state.source is StubMangaSource },
-                            onCoverClick = onCoverClicked,
-                            doSearch = onSearch,
-                        )
-                    }
-
-                    item(
-                        key = EntryScreenItem.ACTION_ROW,
-                        contentType = EntryScreenItem.ACTION_ROW,
-                    ) {
-                        MangaActionRow(
-                            favorite = state.manga.favorite,
-                            libraryConfirmations = state.libraryConfirmations,
-                            trackingCount = state.trackingCount,
-                            nextUpdate = nextUpdate,
-                            isUserIntervalMode = state.manga.fetchInterval < 0,
-                            onAddToLibraryClicked = onAddToLibraryClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
-                            onTrackingClicked = onTrackingClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
-                            onEditCategory = onEditCategoryClicked,
-                        )
-                    }
-
-                    item(
-                        key = EntryScreenItem.DESCRIPTION_WITH_TAG,
-                        contentType = EntryScreenItem.DESCRIPTION_WITH_TAG,
-                    ) {
-                        CompositionLocalProvider(LocalBringIntoViewSpec provides outerSpec) {
-                            ExpandableMangaDescription(
-                                defaultExpandState = state.isFromSource,
-                                description = state.manga.description,
-                                tagsProvider = { state.manga.genre },
-                                onTagSearch = onTagSearch,
-                                onCopyTagToClipboard = onCopyTagToClipboard,
+                        item(
+                            key = EntryScreenItem.INFO_BOX,
+                            contentType = EntryScreenItem.INFO_BOX,
+                        ) {
+                            MangaInfoBox(
+                                isTabletUi = false,
+                                appBarPadding = topPadding,
+                                manga = state.manga,
+                                sourceName = remember { state.source.getNameForMangaInfo() },
+                                isStubSource = remember { state.source is StubMangaSource },
+                                onCoverClick = onCoverClicked,
+                                doSearch = onSearch,
                             )
                         }
-                    }
 
-                    if (onLinkSources != null || state.mangaSourceLink != null) {
-                        item(key = "manga-sources-status") {
-                            MangaSourcesStatus(
-                                state = state,
-                                onFindAnotherSource = onLinkSources,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        item(
+                            key = EntryScreenItem.ACTION_ROW,
+                            contentType = EntryScreenItem.ACTION_ROW,
+                        ) {
+                            MangaActionRow(
+                                favorite = state.manga.favorite,
+                                libraryConfirmations = state.libraryConfirmations,
+                                trackingCount = state.trackingCount,
+                                nextUpdate = nextUpdate,
+                                isUserIntervalMode = state.manga.fetchInterval < 0,
+                                onAddToLibraryClicked = onAddToLibraryClicked,
+                                onWebViewClicked = onWebViewClicked,
+                                onWebViewLongClicked = onWebViewLongClicked,
+                                onTrackingClicked = onTrackingClicked,
+                                onEditIntervalClicked = onEditIntervalClicked,
+                                onEditCategory = onEditCategoryClicked,
                             )
                         }
-                    }
-                    item(
-                        key = EntryScreenItem.ITEM_HEADER,
-                        contentType = EntryScreenItem.ITEM_HEADER,
-                    ) {
-                        val missingChaptersCount = remember(chapters) {
-                            chapters.map { it.chapter.chapterNumber }.missingChaptersCount()
-                        }
-                        ItemHeader(
-                            enabled = !isAnySelected,
-                            itemCount = chapters.size,
-                            missingItemsCount = missingChaptersCount,
-                            onClick = if (newUi) null else onFilterClicked,
-                            isManga = true,
-                            onRefreshOutdatedList = onRefresh.takeIf { state.isListOutdated },
-                        )
-                    }
 
-                    if (newUi) {
-                        stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
-                            EntryToolsRow(
-                                sortName = stringResource(entrySortShortName(chapterSortKind(state.manga.sorting))),
-                                activeFilterCount = activeFilterCount(
-                                    listOf(
-                                        state.manga.downloadedFilter,
-                                        state.manga.unreadFilter,
-                                        state.manga.bookmarkedFilter,
-                                    ),
-                                    scanlatorActive = state.scanlatorFilterActive,
-                                    rangeActive = state.chapterRange != null,
-                                ),
+                        item(
+                            key = EntryScreenItem.DESCRIPTION_WITH_TAG,
+                            contentType = EntryScreenItem.DESCRIPTION_WITH_TAG,
+                        ) {
+                            CompositionLocalProvider(LocalBringIntoViewSpec provides outerSpec) {
+                                ExpandableMangaDescription(
+                                    defaultExpandState = state.isFromSource,
+                                    description = state.manga.description,
+                                    tagsProvider = { state.manga.genre },
+                                    onTagSearch = onTagSearch,
+                                    onCopyTagToClipboard = onCopyTagToClipboard,
+                                )
+                            }
+                        }
+
+                        if (onLinkSources != null || state.mangaSourceLink != null) {
+                            item(key = "manga-sources-status") {
+                                MangaSourcesStatus(
+                                    state = state,
+                                    onFindAnotherSource = onLinkSources,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                        item(
+                            key = EntryScreenItem.ITEM_HEADER,
+                            contentType = EntryScreenItem.ITEM_HEADER,
+                        ) {
+                            val missingChaptersCount = remember(chapters) {
+                                chapters.map { it.chapter.chapterNumber }.missingChaptersCount()
+                            }
+                            ItemHeader(
                                 enabled = !isAnySelected,
-                                hasItems = chapters.isNotEmpty(),
-                                toolbarBottom = topPadding,
-                                state = toolsRowState,
-                                onClickSort = onSortButtonClicked,
-                                onClickFilter = onFilterClicked,
+                                itemCount = chapters.size,
+                                missingItemsCount = missingChaptersCount,
+                                onClick = if (newUi) null else onFilterClicked,
+                                isManga = true,
+                                onRefreshOutdatedList = onRefresh.takeIf { state.isListOutdated },
                             )
                         }
-                    }
 
-                    item(
-                        key = EntryScreenItem.TRANSLATION_SUMMARY,
-                        contentType = EntryScreenItem.TRANSLATION_SUMMARY,
-                    ) {
-                        state.translationSummary?.let { summary ->
-                            val expanded = rememberSaveable { mutableStateOf(false) }
-                            MangaTranslationSummaryCard(
-                                summary = summary,
-                                expanded = expanded.value,
-                                onToggleExpanded = { expanded.value = !expanded.value },
-                            )
+                        if (newUi) {
+                            stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
+                                EntryToolsRow(
+                                    sortName = stringResource(entrySortShortName(chapterSortKind(state.manga.sorting))),
+                                    activeFilterCount = activeFilterCount(
+                                        listOf(
+                                            state.manga.downloadedFilter,
+                                            state.manga.unreadFilter,
+                                            state.manga.bookmarkedFilter,
+                                        ),
+                                        scanlatorActive = state.scanlatorFilterActive,
+                                        rangeActive = state.chapterRange != null,
+                                    ),
+                                    enabled = !isAnySelected,
+                                    hasItems = chapters.isNotEmpty(),
+                                    toolbarBottom = topPadding,
+                                    state = toolsRowState,
+                                    onClickSort = onSortButtonClicked,
+                                    onClickFilter = onFilterClicked,
+                                )
+                            }
                         }
-                    }
 
-                    sharedChapterItems(
-                        manga = state.manga,
-                        chapters = listItem,
-                        resumeChapterId = resumeChapter?.id,
-                        isAnyChapterSelected = chapters.fastAny { it.selected },
-                        chapterSwipeStartAction = chapterSwipeStartAction,
-                        chapterSwipeEndAction = chapterSwipeEndAction,
-                        onChapterClicked = onChapterClicked,
-                        onDownloadChapter = onDownloadChapter,
-                        onChapterSelected = onChapterSelected,
-                        onChapterSwipe = onChapterSwipe,
-                        onTranslationChapter = onTranslationChapter,
-                    )
+                        item(
+                            key = EntryScreenItem.TRANSLATION_SUMMARY,
+                            contentType = EntryScreenItem.TRANSLATION_SUMMARY,
+                        ) {
+                            state.translationSummary?.let { summary ->
+                                val expanded = rememberSaveable { mutableStateOf(false) }
+                                MangaTranslationSummaryCard(
+                                    summary = summary,
+                                    expanded = expanded.value,
+                                    onToggleExpanded = { expanded.value = !expanded.value },
+                                )
+                            }
+                        }
+
+                        sharedChapterItems(
+                            manga = state.manga,
+                            chapters = listItem,
+                            resumeChapterId = resumeChapter?.id,
+                            isAnyChapterSelected = chapters.fastAny { it.selected },
+                            chapterSwipeStartAction = chapterSwipeStartAction,
+                            chapterSwipeEndAction = chapterSwipeEndAction,
+                            onChapterClicked = onChapterClicked,
+                            onDownloadChapter = onDownloadChapter,
+                            onChapterSelected = onChapterSelected,
+                            onChapterSwipe = onChapterSwipe,
+                            onTranslationChapter = onTranslationChapter,
+                        )
+                    }
                 }
-            }
             }
         }
     }
@@ -848,105 +848,105 @@ fun MangaScreenLargeImpl(
                         toolbarBottom = topPadding,
                         state = toolsRowState,
                     ) {
-                    VerticalFastScroller(
-                        modifier = Modifier.paneSoftEdge(
-                            newUi,
-                            toolbarColor,
-                            topPadding,
-                            chapterListState,
-                            limit = { toolsRowState.rowTop.toFloat() },
-                        ),
-                        listState = chapterListState,
-                        topContentPadding = if (newUi) topPadding + toolsRowHeight else topPadding,
-                    ) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxHeight(),
-                            state = chapterListState,
-                            contentPadding = PaddingValues(
-                                top = contentPadding.calculateTopPadding(),
-                                bottom = contentPadding.calculateBottomPadding(),
+                        VerticalFastScroller(
+                            modifier = Modifier.paneSoftEdge(
+                                newUi,
+                                toolbarColor,
+                                topPadding,
+                                chapterListState,
+                                limit = { toolsRowState.rowTop.toFloat() },
                             ),
+                            listState = chapterListState,
+                            topContentPadding = if (newUi) topPadding + toolsRowHeight else topPadding,
                         ) {
-                            if (onLinkSources != null || state.mangaSourceLink != null) {
-                                item(key = "manga-sources-status") {
-                                    MangaSourcesStatus(
-                                        state = state,
-                                        onFindAnotherSource = onLinkSources,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            LazyColumn(
+                                modifier = Modifier.fillMaxHeight(),
+                                state = chapterListState,
+                                contentPadding = PaddingValues(
+                                    top = contentPadding.calculateTopPadding(),
+                                    bottom = contentPadding.calculateBottomPadding(),
+                                ),
+                            ) {
+                                if (onLinkSources != null || state.mangaSourceLink != null) {
+                                    item(key = "manga-sources-status") {
+                                        MangaSourcesStatus(
+                                            state = state,
+                                            onFindAnotherSource = onLinkSources,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        )
+                                    }
+                                }
+                                item(
+                                    key = EntryScreenItem.ITEM_HEADER,
+                                    contentType = EntryScreenItem.ITEM_HEADER,
+                                ) {
+                                    val missingChaptersCount = remember(chapters) {
+                                        chapters.map { it.chapter.chapterNumber }.missingChaptersCount()
+                                    }
+                                    ItemHeader(
+                                        enabled = !isAnySelected,
+                                        itemCount = chapters.size,
+                                        missingItemsCount = missingChaptersCount,
+                                        onClick = if (newUi) null else onFilterButtonClicked,
+                                        isManga = true,
+                                        onRefreshOutdatedList = onRefresh.takeIf { state.isListOutdated },
                                     )
                                 }
-                            }
-                            item(
-                                key = EntryScreenItem.ITEM_HEADER,
-                                contentType = EntryScreenItem.ITEM_HEADER,
-                            ) {
-                                val missingChaptersCount = remember(chapters) {
-                                    chapters.map { it.chapter.chapterNumber }.missingChaptersCount()
+
+                                if (newUi) {
+                                    stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
+                                        EntryToolsRow(
+                                            sortName = stringResource(
+                                                entrySortShortName(chapterSortKind(state.manga.sorting)),
+                                            ),
+                                            activeFilterCount = activeFilterCount(
+                                                listOf(
+                                                    state.manga.downloadedFilter,
+                                                    state.manga.unreadFilter,
+                                                    state.manga.bookmarkedFilter,
+                                                ),
+                                                scanlatorActive = state.scanlatorFilterActive,
+                                                rangeActive = state.chapterRange != null,
+                                            ),
+                                            enabled = !isAnySelected,
+                                            hasItems = chapters.isNotEmpty(),
+                                            toolbarBottom = topPadding,
+                                            state = toolsRowState,
+                                            onClickSort = onSortButtonClicked,
+                                            onClickFilter = onFilterButtonClicked,
+                                        )
+                                    }
                                 }
-                                ItemHeader(
-                                    enabled = !isAnySelected,
-                                    itemCount = chapters.size,
-                                    missingItemsCount = missingChaptersCount,
-                                    onClick = if (newUi) null else onFilterButtonClicked,
-                                    isManga = true,
-                                    onRefreshOutdatedList = onRefresh.takeIf { state.isListOutdated },
+
+                                item(
+                                    key = EntryScreenItem.TRANSLATION_SUMMARY,
+                                    contentType = EntryScreenItem.TRANSLATION_SUMMARY,
+                                ) {
+                                    state.translationSummary?.let { summary ->
+                                        val expanded = rememberSaveable { mutableStateOf(false) }
+                                        MangaTranslationSummaryCard(
+                                            summary = summary,
+                                            expanded = expanded.value,
+                                            onToggleExpanded = { expanded.value = !expanded.value },
+                                        )
+                                    }
+                                }
+
+                                sharedChapterItems(
+                                    manga = state.manga,
+                                    chapters = listItem,
+                                    resumeChapterId = resumeChapter?.id,
+                                    isAnyChapterSelected = chapters.fastAny { it.selected },
+                                    chapterSwipeStartAction = chapterSwipeStartAction,
+                                    chapterSwipeEndAction = chapterSwipeEndAction,
+                                    onChapterClicked = onChapterClicked,
+                                    onDownloadChapter = onDownloadChapter,
+                                    onChapterSelected = onChapterSelected,
+                                    onChapterSwipe = onChapterSwipe,
+                                    onTranslationChapter = onTranslationChapter,
                                 )
                             }
-
-                            if (newUi) {
-                                stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
-                                    EntryToolsRow(
-                                        sortName = stringResource(
-                                            entrySortShortName(chapterSortKind(state.manga.sorting)),
-                                        ),
-                                        activeFilterCount = activeFilterCount(
-                                            listOf(
-                                                state.manga.downloadedFilter,
-                                                state.manga.unreadFilter,
-                                                state.manga.bookmarkedFilter,
-                                            ),
-                                            scanlatorActive = state.scanlatorFilterActive,
-                                            rangeActive = state.chapterRange != null,
-                                        ),
-                                        enabled = !isAnySelected,
-                                        hasItems = chapters.isNotEmpty(),
-                                        toolbarBottom = topPadding,
-                                        state = toolsRowState,
-                                        onClickSort = onSortButtonClicked,
-                                        onClickFilter = onFilterButtonClicked,
-                                    )
-                                }
-                            }
-
-                            item(
-                                key = EntryScreenItem.TRANSLATION_SUMMARY,
-                                contentType = EntryScreenItem.TRANSLATION_SUMMARY,
-                            ) {
-                                state.translationSummary?.let { summary ->
-                                    val expanded = rememberSaveable { mutableStateOf(false) }
-                                    MangaTranslationSummaryCard(
-                                        summary = summary,
-                                        expanded = expanded.value,
-                                        onToggleExpanded = { expanded.value = !expanded.value },
-                                    )
-                                }
-                            }
-
-                            sharedChapterItems(
-                                manga = state.manga,
-                                chapters = listItem,
-                                resumeChapterId = resumeChapter?.id,
-                                isAnyChapterSelected = chapters.fastAny { it.selected },
-                                chapterSwipeStartAction = chapterSwipeStartAction,
-                                chapterSwipeEndAction = chapterSwipeEndAction,
-                                onChapterClicked = onChapterClicked,
-                                onDownloadChapter = onDownloadChapter,
-                                onChapterSelected = onChapterSelected,
-                                onChapterSwipe = onChapterSwipe,
-                                onTranslationChapter = onTranslationChapter,
-                            )
                         }
-                    }
                     }
                 },
             )

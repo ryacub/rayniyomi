@@ -17,8 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.components.SideOrBelowRow
 import eu.kanade.presentation.components.SettingsSheet
+import eu.kanade.presentation.components.SideOrBelowRow
 import eu.kanade.presentation.components.focusedBorder
 import eu.kanade.presentation.components.isLargeTextSheet
 import tachiyomi.core.common.preference.TriState

@@ -62,9 +62,6 @@ class EntrySheetCountsTest {
         activeFilterCount(listOf(TriState.ENABLED_NOT), scanlatorActive = true, rangeActive = true) shouldBe 3
     }
 
-
-
-
     @Test
     fun `chapter row numbers count merged rows`() {
         val linked = Manga.create().copy(id = 2L)
@@ -324,10 +321,6 @@ class EntrySheetCountsTest {
         }
         chapterSortKind(999L) shouldBe EntrySortKind.SOURCE
     }
-
-
-
-
 
     @Test
     fun `a local season counts as downloaded`() {

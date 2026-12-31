@@ -16,8 +16,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.SettingsSheetBody
-import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.SettingsSheetTitleRow
+import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.isLargeTextSheet
 import eu.kanade.presentation.library.components.librarySheetTitle
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
