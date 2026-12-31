@@ -3,7 +3,6 @@ package eu.kanade.presentation.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.key.Key
@@ -89,11 +89,7 @@ fun SettingsSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val focusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
@@ -104,6 +100,10 @@ fun SettingsSheet(
         dragHandle = null,
         properties = if (onBack == null) ModalBottomSheetDefaults.properties else NoBackDismissProperties,
     ) {
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+        }
         if (onBack != null) {
             BackHandler {
                 if (!onBack()) {
@@ -119,6 +119,7 @@ fun SettingsSheet(
             Modifier
                 .onPreviewKeyEvent { event ->
                     if (event.key != Key.Escape) return@onPreviewKeyEvent false
+                    if (event.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent true
                     if (event.type == KeyEventType.KeyDown) {
                         if (onBack == null || !onBack()) {
                             scope.launch {
@@ -130,7 +131,7 @@ fun SettingsSheet(
                     true
                 }
                 .focusRequester(focusRequester)
-                .focusable()
+                .focusTarget()
                 .then(if (imeInset) Modifier.imePadding() else Modifier)
                 .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.78f)
                 .navigationBarsPadding(),
