@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import eu.kanade.presentation.more.settings.LocalNewSettingsLook
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 
@@ -22,21 +23,31 @@ fun TextPreferenceWidget(
     title: String? = null,
     subtitle: String? = null,
     icon: ImageVector? = null,
-    iconTint: Color = MaterialTheme.colorScheme.primary,
+    iconTint: Color = if (LocalNewSettingsLook.current) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.primary
+    },
     widget: @Composable (() -> Unit)? = null,
     onPreferenceClick: (() -> Unit)? = null,
     enabled: Boolean = true,
+    opensPage: Boolean = false,
+    lockedReason: String? = null,
+    toggled: Boolean? = null,
 ) {
+    val newLook = LocalNewSettingsLook.current
+    val secondLine = lockedReason?.takeIf { newLook && it.isNotBlank() } ?: subtitle
     BasePreferenceWidget(
         modifier = modifier,
         title = title,
-        subcomponent = if (!subtitle.isNullOrBlank()) {
+        subcomponent = if (!secondLine.isNullOrBlank()) {
             {
                 Text(
-                    text = subtitle,
+                    text = secondLine,
                     modifier = Modifier
                         .padding(horizontal = PrefsHorizontalPadding)
-                        .secondaryItemAlpha(),
+                        .then(if (newLook) Modifier else Modifier.secondaryItemAlpha()),
+                    color = if (newLook) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 10,
                 )
@@ -58,6 +69,9 @@ fun TextPreferenceWidget(
         onClick = if (enabled) onPreferenceClick else null,
         widget = widget,
         enabled = enabled,
+        opensPage = opensPage,
+        lockedReason = lockedReason,
+        toggled = toggled,
     )
 }
 

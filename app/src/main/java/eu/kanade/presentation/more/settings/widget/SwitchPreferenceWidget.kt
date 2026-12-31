@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import eu.kanade.presentation.more.settings.LocalNewSettingsLook
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 
 @Composable
@@ -21,7 +22,9 @@ fun SwitchPreferenceWidget(
     checked: Boolean = false,
     onCheckedChanged: (Boolean) -> Unit,
     enabled: Boolean = true,
+    lockedReason: String? = null,
 ) {
+    val locked = LocalNewSettingsLook.current && !lockedReason.isNullOrBlank()
     TextPreferenceWidget(
         modifier = modifier,
         title = title,
@@ -31,12 +34,14 @@ fun SwitchPreferenceWidget(
             Switch(
                 checked = checked,
                 onCheckedChange = null,
-                enabled = enabled,
+                enabled = enabled && !locked,
                 modifier = Modifier.padding(start = TrailingWidgetBuffer),
             )
         },
         onPreferenceClick = { onCheckedChanged(!checked) },
         enabled = enabled,
+        lockedReason = lockedReason,
+        toggled = checked,
     )
 }
 

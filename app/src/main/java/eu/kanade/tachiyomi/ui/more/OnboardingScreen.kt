@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.more
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -8,6 +9,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.PredictiveBackHandlerCompat
 import eu.kanade.presentation.more.onboarding.OnboardingScreen
+import eu.kanade.presentation.more.settings.LocalNewSettingsLook
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.util.Screen
@@ -40,13 +42,15 @@ class OnboardingScreen : Screen() {
             },
         )
 
-        OnboardingScreen(
-            onComplete = finishOnboarding,
-            onRestoreBackup = {
-                finishOnboarding()
-                SearchableSettings.highlightKey = restoreSettingKey
-                navigator.pushSettings(SettingsScreen(SettingsScreen.Destination.DataAndStorage))
-            },
-        )
+        CompositionLocalProvider(LocalNewSettingsLook provides false) {
+            OnboardingScreen(
+                onComplete = finishOnboarding,
+                onRestoreBackup = {
+                    finishOnboarding()
+                    SearchableSettings.highlightKey = restoreSettingKey
+                    navigator.pushSettings(SettingsScreen(SettingsScreen.Destination.DataAndStorage))
+                },
+            )
+        }
     }
 }
