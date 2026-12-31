@@ -28,6 +28,7 @@ sealed class Preference {
     sealed class PreferenceItem<T> : Preference() {
         abstract val subtitle: String?
         abstract val icon: ImageVector?
+        open val lockedReason: String? = null
         abstract val onValueChanged: suspend (value: T) -> Boolean
 
         /**
@@ -38,6 +39,8 @@ sealed class Preference {
             override val subtitle: String? = null,
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
+            val opensPage: Boolean = false,
             val onClick: (() -> Unit)? = null,
         ) : PreferenceItem<String>() {
             override val onValueChanged: suspend (value: String) -> Boolean = { true }
@@ -51,6 +54,7 @@ sealed class Preference {
             override val title: String,
             override val subtitle: String? = null,
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
             override val onValueChanged: suspend (value: Boolean) -> Boolean = { true },
         ) : PreferenceItem<Boolean>() {
             override val icon: ImageVector? = null
@@ -66,6 +70,7 @@ sealed class Preference {
             @IntRange(from = 0) val steps: Int = with(valueRange) { (last - first) - 1 },
             override val subtitle: String? = null,
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
             override val onValueChanged: suspend (value: Int) -> Boolean = { true },
         ) : PreferenceItem<Int>() {
             override val icon: ImageVector? = null
@@ -84,6 +89,7 @@ sealed class Preference {
                 { v, e -> subtitle?.format(e[v]) },
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
             override val onValueChanged: suspend (value: T) -> Boolean = { true },
         ) : PreferenceItem<T>() {
             internal fun internalSet(value: Any) = preference.set(value as T)
@@ -106,6 +112,7 @@ sealed class Preference {
                 { v, e -> subtitle?.format(e[v]) },
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
             override val onValueChanged: suspend (value: String) -> Boolean = { true },
         ) : PreferenceItem<String>()
 
@@ -131,6 +138,7 @@ sealed class Preference {
                 },
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
             override val onValueChanged: suspend (value: Set<String>) -> Boolean = { true },
         ) : PreferenceItem<Set<String>>()
 
@@ -143,6 +151,7 @@ sealed class Preference {
             override val title: String,
             override val subtitle: String? = "%s",
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
             override val onValueChanged: suspend (value: String) -> Boolean = { true },
         ) : PreferenceItem<String>() {
             override val icon: ImageVector? = null
@@ -158,6 +167,7 @@ sealed class Preference {
             override val subtitle: String? = "%s",
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
             override val onValueChanged: suspend (value: String) -> Boolean = { true },
         ) : PreferenceItem<String>()
 
@@ -180,6 +190,7 @@ sealed class Preference {
                 ),
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
             override val onValueChanged: suspend (value: String) -> Boolean = { value ->
                 if (fileName != null) {
                     val storageManager: StorageManager = appGraph.storageManager
@@ -212,6 +223,7 @@ sealed class Preference {
             override val subtitle: String? = "%s",
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
             override val onValueChanged: suspend (value: String) -> Boolean = { true },
         ) : PreferenceItem<String>()
 
@@ -233,6 +245,7 @@ sealed class Preference {
         data class InfoPreference(
             override val title: String,
             override val enabled: Boolean = true,
+            override val lockedReason: String? = null,
         ) : PreferenceItem<String>() {
             override val subtitle: String? = null
             override val icon: ImageVector? = null

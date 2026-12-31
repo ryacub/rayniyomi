@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.more.settings.LocalNewSettingsLook
 import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.SettingsMainScreen
@@ -31,7 +32,9 @@ import eu.kanade.presentation.util.currentWindowWidthClass
 import eu.kanade.presentation.util.settingsNavigationLayoutFor
 import eu.kanade.presentation.util.settingsStackForSinglePane
 import eu.kanade.presentation.util.settingsStackForTwoPane
+import eu.kanade.tachiyomi.di.appGraph
 import tachiyomi.presentation.core.components.TwoPanelBox
+import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 
 class SettingsScreen(
     private val destination: Int? = null,
@@ -41,6 +44,7 @@ class SettingsScreen(
 
     @Composable
     override fun Content() {
+        val newLook by remember { appGraph.uiPreferences }.newUi().collectAsStateWithLifecycle()
         val parentNavigator = LocalNavigator.currentOrThrow
         val navigationLayout = settingsNavigationLayoutFor(currentWindowWidthClass())
         val twoPane = navigationLayout == SettingsNavigationLayout.TwoPane
@@ -78,22 +82,24 @@ class SettingsScreen(
                 }
                 previousNavigationLayout = navigationLayout
             }
-            if (twoPane) {
-                SettingsTwoPaneContent(
-                    parentNavigator = parentNavigator,
-                    navigator = navigator,
-                    startContent = { SettingsMainScreen.Content(twoPane = true) },
-                )
-            } else {
-                val pop: () -> Unit = {
-                    if (navigator.canPop) {
-                        navigator.pop()
-                    } else {
-                        parentNavigator.pop()
+            CompositionLocalProvider(LocalNewSettingsLook provides newLook) {
+                if (twoPane) {
+                    SettingsTwoPaneContent(
+                        parentNavigator = parentNavigator,
+                        navigator = navigator,
+                        startContent = { SettingsMainScreen.Content(twoPane = true) },
+                    )
+                } else {
+                    val pop: () -> Unit = {
+                        if (navigator.canPop) {
+                            navigator.pop()
+                        } else {
+                            parentNavigator.pop()
+                        }
                     }
-                }
-                CompositionLocalProvider(LocalBackPress provides pop) {
-                    DefaultNavigatorScreenTransition(navigator = navigator)
+                    CompositionLocalProvider(LocalBackPress provides pop) {
+                        DefaultNavigatorScreenTransition(navigator = navigator)
+                    }
                 }
             }
         }

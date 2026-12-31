@@ -59,6 +59,7 @@ object SettingsBrowseScreen : SearchableSettings {
                             animeReposCount,
                             animeReposCount,
                         ),
+                        opensPage = true,
                         onClick = {
                             navigator.push(extensionReposScreen(BrowseMedia.ANIME, newUi = uiPreferences.newUi().get()))
                         },
@@ -70,6 +71,7 @@ object SettingsBrowseScreen : SearchableSettings {
                             mangaReposCount,
                             mangaReposCount,
                         ),
+                        opensPage = true,
                         onClick = {
                             navigator.push(extensionReposScreen(BrowseMedia.MANGA, newUi = uiPreferences.newUi().get()))
                         },
