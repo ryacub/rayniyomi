@@ -85,7 +85,7 @@ import eu.kanade.presentation.entries.manga.components.MangaChapterListItem
 import eu.kanade.presentation.entries.manga.components.MangaInfoBox
 import eu.kanade.presentation.entries.manga.components.MangaTranslationSummaryCard
 import eu.kanade.presentation.theme.cover.EntryDynamicCoverTheme
-import eu.kanade.presentation.theme.cover.mangaCoverThemeKey
+import eu.kanade.presentation.theme.cover.coverThemeCacheKey
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.di.appGraph
@@ -201,15 +201,13 @@ fun MangaScreen(
     val dynamicCoverThemeEnabled by uiPreferences.dynamicEntryCoverTheming().collectAsStateWithLifecycle()
     val newUi by uiPreferences.newUi().collectAsStateWithLifecycle()
     val amoledTheme by uiPreferences.themeDarkAmoled().collectAsStateWithLifecycle()
-    val coverThemeCacheKey = remember(state.manga) {
-        mangaCoverThemeKey(state.manga)
-    }
+    val cacheKey = remember(state.manga) { coverThemeCacheKey(state.manga) }
 
     CompositionLocalProvider(LocalCoverHandoff provides coverHandoffState) {
         EntryDynamicCoverTheme(
             enabled = dynamicCoverThemeEnabled,
             coverData = state.manga,
-            cacheKey = coverThemeCacheKey,
+            cacheKey = cacheKey,
             strongestHue = newUi,
             amoled = amoledTheme,
         ) {

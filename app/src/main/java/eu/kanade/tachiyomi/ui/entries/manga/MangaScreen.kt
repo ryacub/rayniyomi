@@ -59,7 +59,7 @@ import eu.kanade.presentation.entries.manga.components.MangaCoverDialog
 import eu.kanade.presentation.entries.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.entries.manga.linkedMangaVersionLabel
 import eu.kanade.presentation.entries.manga.scanlatorFilterValue
-import eu.kanade.presentation.theme.cover.mangaCoverThemeKey
+import eu.kanade.presentation.theme.cover.coverThemeCacheKey
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
@@ -424,9 +424,8 @@ class MangaScreen(
                     }
                 }
                 EntrySheetCoverTheme(
-                    enabled = newUi && appGraph.uiPreferences.dynamicEntryCoverTheming().get(),
                     coverData = successState.manga,
-                    cacheKey = mangaCoverThemeKey(successState.manga),
+                    cacheKey = coverThemeCacheKey(successState.manga),
                 ) {
                     ChapterSettingsDialog(
                         onDismissRequest = onDismissRequest,
@@ -469,16 +468,21 @@ class MangaScreen(
                 }
             }
             MangaScreenModel.Dialog.TrackSheet -> {
-                NavigatorAdaptiveSheet(
-                    screen = TrackInfoDialogHomeScreen(
-                        entryId = successState.manga.id,
-                        entryTitle = successState.manga.title,
-                        sourceId = successState.source.id,
-                        type = EntryType.MANGA,
-                    ),
-                    enableSwipeDismiss = { it.lastItem is TrackInfoDialogHomeScreen },
-                    onDismissRequest = onDismissRequest,
-                )
+                EntrySheetCoverTheme(
+                    coverData = successState.manga,
+                    cacheKey = coverThemeCacheKey(successState.manga),
+                ) {
+                    NavigatorAdaptiveSheet(
+                        screen = TrackInfoDialogHomeScreen(
+                            entryId = successState.manga.id,
+                            entryTitle = successState.manga.title,
+                            sourceId = successState.source.id,
+                            type = EntryType.MANGA,
+                        ),
+                        enableSwipeDismiss = { it.lastItem is TrackInfoDialogHomeScreen },
+                        onDismissRequest = onDismissRequest,
+                    )
+                }
             }
             MangaScreenModel.Dialog.FullCover -> {
                 val sm = assistedMetroViewModel<MangaCoverScreenModel, MangaCoverScreenModel.Factory> {

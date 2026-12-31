@@ -428,7 +428,7 @@ internal fun SeasonSheetPreview(
     noneShown: Boolean = false,
     germanDownloadedPair: Boolean = false,
     fontScale: Float = 1f,
-    lowContrastCover: Boolean = false,
+    coverHue: Float? = null,
     sheetWidthDp: Int = 411,
     missingCover: Boolean = false,
     sortingMode: Long = Anime.SEASON_SORT_SEASON,
@@ -448,7 +448,7 @@ internal fun SeasonSheetPreview(
         page = page,
         title = title,
         fontScale = fontScale,
-        lowContrastCover = lowContrastCover,
+        coverHue = coverHue,
         sheetWidthDp = sheetWidthDp,
     ) { current, footer ->
         // A flat color stands for the cover, so a preview makes no network call.
@@ -676,6 +676,6 @@ private fun SeasonSheetDisplayLargeText20Preview() {
 
 @PreviewLightDark
 @Composable
-private fun SeasonSheetLowContrastCoverPreview() {
-    SeasonSheetPreview(page = 2, lowContrastCover = true)
+private fun SeasonSheetCoverColorsPreview() {
+    SeasonSheetPreview(page = 2, coverHue = 220f)
 }

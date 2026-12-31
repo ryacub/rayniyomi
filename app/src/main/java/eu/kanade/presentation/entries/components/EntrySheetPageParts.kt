@@ -21,7 +21,7 @@ import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.isLargeTextSheet
 import eu.kanade.presentation.library.components.librarySheetTitle
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
-import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
+import eu.kanade.presentation.theme.cover.StrongestHuePalette
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -46,7 +46,7 @@ internal fun EntrySheetPreviewFrame(
     title: String,
     onResetToDefaults: (() -> Unit)? = null,
     fontScale: Float = 1f,
-    lowContrastCover: Boolean = false,
+    coverHue: Float? = null,
     sheetWidthDp: Int = 411,
     coverPage: (@Composable () -> Unit)? = null,
     content: @Composable (page: Int, footer: (@Composable () -> Unit)?) -> Unit,
@@ -54,12 +54,9 @@ internal fun EntrySheetPreviewFrame(
     TachiyomiPreviewTheme {
         val appScheme = MaterialTheme.colorScheme
         val isDark = isSystemInDarkTheme()
-        val scheme = if (lowContrastCover) {
-            val tokens = CoverThemeColorUtils.buildTokens(seed = appScheme.surfaceContainer, isDark = isDark)
-            entrySheetScheme(appScheme, tokens.applyTo(appScheme), isDark)
-        } else {
-            appScheme
-        }
+        val scheme = coverHue?.let {
+            StrongestHuePalette.colorScheme(hue = it, isDark = isDark, amoled = false, app = appScheme)
+        } ?: appScheme
         val density = LocalDensity.current
         MaterialTheme(
             colorScheme = scheme,

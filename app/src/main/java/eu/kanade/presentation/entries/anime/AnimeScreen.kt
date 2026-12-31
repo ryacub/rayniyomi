@@ -95,7 +95,7 @@ import eu.kanade.presentation.entries.components.rememberEntryToolsRowState
 import eu.kanade.presentation.entries.components.seasonSortKind
 import eu.kanade.presentation.entries.components.seasonSortShortName
 import eu.kanade.presentation.theme.cover.EntryDynamicCoverTheme
-import eu.kanade.presentation.theme.cover.animeCoverThemeKey
+import eu.kanade.presentation.theme.cover.coverThemeCacheKey
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.presentation.util.padItemNumber
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
@@ -208,14 +208,12 @@ fun AnimeScreen(
     val dynamicCoverThemeEnabled by uiPreferences.dynamicEntryCoverTheming().collectAsStateWithLifecycle()
     val newUi by uiPreferences.newUi().collectAsStateWithLifecycle()
     val amoledTheme by uiPreferences.themeDarkAmoled().collectAsStateWithLifecycle()
-    val coverThemeCacheKey = remember(state.anime) {
-        animeCoverThemeKey(state.anime)
-    }
+    val cacheKey = remember(state.anime) { coverThemeCacheKey(state.anime) }
 
     EntryDynamicCoverTheme(
         enabled = dynamicCoverThemeEnabled,
         coverData = state.anime,
-        cacheKey = coverThemeCacheKey,
+        cacheKey = cacheKey,
         strongestHue = newUi,
         amoled = amoledTheme,
     ) {

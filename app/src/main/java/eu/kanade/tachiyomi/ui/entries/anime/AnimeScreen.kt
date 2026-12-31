@@ -39,7 +39,7 @@ import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.components.episodeSortIsDefault
 import eu.kanade.presentation.entries.components.seasonSortIsDefault
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
-import eu.kanade.presentation.theme.cover.animeCoverThemeKey
+import eu.kanade.presentation.theme.cover.coverThemeCacheKey
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.formatEpisodeNumber
@@ -311,9 +311,8 @@ class AnimeScreen(
                 val newUi = appGraph.uiPreferences.newUi().get()
                 val libraryPreferences = remember { appGraph.libraryPreferences }
                 EntrySheetCoverTheme(
-                    enabled = newUi && appGraph.uiPreferences.dynamicEntryCoverTheming().get(),
                     coverData = successState.anime,
-                    cacheKey = animeCoverThemeKey(successState.anime),
+                    cacheKey = coverThemeCacheKey(successState.anime),
                 ) {
                     EpisodeSettingsDialog(
                         onDismissRequest = onDismissRequest,
@@ -344,9 +343,8 @@ class AnimeScreen(
                 val newUi = appGraph.uiPreferences.newUi().get()
                 val libraryPreferences = remember { appGraph.libraryPreferences }
                 EntrySheetCoverTheme(
-                    enabled = newUi && appGraph.uiPreferences.dynamicEntryCoverTheming().get(),
                     coverData = successState.anime,
-                    cacheKey = animeCoverThemeKey(successState.anime),
+                    cacheKey = coverThemeCacheKey(successState.anime),
                 ) {
                     SeasonSettingsDialog(
                         onDismissRequest = onDismissRequest,
@@ -378,16 +376,21 @@ class AnimeScreen(
                 }
             }
             AnimeScreenModel.Dialog.TrackSheet -> {
-                NavigatorAdaptiveSheet(
-                    screen = TrackInfoDialogHomeScreen(
-                        entryId = successState.anime.id,
-                        entryTitle = successState.anime.title,
-                        sourceId = successState.source.id,
-                        type = EntryType.ANIME,
-                    ),
-                    enableSwipeDismiss = { it.lastItem is TrackInfoDialogHomeScreen },
-                    onDismissRequest = onDismissRequest,
-                )
+                EntrySheetCoverTheme(
+                    coverData = successState.anime,
+                    cacheKey = coverThemeCacheKey(successState.anime),
+                ) {
+                    NavigatorAdaptiveSheet(
+                        screen = TrackInfoDialogHomeScreen(
+                            entryId = successState.anime.id,
+                            entryTitle = successState.anime.title,
+                            sourceId = successState.source.id,
+                            type = EntryType.ANIME,
+                        ),
+                        enableSwipeDismiss = { it.lastItem is TrackInfoDialogHomeScreen },
+                        onDismissRequest = onDismissRequest,
+                    )
+                }
             }
             AnimeScreenModel.Dialog.FullImages -> {
                 val sm = assistedMetroViewModel<AnimeImageScreenModel, AnimeImageScreenModel.Factory> {
@@ -461,16 +464,21 @@ class AnimeScreen(
                 } else {
                     dialog.episode.name
                 }
-                NavigatorAdaptiveSheet(
-                    screen = EpisodeOptionsDialogScreen(
-                        useExternalDownloader = screenModel.useExternalDownloader,
-                        episodeTitle = episodeTitle,
-                        episodeId = dialog.episode.id,
-                        animeId = dialog.anime.id,
-                        sourceId = dialog.source.id,
-                    ),
-                    onDismissRequest = onDismissRequest,
-                )
+                EntrySheetCoverTheme(
+                    coverData = successState.anime,
+                    cacheKey = coverThemeCacheKey(successState.anime),
+                ) {
+                    NavigatorAdaptiveSheet(
+                        screen = EpisodeOptionsDialogScreen(
+                            useExternalDownloader = screenModel.useExternalDownloader,
+                            episodeTitle = episodeTitle,
+                            episodeId = dialog.episode.id,
+                            animeId = dialog.anime.id,
+                            sourceId = dialog.source.id,
+                        ),
+                        onDismissRequest = onDismissRequest,
+                    )
+                }
             }
         }
     }

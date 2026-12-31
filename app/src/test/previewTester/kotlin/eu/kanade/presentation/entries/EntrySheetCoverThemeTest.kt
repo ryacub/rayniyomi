@@ -2,10 +2,13 @@ package eu.kanade.presentation.entries
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import cafe.adriel.voyager.core.screen.Screen
 import coil3.ImageLoader
@@ -32,8 +36,7 @@ import eu.kanade.presentation.entries.components.EntrySheetCoverTheme
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.theme.cover.CoverThemePaletteService
 import eu.kanade.presentation.theme.cover.StrongestHuePalette
-import eu.kanade.presentation.theme.cover.animeCoverThemeKey
-import eu.kanade.presentation.theme.cover.mangaCoverThemeKey
+import eu.kanade.presentation.theme.cover.coverThemeCacheKey
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
@@ -204,17 +207,17 @@ class EntrySheetCoverThemeTest {
         @Composable
         override fun Content() {
             Probe()
-            Text(PROBE)
+            Box(Modifier.padding(32.dp)) {
+                Text(PROBE)
+            }
         }
     }
 
     @Composable
     private fun AnimeSheetTheme(anime: Anime, content: @Composable () -> Unit) {
-        val prefs = AppGraphHolder.graph.uiPreferences
         EntrySheetCoverTheme(
-            enabled = prefs.newUi().get() && prefs.dynamicEntryCoverTheming().get(),
             coverData = anime,
-            cacheKey = animeCoverThemeKey(anime),
+            cacheKey = coverThemeCacheKey(anime),
             content = {
                 Probe()
                 content()
@@ -224,11 +227,9 @@ class EntrySheetCoverThemeTest {
 
     @Composable
     private fun MangaSheetTheme(manga: Manga, content: @Composable () -> Unit) {
-        val prefs = AppGraphHolder.graph.uiPreferences
         EntrySheetCoverTheme(
-            enabled = prefs.newUi().get() && prefs.dynamicEntryCoverTheming().get(),
             coverData = manga,
-            cacheKey = mangaCoverThemeKey(manga),
+            cacheKey = coverThemeCacheKey(manga),
             content = {
                 Probe()
                 content()
@@ -274,7 +275,13 @@ class EntrySheetCoverThemeTest {
     }
 
     private fun assertBackground(expected: Color, node: SemanticsNodeInteraction) {
-        assertEquals(expected.toArgb(), node.captureToImage().toPixelMap()[0, 0].toArgb())
+        val pixels = node.captureToImage().toPixelMap()
+        val actual = pixels[0, 0].toArgb()
+        val center = pixels[pixels.width / 2, pixels.height / 2].toArgb()
+        assertTrue(
+            "expected=${expected.toArgb()} actual=$actual center=$center size=${pixels.width}x${pixels.height}",
+            actual == expected.toArgb(),
+        )
     }
 
     private fun assertPill(expected: Color, name: String) {
@@ -321,7 +328,7 @@ class EntrySheetCoverThemeTest {
             }
         }
         assertColors(palette())
-        assertBackground(palette().surfaceContainerHigh, composeRule.onNodeWithText(PROBE))
+        assertBackground(palette().surfaceContainerHigh, composeRule.onNodeWithText(PROBE, useUnmergedTree = true))
     }
 
     @Test
@@ -333,7 +340,7 @@ class EntrySheetCoverThemeTest {
             }
         }
         assertColors(palette())
-        assertBackground(palette().surfaceContainerHigh, composeRule.onNodeWithText(PROBE))
+        assertBackground(palette().surfaceContainerHigh, composeRule.onNodeWithText(PROBE, useUnmergedTree = true))
     }
 
     @Test
@@ -345,7 +352,7 @@ class EntrySheetCoverThemeTest {
             }
         }
         assertColors(palette())
-        assertBackground(palette().surfaceContainerHigh, composeRule.onNodeWithText(PROBE))
+        assertBackground(palette().surfaceContainerHigh, composeRule.onNodeWithText(PROBE, useUnmergedTree = true))
     }
 
     @Test
@@ -370,7 +377,10 @@ class EntrySheetCoverThemeTest {
         show { MangaSheetTheme(manga) { ChapterDialog(setOf("Alpha", "Beta")) } }
         composeRule.onNodeWithText(text(MR.strings.scanlator)).performClick()
         composeRule.waitForIdle()
-        assertBackground(palette().surfaceContainer, composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_show_all)))
+        assertBackground(
+            palette().surfaceContainer,
+            composeRule.onNodeWithText(text(AYMR.strings.entry_sheet_show_all)),
+        )
     }
 
     @Test
