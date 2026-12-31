@@ -80,6 +80,8 @@ import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.entries.components.ResumeFabText
+import eu.kanade.presentation.entries.components.entryToolbarColor
+import eu.kanade.presentation.entries.components.paneSoftEdge
 import eu.kanade.presentation.theme.cover.EntryDynamicCoverTheme
 import eu.kanade.presentation.theme.cover.animeCoverThemeKey
 import eu.kanade.presentation.util.formatEpisodeNumber
@@ -189,7 +191,7 @@ fun AnimeScreen(
     }.takeIf { state.source is ConfigurableAnimeSource }
     val uiPreferences = remember { appGraph.uiPreferences }
     val dynamicCoverThemeEnabled by uiPreferences.dynamicEntryCoverTheming().collectAsStateWithLifecycle()
-    val strongestHueTheme by uiPreferences.newUi().collectAsStateWithLifecycle()
+    val newUi by uiPreferences.newUi().collectAsStateWithLifecycle()
     val amoledTheme by uiPreferences.themeDarkAmoled().collectAsStateWithLifecycle()
     val coverThemeCacheKey = remember(state.anime) {
         animeCoverThemeKey(state.anime)
@@ -199,7 +201,7 @@ fun AnimeScreen(
         enabled = dynamicCoverThemeEnabled,
         coverData = state.anime,
         cacheKey = coverThemeCacheKey,
-        strongestHue = strongestHueTheme,
+        strongestHue = newUi,
         amoled = amoledTheme,
     ) {
         if (!isTabletUi) {
@@ -209,6 +211,7 @@ fun AnimeScreen(
                 onRelatedClick = onRelatedClick,
                 onRelatedLongClick = onRelatedLongClick,
                 snackbarHostState = snackbarHostState,
+                newUi = newUi,
                 nextUpdate = nextUpdate,
                 episodeSwipeStartAction = episodeSwipeStartAction,
                 episodeSwipeEndAction = episodeSwipeEndAction,
@@ -254,6 +257,7 @@ fun AnimeScreen(
                 onRelatedClick = onRelatedClick,
                 onRelatedLongClick = onRelatedLongClick,
                 snackbarHostState = snackbarHostState,
+                newUi = newUi,
                 nextUpdate = nextUpdate,
                 episodeSwipeStartAction = episodeSwipeStartAction,
                 episodeSwipeEndAction = episodeSwipeEndAction,
@@ -304,6 +308,7 @@ private fun AnimeScreenSmallImpl(
     onRelatedClick: (Anime) -> Unit,
     onRelatedLongClick: (Anime) -> Unit,
     snackbarHostState: SnackbarHostState,
+    newUi: Boolean,
     nextUpdate: Instant?,
     episodeSwipeStartAction: LibraryPreferences.EpisodeSwipeAction,
     episodeSwipeEndAction: LibraryPreferences.EpisodeSwipeAction,
@@ -428,6 +433,7 @@ private fun AnimeScreenSmallImpl(
                     backgroundAlphaProvider = { backgroundAlpha },
                     isManga = false,
                     modifier = Modifier.onSizeChanged { toolbarHeight = it.height },
+                    softEdge = newUi,
                 )
             },
             bottomBar = {
@@ -650,6 +656,7 @@ fun AnimeScreenLargeImpl(
     onRelatedClick: (Anime) -> Unit,
     onRelatedLongClick: (Anime) -> Unit,
     snackbarHostState: SnackbarHostState,
+    newUi: Boolean,
     nextUpdate: Instant?,
     episodeSwipeStartAction: LibraryPreferences.EpisodeSwipeAction,
     episodeSwipeEndAction: LibraryPreferences.EpisodeSwipeAction,
@@ -703,6 +710,7 @@ fun AnimeScreenLargeImpl(
     onSeasonClicked: (SeasonAnime) -> Unit,
     onClickContinueWatching: ((SeasonAnime) -> Unit)?,
 ) {
+    val toolbarColor = entryToolbarColor()
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
 
@@ -821,9 +829,16 @@ fun AnimeScreenLargeImpl(
                         end = contentPadding.calculateEndPadding(layoutDirection),
                     ),
                     startContent = {
+                        val infoPaneScrollState = rememberScrollState()
                         Column(
                             modifier = Modifier
-                                .verticalScroll(rememberScrollState())
+                                .paneSoftEdge(
+                                    newUi,
+                                    toolbarColor,
+                                    contentPadding.calculateTopPadding(),
+                                    infoPaneScrollState,
+                                )
+                                .verticalScroll(infoPaneScrollState)
                                 .padding(bottom = contentPadding.calculateBottomPadding()),
                         ) {
                             AnimeInfoBox(
@@ -862,7 +877,9 @@ fun AnimeScreenLargeImpl(
                     },
                     endContent = {
                         FastScrollLazyVerticalGrid(
-                            modifier = Modifier.fillMaxHeight(),
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .paneSoftEdge(newUi, toolbarColor, contentPadding.calculateTopPadding(), itemListState),
                             state = itemListState,
                             columns = if (gridSize == 0) GridCells.Adaptive(128.dp) else GridCells.Fixed(gridSize),
                             topContentPadding = contentPadding.calculateTopPadding(),

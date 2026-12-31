@@ -67,6 +67,8 @@ import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.LocalCoverHandoff
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
+import eu.kanade.presentation.entries.components.entryToolbarColor
+import eu.kanade.presentation.entries.components.paneSoftEdge
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.ChapterTranslationAction
 import eu.kanade.presentation.entries.manga.components.ExpandableMangaDescription
@@ -186,7 +188,7 @@ fun MangaScreen(
     }.takeIf { state.source is ConfigurableSource }
     val uiPreferences = remember { appGraph.uiPreferences }
     val dynamicCoverThemeEnabled by uiPreferences.dynamicEntryCoverTheming().collectAsStateWithLifecycle()
-    val strongestHueTheme by uiPreferences.newUi().collectAsStateWithLifecycle()
+    val newUi by uiPreferences.newUi().collectAsStateWithLifecycle()
     val amoledTheme by uiPreferences.themeDarkAmoled().collectAsStateWithLifecycle()
     val coverThemeCacheKey = remember(state.manga) {
         mangaCoverThemeKey(state.manga)
@@ -197,13 +199,14 @@ fun MangaScreen(
             enabled = dynamicCoverThemeEnabled,
             coverData = state.manga,
             cacheKey = coverThemeCacheKey,
-            strongestHue = strongestHueTheme,
+            strongestHue = newUi,
             amoled = amoledTheme,
         ) {
             if (!isTabletUi) {
                 MangaScreenSmallImpl(
                     state = state,
                     snackbarHostState = snackbarHostState,
+                    newUi = newUi,
                     nextUpdate = nextUpdate,
                     chapterSwipeStartAction = chapterSwipeStartAction,
                     chapterSwipeEndAction = chapterSwipeEndAction,
@@ -243,6 +246,7 @@ fun MangaScreen(
                 MangaScreenLargeImpl(
                     state = state,
                     snackbarHostState = snackbarHostState,
+                    newUi = newUi,
                     chapterSwipeStartAction = chapterSwipeStartAction,
                     chapterSwipeEndAction = chapterSwipeEndAction,
                     nextUpdate = nextUpdate,
@@ -298,6 +302,7 @@ fun MangaScreen(
 private fun MangaScreenSmallImpl(
     state: MangaScreenModel.State.Success,
     snackbarHostState: SnackbarHostState,
+    newUi: Boolean,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
     chapterSwipeEndAction: LibraryPreferences.ChapterSwipeAction,
@@ -407,6 +412,7 @@ private fun MangaScreenSmallImpl(
                 isManga = true,
                 onClickLinkSources = onLinkSources,
                 onClickUnlinkSources = onUnlinkSources,
+                softEdge = newUi,
             )
         },
         bottomBar = {
@@ -575,6 +581,7 @@ private fun MangaScreenSmallImpl(
 fun MangaScreenLargeImpl(
     state: MangaScreenModel.State.Success,
     snackbarHostState: SnackbarHostState,
+    newUi: Boolean,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
     chapterSwipeEndAction: LibraryPreferences.ChapterSwipeAction,
@@ -625,6 +632,7 @@ fun MangaScreenLargeImpl(
     onLinkSources: (() -> Unit)?,
     onUnlinkSources: (() -> Unit)?,
 ) {
+    val toolbarColor = entryToolbarColor()
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
 
@@ -733,9 +741,16 @@ fun MangaScreenLargeImpl(
                     end = contentPadding.calculateEndPadding(layoutDirection),
                 ),
                 startContent = {
+                    val infoPaneScrollState = rememberScrollState()
                     Column(
                         modifier = Modifier
-                            .verticalScroll(rememberScrollState())
+                            .paneSoftEdge(
+                                newUi,
+                                toolbarColor,
+                                contentPadding.calculateTopPadding(),
+                                infoPaneScrollState,
+                            )
+                            .verticalScroll(infoPaneScrollState)
                             .padding(bottom = contentPadding.calculateBottomPadding()),
                     ) {
                         MangaInfoBox(
@@ -771,6 +786,12 @@ fun MangaScreenLargeImpl(
                 },
                 endContent = {
                     VerticalFastScroller(
+                        modifier = Modifier.paneSoftEdge(
+                            newUi,
+                            toolbarColor,
+                            contentPadding.calculateTopPadding(),
+                            chapterListState,
+                        ),
                         listState = chapterListState,
                         topContentPadding = contentPadding.calculateTopPadding(),
                     ) {
