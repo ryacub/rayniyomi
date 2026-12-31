@@ -21,6 +21,7 @@ class LibraryFilterItemsTest {
         val expected = mapOf(
             LibraryFilterKind.UNREAD to (Icons.Outlined.VisibilityOff to Icons.Outlined.Visibility),
             LibraryFilterKind.UNSEEN to (Icons.Outlined.VisibilityOff to Icons.Outlined.Visibility),
+            LibraryFilterKind.UNVIEWED to (Icons.Outlined.VisibilityOff to Icons.Outlined.Visibility),
             LibraryFilterKind.DOWNLOADED to (Icons.Outlined.FileDownload to null),
             LibraryFilterKind.STARTED to (Icons.Outlined.PlayArrow to null),
             LibraryFilterKind.COMPLETED to (Icons.Outlined.CheckCircle to null),
