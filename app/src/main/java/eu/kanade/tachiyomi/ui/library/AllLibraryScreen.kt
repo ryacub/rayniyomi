@@ -87,6 +87,7 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
 import eu.kanade.tachiyomi.ui.recovery.RecoveryScreen
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
@@ -443,7 +444,7 @@ internal fun AllLibraryScreenModel.State.allSheetInfo(page: Int): LibrarySheetIn
     return LibrarySheetInfo(
         count = shownCount(items.size, total),
         firstTitle = items.firstOrNull()?.title,
-        covers = unfilteredCovers,
+        covers = category?.key?.let(unfilteredCoversByCategory::get) ?: persistentListOf(),
         searchActive = !searchQuery.isNullOrEmpty(),
     )
 }

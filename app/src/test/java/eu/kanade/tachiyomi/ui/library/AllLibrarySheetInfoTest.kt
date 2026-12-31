@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.library
 
 import android.app.Application
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
@@ -10,35 +11,35 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.test.VirtualTime
 import eu.kanade.tachiyomi.ui.library.all.ALL_DEFAULT_CATEGORY_KEY
 import eu.kanade.tachiyomi.ui.library.all.AllCategory
 import eu.kanade.tachiyomi.ui.library.all.AllLibrary
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
+import eu.kanade.tachiyomi.ui.library.all.AllLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySort
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySortType
-import eu.kanade.tachiyomi.ui.library.all.AllLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.all.animeItem
 import eu.kanade.tachiyomi.ui.library.all.category
 import eu.kanade.tachiyomi.ui.library.all.mangaItem
-import eu.kanade.tachiyomi.ui.library.all.sortAllItems
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryActions
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryActions
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
-import eu.kanade.tachiyomi.test.VirtualTime
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
-import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -51,8 +52,8 @@ import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.domain.library.anime.LibraryAnime
-import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.manga.LibraryManga
+import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime
@@ -64,11 +65,16 @@ class AllLibrarySheetInfoTest {
 
     private val virtualTime = VirtualTime()
 
+    private var screenModel: AllLibraryScreenModel? = null
+
     @Before
     fun setUp() = virtualTime.setUpMain()
 
     @After
-    fun tearDown() = virtualTime.tearDownMain()
+    fun tearDown() {
+        screenModel?.viewModelScope?.cancel()
+        virtualTime.tearDownMain()
+    }
 
     @Test
     fun `default sheet uses unfiltered uncategorized totals and covers`() {
@@ -87,7 +93,7 @@ class AllLibrarySheetInfoTest {
             ),
             unfilteredAnimeCategoryCounts = mapOf(Category.UNCATEGORIZED_ID to 4),
             unfilteredMangaCategoryCounts = mapOf(Category.UNCATEGORIZED_ID to 3),
-            unfilteredCovers = covers,
+            unfilteredCoversByCategory = mapOf(ALL_DEFAULT_CATEGORY_KEY to covers),
         )
 
         val sheetInfo = state.allSheetInfo(0)
@@ -149,7 +155,7 @@ class AllLibrarySheetInfoTest {
         searchQuery = searchQuery,
         unfilteredAnimeCategoryCounts = mapOf(11L to 5, 13L to 9),
         unfilteredMangaCategoryCounts = mapOf(12L to 6, 14L to 8),
-        unfilteredCovers = covers,
+        unfilteredCoversByCategory = mapOf("Books" to covers),
     )
 
     @Test
@@ -157,37 +163,42 @@ class AllLibrarySheetInfoTest {
         val actionAnime = listOf(
             animeItem(1, title = "Zulu anime", categoryId = 11, lastSeen = 100),
             animeItem(2, title = "Beta anime", categoryId = 11, lastSeen = 20),
+            animeItem(6, title = "Gamma anime", categoryId = 11, lastSeen = 15),
+            animeItem(7, title = "Delta anime", categoryId = 11, lastSeen = 14),
+            animeItem(8, title = "Epsilon anime", categoryId = 11, lastSeen = 13),
+            animeItem(9, title = "Eta anime", categoryId = 11, lastSeen = 12),
         )
         val actionManga = listOf(mangaItem(3, title = "Alpha manga", categoryId = 12, lastRead = 10))
         val comedyAnime = listOf(animeItem(4, title = "Comedy anime", categoryId = 13, lastSeen = 30))
         val comedyManga = listOf(mangaItem(5, title = "Comedy manga", categoryId = 14, lastRead = 40))
-        val allItems = actionAnime + comedyAnime + actionManga + comedyManga
         val preferenceStore = InMemoryPreferenceStore()
         val libraryPreferences = LibraryPreferences(preferenceStore)
         val uiPreferences = UiPreferences(preferenceStore)
         val model = createScreenModel(
             anime = (actionAnime + comedyAnime).map { it.item.libraryAnime },
             manga = (actionManga + comedyManga).map { it.item.libraryManga },
-            animeCategories = listOf(category(11, "Action"), category(13, "Comedy")),
+            animeCategories = listOf(category(11, "Action"), category(13, "Comedy"), category(15, "Empty")),
             mangaCategories = listOf(category(12, "Action"), category(14, "Comedy")),
             preferenceStore = preferenceStore,
             libraryPreferences = libraryPreferences,
             uiPreferences = uiPreferences,
         )
+        screenModel = model
         advanceUntilIdle()
 
         val actionIndex = model.state.value.categories.indexOfFirst { it.key == "Action" }
         model.activeCategoryIndex = actionIndex
-        val alphabetical = sortedCovers(allItems, setOf(11L, 12L), AllLibrarySort.default)
+        val alphabetical = listOf(actionManga.single(), actionAnime[1], actionAnime[3], actionAnime[4], actionAnime[5])
+            .map(::sheetCover)
         assertEquals(alphabetical, model.state.value.allSheetInfo(actionIndex).covers)
 
         val byRecent = AllLibrarySort(AllLibrarySortType.LAST_VIEWED, isAscending = false)
         uiPreferences.allSorting().set(byRecent)
         advanceUntilIdle()
-        val recentCovers = sortedCovers(allItems, setOf(11L, 12L), byRecent)
+        val recentCovers = actionAnime.take(5).map(::sheetCover)
         assertEquals(recentCovers, model.state.value.allSheetInfo(actionIndex).covers)
 
-        model.search("Zulu")
+        model.search("title:Zulu")
         advanceUntilIdle()
         val searched = model.state.value.allSheetInfo(actionIndex)
         assertEquals(1, searched.count.shown)
@@ -197,21 +208,16 @@ class AllLibrarySheetInfoTest {
         model.activeCategoryIndex = comedyIndex
         advanceUntilIdle()
         assertEquals(
-            sortedCovers(allItems, setOf(13L, 14L), byRecent),
+            (comedyManga + comedyAnime).map(::sheetCover),
             model.state.value.allSheetInfo(comedyIndex).covers,
         )
-    }
 
-    private fun sortedCovers(
-        items: List<AllLibraryItem>,
-        categoryIds: Set<Long>,
-        sort: AllLibrarySort,
-    ): List<Any> = sortAllItems(
-        items.filter { it.categoryId in categoryIds },
-        sort,
-        emptyMap(),
-        randomSeed = 0,
-    ).take(5).map(::sheetCover)
+        val emptyIndex = model.state.value.categories.indexOfFirst { it.key == "Empty" }
+        assertTrue(emptyIndex >= 0)
+        model.activeCategoryIndex = emptyIndex
+        advanceUntilIdle()
+        assertTrue(model.state.value.allSheetInfo(emptyIndex).covers.isEmpty())
+    }
 
     private fun sheetCover(item: AllLibraryItem): Any = when (item) {
         is AllLibraryItem.Anime -> item.item.libraryAnime.anime.asAnimeCover()

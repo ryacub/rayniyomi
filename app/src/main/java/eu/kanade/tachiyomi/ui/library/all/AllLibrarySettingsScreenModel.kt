@@ -8,6 +8,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.ui.AllTrackedFilterPair
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.data.track.AnimeTracker
 import eu.kanade.tachiyomi.data.track.BaseTracker
@@ -69,8 +70,7 @@ class AllLibrarySettingsScreenModel(
             allFilterCompleted().delete()
             allFilterIntervalCustom().delete()
             trackersFlow.value.forEach {
-                allFilterTrackedAnime(it.id.toInt()).delete()
-                allFilterTrackedManga(it.id.toInt()).delete()
+                resetAllTrackedFilterPair(it.id.toInt())
             }
         }
     }
@@ -103,23 +103,30 @@ class AllLibrarySettingsScreenModel(
 
     fun toggleTrackerFilter(tracker: BaseTracker) {
         val trackerId = tracker.id.toInt()
-        val anime = uiPreferences.allFilterTrackedAnime(trackerId).get()
-        val manga = uiPreferences.allFilterTrackedManga(trackerId).get()
-        val mixed = isTrackerFilterMixed(anime, manga, tracker)
+        val pair = uiPreferences.allTrackedFilterPair(trackerId)
+        val mixed = isTrackerFilterMixed(pair.anime, pair.manga, tracker)
         val next = if (mixed) {
             TriState.ENABLED_IS
         } else {
-            (if (tracker is AnimeTracker) anime else manga).next()
+            (if (tracker is AnimeTracker) pair.anime else pair.manga).next()
         }
-        if (tracker is AnimeTracker) {
-            uiPreferences.allFilterTrackedAnime(trackerId).set(next)
-        } else if (anime != TriState.DISABLED) {
-            uiPreferences.allFilterTrackedAnime(trackerId).set(TriState.DISABLED)
-        }
-        if (tracker is MangaTracker) {
-            uiPreferences.allFilterTrackedManga(trackerId).set(next)
-        } else if (manga != TriState.DISABLED) {
-            uiPreferences.allFilterTrackedManga(trackerId).set(TriState.DISABLED)
+        val supportsAnime = tracker is AnimeTracker
+        val supportsManga = tracker is MangaTracker
+        when {
+            supportsAnime && supportsManga ->
+                uiPreferences.setAllTrackedFilterPair(trackerId, AllTrackedFilterPair(next, next))
+            supportsAnime && mixed ->
+                uiPreferences.setAllTrackedFilterPair(
+                    trackerId,
+                    AllTrackedFilterPair(next, TriState.DISABLED),
+                )
+            supportsManga && mixed ->
+                uiPreferences.setAllTrackedFilterPair(
+                    trackerId,
+                    AllTrackedFilterPair(TriState.DISABLED, next),
+                )
+            supportsAnime -> uiPreferences.setAllTrackedAnimeFilter(trackerId, next)
+            supportsManga -> uiPreferences.setAllTrackedMangaFilter(trackerId, next)
         }
     }
 }

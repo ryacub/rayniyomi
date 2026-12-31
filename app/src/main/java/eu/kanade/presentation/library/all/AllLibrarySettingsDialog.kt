@@ -84,12 +84,14 @@ private fun FilterPage(screenModel: AllLibrarySettingsScreenModel, sheetInfo: Li
     val trackerItems = trackers.map { tracker ->
         key(tracker.id) {
             val id = tracker.id.toInt()
-            val anime by ui.allFilterTrackedAnime(id).collectAsStateWithLifecycle()
-            val manga by ui.allFilterTrackedManga(id).collectAsStateWithLifecycle()
-            val mixed = screenModel.isTrackerFilterMixed(anime, manga, tracker)
+            val changes = remember(ui, id) { ui.allTrackedFilterPairChanges(id) }
+            val pair by changes.collectAsStateWithLifecycle(
+                initialValue = ui.allTrackedFilterPair(id),
+            )
+            val mixed = screenModel.isTrackerFilterMixed(pair.anime, pair.manga, tracker)
             val mixedLine = stringResource(AYMR.strings.library_sheet_tracker_mismatch, tracker.name)
             val reservedMixedLine = remember(tracker.id) { mixedLine.takeIf { mixed } }
-            val state = if (tracker is AnimeTracker) anime else manga
+            val state = if (tracker is AnimeTracker) pair.anime else pair.manga
             libraryTrackerItem(tracker.name, state) {
                 screenModel.toggleTrackerFilter(tracker)
             }.copy(

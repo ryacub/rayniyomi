@@ -10,6 +10,7 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.ui.AllTrackedFilterPair
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.DownloadAction
@@ -35,20 +36,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tachiyomi.core.common.preference.CheckboxState
-import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.category.anime.interactor.GetVisibleAnimeCategories
 import tachiyomi.domain.category.manga.interactor.GetVisibleMangaCategories
@@ -57,6 +60,8 @@ import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.entries.manga.model.asMangaCover
+import tachiyomi.domain.library.anime.LibraryAnime
+import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryFilter
 import tachiyomi.domain.library.model.newUiDisplayMode
@@ -117,13 +122,42 @@ class AllLibraryScreenModel(
                 uiPreferences.allSorting().changes(),
                 uiPreferences.allRandomSortSeed().changes(),
             ) { anime, manga, sort, seed -> LibrarySources(anime, manga, sort, seed) }
+                .shareIn(this, SharingStarted.Eagerly, replay = 1)
 
             val tracks = combine(
                 getTracksPerAnime.subscribe(),
                 getTracksPerManga.subscribe(),
-                trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.ANIME, it) },
-                trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.MANGA, it) },
-            ) { anime, manga, animeFilter, mangaFilter -> TrackData(anime, manga, animeFilter, mangaFilter) }
+                trackingFilterPairFlow(),
+            ) { anime, manga, filters ->
+                TrackData(
+                    anime = anime,
+                    manga = manga,
+                    animeFilter = filters.mapValues { it.value.anime },
+                    mangaFilter = filters.mapValues { it.value.manga },
+                )
+            }
+                .shareIn(this, SharingStarted.Eagerly, replay = 1)
+            launch {
+                combine(
+                    getLibraryAnime.subscribe(),
+                    getLibraryManga.subscribe(),
+                    sources,
+                    tracks.distinctUntilChangedBy { it.anime to it.manga },
+                ) { anime, manga, source, trackData ->
+                    unfilteredLibrary(anime, manga, source, trackData)
+                }
+                    .distinctUntilChanged()
+                    .collectLatest { unfiltered ->
+                        mutableState.update {
+                            it.copy(
+                                counts = unfiltered.chipCounts,
+                                unfilteredAnimeCategoryCounts = unfiltered.countsAnime,
+                                unfilteredMangaCategoryCounts = unfiltered.countsManga,
+                                unfilteredCoversByCategory = unfiltered.coversByCategory,
+                            )
+                        }
+                    }
+            }
 
             combine(
                 state.map { it.searchQuery }.distinctUntilChanged().debounce(SEARCH_DEBOUNCE_MILLIS),
@@ -188,9 +222,8 @@ class AllLibraryScreenModel(
 
         combine(
             itemPreferencesFlow(),
-            trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.ANIME, it) },
-            trackingFilterFlow { uiPreferences.allTrackedFilter(LibraryMedia.MANGA, it) },
-        ) { prefs, animeFilter, mangaFilter ->
+            trackingFilterPairFlow(),
+        ) { prefs, trackerFilters ->
             val nonDownloadedFilters = listOf(
                 prefs.unviewed,
                 prefs.started,
@@ -198,7 +231,10 @@ class AllLibraryScreenModel(
                 prefs.completed,
                 prefs.intervalCustom,
             )
-            val trackedFilters = combinedTrackerFilterValues(animeFilter, mangaFilter)
+            val trackedFilters = combinedTrackerFilterValues(
+                trackerFilters.mapValues { it.value.anime },
+                trackerFilters.mapValues { it.value.manga },
+            )
             val activeFilters = listOf(prefs.downloaded) + nonDownloadedFilters + trackedFilters
             activeFilters.any { it != TriState.DISABLED } to libraryFilterCount(
                 downloadedOnly = prefs.downloadedOnly,
@@ -212,36 +248,52 @@ class AllLibraryScreenModel(
                 mutableState.update { it.copy(hasActiveFilters = active, activeFilterCount = count) }
             }
             .launchIn(viewModelScope)
+    }
 
-        combine(getLibraryAnime.subscribe(), getLibraryManga.subscribe()) { anime, manga ->
-            UnfilteredLibrary(
-                countsAnime = anime.groupingBy { it.category }.eachCount(),
-                countsManga = manga.groupingBy { it.category }.eachCount(),
-                covers = (
-                    anime.asSequence().distinctBy {
-                        it.id
-                    }.take(SHEET_COVERS).map { it.anime.asAnimeCover() }.toList() +
-                        manga.asSequence().distinctBy {
-                            it.id
-                        }.take(SHEET_COVERS).map { it.manga.asMangaCover() }.toList()
-                    )
-                    .take(SHEET_COVERS)
-                    .toImmutableList(),
-                chipCounts = chipCounts(anime.map { it.id }, manga.map { it.id }),
-            )
+    private fun unfilteredLibrary(
+        anime: List<LibraryAnime>,
+        manga: List<LibraryManga>,
+        source: LibrarySources,
+        trackData: TrackData,
+    ): UnfilteredLibrary {
+        val items = anime.map {
+            AllLibraryItem.Anime(AnimeLibraryItem(it, unseenCount = it.unseenCount, sourceManager = animeSourceManager))
+        } + manga.map {
+            AllLibraryItem.Manga(MangaLibraryItem(it, unreadCount = it.unreadCount, sourceManager = mangaSourceManager))
         }
-            .distinctUntilChanged()
-            .onEach { unfiltered ->
-                mutableState.update {
-                    it.copy(
-                        counts = unfiltered.chipCounts,
-                        unfilteredAnimeCategoryCounts = unfiltered.countsAnime,
-                        unfilteredMangaCategoryCounts = unfiltered.countsManga,
-                        unfilteredCovers = unfiltered.covers,
-                    )
-                }
-            }
-            .launchIn(viewModelScope)
+        val library = buildAllLibrary(
+            items = items,
+            animeCategories = source.animeCategories,
+            mangaCategories = source.mangaCategories,
+            filter = { true },
+            sort = source.sort,
+            trackerScores = if (source.sort.type ==
+                AllLibrarySortType.TRACKER
+            ) {
+                trackerScores(trackData)
+            } else {
+                emptyMap()
+            },
+            randomSeed = source.randomSeed,
+            matches = null,
+        )
+        return UnfilteredLibrary(
+            countsAnime = anime.groupingBy { it.category }.eachCount(),
+            countsManga = manga.groupingBy { it.category }.eachCount(),
+            coversByCategory = library.itemsByCategory.mapValues { (_, itemsForCategory) ->
+                itemsForCategory.asSequence()
+                    .distinctBy { it.key }
+                    .take(SHEET_COVERS)
+                    .map { item ->
+                        when (item) {
+                            is AllLibraryItem.Anime -> item.item.libraryAnime.anime.asAnimeCover()
+                            is AllLibraryItem.Manga -> item.item.libraryManga.manga.asMangaCover()
+                        }
+                    }
+                    .toImmutableList()
+            },
+            chipCounts = chipCounts(anime.map { it.id }, manga.map { it.id }),
+        )
     }
 
     private fun itemsFlow(prefs: ItemPreferences): Flow<List<AllLibraryItem>> {
@@ -376,11 +428,11 @@ class AllLibraryScreenModel(
         is AllLibraryItem.Manga -> mangaActions.getNextUnreadChapter(item.item.libraryManga.manga) != null
     }
 
-    private fun trackingFilterFlow(filterFor: (Int) -> Preference<TriState>): Flow<Map<Long, TriState>> {
+    private fun trackingFilterPairFlow(): Flow<Map<Long, AllTrackedFilterPair>> {
         return trackerManager.loggedInTrackersFlow().flatMapLatest { loggedInTrackers ->
             if (loggedInTrackers.isEmpty()) return@flatMapLatest flowOf(emptyMap())
 
-            val prefFlows = loggedInTrackers.map { filterFor(it.id.toInt()).changes() }
+            val prefFlows = loggedInTrackers.map { uiPreferences.allTrackedFilterPairChanges(it.id.toInt()) }
             combine(prefFlows) {
                 loggedInTrackers.mapIndexed { index, tracker -> tracker.id to it[index] }.toMap()
             }
@@ -590,7 +642,7 @@ class AllLibraryScreenModel(
     private data class UnfilteredLibrary(
         val countsAnime: Map<Long, Int>,
         val countsManga: Map<Long, Int>,
-        val covers: ImmutableList<Any>,
+        val coversByCategory: Map<String, ImmutableList<Any>>,
         val chipCounts: Map<LibraryMedia, Int>,
     )
 
@@ -634,7 +686,7 @@ class AllLibraryScreenModel(
         val counts: Map<LibraryMedia, Int> = emptyMap(),
         val unfilteredAnimeCategoryCounts: Map<Long, Int> = emptyMap(),
         val unfilteredMangaCategoryCounts: Map<Long, Int> = emptyMap(),
-        val unfilteredCovers: ImmutableList<Any> = persistentListOf(),
+        val unfilteredCoversByCategory: Map<String, ImmutableList<Any>> = emptyMap(),
         val animeCategories: List<Category> = emptyList(),
         val mangaCategories: List<Category> = emptyList(),
         val dialog: Dialog? = null,
