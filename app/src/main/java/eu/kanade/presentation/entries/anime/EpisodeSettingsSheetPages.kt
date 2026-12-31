@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
@@ -29,18 +30,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import eu.kanade.presentation.components.FilterHalf
-import eu.kanade.presentation.components.FilterPair
 import eu.kanade.presentation.components.RangeDraft
-import eu.kanade.presentation.components.SheetNameChoice
-import eu.kanade.presentation.components.SheetNamePair
-import eu.kanade.presentation.components.SheetSwitchRow
+import eu.kanade.presentation.components.SettingsSectionLabel
+import eu.kanade.presentation.components.SheetChoiceRow
+import eu.kanade.presentation.components.SheetRowGap
+import eu.kanade.presentation.components.SheetRowIcon
+import eu.kanade.presentation.components.SheetRowText
+import eu.kanade.presentation.components.SheetToggleRow
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.EntryFilterSummary
 import eu.kanade.presentation.entries.components.EntryKind
@@ -50,8 +54,7 @@ import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
 import eu.kanade.presentation.entries.components.EntrySortKind
 import eu.kanade.presentation.entries.components.EntrySortPage
-import eu.kanade.presentation.entries.components.EpisodeHalfCounts
-import eu.kanade.presentation.entries.components.HalfCounts
+import eu.kanade.presentation.entries.components.EntryStateRow
 import eu.kanade.presentation.entries.components.RangeRows
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
@@ -59,6 +62,7 @@ import eu.kanade.presentation.entries.components.chosenWord
 import eu.kanade.presentation.entries.components.entryFilterSummary
 import eu.kanade.presentation.entries.components.episodeSortKind
 import eu.kanade.presentation.entries.components.rememberCountFormat
+import eu.kanade.presentation.library.components.LibrarySheetSection
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import tachiyomi.core.common.preference.TriState
@@ -71,9 +75,8 @@ import tachiyomi.presentation.core.i18n.stringResource
 internal data class EpisodeSample(val name: String, val number: Double, val previewUrl: String?)
 
 @Composable
-internal fun ColumnScope.EpisodeSheetFilterPage(
+internal fun EpisodeSheetFilterPage(
     summary: EntryFilterSummary,
-    counts: EpisodeHalfCounts,
     onResetFilters: () -> Unit,
     onOpenRange: () -> Unit,
     onClearRange: () -> Unit,
@@ -86,73 +89,42 @@ internal fun ColumnScope.EpisodeSheetFilterPage(
     fillermarkedFilter: TriState,
     onFillermarkedFilterChanged: (TriState) -> Unit,
 ) {
-    val format = rememberCountFormat()
-    EntryFilterHeader(kind = EntryKind.EPISODE, summary = summary, onReset = onResetFilters)
-    EntryRangeRow(kind = EntryKind.EPISODE, summary = summary, onOpen = onOpenRange, onClear = onClearRange)
-    FilterPair(
-        first = FilterHalf(
+    Column(verticalArrangement = Arrangement.spacedBy(SheetRowGap)) {
+        EntryFilterHeader(kind = EntryKind.EPISODE, summary = summary, onReset = onResetFilters)
+        EntryRangeRow(kind = EntryKind.EPISODE, summary = summary, onOpen = onOpenRange, onClear = onClearRange)
+        EntryStateRow(
             name = stringResource(AYMR.strings.action_filter_unseen),
-            icon = Icons.Outlined.VisibilityOff,
-            crossedOut = false,
-            count = format.format(counts.unseen.first),
-        ),
-        second = FilterHalf(
-            name = stringResource(AYMR.strings.entry_sheet_seen),
-            icon = Icons.Outlined.Visibility,
-            crossedOut = false,
-            count = format.format(counts.unseen.second),
-        ),
-        state = unseenFilter,
-        onChange = onUnseenFilterChanged,
-    )
-    FilterPair(
-        first = FilterHalf(
+            oppositeName = stringResource(AYMR.strings.entry_sheet_seen),
+            icon = SheetRowIcon(Icons.Outlined.VisibilityOff),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.Visibility),
+            state = unseenFilter,
+            onChange = onUnseenFilterChanged,
+        )
+        EntryStateRow(
             name = stringResource(MR.strings.label_downloaded),
-            icon = Icons.Outlined.FileDownload,
-            crossedOut = false,
-            count = format.format(counts.downloaded.first),
-        ),
-        second = FilterHalf(
-            name = stringResource(AYMR.strings.entry_sheet_not_downloaded),
-            icon = Icons.Outlined.FileDownload,
-            crossedOut = true,
-            count = format.format(counts.downloaded.second),
-        ),
-        state = downloadFilter,
-        onChange = onDownloadFilterChanged,
-    )
-    FilterPair(
-        first = FilterHalf(
+            oppositeName = stringResource(AYMR.strings.entry_sheet_not_downloaded),
+            icon = SheetRowIcon(Icons.Outlined.FileDownload),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.FileDownload, crossedOut = true),
+            state = downloadFilter,
+            onChange = onDownloadFilterChanged,
+        )
+        EntryStateRow(
             name = stringResource(MR.strings.action_filter_bookmarked),
-            icon = Icons.Outlined.BookmarkBorder,
-            crossedOut = false,
-            count = format.format(counts.bookmarked.first),
-        ),
-        second = FilterHalf(
-            name = stringResource(AYMR.strings.entry_sheet_not_bookmarked),
-            icon = Icons.Outlined.BookmarkBorder,
-            crossedOut = true,
-            count = format.format(counts.bookmarked.second),
-        ),
-        state = bookmarkedFilter,
-        onChange = onBookmarkedFilterChanged,
-    )
-    FilterPair(
-        first = FilterHalf(
+            oppositeName = stringResource(AYMR.strings.entry_sheet_not_bookmarked),
+            icon = SheetRowIcon(Icons.Outlined.BookmarkBorder),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.BookmarkBorder, crossedOut = true),
+            state = bookmarkedFilter,
+            onChange = onBookmarkedFilterChanged,
+        )
+        EntryStateRow(
             name = stringResource(AYMR.strings.filler),
-            icon = Icons.Outlined.Flag,
-            crossedOut = false,
-            count = format.format(counts.filler.first),
-        ),
-        second = FilterHalf(
-            name = stringResource(AYMR.strings.entry_sheet_no_filler),
-            icon = Icons.Outlined.Flag,
-            crossedOut = true,
-            count = format.format(counts.filler.second),
-        ),
-        state = fillermarkedFilter,
-        onChange = onFillermarkedFilterChanged,
-    )
+            oppositeName = stringResource(AYMR.strings.entry_sheet_no_filler),
+            icon = SheetRowIcon(Icons.Outlined.Flag),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.Flag, crossedOut = true),
+            state = fillermarkedFilter,
+            onChange = onFillermarkedFilterChanged,
+        )
+    }
 }
 
 /** The chosen words follow the order of the pairs on the screen. */
@@ -217,7 +189,7 @@ internal fun ColumnScope.EpisodeSheetSortPage(
 }
 
 @Composable
-internal fun ColumnScope.EpisodeSheetDisplayPage(
+internal fun EpisodeSheetDisplayPage(
     sample: EpisodeSample?,
     displayMode: Long,
     onDisplayModeChanged: (Long) -> Unit,
@@ -230,41 +202,56 @@ internal fun ColumnScope.EpisodeSheetDisplayPage(
     if (sample != null) {
         SampleRow(sample = sample, byNumber = byNumber, showThumbnail = showPreviews)
     }
-    SheetNamePair(
-        label = stringResource(AYMR.strings.entry_sheet_name_episodes_by),
-        first = SheetNameChoice(
-            name = stringResource(MR.strings.show_title),
-            icon = Icons.AutoMirrored.Outlined.Notes,
-            example = sample?.name?.takeIf { it.isNotBlank() },
-        ),
-        second = SheetNameChoice(
-            name = stringResource(AYMR.strings.show_episode_number),
-            icon = Icons.Outlined.Tag,
-            example = if (sample != null && sample.number >= 0.0) {
-                stringResource(AYMR.strings.display_mode_episode, formatEpisodeNumber(sample.number))
-            } else {
-                null
+    val label = stringResource(AYMR.strings.entry_sheet_name_episodes_by)
+    SettingsSectionLabel(label, spoken = true)
+    Column(
+        modifier = Modifier
+            .selectableGroup()
+            .semantics { contentDescription = label },
+        verticalArrangement = Arrangement.spacedBy(SheetRowGap),
+    ) {
+        val titleExample = sample?.name?.takeIf { it.isNotBlank() }
+        val numberExample = sample?.takeIf { it.number >= 0.0 }?.let {
+            stringResource(AYMR.strings.display_mode_episode, formatEpisodeNumber(it.number))
+        }
+        SheetChoiceRow(
+            icon = SheetRowIcon(Icons.AutoMirrored.Outlined.Notes),
+            text = SheetRowText(stringResource(MR.strings.show_title), detail = titleExample),
+            chosen = !byNumber,
+            otherTexts = emptyList(),
+            actionLabel = null,
+            onClick = {
+                if (byNumber) onDisplayModeChanged(Anime.EPISODE_DISPLAY_NAME)
             },
-        ),
-        firstSelected = !byNumber,
-        onSelect = { first ->
-            onDisplayModeChanged(if (first) Anime.EPISODE_DISPLAY_NAME else Anime.EPISODE_DISPLAY_NUMBER)
-        },
-    )
+        )
+        SheetChoiceRow(
+            icon = SheetRowIcon(Icons.Outlined.Tag),
+            text = SheetRowText(stringResource(AYMR.strings.show_episode_number), detail = numberExample),
+            chosen = byNumber,
+            otherTexts = emptyList(),
+            actionLabel = null,
+            onClick = {
+                if (!byNumber) onDisplayModeChanged(Anime.EPISODE_DISPLAY_NUMBER)
+            },
+        )
+    }
+    LibrarySheetSection(stringResource(AYMR.strings.entry_sheet_show))
     val showPreviewsFlag = if (showPreviews) Anime.EPISODE_SHOW_NOT_PREVIEWS else Anime.EPISODE_SHOW_PREVIEWS
     val showSummariesFlag = if (showSummaries) Anime.EPISODE_SHOW_NOT_SUMMARIES else Anime.EPISODE_SHOW_SUMMARIES
-    SheetSwitchRow(
-        name = stringResource(AYMR.strings.entry_sheet_thumbnails),
-        icon = Icons.Outlined.Image,
-        checked = showPreviews,
-        onToggle = { onShowPreviewsEnabled(showPreviewsFlag) },
-    )
-    SheetSwitchRow(
-        name = stringResource(AYMR.strings.entry_sheet_summaries),
-        icon = Icons.AutoMirrored.Outlined.Subject,
-        checked = showSummaries,
-        onToggle = { onShowSummariesEnabled(showSummariesFlag) },
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(SheetRowGap)) {
+        SheetToggleRow(
+            icon = SheetRowIcon(Icons.Outlined.Image),
+            name = stringResource(AYMR.strings.entry_sheet_thumbnails),
+            checked = showPreviews,
+            onToggle = { onShowPreviewsEnabled(showPreviewsFlag) },
+        )
+        SheetToggleRow(
+            icon = SheetRowIcon(Icons.AutoMirrored.Outlined.Subject),
+            name = stringResource(AYMR.strings.entry_sheet_summaries),
+            checked = showSummaries,
+            onToggle = { onShowSummariesEnabled(showSummariesFlag) },
+        )
+    }
 }
 
 @Composable
@@ -334,9 +321,6 @@ private class PreviewEpisode(number: Int) {
     val filler = number % 12 == 0
 }
 
-private fun previewHalves(episodes: Collection<PreviewEpisode>, first: (PreviewEpisode) -> Boolean) =
-    HalfCounts(first = episodes.count(first), second = episodes.count { !first(it) })
-
 private fun TriState.allows(isFirst: Boolean) = this == TriState.DISABLED || (this == TriState.ENABLED_IS) == isFirst
 
 @Composable
@@ -373,7 +357,6 @@ internal fun EpisodeSheetPreview(
     EntrySheetPreviewFrame(
         page = page,
         title = title,
-        activeFilters = activeFilterCount(listOf(unseenFilter, downloadFilter), rangeActive = range != null),
         fontScale = fontScale,
         lowContrastCover = lowContrastCover,
         sheetWidthDp = sheetWidthDp,
@@ -404,12 +387,6 @@ internal fun EpisodeSheetPreview(
                         fillermarkedFilter = TriState.DISABLED,
                         downloadedOnly = downloadLocked,
                         range = range,
-                    ),
-                    counts = EpisodeHalfCounts(
-                        unseen = previewHalves(episodes.values) { !it.seen },
-                        downloaded = previewHalves(episodes.values) { it.downloaded },
-                        bookmarked = previewHalves(episodes.values) { it.bookmarked },
-                        filler = previewHalves(episodes.values) { it.filler },
                     ),
                     onResetFilters = {},
                     onOpenRange = {},

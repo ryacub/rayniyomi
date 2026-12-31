@@ -18,6 +18,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Arabic is a target language of the page translation. The app draws Arabic text in speech bubbles in the correct order (#1730).
 ### Changed
 
+- Title pages have Sort and Filter buttons under the list header, and each opens its own sheet (new UI only) (#1729).
 - The new Library interface puts Sort, Filter and list or grid controls in a pinned row on All, Manga and Anime (#1664).
 - Update the selected colors, icons, and unselected choice styling of Browse, global search, migration search, and source browse chips in the new interface (#1661).
 - With "Use new interface" on, Update and Install on the Extensions tab turn into a ring with a cancel cross. The row says Pending, Downloading and Installing, shows a check mark, and then moves to its new group (#1672).

@@ -63,6 +63,7 @@ import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.track.EntryType
 import eu.kanade.tachiyomi.ui.entries.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.recovery.RecoveryMedia
@@ -189,7 +190,9 @@ class AnimeScreen(
                 }
             }.takeIf { successState.anime.fetchType == FetchType.Episodes },
             onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
-            onFilterButtonClicked = screenModel::showSettingsDialog,
+            onFilterButtonClicked = { screenModel.showSettingsDialog() },
+            onSortButtonClicked = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
+            onDisplayOptionsClicked = { screenModel.showSettingsDialog(AllSettingsPage.DISPLAY) },
             onRefresh = screenModel::fetchAllFromSource,
             onContinueWatching = {
                 scope.launchIO {
@@ -304,7 +307,7 @@ class AnimeScreen(
                     },
                 )
             }
-            AnimeScreenModel.Dialog.EpisodeSettingsSheet -> {
+            is AnimeScreenModel.Dialog.EpisodeSettingsSheet -> {
                 val newUi = appGraph.uiPreferences.newUi().get()
                 val libraryPreferences = remember { appGraph.libraryPreferences }
                 EntrySheetCoverTheme(
@@ -333,10 +336,11 @@ class AnimeScreen(
                         sortIsDefault = episodeSortIsDefault(successState.anime, libraryPreferences),
                         onResetSort = screenModel::resetEpisodeSort,
                         newUi = newUi,
+                        page = dialog.page,
                     )
                 }
             }
-            AnimeScreenModel.Dialog.SeasonSettingsSheet -> {
+            is AnimeScreenModel.Dialog.SeasonSettingsSheet -> {
                 val newUi = appGraph.uiPreferences.newUi().get()
                 val libraryPreferences = remember { appGraph.libraryPreferences }
                 EntrySheetCoverTheme(
@@ -369,6 +373,7 @@ class AnimeScreen(
                         sortIsDefault = seasonSortIsDefault(successState.anime, libraryPreferences),
                         onResetSort = screenModel::resetSeasonSort,
                         newUi = newUi,
+                        page = dialog.page,
                     )
                 }
             }

@@ -68,6 +68,7 @@ internal sealed interface SheetRowMark {
     data object Dash : SheetRowMark
     data class Switch(val checked: Boolean) : SheetRowMark
     data class Arrow(val value: String) : SheetRowMark
+    data class Clear(val value: String) : SheetRowMark
 }
 
 @Composable
@@ -147,6 +148,15 @@ internal fun SheetMarkRow(
                     tint = detailColor,
                     modifier = Modifier.size(24.dp),
                 )
+            }
+            is SheetRowMark.Clear -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = mark.value,
+                    color = detailColor,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.widthIn(max = 120.dp),
+                )
+                Box(Modifier.size(24.dp))
             }
         }
     }
@@ -239,6 +249,7 @@ internal fun SheetFilterRow(
     oppositeName: String,
     state: TriState,
     onClick: () -> Unit,
+    oppositeIcon: SheetRowIcon? = null,
 ) {
     val off = SheetRowText(offName)
     val on = SheetRowText(onName, detail = stringResource(AYMR.strings.library_sheet_tap_again, oppositeName))
@@ -251,8 +262,9 @@ internal fun SheetFilterRow(
         TriState.ENABLED_NOT -> opposite
         TriState.DISABLED -> off
     }
+    val shownIcon = if (state == TriState.ENABLED_NOT) oppositeIcon ?: icon else icon
     SheetCheckRow(
-        icon = icon,
+        icon = shownIcon,
         text = text,
         state = if (state == TriState.DISABLED) ToggleableState.Off else ToggleableState.On,
         otherTexts = listOf(off, on, opposite) - text,

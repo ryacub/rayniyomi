@@ -23,30 +23,6 @@ private const val LARGEST_RANGE_NUMBER = 999_999_999
 
 data class ShownCount(val shown: Int, val total: Int)
 
-data class HalfCounts(val first: Int = 0, val second: Int = 0)
-
-data class EpisodeHalfCounts(
-    val unseen: HalfCounts = HalfCounts(),
-    val downloaded: HalfCounts = HalfCounts(),
-    val bookmarked: HalfCounts = HalfCounts(),
-    val filler: HalfCounts = HalfCounts(),
-)
-
-data class ChapterHalfCounts(
-    val unread: HalfCounts = HalfCounts(),
-    val downloaded: HalfCounts = HalfCounts(),
-    val bookmarked: HalfCounts = HalfCounts(),
-)
-
-data class SeasonHalfCounts(
-    val unseen: HalfCounts = HalfCounts(),
-    val downloaded: HalfCounts = HalfCounts(),
-    val started: HalfCounts = HalfCounts(),
-    val completed: HalfCounts = HalfCounts(),
-    val bookmarked: HalfCounts = HalfCounts(),
-    val filler: HalfCounts = HalfCounts(),
-)
-
 /** The number of each row of the title, and of each row that the other filters show. */
 data class RangeRows(val all: List<Double> = emptyList(), val beforeRange: List<Double> = emptyList())
 
@@ -83,21 +59,6 @@ internal enum class SeasonSortKind(val mode: Long) {
     FETCHED(Anime.SEASON_SORT_FETCHED),
 }
 
-internal fun seasonHalfCounts(seasons: List<AnimeSeasonItem>): SeasonHalfCounts {
-    fun halves(first: (AnimeSeasonItem) -> Boolean): HalfCounts {
-        val count = seasons.count(first)
-        return HalfCounts(first = count, second = seasons.size - count)
-    }
-    return SeasonHalfCounts(
-        unseen = halves { !it.seasonAnime.seen },
-        downloaded = halves { it.downloadCount > 0 || it.seasonAnime.anime.isLocal() },
-        started = halves { it.seasonAnime.hasStarted },
-        completed = halves { it.seasonAnime.anime.status.toInt() == SAnime.COMPLETED },
-        bookmarked = halves { it.seasonAnime.hasBookmarks },
-        filler = halves { it.seasonAnime.hasFillermarks },
-    )
-}
-
 internal fun seasonSortKind(mode: Long): SeasonSortKind =
     SeasonSortKind.entries.firstOrNull { it.mode == mode } ?: SeasonSortKind.SOURCE
 
@@ -121,61 +82,12 @@ internal fun activeFilterCount(
     rangeActive: Boolean = false,
 ): Int = filters.count { it != TriState.DISABLED } + listOf(scanlatorActive, rangeActive).count { it }
 
+internal fun AnimeSeasonItem.countsAsDownloaded(): Boolean = downloadCount > 0 || seasonAnime.anime.isLocal()
+
 internal fun episodeShownCount(
     visible: List<EpisodeList.Item>,
     all: List<EpisodeList.Item>,
 ): ShownCount = ShownCount(shown = visible.size, total = all.size)
-
-internal fun episodeHalfCounts(anime: Anime?, episodes: List<EpisodeList.Item>): EpisodeHalfCounts {
-    val isLocal = anime?.isLocal() == true
-    return EpisodeHalfCounts(
-        unseen = HalfCounts(
-            first = episodes.count { !it.episode.seen },
-            second = episodes.count { it.episode.seen },
-        ),
-        downloaded = HalfCounts(
-            first = episodes.count { it.isDownloaded || isLocal },
-            second = episodes.count { !(it.isDownloaded || isLocal) },
-        ),
-        bookmarked = HalfCounts(
-            first = episodes.count { it.episode.bookmark },
-            second = episodes.count { !it.episode.bookmark },
-        ),
-        filler = HalfCounts(
-            first = episodes.count { it.episode.fillermark },
-            second = episodes.count { !it.episode.fillermark },
-        ),
-    )
-}
-
-internal fun chapterHalfCounts(
-    manga: Manga,
-    chapters: List<ChapterList.Item>,
-    linkedManga: Manga?,
-    linkedChapters: List<ChapterList.Item>,
-): ChapterHalfCounts {
-    val isLocalManga = manga.isLocal()
-    val isLocalLinkedManga = linkedManga?.isLocal() == true
-    fun rows(half: (ChapterList.Item, Boolean) -> Boolean): Int {
-        val openedRows = chapters.filter { half(it, isLocalManga) }
-        val linkedRows = linkedChapters.filter { half(it, isLocalLinkedManga) }
-        return chapterRowNumbers(openedRows, linkedManga, linkedRows).size
-    }
-    return ChapterHalfCounts(
-        unread = HalfCounts(
-            first = rows { item, _ -> !item.chapter.read },
-            second = rows { item, _ -> item.chapter.read },
-        ),
-        downloaded = HalfCounts(
-            first = rows { item, isLocal -> item.isDownloaded || isLocal },
-            second = rows { item, isLocal -> !(item.isDownloaded || isLocal) },
-        ),
-        bookmarked = HalfCounts(
-            first = rows { item, _ -> item.chapter.bookmark },
-            second = rows { item, _ -> !item.chapter.bookmark },
-        ),
-    )
-}
 
 internal fun chapterRowNumbers(
     chapters: List<ChapterList.Item>,

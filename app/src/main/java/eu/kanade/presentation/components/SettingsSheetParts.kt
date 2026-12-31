@@ -144,34 +144,6 @@ internal fun SingleChoiceChips(
 }
 
 @Composable
-internal fun MultiChoiceChips(label: String, chips: ImmutableList<SheetChip>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = label },
-    ) {
-        SettingsSectionLabel(label)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-        ) {
-            chips.forEach { chip ->
-                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                    SettingsFilterChip(
-                        label = chip.label,
-                        selected = chip.selected,
-                        onClick = chip.onClick,
-                        singleChoice = false,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SettingsFilterChip(
     label: String,
     selected: Boolean,

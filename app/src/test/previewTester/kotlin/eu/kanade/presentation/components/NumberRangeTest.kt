@@ -202,6 +202,51 @@ class NumberRangeTest {
     }
 
     @Test
+    fun `range row keeps its height when a range turns on`() {
+        var active by mutableStateOf(false)
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                NumberRangeRow(
+                    name = "Episodes",
+                    value = if (active) "101–200" else "All",
+                    active = active,
+                    onOpen = {},
+                    onClear = { active = false },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        val off = bounds(composeRule.onNodeWithContentDescription("Episodes"))
+        active = true
+        composeRule.waitForIdle()
+        val on = bounds(composeRule.onNodeWithContentDescription("Episodes"))
+        assertEquals(off.height, on.height, 0.5f)
+    }
+
+    @Test
+    fun `clear cross has a 48 dp target and does not open the page`() {
+        var opened = 0
+        var cleared = 0
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                NumberRangeRow(
+                    name = "Episodes",
+                    value = "101–200",
+                    active = true,
+                    onOpen = { opened++ },
+                    onClear = { cleared++ },
+                )
+            }
+        }
+        val cross = composeRule.onNodeWithContentDescription(clearRangeText)
+        val bounds = bounds(cross)
+        assertTrue("cross is ${bounds.width} by ${bounds.height}", bounds.width >= 48f && bounds.height >= 48f)
+        cross.performClick()
+        assertEquals(0, opened)
+        assertEquals(1, cleared)
+    }
+
+    @Test
     fun `focusedRangeControlsHaveThePrimaryOutline`() {
         var showRow by mutableStateOf(true)
         composeRule.setContent {

@@ -68,7 +68,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 private const val MAX_RANGE_DIGITS = 9
 private const val BLOCKS_PER_LINE = 3
-private val RowShape = RoundedCornerShape(27.dp)
 
 internal data class RangeDraft(val from: String = "", val to: String = "") {
     fun toRange(): EntryNumberRange? = EntryNumberRange.of(from.toIntOrNull(), to.toIntOrNull())
@@ -99,95 +98,41 @@ internal fun NumberRangeRow(
     onOpen: () -> Unit,
     onClear: () -> Unit,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
-    val detailColor = if (active) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .background(if (active) colorScheme.secondaryContainer else Color.Transparent, RowShape)
-            .then(
-                when {
-                    focused -> Modifier.border(2.dp, colorScheme.primary, RowShape)
-                    active -> Modifier.border(1.dp, colorScheme.primary, RowShape)
-                    else -> Modifier
-                },
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 54.dp)
-                .clip(RowShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = LocalIndication.current,
-                    role = Role.Button,
-                    onClick = onOpen,
-                )
-                .semantics {
-                    contentDescription = name
-                    stateDescription = value
-                }
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = if (active) Icons.Outlined.Check else Icons.Outlined.Tag,
-                contentDescription = null,
-                tint = detailColor,
-                modifier = Modifier.size(20.dp),
-            )
-            RangeRowText(
-                name = name,
-                value = value,
-                nameColor = if (active) colorScheme.onSecondaryContainer else colorScheme.onSurface,
-                valueColor = detailColor,
-                modifier = Modifier.weight(1f),
-            )
-            if (!active) {
-                Icon(
-                    imageVector = Icons.Outlined.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = detailColor,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+    val action = Modifier
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            role = Role.Button,
+            onClick = onOpen,
+        )
+        .semantics {
+            contentDescription = name
+            stateDescription = value
         }
+    Box(Modifier.fillMaxWidth()) {
+        SheetMarkRow(
+            text = SheetRowText(name),
+            mark = if (active) SheetRowMark.Clear(value) else SheetRowMark.Arrow(value),
+            chosen = active,
+            interactionSource = interactionSource,
+            action = action,
+            icon = SheetRowIcon(Icons.Outlined.Tag),
+        )
         if (active) {
-            IconButton(onClick = onClear, modifier = Modifier.size(48.dp).focusRing(CircleShape)) {
+            IconButton(
+                onClick = onClear,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(top = 6.dp, end = 12.dp)
+                    .size(48.dp)
+                    .focusRing(CircleShape),
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
                     contentDescription = stringResource(AYMR.strings.entry_sheet_range_clear),
-                    tint = detailColor,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun RangeRowText(
-    name: String,
-    value: String,
-    nameColor: Color,
-    valueColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val style = MaterialTheme.typography.bodyMedium
-    if (isLargeTextSheet()) {
-        Column(modifier) {
-            Text(text = name, color = nameColor, style = style)
-            Text(text = value, color = valueColor, style = style)
-        }
-    } else {
-        Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = name, color = nameColor, style = style, modifier = Modifier.weight(1f))
-            Text(text = value, color = valueColor, style = style)
         }
     }
 }
@@ -208,7 +153,12 @@ internal fun NumberRangePage(
 ) {
     Column(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            RangePageTitleRow(title = title, onBack = onBack, onClear = onClear)
+            SheetPageTitleRow(
+                title = title,
+                onBack = onBack,
+                actionText = stringResource(AYMR.strings.browse_recent_searches_clear),
+                onAction = onClear,
+            )
             RangeFields(draft = draft, onDraftChange = onDraftChange)
             Text(
                 text = partLabel,
@@ -235,7 +185,13 @@ internal fun NumberRangePage(
 }
 
 @Composable
-private fun RangePageTitleRow(title: String, onBack: () -> Unit, onClear: () -> Unit) {
+internal fun SheetPageTitleRow(
+    title: String,
+    onBack: () -> Unit,
+    actionText: String,
+    onAction: () -> Unit,
+    actionEnabled: Boolean = true,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -257,11 +213,12 @@ private fun RangePageTitleRow(title: String, onBack: () -> Unit, onClear: () -> 
         )
         val interactionSource = remember { MutableInteractionSource() }
         TextButton(
-            onClick = onClear,
+            onClick = onAction,
+            enabled = actionEnabled,
             border = focusedBorder(interactionSource),
             interactionSource = interactionSource,
         ) {
-            Text(stringResource(AYMR.strings.browse_recent_searches_clear))
+            Text(actionText)
         }
     }
 }
