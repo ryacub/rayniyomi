@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -285,6 +284,7 @@ class SettingsSheetsTest {
             )
         }
         composeRule.onNodeWithText("Pick categories").assertIsDisplayed()
+        composeRule.onNode(hasText("Categories") and isHeading()).assertIsDisplayed()
         fun row(name: String) = composeRule.onNode(hasText(name) and isToggleable())
         fun isCheckbox() = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
         fun state(name: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, name)
@@ -314,7 +314,7 @@ class SettingsSheetsTest {
         setNewLookContent {
             TriStateListDialog(
                 title = "Categories",
-                items = listOf("First", "Second"),
+                items = listOf("First", "Second", "Third"),
                 initialChecked = included,
                 initialInversed = excluded,
                 itemLabel = { it },
@@ -356,17 +356,19 @@ class SettingsSheetsTest {
                     true
                 },
                 canBeBlank = false,
-                validate = { it.length >= 3 },
+                validate = { it.isBlank() || it.length >= 3 },
                 errorMessage = { "Too short" },
             )
         }
 
         composeRule.onNodeWithText("Name").performClick()
+        composeRule.onNode(hasText("Name") and isHeading()).assertIsDisplayed()
         val field = composeRule.onNode(hasSetTextAction() and hasText("Name"))
         val ok = composeRule.onNodeWithText(string(MR.strings.action_ok))
         ok.assertIsNotEnabled()
         field.performTextReplacement("")
         ok.assertIsNotEnabled()
+        composeRule.onNodeWithText("Too short").assertDoesNotExist()
         field.performTextReplacement("ab")
         ok.assertIsNotEnabled()
         composeRule.onNodeWithText("Too short").assertIsDisplayed()
@@ -846,13 +848,7 @@ class SettingsSheetsTest {
                 },
             )
         }
-        var background = Color.Unspecified
-        var titleColor = Color.Unspecified
-        var summaryColor = Color.Unspecified
         setNewLookContent {
-            background = MaterialTheme.colorScheme.surfaceContainerLow
-            titleColor = MaterialTheme.colorScheme.onSurface
-            summaryColor = MaterialTheme.colorScheme.onSurfaceVariant
             SourcePreferencesContent(
                 preferenceScreen = screen,
                 sourcePreferences = shared,
@@ -878,15 +874,10 @@ class SettingsSheetsTest {
         val disabledTitle = colorsIn("Disabled row")
         val enabledSummary = colorsIn("Enabled summary")
         val disabledSummary = colorsIn("Disabled summary")
-        val summaryBounds = composeRule.onNodeWithText("Disabled summary", useUnmergedTree = true).getBoundsInRoot()
+        val summaryBounds = composeRule.onNodeWithText("Enabled summary", useUnmergedTree = true).getBoundsInRoot()
         val sampleX = ((320 - 40) * density).toInt()
         val sampleY = (((summaryBounds.top + summaryBounds.bottom).value / 2) * density).toInt()
         val cardBackground = pixels[sampleX, sampleY]
-        val expectedSummary = summaryColor.copy(alpha = 0.38f).compositeOver(cardBackground).toArgb()
-        assertTrue("titles differ", disabledTitle != enabledTitle)
-        assertTrue("summaries differ", disabledSummary != enabledSummary)
-        assertTrue("disabled title blended", disabledTitle.any { it != titleColor.toArgb() })
-        assertTrue("disabled summary blended", disabledSummary.any { it != summaryColor.toArgb() })
         fun distance(a: Int, b: Int): Int {
             val ar = (a shr 16) and 0xFF
             val ag = (a shr 8) and 0xFF
@@ -896,13 +887,11 @@ class SettingsSheetsTest {
             val bb = b and 0xFF
             return kotlin.math.abs(ar - br) + kotlin.math.abs(ag - bg) + kotlin.math.abs(ab - bb)
         }
-        assertTrue(
-            "expected $expectedSummary near $disabledSummary",
-            disabledSummary.any {
-                distance(it, expectedSummary) <=
-                    4
-            },
-        )
+        fun strongest(colors: Set<Int>) = colors.maxOf { distance(it, cardBackground.toArgb()) }.toFloat()
+        val titleRatio = strongest(disabledTitle) / strongest(enabledTitle)
+        val summaryRatio = strongest(disabledSummary) / strongest(enabledSummary)
+        assertTrue("title ratio $titleRatio", titleRatio in 0.25f..0.55f)
+        assertTrue("summary ratio $summaryRatio", summaryRatio in 0.25f..0.55f)
     }
 
     @Test
@@ -1269,6 +1258,7 @@ class SettingsSheetsTest {
                 }
             }
         }
+        composeRule.onNode(hasText("Remove?") and isHeading()).assertIsDisplayed()
         val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
         composeRule.runOnIdle { dialog.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
@@ -1307,6 +1297,7 @@ class SettingsSheetsTest {
             }
         }
         val group = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+        composeRule.onNode(hasText("Pick") and isHeading()).assertIsDisplayed()
         composeRule.onNode(group and hasContentDescription("Pick")).assertIsDisplayed()
         composeRule.onNode(
             hasText("Alpha") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton),

@@ -16,7 +16,6 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.FilterHeader
 import eu.kanade.presentation.components.SettingsSectionLabel
 import eu.kanade.presentation.components.SheetCheckRow
-import eu.kanade.presentation.components.SheetFilterRow
 import eu.kanade.presentation.components.SheetRowGap
 import eu.kanade.presentation.components.SheetRowText
 import eu.kanade.presentation.components.SortChoice
@@ -89,25 +88,26 @@ internal fun LibrarySheetSection(text: String) {
 
 @Composable
 private fun FilterItemRow(item: LibraryFilterItem) {
-    if (item.onToggle == null) {
-        SheetCheckRow(
-            icon = item.shownIcon(),
-            text = SheetRowText(
-                item.offName,
-                detail = stringResource(AYMR.strings.library_sheet_downloaded_locked),
-            ),
-            state = if (item.state == TriState.DISABLED) ToggleableState.Off else ToggleableState.On,
-            otherTexts = emptyList(),
-            onClick = null,
+    val off = SheetRowText(item.offName)
+    val on = SheetRowText(item.onName, detail = stringResource(AYMR.strings.library_sheet_tap_again, item.oppositeName))
+    val opposite = SheetRowText(
+        item.oppositeName,
+        detail = stringResource(AYMR.strings.library_sheet_tap_again_off),
+    )
+    val text = when {
+        item.onToggle == null -> SheetRowText(
+            item.offName,
+            detail = stringResource(AYMR.strings.library_sheet_downloaded_locked),
         )
-        return
+        item.state == TriState.ENABLED_IS -> on
+        item.state == TriState.ENABLED_NOT -> opposite
+        else -> off
     }
-    SheetFilterRow(
+    SheetCheckRow(
         icon = item.shownIcon(),
-        offName = item.offName,
-        onName = item.onName,
-        oppositeName = item.oppositeName,
-        state = item.state,
+        text = text,
+        state = if (item.state == TriState.DISABLED) ToggleableState.Off else ToggleableState.On,
+        otherTexts = if (item.onToggle == null) emptyList() else listOf(off, on, opposite) - text,
         onClick = item.onToggle,
     )
 }
