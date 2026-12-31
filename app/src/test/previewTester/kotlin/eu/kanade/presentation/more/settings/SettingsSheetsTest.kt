@@ -347,6 +347,114 @@ class SettingsSheetsTest {
     }
 
     @Test
+    fun threeStateSheetRestoresBeforeCategoriesLoad() {
+        val categories = listOf("First", "Second", "Third")
+        var loadedCategories by mutableStateOf(categories)
+        var confirms = 0
+        var included: List<String>? = null
+        var excluded: List<String>? = null
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(LocalNewSettingsLook provides true) {
+                    TriStateListDialog(
+                        title = "Categories",
+                        items = loadedCategories,
+                        initialChecked = listOf("First"),
+                        initialInversed = listOf("Second"),
+                        itemLabel = { it },
+                        onDismissRequest = {},
+                        onValueChanged = { newIncluded, newExcluded ->
+                            confirms++
+                            included = newIncluded
+                            excluded = newExcluded
+                        },
+                    )
+                }
+            }
+        }
+        fun row(name: String) = composeRule.onNode(hasText(name) and isToggleable())
+        fun state(name: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, name)
+        row("Include First").assert(state(string(MR.strings.on)))
+        row("Exclude Second").assert(state(string(MR.strings.on)))
+        row("Third").assert(state(string(MR.strings.off)))
+        row("Third").performClick()
+        row("Include Third").assert(state(string(MR.strings.on)))
+
+        loadedCategories = emptyList()
+        composeRule.waitForIdle()
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(MR.strings.action_ok)).assertDoesNotExist()
+        composeRule.onNodeWithText("Categories").assertDoesNotExist()
+        assertEquals(0, confirms)
+
+        loadedCategories = categories
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText("Categories") and isHeading()).assertIsDisplayed()
+        row("Include First").assert(state(string(MR.strings.on)))
+        row("Exclude Second").assert(state(string(MR.strings.on)))
+        row("Include Third").assert(state(string(MR.strings.on)))
+        composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, confirms)
+        assertEquals(listOf("First", "Third"), included)
+        assertEquals(listOf("Second"), excluded)
+    }
+
+    @Test
+    fun oldThreeStateDialogRestoresBeforeCategoriesLoad() {
+        val categories = listOf("First", "Second", "Third")
+        var loadedCategories by mutableStateOf(categories)
+        var confirms = 0
+        var included: List<String>? = null
+        var excluded: List<String>? = null
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(LocalNewSettingsLook provides false) {
+                    TriStateListDialog(
+                        title = "Categories",
+                        items = loadedCategories,
+                        initialChecked = listOf("First"),
+                        initialInversed = listOf("Second"),
+                        itemLabel = { it },
+                        onDismissRequest = {},
+                        onValueChanged = { newIncluded, newExcluded ->
+                            confirms++
+                            included = newIncluded
+                            excluded = newExcluded
+                        },
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("Third").performClick()
+        composeRule.waitForIdle()
+
+        loadedCategories = emptyList()
+        composeRule.waitForIdle()
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(MR.strings.action_ok)).assertDoesNotExist()
+        composeRule.onNodeWithText("Categories").assertDoesNotExist()
+        assertEquals(0, confirms)
+
+        loadedCategories = categories
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Categories").assertIsDisplayed()
+        composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, confirms)
+        assertEquals(listOf("First", "Third"), included)
+        assertEquals(listOf("Second"), excluded)
+    }
+
+    @Test
     fun textLocksOkUntilItIsValid() {
         var value by mutableStateOf("abc")
         val writes = mutableListOf<String>()
