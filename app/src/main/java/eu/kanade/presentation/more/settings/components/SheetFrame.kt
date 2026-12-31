@@ -22,10 +22,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.PairLayout
 import eu.kanade.presentation.components.SettingsSheetTitleRow
@@ -75,7 +75,11 @@ internal fun SheetButtons(
                 shape = CircleShape,
                 contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
-                Text(text = stringResource(MR.strings.action_cancel), textAlign = TextAlign.Center)
+                Text(
+                    text = stringResource(MR.strings.action_cancel),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
             }
         },
         second = {
@@ -90,7 +94,7 @@ internal fun SheetButtons(
                 colors = confirmColors,
                 contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
-                Text(text = confirmText, textAlign = TextAlign.Center)
+                Text(text = confirmText, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }
         },
         modifier = Modifier.padding(vertical = 8.dp),

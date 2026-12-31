@@ -61,12 +61,8 @@ internal fun SourcePreferenceEditTextDialog(
     var validationError by rememberSaveable { mutableStateOf<String?>(null) }
     var draft by rememberSaveable { mutableStateOf(model.currentValue) }
 
-    val clearDescription = stringResource(MR.strings.pref_source_preference_clear_text)
-    val inputDescriptionFormat = stringResource(MR.strings.pref_source_preference_input_a11y)
     val dialogTitleFallback = stringResource(MR.strings.pref_source_preference_dialog_title_fallback)
     val invalidInputMessage = stringResource(MR.strings.pref_source_preference_invalid_input)
-    val noneText = stringResource(MR.strings.none)
-    val scope = rememberCoroutineScope()
 
     TextPreferenceWidget(
         modifier = Modifier.semantics {
@@ -93,7 +89,6 @@ internal fun SourcePreferenceEditTextDialog(
     val confirmFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
     var editTextRef by remember { mutableStateOf<EditText?>(null) }
-    var inputFocused by remember { mutableStateOf(false) }
     val dialogTitle = model.dialogTitle
         ?.takeUnless { it.isBlank() }
         ?: model.title.takeUnless { it.isBlank() }
@@ -132,12 +127,6 @@ internal fun SourcePreferenceEditTextDialog(
                 validationError = null
             },
             modifier = modifier,
-            clearDescription = clearDescription,
-            inputDescriptionFormat = inputDescriptionFormat,
-            noneText = noneText,
-            scope = scope,
-            inputFocused = inputFocused,
-            onInputFocusChange = { inputFocused = it },
         )
     }
 
@@ -217,13 +206,12 @@ private fun SourceEditTextFields(
     onEditText: (EditText) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
-    clearDescription: String,
-    inputDescriptionFormat: String,
-    noneText: String,
-    scope: kotlinx.coroutines.CoroutineScope,
-    inputFocused: Boolean,
-    onInputFocusChange: (Boolean) -> Unit,
 ) {
+    val clearDescription = stringResource(MR.strings.pref_source_preference_clear_text)
+    val inputDescriptionFormat = stringResource(MR.strings.pref_source_preference_input_a11y)
+    val noneText = stringResource(MR.strings.none)
+    val scope = rememberCoroutineScope()
+    var inputFocused by remember { mutableStateOf(false) }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -272,7 +260,7 @@ private fun SourceEditTextFields(
                     setIncognito(scope)
                     if (newUi) {
                         background = null
-                        setOnFocusChangeListener { _, hasFocus -> onInputFocusChange(hasFocus) }
+                        setOnFocusChangeListener { _, hasFocus -> inputFocused = hasFocus }
                     }
                     model.onBindEditText?.invoke(this)
                     setText(model.currentValue)

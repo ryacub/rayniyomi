@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,29 +59,24 @@ internal fun <T> ThreeStateSheetContent(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    SheetScrollBody(
-        title = { SheetTitle(title) },
-        buttons = {
-            SheetButtons(
-                confirmText = stringResource(MR.strings.action_ok),
-                onConfirm = onConfirm,
-                onCancel = onCancel,
-            )
-        },
-    ) {
-        if (message != null) {
-            Text(
-                text = message,
-                modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp),
+    Column {
+        SheetTitle(title)
+        ScrollbarLazyColumn(
+            modifier = Modifier.weight(1f, fill = false),
+            contentPadding = PaddingValues(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(SheetRowGap),
         ) {
-            items.forEachIndexed { index, item ->
+            if (message != null) {
+                item {
+                    Text(
+                        text = message,
+                        modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            itemsIndexed(items) { index, item ->
                 val label = itemLabel(item)
                 SheetFilterRow(
                     icon = null,
@@ -92,6 +88,11 @@ internal fun <T> ThreeStateSheetContent(
                 )
             }
         }
+        SheetButtons(
+            confirmText = stringResource(MR.strings.action_ok),
+            onConfirm = onConfirm,
+            onCancel = onCancel,
+        )
     }
 }
 

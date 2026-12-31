@@ -98,6 +98,7 @@ internal fun TextFieldSheetContent(
                 .padding(horizontal = 24.dp, vertical = 8.dp),
             isSecret = isSecret,
             singleLine = singleLine,
+            onClear = { onTextChange(TextFieldValue("")) },
             errorMessage = error,
         )
     }

@@ -42,6 +42,7 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.TwoStatePreference
 import androidx.preference.getOnBindEditTextListener
 import eu.kanade.presentation.browse.BrowseGroupCard
+import eu.kanade.presentation.more.settings.LocalNewSettingsLook
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
 import eu.kanade.presentation.more.settings.widget.ListPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
@@ -102,7 +103,7 @@ fun SourcePreferencesContent(
 
     CompositionLocalProvider(
         LocalPreferenceMinHeight provides if (newUi) JOINED_ROW_MIN_HEIGHT else LocalPreferenceMinHeight.current,
-        eu.kanade.presentation.more.settings.LocalNewSettingsLook provides newUi,
+        LocalNewSettingsLook provides newUi,
     ) {
         ScrollbarLazyColumn(
             modifier = Modifier

@@ -1,21 +1,20 @@
 package eu.kanade.presentation.more.settings.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.SettingsSheet
 import eu.kanade.presentation.components.SheetCheckRow
@@ -65,8 +64,8 @@ internal fun <T> ChoiceSheetContent(
                 .weight(1f, fill = false)
                 .selectableGroup()
                 .semantics { contentDescription = title },
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            verticalArrangement = Arrangement.spacedBy(SheetRowGap, androidx.compose.ui.Alignment.Top),
+            contentPadding = PaddingValues(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(SheetRowGap, Alignment.Top),
         ) {
             entries.entries.forEach { (key, value) ->
                 item {
@@ -119,8 +118,8 @@ internal fun MultiChoiceSheetContent(
         SheetTitle(title)
         ScrollbarLazyColumn(
             modifier = Modifier.weight(1f, fill = false),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            verticalArrangement = Arrangement.spacedBy(SheetRowGap, androidx.compose.ui.Alignment.Top),
+            contentPadding = PaddingValues(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(SheetRowGap, Alignment.Top),
         ) {
             entries.entries.forEach { (key, value) ->
                 item(key = key) {
@@ -128,11 +127,7 @@ internal fun MultiChoiceSheetContent(
                     SheetCheckRow(
                         icon = null,
                         text = SheetRowText(value),
-                        state = if (checked) {
-                            androidx.compose.ui.state.ToggleableState.On
-                        } else {
-                            androidx.compose.ui.state.ToggleableState.Off
-                        },
+                        state = if (checked) ToggleableState.On else ToggleableState.Off,
                         otherTexts = emptyList(),
                         onClick = { onToggle(key) },
                     )

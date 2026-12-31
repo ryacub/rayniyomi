@@ -1,9 +1,12 @@
 package eu.kanade.presentation.more.settings
 
 import android.app.Application
+import android.content.Context
 import android.widget.EditText
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +22,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -41,10 +45,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.preference.ListPreference
 import androidx.test.core.app.ApplicationProvider
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
@@ -53,6 +60,7 @@ import eu.kanade.presentation.more.settings.components.MultiChoiceSheetContent
 import eu.kanade.presentation.more.settings.components.QuestionSheetContent
 import eu.kanade.presentation.more.settings.components.TextFieldSheetContent
 import eu.kanade.presentation.more.settings.components.ThreeStateSheetContent
+import eu.kanade.presentation.more.settings.components.redActionColors
 import eu.kanade.presentation.more.settings.widget.EditTextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.ListPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.MultiSelectListPreferenceWidget
@@ -65,6 +73,8 @@ import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceEditTextDialog
 import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceEditTextUiModel
 import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceMultiSelectDialog
 import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferenceMultiSelectUiModel
+import eu.kanade.tachiyomi.ui.browse.sourceprefs.SourcePreferencesContent
+import eu.kanade.tachiyomi.ui.browse.sourceprefs.buildSourcePreferenceScreen
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.every
 import io.mockk.mockk
@@ -77,6 +87,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -87,9 +98,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
+import androidx.preference.Preference as AndroidPreference
 import tachiyomi.core.common.preference.Preference as PreferenceData
 
 @RunWith(RobolectricTestRunner::class)
@@ -179,15 +192,20 @@ class SettingsSheetsTest {
 
     @Test
     fun refusedChoiceKeepsTheOldValue() {
-        var stored by mutableStateOf("a")
+        val preference = TestPreference("a")
+        var writes = 0
         setNewLookContent {
-            ListPreferenceWidget(
-                value = stored,
-                title = "Pick",
-                subtitle = null,
-                icon = null,
-                entries = mapOf("a" to "Alpha", "b" to "Beta"),
-                onValueChange = {},
+            PreferenceItem(
+                Preference.PreferenceItem.ListPreference(
+                    preference = preference,
+                    entries = persistentMapOf("a" to "Alpha", "b" to "Beta"),
+                    title = "Pick",
+                    onValueChanged = {
+                        writes++
+                        false
+                    },
+                ),
+                highlightKey = null,
             )
         }
 
@@ -196,7 +214,8 @@ class SettingsSheetsTest {
         composeRule.onNode(hasText("Beta") and radio).performClick()
         composeRule.waitForIdle()
 
-        assertEquals("a", stored)
+        assertEquals("a", preference.get())
+        assertEquals(1, writes)
         composeRule.onNodeWithText("Beta").assertDoesNotExist()
     }
 
@@ -229,6 +248,7 @@ class SettingsSheetsTest {
         composeRule.onNodeWithText("Several").performClick()
         composeRule.onNode(hasText("Several") and isHeading()).assertIsDisplayed()
         composeRule.onNode(hasText("Beta") and isToggleable()).performClick()
+        composeRule.onNode(hasText("Gamma") and isToggleable()).performClick()
         composeRule.onNodeWithText(string(MR.strings.action_cancel)).performClick()
         composeRule.waitForIdle()
         assertTrue(writes.isEmpty())
@@ -244,30 +264,37 @@ class SettingsSheetsTest {
 
     @Test
     fun threeStatesNameTheNextTap() {
+        var writes = 0
         setNewLookContent {
-            var included by mutableStateOf(listOf<String>())
-            var excluded by mutableStateOf(listOf<String>())
             TriStateListDialog(
                 title = "Categories",
                 items = listOf("Watching"),
-                initialChecked = included,
-                initialInversed = excluded,
+                initialChecked = emptyList(),
+                initialInversed = emptyList(),
                 itemLabel = { it },
                 onDismissRequest = {},
-                onValueChanged = { i, e ->
-                    included = i
-                    excluded = e
-                },
+                onValueChanged = { _, _ -> writes++ },
             )
         }
+        fun row(name: String) = composeRule.onNode(hasText(name) and isToggleable())
+        fun isCheckbox() = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+        fun state(name: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, name)
 
-        composeRule.onNode(hasText("Watching") and isToggleable()).assertIsDisplayed()
-        composeRule.onNode(hasText("Watching") and isToggleable()).performClick()
-        composeRule.onNode(hasText("Include Watching") and isToggleable()).assertIsDisplayed()
-        composeRule.onNode(hasText("Include Watching") and isToggleable()).performClick()
-        composeRule.onNode(hasText("Exclude Watching") and isToggleable()).assertIsDisplayed()
-        composeRule.onNode(hasText("Exclude Watching") and isToggleable()).performClick()
-        composeRule.onNode(hasText("Watching") and isToggleable()).assertIsDisplayed()
+        row("Watching").assert(isCheckbox()).assert(state("Off")).assertIsDisplayed()
+        composeRule.onNodeWithText("Tap again: Exclude Watching").assertDoesNotExist()
+        row("Watching").performClick()
+
+        row("Include Watching").assert(isCheckbox()).assert(state("On")).assertIsDisplayed()
+        composeRule.onNodeWithText("Tap again: Exclude Watching").assertIsDisplayed()
+        row("Include Watching").performClick()
+
+        row("Exclude Watching").assert(isCheckbox()).assert(state("On")).assertIsDisplayed()
+        composeRule.onNodeWithText("Tap again: off").assertIsDisplayed()
+        row("Exclude Watching").performClick()
+
+        row("Watching").assert(isCheckbox()).assert(state("Off")).assertIsDisplayed()
+        composeRule.onNodeWithText("Tap again: off").assertDoesNotExist()
+        assertEquals(0, writes)
     }
 
     @Test
@@ -404,13 +431,20 @@ class SettingsSheetsTest {
         }
 
         composeRule.onNodeWithText("Token").performClick()
+        val field = composeRule.onNode(hasSetTextAction() and hasText("Token"))
         assertEquals("", editableText())
+        field.performTextInput("abc")
+        assertNotEquals("abc", editableText())
         composeRule.onNodeWithContentDescription(string(MR.strings.action_show_text)).performClick()
-        composeRule.onNodeWithContentDescription(string(MR.strings.action_hide_text)).assertIsDisplayed()
+        composeRule.waitForIdle()
+        assertEquals("abc", editableText())
+        composeRule.onNodeWithContentDescription(string(MR.strings.action_hide_text)).performClick()
+        composeRule.waitForIdle()
+        assertNotEquals("abc", editableText())
     }
 
     @Test
-    fun sourceListOpensAsASheet() {
+    fun sourceMultiSelectOpensAsASheet() {
         var selected by mutableStateOf(setOf("a"))
         setNewLookContent {
             SourcePreferenceMultiSelectDialog(
@@ -433,6 +467,76 @@ class SettingsSheetsTest {
         composeRule.waitForIdle()
 
         assertEquals(setOf("a", "b"), selected)
+    }
+
+    @Test
+    fun sourceListOpensAsASheet() {
+        val context = RuntimeEnvironment.getApplication()
+        val shared = context.getSharedPreferences("r1317_source_list", Context.MODE_PRIVATE)
+        shared.edit().clear().commit()
+        val screen = buildSourcePreferenceScreen(context, shared) { parent ->
+            parent.addPreference(
+                ListPreference(context).apply {
+                    key = "mode"
+                    title = "Mode"
+                    entries = arrayOf("Alpha", "Beta")
+                    entryValues = arrayOf("a", "b")
+                    value = "a"
+                },
+            )
+        }
+        setNewLookContent {
+            SourcePreferencesContent(
+                preferenceScreen = screen,
+                sourcePreferences = shared,
+                contentPadding = PaddingValues(0.dp),
+                newUi = true,
+            )
+        }
+
+        composeRule.onNodeWithText("Mode").performClick()
+        val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        composeRule.onNode(hasText("Beta") and radio).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("b", shared.getString("mode", null))
+    }
+
+    @Test
+    fun sourceListRefusalKeepsTheOldValue() {
+        val context = RuntimeEnvironment.getApplication()
+        val shared = context.getSharedPreferences("r1317_source_list_reject", Context.MODE_PRIVATE)
+        shared.edit().clear().commit()
+        var rejected = 0
+        val screen = buildSourcePreferenceScreen(context, shared) { parent ->
+            parent.addPreference(
+                ListPreference(context).apply {
+                    key = "mode"
+                    title = "Mode"
+                    entries = arrayOf("Alpha", "Beta")
+                    entryValues = arrayOf("a", "b")
+                    value = "a"
+                    onPreferenceChangeListener = AndroidPreference.OnPreferenceChangeListener { _, _ -> false }
+                },
+            )
+        }
+        setNewLookContent {
+            SourcePreferencesContent(
+                preferenceScreen = screen,
+                sourcePreferences = shared,
+                contentPadding = PaddingValues(0.dp),
+                newUi = true,
+                onChangeRejected = { rejected++ },
+            )
+        }
+
+        composeRule.onNodeWithText("Mode").performClick()
+        val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        composeRule.onNode(hasText("Beta") and radio).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("a", shared.getString("mode", "a"))
+        assertEquals(1, rejected)
     }
 
     @Test
@@ -485,7 +589,7 @@ class SettingsSheetsTest {
 
         composeRule.onNodeWithText("Server").performClick()
         composeRule.onNode(hasText("Server") and isHeading()).assertIsDisplayed()
-        composeRule.runOnIdle { native!!.setText("") }
+        composeRule.onNodeWithContentDescription(string(MR.strings.pref_source_preference_clear_text)).performClick()
         composeRule.onNodeWithText(string(MR.strings.action_ok)).performClick()
         composeRule.waitForIdle()
 
@@ -553,6 +657,59 @@ class SettingsSheetsTest {
 
         composeRule.onNode(hasText("Server") and isHeading()).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals("https://new", native!!.text.toString()) }
+    }
+
+    @Test
+    fun clearButtonClearsTheText() {
+        setNewLookContent {
+            EditTextPreferenceWidget(
+                title = "Name",
+                subtitle = null,
+                icon = null,
+                value = "abc",
+                onConfirm = { true },
+            )
+        }
+        composeRule.onNodeWithText("Name").performClick()
+        composeRule.onNodeWithContentDescription(string(MR.strings.pref_source_preference_clear_text)).performClick()
+        composeRule.waitForIdle()
+        assertEquals("", editableText())
+    }
+
+    @Test
+    fun questionUsesTheRedActionColors() {
+        var fill = androidx.compose.ui.graphics.Color.Unspecified
+        var text = androidx.compose.ui.graphics.Color.Unspecified
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(LocalNewSettingsLook provides true) {
+                    val action = MaterialTheme.colorScheme.redActionColors(MaterialTheme.colorScheme.surfaceContainer)
+                    fill = action.fill
+                    text = action.text
+                    Surface(Modifier.width(320.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        QuestionSheetContent(
+                            title = "Remove?",
+                            text = "This cannot be undone.",
+                            confirmText = "Remove",
+                            onConfirm = {},
+                            onCancel = {},
+                        )
+                    }
+                }
+            }
+        }
+        val pixels = composeRule.onNodeWithText("Remove").captureToImage().toPixelMap()
+        var hasFill = false
+        var hasText = false
+        for (x in 0 until pixels.width) {
+            for (y in 0 until pixels.height) {
+                val color = pixels[x, y]
+                if (color == fill) hasFill = true
+                if (color == text) hasText = true
+            }
+        }
+        assertTrue(hasFill)
+        assertTrue(hasText)
     }
 
     @Test
@@ -692,15 +849,17 @@ class SettingsSheetsTest {
         for (scale in listOf(1f, 1.3f, 2f)) {
             fontScale = scale
             composeRule.waitForIdle()
-            val before = (0..2).map {
-                composeRule.onAllNodes(isToggleable())[it].getBoundsInRoot()
+            repeat(3) {
+                val before = (0..2).map {
+                    composeRule.onAllNodes(isToggleable())[it].getBoundsInRoot()
+                }
+                composeRule.onAllNodes(isToggleable())[1].performClick()
+                composeRule.waitForIdle()
+                val after = (0..2).map {
+                    composeRule.onAllNodes(isToggleable())[it].getBoundsInRoot()
+                }
+                assertEquals(before, after)
             }
-            composeRule.onAllNodes(isToggleable())[1].performClick()
-            composeRule.waitForIdle()
-            val after = (0..2).map {
-                composeRule.onAllNodes(isToggleable())[it].getBoundsInRoot()
-            }
-            assertEquals(before, after)
         }
     }
 
@@ -746,6 +905,8 @@ class SettingsSheetsTest {
         assertTrue(cancelLarge.bottom <= okLarge.top)
         assertTrue((cancelLarge.bottom - cancelLarge.top).value >= 48f)
         assertTrue((okLarge.bottom - okLarge.top).value >= 48f)
+        assertFalse(textLayout(cancel).hasVisualOverflow)
+        assertFalse(textLayout(ok).hasVisualOverflow)
     }
 
     @Test
@@ -767,9 +928,18 @@ class SettingsSheetsTest {
                 }
             }
         }
+        val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
+        composeRule.runOnIdle { dialog.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertEquals(0, confirmed)
+        composeRule.onNodeWithText("Remove").assertDoesNotExist()
+
+        show = true
+        composeRule.waitForIdle()
         composeRule.onNodeWithText(string(MR.strings.action_cancel)).performClick()
         composeRule.waitForIdle()
         assertEquals(0, confirmed)
+        composeRule.onNodeWithText("Remove").assertDoesNotExist()
 
         show = true
         composeRule.waitForIdle()
@@ -833,6 +1003,13 @@ class SettingsSheetsTest {
 
     private fun editableText(): String =
         composeRule.onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    private fun textLayout(text: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        val node = composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+        composeRule.runOnIdle { node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) }
+        return results.single()
+    }
 
     private fun string(resource: dev.icerock.moko.resources.StringResource) =
         ApplicationProvider.getApplicationContext<Application>().stringResource(resource)

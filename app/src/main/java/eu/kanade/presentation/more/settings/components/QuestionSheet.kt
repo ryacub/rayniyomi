@@ -1,10 +1,14 @@
 package eu.kanade.presentation.more.settings.components
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.SettingsSheet
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 
@@ -39,7 +43,7 @@ internal fun QuestionSheetContent(
     onCancel: () -> Unit,
 ) {
     SheetScrollBody(
-        title = { SheetTitle(title, text) },
+        title = { SheetTitle(title) },
         buttons = {
             SheetButtons(
                 confirmText = confirmText,
@@ -48,7 +52,14 @@ internal fun QuestionSheetContent(
                 confirmColors = redActionButtonColors(MaterialTheme.colorScheme.surfaceContainer),
             )
         },
-    ) {}
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @PreviewLightDark
