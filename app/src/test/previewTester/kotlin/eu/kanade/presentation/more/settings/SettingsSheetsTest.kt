@@ -4,19 +4,31 @@ import android.app.Application
 import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
@@ -27,7 +39,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.test.core.app.ApplicationProvider
+import eu.kanade.presentation.more.settings.components.ChoiceSheetContent
+import eu.kanade.presentation.more.settings.components.MultiChoiceSheetContent
+import eu.kanade.presentation.more.settings.components.QuestionSheetContent
+import eu.kanade.presentation.more.settings.components.TextFieldSheetContent
 import eu.kanade.presentation.more.settings.widget.EditTextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.ListPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.MultiSelectListPreferenceWidget
@@ -455,6 +476,175 @@ class SettingsSheetsTest {
         composeRule.onNodeWithText("Cancel").performClick()
 
         composeRule.activityRule.scenario.recreate()
+    }
+
+    @Composable
+    @Test
+    fun onlyTheChosenRowHasThePill() {
+        var chosen by mutableStateOf("b")
+        var surfaceColor = androidx.compose.ui.graphics.Color.Unspecified
+        var secondaryContainer = androidx.compose.ui.graphics.Color.Unspecified
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                surfaceColor = MaterialTheme.colorScheme.surfaceContainer
+                secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
+                CompositionLocalProvider(LocalNewSettingsLook provides true) {
+                    Surface(Modifier.width(320.dp), color = surfaceColor) {
+                        ChoiceSheetContent(
+                            title = "Pick",
+                            entries = mapOf("a" to "Alpha", "b" to "Beta", "c" to "Gamma"),
+                            selected = chosen,
+                            onChoose = { chosen = it },
+                        )
+                    }
+                }
+            }
+        }
+        val density = composeRule.density.density
+        val beta = composeRule.onNodeWithText("Beta").getBoundsInRoot()
+        val alpha = composeRule.onNodeWithText("Alpha").getBoundsInRoot()
+        val pixels = composeRule.onRoot().captureToImage().toPixelMap()
+        val chosenPixel = pixels[((beta.left + beta.right).value * density / 2).toInt(), (beta.top.value * density + 3 * density).toInt()].toArgb()
+        val plainPixel = pixels[((alpha.left + alpha.right).value * density / 2).toInt(), (alpha.top.value * density + 3 * density).toInt()].toArgb()
+        assertEquals(secondaryContainer.toArgb(), chosenPixel)
+        assertEquals(surfaceColor.toArgb(), plainPixel)
+    }
+
+    @Test
+    fun severalRowsKeepTheirPlace() {
+        var fontScale by mutableStateOf(1f)
+        var selected by mutableStateOf(setOf("a"))
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(
+                    LocalNewSettingsLook provides true,
+                    LocalDensity provides Density(density, fontScale),
+                ) {
+                    Surface(Modifier.width(320.dp)) {
+                        MultiChoiceSheetContent(
+                            title = "Several",
+                            entries = mapOf("a" to "Alpha", "b" to "Beta", "c" to "Gamma"),
+                            selected = selected,
+                            onToggle = { key ->
+                                selected = if (key in selected) selected - key else selected + key
+                            },
+                            onConfirm = {},
+                            onCancel = {},
+                        )
+                    }
+                }
+            }
+        }
+        for (scale in listOf(1f, 1.3f, 2f)) {
+            fontScale = scale
+            composeRule.waitForIdle()
+            val before = listOf("Alpha", "Beta", "Gamma").map {
+                composeRule.onNodeWithText(it).getBoundsInRoot()
+            }
+            composeRule.onNodeWithText("Beta").performClick()
+            composeRule.waitForIdle()
+            val after = listOf("Alpha", "Beta", "Gamma").map {
+                composeRule.onNodeWithText(it).getBoundsInRoot()
+            }
+            assertEquals(before, after)
+        }
+    }
+
+    @Test
+    fun buttonsStackAtLargeText() {
+        var fontScale by mutableStateOf(1f)
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(
+                    LocalNewSettingsLook provides true,
+                    LocalDensity provides Density(density, fontScale),
+                ) {
+                    Surface(Modifier.width(320.dp)) {
+                        TextFieldSheetContent(
+                            title = "Name",
+                            info = null,
+                            text = TextFieldValue("abc"),
+                            onTextChange = {},
+                            isSecret = false,
+                            singleLine = true,
+                            error = null,
+                            confirmEnabled = true,
+                            onConfirm = {},
+                            onCancel = {},
+                        )
+                    }
+                }
+            }
+        }
+        val cancel = string(MR.strings.action_cancel)
+        val ok = string(MR.strings.action_ok)
+        fontScale = 1f
+        composeRule.waitForIdle()
+        val cancelSmall = composeRule.onNodeWithText(cancel).getBoundsInRoot()
+        val okSmall = composeRule.onNodeWithText(ok).getBoundsInRoot()
+        assertEquals(cancelSmall.top, okSmall.top)
+
+        fontScale = 2f
+        composeRule.waitForIdle()
+        val cancelLarge = composeRule.onNodeWithText(cancel).getBoundsInRoot()
+        val okLarge = composeRule.onNodeWithText(ok).getBoundsInRoot()
+        assertTrue(cancelLarge.bottom <= okLarge.top)
+        assertTrue((cancelLarge.bottom - cancelLarge.top).value >= 48f)
+        assertTrue((okLarge.bottom - okLarge.top).value >= 48f)
+    }
+
+    @Test
+    fun questionRunsOnlyFromTheRedAction() {
+        var show by mutableStateOf(true)
+        var confirmed = 0
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(LocalNewSettingsLook provides true) {
+                    if (show) {
+                        QuestionSheetContent(
+                            title = "Remove?",
+                            text = "This cannot be undone.",
+                            confirmText = "Remove",
+                            onConfirm = { confirmed++ },
+                            onCancel = { show = false },
+                        )
+                    }
+                }
+            }
+        }
+        androidx.test.espresso.Espresso.pressBack()
+        composeRule.waitForIdle()
+        assertEquals(0, confirmed)
+
+        show = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Remove").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, confirmed)
+    }
+
+    @Test
+    fun listIsOneNamedGroup() {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(LocalNewSettingsLook provides true) {
+                    Surface(Modifier.width(320.dp)) {
+                        ChoiceSheetContent(
+                            title = "Pick",
+                            entries = mapOf("a" to "Alpha", "b" to "Beta"),
+                            selected = "a",
+                            onChoose = {},
+                        )
+                    }
+                }
+            }
+        }
+        val group = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+        composeRule.onNode(group and androidx.compose.ui.test.hasContentDescription("Pick")).assertIsDisplayed()
+        composeRule.onNode(hasText("Alpha") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .assertIsSelected()
     }
 
     @Composable
