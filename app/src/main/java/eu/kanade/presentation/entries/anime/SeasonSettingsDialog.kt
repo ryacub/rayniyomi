@@ -24,6 +24,8 @@ import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.isLargeTextSheet
+import eu.kanade.presentation.library.components.librarySheetTitle
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.presentation.entries.components.EntryFilterRow
 import eu.kanade.presentation.entries.components.EntryOnlyForFooter
 import eu.kanade.presentation.entries.components.EntrySettingsSheet
@@ -31,7 +33,6 @@ import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
 import eu.kanade.presentation.entries.components.highestNumber
-import eu.kanade.presentation.entries.components.seasonHalfCounts
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
 import kotlinx.collections.immutable.persistentListOf
@@ -83,12 +84,18 @@ fun SeasonSettingsDialog(
     sortIsDefault: Boolean = true,
     onResetSort: () -> Unit = {},
     newUi: Boolean = false,
+    page: AllSettingsPage = AllSettingsPage.FILTER,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
     if (showSetAsDefaultDialog) {
         SetAsDefaultDialog(
             onDismissRequest = { showSetAsDefaultDialog = false },
             isEpisode = false,
+            question = if (newUi) {
+                AYMR.strings.entry_sheet_set_default_question
+            } else {
+                MR.strings.confirm_set_chapter_settings
+            },
             onConfirmed = onSetAsDefault,
         )
     }
@@ -161,8 +168,6 @@ fun SeasonSettingsDialog(
         val completedFilter = anime?.seasonCompletedFilter ?: TriState.DISABLED
         val bookmarkedFilter = anime?.seasonBookmarkedFilter ?: TriState.DISABLED
         val fillermarkedFilter = anime?.seasonFillermarkedFilter ?: TriState.DISABLED
-        // The counts come from every season, so a filter does not change them.
-        val halfCounts = remember(seasons) { seasonHalfCounts(seasons) }
         val sample = visibleSeasons.firstOrNull()?.seasonAnime?.anime?.let {
             SeasonSample(title = it.title, number = it.seasonNumber)
         }
@@ -172,86 +177,66 @@ fun SeasonSettingsDialog(
         }
         EntrySettingsSheet(
             onDismissRequest = onDismissRequest,
-            tabTitles = tabTitles,
+            title = stringResource(librarySheetTitle(page.index)),
             footer = footer,
-            tabBadgeCounts = persistentListOf(
-                activeFilterCount(
-                    listOf(
-                        downloadFilter,
-                        unseenFilter,
-                        startedFilter,
-                        completedFilter,
-                        bookmarkedFilter,
-                        fillermarkedFilter,
-                    ),
-                ),
-                null,
-                null,
-            ),
-            unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            fixedHeight = true,
-            largeTextLayout = true,
-        ) { page ->
-            EntrySheetPageColumn(footer.takeIf { isLargeTextSheet() }) {
-                when (page) {
-                    0 -> SeasonSheetFilterPage(
-                        summary = seasonFilterSummary(
-                            count = ShownCount(shown = visibleSeasons.size, total = seasons.size),
-                            unseenFilter = unseenFilter,
-                            downloadFilter = downloadFilter,
-                            startedFilter = startedFilter,
-                            completedFilter = completedFilter,
-                            bookmarkedFilter = bookmarkedFilter,
-                            fillermarkedFilter = fillermarkedFilter,
-                            downloadedOnly = downloadedOnly,
-                        ),
-                        counts = halfCounts,
-                        onResetFilters = { onResetFilters(downloadedOnly) },
+        ) {
+            when (page) {
+                AllSettingsPage.FILTER -> SeasonSheetFilterPage(
+                    summary = seasonFilterSummary(
+                        count = ShownCount(shown = visibleSeasons.size, total = seasons.size),
                         unseenFilter = unseenFilter,
-                        onUnseenFilterChanged = onUnseenFilterChanged,
                         downloadFilter = downloadFilter,
-                        onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
                         startedFilter = startedFilter,
-                        onStartedFilterChanged = onStartedFilterChanged,
                         completedFilter = completedFilter,
-                        onCompletedFilterChanged = onCompletedFilterChanged,
                         bookmarkedFilter = bookmarkedFilter,
-                        onBookmarkedFilterChanged = onBookmarkedFilterChanged,
                         fillermarkedFilter = fillermarkedFilter,
-                        onFillermarkedFilterChanged = onFillermarkedFilterChanged,
-                    )
-                    1 -> SeasonSheetSortPage(
-                        sortingMode = anime?.seasonSorting ?: 0,
-                        sortDescending = anime?.seasonSortDescending() ?: false,
-                        highestNumber = remember(seasons) {
-                            highestNumber(seasons.map { it.seasonAnime.anime.seasonNumber })
-                        },
-                        sample = sample,
-                        isDefault = sortIsDefault,
-                        onReset = onResetSort,
-                        onSortModeChanged = onSortModeChanged,
-                    )
-                    2 -> SeasonSheetDisplayPage(
-                        cover = cover,
-                        gridMode = anime?.seasonDisplayGridMode ?: SeasonDisplayMode.CompactGrid,
-                        onGridModeChanged = onDisplayGridModeChanged,
-                        gridSize = anime?.seasonDisplayGridSize ?: 0,
-                        onGridSizeChanged = onDisplayGridSizeChanged,
-                        overlayDownloaded = anime?.seasonDownloadedOverlay ?: false,
-                        onOverlayDownloadedChanged = onOverlayDownloadedChanged,
-                        overlayUnseen = anime?.seasonUnseenOverlay ?: true,
-                        onOverlayUnseenChanged = onOverlayUnseenChanged,
-                        overlayLocal = anime?.seasonLocalOverlay ?: true,
-                        onOverlayLocalChanged = onOverlayLocalChanged,
-                        overlayLang = anime?.seasonLangOverlay ?: false,
-                        onOverlayLangChanged = onOverlayLangChanged,
-                        overlayContinue = anime?.seasonContinueOverlay ?: true,
-                        onOverlayContinueChanged = onOverlayContinueChanged,
-                        displayMode = anime?.seasonDisplayMode ?: 0L,
-                        onDisplayModeChanged = onDisplayModeChanged,
-                        sample = sample,
-                    )
-                }
+                        downloadedOnly = downloadedOnly,
+                    ),
+                    onResetFilters = { onResetFilters(downloadedOnly) },
+                    unseenFilter = unseenFilter,
+                    onUnseenFilterChanged = onUnseenFilterChanged,
+                    downloadFilter = downloadFilter,
+                    onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
+                    startedFilter = startedFilter,
+                    onStartedFilterChanged = onStartedFilterChanged,
+                    completedFilter = completedFilter,
+                    onCompletedFilterChanged = onCompletedFilterChanged,
+                    bookmarkedFilter = bookmarkedFilter,
+                    onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                    fillermarkedFilter = fillermarkedFilter,
+                    onFillermarkedFilterChanged = onFillermarkedFilterChanged,
+                )
+                AllSettingsPage.SORT -> SeasonSheetSortPage(
+                    sortingMode = anime?.seasonSorting ?: 0,
+                    sortDescending = anime?.seasonSortDescending() ?: false,
+                    highestNumber = remember(seasons) {
+                        highestNumber(seasons.map { it.seasonAnime.anime.seasonNumber })
+                    },
+                    sample = sample,
+                    isDefault = sortIsDefault,
+                    onReset = onResetSort,
+                    onSortModeChanged = onSortModeChanged,
+                )
+                AllSettingsPage.DISPLAY -> SeasonSheetDisplayPage(
+                    covers = seasons.take(5).map { it.seasonAnime.anime.asAnimeCover() },
+                    gridMode = anime?.seasonDisplayGridMode ?: SeasonDisplayMode.CompactGrid,
+                    onGridModeChanged = onDisplayGridModeChanged,
+                    gridSize = anime?.seasonDisplayGridSize ?: 0,
+                    onGridSizeChanged = onDisplayGridSizeChanged,
+                    overlayDownloaded = anime?.seasonDownloadedOverlay ?: false,
+                    onOverlayDownloadedChanged = onOverlayDownloadedChanged,
+                    overlayUnseen = anime?.seasonUnseenOverlay ?: true,
+                    onOverlayUnseenChanged = onOverlayUnseenChanged,
+                    overlayLocal = anime?.seasonLocalOverlay ?: true,
+                    onOverlayLocalChanged = onOverlayLocalChanged,
+                    overlayLang = anime?.seasonLangOverlay ?: false,
+                    onOverlayLangChanged = onOverlayLangChanged,
+                    overlayContinue = anime?.seasonContinueOverlay ?: true,
+                    onOverlayContinueChanged = onOverlayContinueChanged,
+                    displayMode = anime?.seasonDisplayMode ?: 0L,
+                    onDisplayModeChanged = onDisplayModeChanged,
+                    sample = sample,
+                )
             }
         }
     } else {

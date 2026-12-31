@@ -143,15 +143,28 @@ fun SettingsSheet(
                     .size(width = 32.dp, height = 4.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
             )
-            if (title != null || trailing != null) {
-                SettingsSheetTitleRow(title = title, trailing = trailing)
+            val titleRow: (@Composable () -> Unit)? = if (title != null || trailing != null) {
+                { SettingsSheetTitleRow(title = title, trailing = trailing) }
+            } else {
+                null
             }
-            SettingsSheetBody(
-                footer = footer,
-                coverPage = coverPage,
-                coverPageVisible = coverPageVisible,
-                content = content,
-            )
+            if (coverPage == null) {
+                titleRow?.invoke()
+                SettingsSheetBody(
+                    footer = footer,
+                    coverPage = coverPage,
+                    coverPageVisible = coverPageVisible,
+                    content = content,
+                )
+            } else {
+                SettingsSheetBody(
+                    titleRow = titleRow,
+                    footer = footer,
+                    coverPage = coverPage,
+                    coverPageVisible = coverPageVisible,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -161,15 +174,23 @@ internal fun ColumnScope.SettingsSheetBody(
     footer: (@Composable () -> Unit)?,
     coverPage: (@Composable () -> Unit)?,
     coverPageVisible: Boolean,
+    titleRow: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (coverPage == null) {
-        FooterBelowContent(footer = footer, content = content)
+        if (titleRow != null) {
+            titleRow()
+            Column(Modifier.weight(1f, fill = false)) { content() }
+            footer?.invoke()
+        } else {
+            FooterBelowContent(footer = footer, content = content)
+        }
         return
     }
     Layout(
         content = {
             Column(if (coverPageVisible) Modifier.clearAndSetSemantics {} else Modifier) {
+                titleRow?.invoke()
                 FooterBelowContent(footer = footer, content = content)
             }
             if (coverPageVisible) {

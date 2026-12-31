@@ -2,6 +2,9 @@ package eu.kanade.presentation.entries.components
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -19,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -53,7 +57,7 @@ class EntryToolbarMenuTest {
                         onClickMigrate = null,
                         onClickSettings = {},
                         changeAnimeSkipIntro = {},
-                        actionModeCounter = 0,
+                        actionModeCounter = if (selection) 1 else 0,
                         onCancelActionMode = {},
                         onSelectAll = {},
                         onInvertSelection = {},
@@ -66,6 +70,10 @@ class EntryToolbarMenuTest {
             }
         }
         composeRule.waitForIdle()
+        if (selection) {
+            composeRule.mainClock.advanceTimeBy(500)
+            composeRule.waitForIdle()
+        }
     }
 
     private fun openMenu() {
@@ -107,22 +115,23 @@ class EntryToolbarMenuTest {
             context.stringResource(MR.strings.action_menu_overflow_description),
         ).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(
-            context.stringResource(MR.strings.action_select_all),
-        ).assertExists()
+            context.stringResource(MR.strings.action_filter),
+        ).assertDoesNotExist()
     }
 
     @Test
     fun `header without a click has no click action`() {
         setHeader(onClick = null)
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.episodes))
-            .assertClickAction(false)
+        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.anime_num_episodes, 3, 3))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
     }
 
     @Test
     fun `header with a click calls it`() {
         var taps = 0
         setHeader(onClick = { taps++ })
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.episodes)).performClick()
+        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.anime_num_episodes, 3, 3))
+            .performClick()
         assertEquals(1, taps)
     }
 
@@ -144,9 +153,7 @@ class EntryToolbarMenuTest {
                     onClick = onClick,
                     isManga = false,
                     fetchType = FetchType.Episodes,
-                    onRefreshOutdatedList = onRefresh?.let {
-                        { onRefresh(); }
-                    },
+                    onRefreshOutdatedList = onRefresh,
                 )
             }
         }

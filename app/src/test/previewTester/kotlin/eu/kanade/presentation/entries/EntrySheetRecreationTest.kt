@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
@@ -34,6 +33,7 @@ import io.mockk.mockk
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -94,9 +94,14 @@ class EntrySheetRecreationTest {
     )
 
     @Composable
-    private fun EpisodeDialog(episodes: List<EpisodeList.Item>, range: EntryNumberRange?, page: AllSettingsPage) {
+    private fun EpisodeDialog(
+        episodes: List<EpisodeList.Item>,
+        range: EntryNumberRange?,
+        page: AllSettingsPage,
+        onDismissRequest: () -> Unit = {},
+    ) {
         eu.kanade.presentation.entries.anime.EpisodeSettingsDialog(
-            onDismissRequest = {},
+            onDismissRequest = onDismissRequest,
             anime = anime,
             onDownloadFilterChanged = {},
             onUnseenFilterChanged = {},
@@ -116,9 +121,13 @@ class EntrySheetRecreationTest {
     }
 
     @Composable
-    private fun ChapterDialog(scanlators: Set<String>, excluded: Set<String> = emptySet()) {
+    private fun ChapterDialog(
+        scanlators: Set<String>,
+        excluded: Set<String> = emptySet(),
+        onDismissRequest: () -> Unit = {},
+    ) {
         eu.kanade.presentation.entries.manga.ChapterSettingsDialog(
-            onDismissRequest = {},
+            onDismissRequest = onDismissRequest,
             manga = manga,
             onDownloadFilterChanged = {},
             onUnreadFilterChanged = {},
@@ -265,9 +274,9 @@ class EntrySheetRecreationTest {
             TachiyomiPreviewTheme {
                 if (show) {
                     when (kind) {
-                        0 -> EpisodeDialog(emptyList(), null, AllSettingsPage.FILTER)
+                        0 -> EpisodeDialog(emptyList(), null, AllSettingsPage.FILTER) { show = false }
                         1 -> SeasonDialog(onDismissRequest = { show = false })
-                        else -> ChapterDialog(emptySet())
+                        else -> ChapterDialog(emptySet(), onDismissRequest = { show = false })
                     }
                 }
             }
@@ -373,6 +382,9 @@ class EntrySheetRecreationTest {
         pressEscape(held = true)
         composeRule.onNodeWithContentDescription(text(AYMR.strings.entry_sheet_range_from_label)).assertDoesNotExist()
         composeRule.onNodeWithText(title(AllSettingsPage.FILTER)).assertExists()
+        assertTrue(show)
+        pressEscape()
+        composeRule.waitForIdle()
         assertFalse(show)
     }
 
@@ -433,8 +445,11 @@ class EntrySheetRecreationTest {
     }
 
     private fun pressBack() {
+        val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
         composeRule.runOnIdle {
-            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+            val now = SystemClock.uptimeMillis()
+            dialog.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0))
+            dialog.dispatchKeyEvent(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0))
         }
         composeRule.waitForIdle()
     }

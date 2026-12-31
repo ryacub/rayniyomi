@@ -60,6 +60,7 @@ import eu.kanade.tachiyomi.ui.browse.common.migration.migrationSuccessStep
 import eu.kanade.tachiyomi.ui.browse.globalsearch.GlobalSearchMedia
 import eu.kanade.tachiyomi.ui.browse.globalsearch.globalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.entries.track.EntryType
 import eu.kanade.tachiyomi.ui.entries.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
@@ -190,6 +191,8 @@ class AnimeScreen(
             }.takeIf { successState.anime.fetchType == FetchType.Episodes },
             onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
             onFilterButtonClicked = { screenModel.showSettingsDialog() },
+            onSortButtonClicked = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
+            onDisplayOptionsClicked = { screenModel.showSettingsDialog(AllSettingsPage.DISPLAY) },
             onRefresh = screenModel::fetchAllFromSource,
             onContinueWatching = {
                 scope.launchIO {
@@ -333,6 +336,7 @@ class AnimeScreen(
                         sortIsDefault = episodeSortIsDefault(successState.anime, libraryPreferences),
                         onResetSort = screenModel::resetEpisodeSort,
                         newUi = newUi,
+                        page = dialog.page,
                     )
                 }
             }
@@ -369,6 +373,7 @@ class AnimeScreen(
                         sortIsDefault = seasonSortIsDefault(successState.anime, libraryPreferences),
                         onResetSort = screenModel::resetSeasonSort,
                         newUi = newUi,
+                        page = dialog.page,
                     )
                 }
             }

@@ -41,14 +41,12 @@ import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.entries.EditCoverAction
-import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.DuplicateEntryDialog
 import eu.kanade.presentation.entries.components.EntrySheetCoverTheme
 import eu.kanade.presentation.entries.components.RangeRows
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.components.ShownCount
-import eu.kanade.presentation.entries.components.chapterHalfCounts
 import eu.kanade.presentation.entries.components.chapterRowNumbers
 import eu.kanade.presentation.entries.components.chapterSortIsDefault
 import eu.kanade.presentation.entries.components.hiddenScanlatorCount
@@ -80,6 +78,7 @@ import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialogSc
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.entries.track.EntryType
 import eu.kanade.tachiyomi.ui.entries.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
@@ -204,6 +203,8 @@ class MangaScreen(
             },
             onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
             onFilterButtonClicked = { screenModel.showSettingsDialog() },
+            onSortButtonClicked = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
+            onDisplayOptionsClicked = { screenModel.showSettingsDialog(AllSettingsPage.DISPLAY) },
             onRefresh = screenModel::fetchAllFromSource,
             onContinueReading = { coverHandoff ->
                 scope.launch {
@@ -388,25 +389,6 @@ class MangaScreen(
             }
             is MangaScreenModel.Dialog.SettingsSheet -> {
                 val newUi = appGraph.uiPreferences.newUi().get()
-                val halfCounts = remember(
-                    newUi,
-                    successState.chapters,
-                    successState.linkedChapters,
-                    successState.manga.id,
-                    successState.manga.source,
-                    successState.linkedManga,
-                ) {
-                    if (newUi) {
-                        chapterHalfCounts(
-                            manga = successState.manga,
-                            chapters = successState.chapters,
-                            linkedManga = successState.linkedManga,
-                            linkedChapters = successState.linkedChapters,
-                        )
-                    } else {
-                        ChapterHalfCounts()
-                    }
-                }
                 val allRows = remember(
                     newUi,
                     successState.chapters,
@@ -465,7 +447,6 @@ class MangaScreen(
                             successState.excludedScanlators,
                         ),
                         onResetFilters = screenModel::resetChapterFilters,
-                        halfCounts = halfCounts,
                         rangeRows = rangeRows,
                         hiddenScanlators = hiddenScanlatorCount(
                             successState.availableScanlators,
@@ -478,7 +459,12 @@ class MangaScreen(
                         },
                         sortIsDefault = chapterSortIsDefault(successState.manga, libraryPreferences),
                         onResetSort = screenModel::resetChapterSort,
+                        availableScanlators = successState.availableScanlators,
+                        excludedScanlators = successState.excludedScanlators,
+                        onScanlatorHidden = screenModel::setScanlatorHidden,
+                        onShowAllScanlators = screenModel::showAllScanlators,
                         newUi = newUi,
+                        page = dialog.page,
                     )
                 }
             }

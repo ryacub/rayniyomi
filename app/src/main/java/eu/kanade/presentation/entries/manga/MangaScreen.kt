@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,17 +59,24 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.domain.entries.manga.model.downloadedFilter
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.components.CoverHandoffState
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryToolbar
+import eu.kanade.presentation.entries.components.EntryToolsRow
 import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.LocalCoverHandoff
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
+import eu.kanade.presentation.entries.components.ToolsRowFocusScroll
+import eu.kanade.presentation.entries.components.activeFilterCount
+import eu.kanade.presentation.entries.components.chapterSortKind
+import eu.kanade.presentation.entries.components.entrySortShortName
 import eu.kanade.presentation.entries.components.entryToolbarColor
 import eu.kanade.presentation.entries.components.paneSoftEdge
+import eu.kanade.presentation.entries.components.rememberEntryToolsRowState
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.ChapterTranslationAction
 import eu.kanade.presentation.entries.manga.components.ExpandableMangaDescription
@@ -96,6 +104,7 @@ import tachiyomi.domain.items.chapter.service.missingChaptersCount
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.Scroller
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.VerticalFastScroller
 import tachiyomi.presentation.core.components.material.ExtendedFloatingActionButton
@@ -127,6 +136,8 @@ fun MangaScreen(
     onTagSearch: (String) -> Unit,
 
     onFilterButtonClicked: () -> Unit,
+    onSortButtonClicked: () -> Unit,
+    onDisplayOptionsClicked: () -> Unit,
     onRefresh: () -> Unit,
     onContinueReading: (() -> CoverHandoff?) -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
@@ -220,6 +231,8 @@ fun MangaScreen(
                     onTagSearch = onTagSearch,
                     onCopyTagToClipboard = onCopyTagToClipboard,
                     onFilterClicked = onFilterButtonClicked,
+                    onSortButtonClicked = onSortButtonClicked,
+                    onDisplayOptionsClicked = onDisplayOptionsClicked,
                     onRefresh = onRefresh,
                     onContinueReading = { onContinueReading(coverHandoff) },
                     onSearch = onSearch,
@@ -260,6 +273,8 @@ fun MangaScreen(
                     onTagSearch = onTagSearch,
                     onCopyTagToClipboard = onCopyTagToClipboard,
                     onFilterButtonClicked = onFilterButtonClicked,
+                    onSortButtonClicked = onSortButtonClicked,
+                    onDisplayOptionsClicked = onDisplayOptionsClicked,
                     onRefresh = onRefresh,
                     onContinueReading = { onContinueReading(coverHandoff) },
                     onSearch = onSearch,
@@ -319,6 +334,8 @@ private fun MangaScreenSmallImpl(
     onCopyTagToClipboard: (tag: String) -> Unit,
 
     onFilterClicked: () -> Unit,
+    onSortButtonClicked: () -> Unit,
+    onDisplayOptionsClicked: () -> Unit,
     onRefresh: () -> Unit,
     onContinueReading: () -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
@@ -354,6 +371,7 @@ private fun MangaScreenSmallImpl(
     onUnlinkSources: (() -> Unit)?,
 ) {
     val chapterListState = rememberLazyListState()
+    val toolsRowState = rememberEntryToolsRowState()
 
     val resumeChapter = remember(state.chapters, state.manga) { state.chapters.resumeChapter(state.manga) }
     val (chapters, listItem, isAnySelected) = remember(state) {
@@ -395,7 +413,8 @@ private fun MangaScreenSmallImpl(
                 title = state.manga.title,
                 hasFilters = state.filterActive,
                 navigateUp = navigateUp,
-                onClickFilter = onFilterClicked,
+                onClickFilter = if (newUi) null else onFilterClicked,
+                onClickDisplayOptions = if (newUi) onDisplayOptionsClicked else null,
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
@@ -413,6 +432,7 @@ private fun MangaScreenSmallImpl(
                 onClickLinkSources = onLinkSources,
                 onClickUnlinkSources = onUnlinkSources,
                 softEdge = newUi,
+                softEdgeLimit = { toolsRowState.rowTop.toFloat() },
             )
         },
         bottomBar = {
@@ -449,6 +469,7 @@ private fun MangaScreenSmallImpl(
         },
     ) { contentPadding ->
         val topPadding = contentPadding.calculateTopPadding()
+        val toolsRowHeight = with(LocalDensity.current) { toolsRowState.rowHeight.toDp() }
 
         PullRefresh(
             refreshing = state.isRefreshingData,
@@ -457,9 +478,14 @@ private fun MangaScreenSmallImpl(
             indicatorPadding = PaddingValues(top = topPadding),
         ) {
             val layoutDirection = LocalLayoutDirection.current
+            ToolsRowFocusScroll(
+                enabled = newUi,
+                toolbarBottom = topPadding,
+                state = toolsRowState,
+            ) { outerSpec ->
             VerticalFastScroller(
                 listState = chapterListState,
-                topContentPadding = topPadding,
+                topContentPadding = if (newUi) topPadding + toolsRowHeight else topPadding,
                 endContentPadding = contentPadding.calculateEndPadding(layoutDirection),
             ) {
                 LazyColumn(
@@ -509,13 +535,15 @@ private fun MangaScreenSmallImpl(
                         key = EntryScreenItem.DESCRIPTION_WITH_TAG,
                         contentType = EntryScreenItem.DESCRIPTION_WITH_TAG,
                     ) {
-                        ExpandableMangaDescription(
-                            defaultExpandState = state.isFromSource,
-                            description = state.manga.description,
-                            tagsProvider = { state.manga.genre },
-                            onTagSearch = onTagSearch,
-                            onCopyTagToClipboard = onCopyTagToClipboard,
-                        )
+                        CompositionLocalProvider(LocalBringIntoViewSpec provides outerSpec) {
+                            ExpandableMangaDescription(
+                                defaultExpandState = state.isFromSource,
+                                description = state.manga.description,
+                                tagsProvider = { state.manga.genre },
+                                onTagSearch = onTagSearch,
+                                onCopyTagToClipboard = onCopyTagToClipboard,
+                            )
+                        }
                     }
 
                     if (onLinkSources != null || state.mangaSourceLink != null) {
@@ -538,10 +566,33 @@ private fun MangaScreenSmallImpl(
                             enabled = !isAnySelected,
                             itemCount = chapters.size,
                             missingItemsCount = missingChaptersCount,
-                            onClick = onFilterClicked,
+                            onClick = if (newUi) null else onFilterClicked,
                             isManga = true,
                             onRefreshOutdatedList = onRefresh.takeIf { state.isListOutdated },
                         )
+                    }
+
+                    if (newUi) {
+                        stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
+                            EntryToolsRow(
+                                sortName = stringResource(entrySortShortName(chapterSortKind(state.manga.sorting))),
+                                activeFilterCount = activeFilterCount(
+                                    listOf(
+                                        state.manga.downloadedFilter,
+                                        state.manga.unreadFilter,
+                                        state.manga.bookmarkedFilter,
+                                    ),
+                                    scanlatorActive = state.scanlatorFilterActive,
+                                    rangeActive = state.chapterRange != null,
+                                ),
+                                enabled = !isAnySelected,
+                                hasItems = chapters.isNotEmpty(),
+                                toolbarBottom = topPadding,
+                                state = toolsRowState,
+                                onClickSort = onSortButtonClicked,
+                                onClickFilter = onFilterClicked,
+                            )
+                        }
                     }
 
                     item(
@@ -573,6 +624,7 @@ private fun MangaScreenSmallImpl(
                     )
                 }
             }
+            }
         }
     }
 }
@@ -598,6 +650,8 @@ fun MangaScreenLargeImpl(
     onCopyTagToClipboard: (tag: String) -> Unit,
 
     onFilterButtonClicked: () -> Unit,
+    onSortButtonClicked: () -> Unit,
+    onDisplayOptionsClicked: () -> Unit,
     onRefresh: () -> Unit,
     onContinueReading: () -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
@@ -649,6 +703,7 @@ fun MangaScreenLargeImpl(
     var topBarHeight by remember { mutableIntStateOf(0) }
 
     val chapterListState = rememberLazyListState()
+    val toolsRowState = rememberEntryToolsRowState()
 
     BackHandler(onBack = {
         if (isAnySelected) {
@@ -668,7 +723,8 @@ fun MangaScreenLargeImpl(
                 title = state.manga.title,
                 hasFilters = state.filterActive,
                 navigateUp = navigateUp,
-                onClickFilter = onFilterButtonClicked,
+                onClickFilter = if (newUi) null else onFilterButtonClicked,
+                onClickDisplayOptions = if (newUi) onDisplayOptionsClicked else null,
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
@@ -725,6 +781,8 @@ fun MangaScreenLargeImpl(
             }
         },
     ) { contentPadding ->
+        val topPadding = contentPadding.calculateTopPadding()
+        val toolsRowHeight = with(density) { toolsRowState.rowHeight.toDp() }
         PullRefresh(
             refreshing = state.isRefreshingData,
             onRefresh = onRefresh,
@@ -785,15 +843,21 @@ fun MangaScreenLargeImpl(
                     }
                 },
                 endContent = {
+                    ToolsRowFocusScroll(
+                        enabled = newUi,
+                        toolbarBottom = topPadding,
+                        state = toolsRowState,
+                    ) {
                     VerticalFastScroller(
                         modifier = Modifier.paneSoftEdge(
                             newUi,
                             toolbarColor,
-                            contentPadding.calculateTopPadding(),
+                            topPadding,
                             chapterListState,
+                            limit = { toolsRowState.rowTop.toFloat() },
                         ),
                         listState = chapterListState,
-                        topContentPadding = contentPadding.calculateTopPadding(),
+                        topContentPadding = if (newUi) topPadding + toolsRowHeight else topPadding,
                     ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxHeight(),
@@ -823,10 +887,35 @@ fun MangaScreenLargeImpl(
                                     enabled = !isAnySelected,
                                     itemCount = chapters.size,
                                     missingItemsCount = missingChaptersCount,
-                                    onClick = onFilterButtonClicked,
+                                    onClick = if (newUi) null else onFilterButtonClicked,
                                     isManga = true,
                                     onRefreshOutdatedList = onRefresh.takeIf { state.isListOutdated },
                                 )
+                            }
+
+                            if (newUi) {
+                                stickyHeader(key = "${Scroller.STICKY_HEADER_KEY_PREFIX}tools-row") {
+                                    EntryToolsRow(
+                                        sortName = stringResource(
+                                            entrySortShortName(chapterSortKind(state.manga.sorting)),
+                                        ),
+                                        activeFilterCount = activeFilterCount(
+                                            listOf(
+                                                state.manga.downloadedFilter,
+                                                state.manga.unreadFilter,
+                                                state.manga.bookmarkedFilter,
+                                            ),
+                                            scanlatorActive = state.scanlatorFilterActive,
+                                            rangeActive = state.chapterRange != null,
+                                        ),
+                                        enabled = !isAnySelected,
+                                        hasItems = chapters.isNotEmpty(),
+                                        toolbarBottom = topPadding,
+                                        state = toolsRowState,
+                                        onClickSort = onSortButtonClicked,
+                                        onClickFilter = onFilterButtonClicked,
+                                    )
+                                }
                             }
 
                             item(
@@ -857,6 +946,7 @@ fun MangaScreenLargeImpl(
                                 onTranslationChapter = onTranslationChapter,
                             )
                         }
+                    }
                     }
                 },
             )

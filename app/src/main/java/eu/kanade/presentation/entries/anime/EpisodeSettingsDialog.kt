@@ -22,6 +22,8 @@ import eu.kanade.presentation.components.RangeDraftSaver
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.isLargeTextSheet
 import eu.kanade.presentation.components.toDraft
+import eu.kanade.presentation.library.components.librarySheetTitle
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.presentation.entries.components.EntryFilterRow
 import eu.kanade.presentation.entries.components.EntryKind
 import eu.kanade.presentation.entries.components.EntryOnlyForFooter
@@ -30,13 +32,13 @@ import eu.kanade.presentation.entries.components.EntrySettingsSheet
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.RangeRows
 import eu.kanade.presentation.entries.components.activeFilterCount
-import eu.kanade.presentation.entries.components.episodeHalfCounts
 import eu.kanade.presentation.entries.components.episodeShownCount
 import eu.kanade.presentation.entries.components.highestNumber
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import kotlinx.collections.immutable.persistentListOf
+import dev.icerock.moko.resources.StringResource
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.i18n.MR
@@ -69,11 +71,17 @@ fun EpisodeSettingsDialog(
     sortIsDefault: Boolean = true,
     onResetSort: () -> Unit = {},
     newUi: Boolean = false,
+    page: AllSettingsPage = AllSettingsPage.FILTER,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
     if (showSetAsDefaultDialog) {
         SetAsDefaultDialog(
             onDismissRequest = { showSetAsDefaultDialog = false },
+            question = if (newUi) {
+                AYMR.strings.entry_sheet_set_default_question
+            } else {
+                MR.strings.confirm_set_chapter_settings
+            },
             onConfirmed = onSetAsDefault,
         )
     }
@@ -93,7 +101,6 @@ fun EpisodeSettingsDialog(
     if (newUi) {
         var draft by rememberSaveable(stateSaver = RangeDraftSaver) { mutableStateOf<RangeDraft?>(null) }
         val shown = remember(episodes, visibleEpisodes) { episodeShownCount(visibleEpisodes, episodes) }
-        val halfCounts = remember(episodes, anime?.source) { episodeHalfCounts(anime, episodes) }
         val allNumbers = remember(episodes) { episodes.map { it.episode.episodeNumber } }
         val numbersBeforeRange = remember(episodesBeforeRange) {
             episodesBeforeRange.map { it.episode.episodeNumber }
@@ -107,80 +114,74 @@ fun EpisodeSettingsDialog(
         }
         EntrySettingsSheet(
             onDismissRequest = onDismissRequest,
-            tabTitles = tabTitles,
+            title = stringResource(librarySheetTitle(page.index)),
             footer = footer,
-            tabBadgeCounts = persistentListOf(
-                activeFilterCount(
-                    listOf(downloadFilter, unseenFilter, bookmarkedFilter, fillermarkedFilter),
-                    rangeActive = range != null,
-                ),
-                null,
-                null,
-            ),
-            unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            fixedHeight = true,
-            coverPage = {
-                draft?.let { current ->
-                    EntryRangePage(
-                        kind = EntryKind.EPISODE,
-                        rows = rangeRows,
-                        draft = current,
-                        onDraftChange = { draft = it },
-                        onClose = { draft = null },
-                        onRangeChanged = onRangeChanged,
-                    )
+            coverPage = if (page == AllSettingsPage.FILTER) {
+                {
+                    draft?.let { current ->
+                        EntryRangePage(
+                            kind = EntryKind.EPISODE,
+                            rows = rangeRows,
+                            draft = current,
+                            onDraftChange = { draft = it },
+                            onClose = { draft = null },
+                            onRangeChanged = onRangeChanged,
+                        )
+                    }
                 }
+            } else {
+                null
             },
-            coverPageVisible = draft != null,
-            onBack = { (draft != null).also { draft = null } },
-            largeTextLayout = true,
-        ) { page ->
-            EntrySheetPageColumn(footer.takeIf { isLargeTextSheet() }) {
-                when (page) {
-                    0 -> EpisodeSheetFilterPage(
-                        summary = episodeFilterSummary(
-                            count = shown,
-                            unseenFilter = unseenFilter,
-                            downloadFilter = downloadFilter,
-                            bookmarkedFilter = bookmarkedFilter,
-                            fillermarkedFilter = fillermarkedFilter,
-                            downloadedOnly = downloadedOnly,
-                            range = range,
-                        ),
-                        counts = halfCounts,
-                        onResetFilters = { onResetFilters(downloadedOnly) },
-                        onOpenRange = { draft = range.toDraft() },
-                        onClearRange = { onRangeChanged(null) },
+            coverPageVisible = page == AllSettingsPage.FILTER && draft != null,
+            onBack = if (page == AllSettingsPage.FILTER) {
+                { (draft != null).also { draft = null } }
+            } else {
+                null
+            },
+        ) {
+            when (page) {
+                AllSettingsPage.FILTER -> EpisodeSheetFilterPage(
+                    summary = episodeFilterSummary(
+                        count = shown,
                         unseenFilter = unseenFilter,
-                        onUnseenFilterChanged = onUnseenFilterChanged,
                         downloadFilter = downloadFilter,
-                        onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
                         bookmarkedFilter = bookmarkedFilter,
-                        onBookmarkedFilterChanged = onBookmarkedFilterChanged,
                         fillermarkedFilter = fillermarkedFilter,
-                        onFillermarkedFilterChanged = onFillermarkedFilterChanged,
-                    )
-                    1 -> EpisodeSheetSortPage(
-                        sortingMode = anime?.sorting ?: 0,
-                        sortDescending = anime?.sortDescending() ?: false,
-                        highestNumber = remember(episodes) {
-                            highestNumber(episodes.map { it.episode.episodeNumber })
-                        },
-                        first = sample,
-                        sortIsDefault = sortIsDefault,
-                        onResetSort = onResetSort,
-                        onSortModeChanged = onSortModeChanged,
-                    )
-                    2 -> EpisodeSheetDisplayPage(
-                        sample = sample,
-                        displayMode = anime?.displayMode ?: 0,
-                        onDisplayModeChanged = onDisplayModeChanged,
-                        showPreviews = anime?.showPreviews() ?: true,
-                        onShowPreviewsEnabled = onShowPreviewsEnabled,
-                        showSummaries = anime?.showSummaries() ?: true,
-                        onShowSummariesEnabled = onShowSummariesEnabled,
-                    )
-                }
+                        downloadedOnly = downloadedOnly,
+                        range = range,
+                    ),
+                    onResetFilters = { onResetFilters(downloadedOnly) },
+                    onOpenRange = { draft = range.toDraft() },
+                    onClearRange = { onRangeChanged(null) },
+                    unseenFilter = unseenFilter,
+                    onUnseenFilterChanged = onUnseenFilterChanged,
+                    downloadFilter = downloadFilter,
+                    onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
+                    bookmarkedFilter = bookmarkedFilter,
+                    onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                    fillermarkedFilter = fillermarkedFilter,
+                    onFillermarkedFilterChanged = onFillermarkedFilterChanged,
+                )
+                AllSettingsPage.SORT -> EpisodeSheetSortPage(
+                    sortingMode = anime?.sorting ?: 0,
+                    sortDescending = anime?.sortDescending() ?: false,
+                    highestNumber = remember(episodes) {
+                        highestNumber(episodes.map { it.episode.episodeNumber })
+                    },
+                    first = sample,
+                    sortIsDefault = sortIsDefault,
+                    onResetSort = onResetSort,
+                    onSortModeChanged = onSortModeChanged,
+                )
+                AllSettingsPage.DISPLAY -> EpisodeSheetDisplayPage(
+                    sample = sample,
+                    displayMode = anime?.displayMode ?: 0,
+                    onDisplayModeChanged = onDisplayModeChanged,
+                    showPreviews = anime?.showPreviews() ?: true,
+                    onShowPreviewsEnabled = onShowPreviewsEnabled,
+                    showSummaries = anime?.showSummaries() ?: true,
+                    onShowSummariesEnabled = onShowSummariesEnabled,
+                )
             }
         }
     } else {
@@ -318,6 +319,7 @@ private fun ColumnScope.DisplayPage(
 internal fun SetAsDefaultDialog(
     onDismissRequest: () -> Unit,
     isEpisode: Boolean = true,
+    question: StringResource = MR.strings.confirm_set_chapter_settings,
     onConfirmed: (optionalChecked: Boolean) -> Unit,
 ) {
     var optionalChecked by rememberSaveable { mutableStateOf(false) }
@@ -338,7 +340,7 @@ internal fun SetAsDefaultDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(text = stringResource(MR.strings.confirm_set_chapter_settings))
+                Text(text = stringResource(question))
 
                 LabeledCheckbox(
                     label = stringResource(AYMR.strings.also_set_episode_settings_for_library),

@@ -3,10 +3,10 @@ package eu.kanade.presentation.entries.components
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,15 +14,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.SideOrBelowRow
-import eu.kanade.presentation.components.TabbedSettingsSheet
+import eu.kanade.presentation.components.SettingsSheet
 import eu.kanade.presentation.components.focusedBorder
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
+import eu.kanade.presentation.components.isLargeTextSheet
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -34,31 +32,26 @@ import tachiyomi.presentation.core.i18n.stringResource
 @Composable
 internal fun EntrySettingsSheet(
     onDismissRequest: () -> Unit,
-    tabTitles: ImmutableList<String>,
+    title: String,
     footer: @Composable () -> Unit,
-    tabBadgeCounts: ImmutableList<Int?> = persistentListOf(),
-    unselectedTabColor: Color = Color.Unspecified,
-    fixedHeight: Boolean = false,
     coverPage: (@Composable () -> Unit)? = null,
     coverPageVisible: Boolean = false,
     onBack: (() -> Boolean)? = null,
-    largeTextLayout: Boolean = false,
-    content: @Composable (page: Int) -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    TabbedSettingsSheet(
+    val largeText = isLargeTextSheet()
+    SettingsSheet(
         onDismissRequest = onDismissRequest,
-        tabTitles = tabTitles,
-        pagerState = rememberPagerState { tabTitles.size },
-        footer = footer,
-        tabBadgeCounts = tabBadgeCounts,
-        unselectedTabColor = unselectedTabColor,
-        fixedHeight = fixedHeight,
+        title = title,
+        footer = footer.takeUnless { largeText },
         coverPage = coverPage,
         coverPageVisible = coverPageVisible,
         onBack = onBack,
-        largeTextLayout = largeTextLayout,
-        content = content,
-    )
+    ) {
+        EntrySheetPageColumn(footer.takeIf { largeText }) {
+            content()
+        }
+    }
 }
 
 @Composable

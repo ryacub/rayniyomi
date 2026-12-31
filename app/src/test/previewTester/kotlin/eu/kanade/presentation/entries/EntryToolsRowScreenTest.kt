@@ -34,7 +34,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.presentation.entries.EventlessHost
 import eu.kanade.presentation.pixelBounds
 import eu.kanade.presentation.toBitmap
 import eu.kanade.tachiyomi.animesource.model.FetchType
@@ -92,19 +91,28 @@ class EntryToolsRowScreenTest {
 
     @Test
     fun eachKindShowsBothButtonsAndNoFilterIcon() {
+        val mode = mutableStateOf(0)
         val episodes = animeState()
-        show { TestAnimeScreen(episodes.value, isTabletUi = false) }
+        val manga = mangaState()
+        val seasons = animeState(seasons = true)
+        show {
+            when (mode.value) {
+                0 -> TestAnimeScreen(episodes.value, isTabletUi = false)
+                1 -> TestMangaScreen(manga.value, isTabletUi = false)
+                else -> TestAnimeScreen(seasons.value, isTabletUi = false)
+            }
+        }
         composeRule.onAllNodesWithContentDescription("Filter").assertCountEquals(1)
         composeRule.onNodeWithText("Filter").assertExists()
         composeRule.onNodeWithText("Sort: Number").assertExists()
 
-        val manga = mangaState()
-        show { TestMangaScreen(manga.value, isTabletUi = false) }
+        composeRule.runOnIdle { mode.value = 1 }
+        composeRule.waitForIdle()
         composeRule.onAllNodesWithContentDescription("Filter").assertCountEquals(1)
         composeRule.onNodeWithText("Sort: Number").assertExists()
 
-        val seasons = animeState(seasons = true)
-        show { TestAnimeScreen(seasons.value, isTabletUi = false) }
+        composeRule.runOnIdle { mode.value = 2 }
+        composeRule.waitForIdle()
         composeRule.onAllNodesWithContentDescription("Filter").assertCountEquals(1)
         composeRule.onNodeWithText("Sort: Number").assertExists()
     }
@@ -241,7 +249,7 @@ class EntryToolsRowScreenTest {
         list().performScrollToIndex(100)
         composeRule.waitForIdle()
         val bounds = composeRule.onNodeWithContentDescription("Sort: Number").pixelBounds()
-        composeRule.onRoot().performTouchInput { click(Offset(bounds.center.x, bounds.center.y)) }
+        composeRule.onRoot().performTouchInput { click(Offset((bounds.left + bounds.right) / 2f, (bounds.top + bounds.bottom) / 2f)) }
         composeRule.runOnIdle { assertEquals(0, itemCalls) }
     }
 
@@ -264,6 +272,8 @@ class EntryToolsRowScreenTest {
                     id = 1L,
                     title = "Fixture Anime",
                     fetchType = if (seasons) FetchType.Seasons else FetchType.Episodes,
+                    episodeFlags = Anime.EPISODE_SORTING_NUMBER,
+                    seasonFlags = Anime.SEASON_SORT_SEASON,
                 ),
                 source = mockk(relaxed = true),
                 isFromSource = false,
@@ -275,7 +285,11 @@ class EntryToolsRowScreenTest {
 
     private fun mangaState(count: Int = 40): MutableState<MangaScreenModel.State.Success> = mutableStateOf(
         MangaScreenModel.State.Success(
-            manga = Manga.create().copy(id = 1L, title = "Fixture Manga"),
+            manga = Manga.create().copy(
+                id = 1L,
+                title = "Fixture Manga",
+                chapterFlags = Manga.CHAPTER_SORTING_NUMBER,
+            ),
             source = mockk(relaxed = true),
             isFromSource = false,
             chapters = (1L..count.toLong()).map(::testChapter),

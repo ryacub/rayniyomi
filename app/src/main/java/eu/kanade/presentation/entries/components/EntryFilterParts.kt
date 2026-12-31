@@ -1,17 +1,23 @@
 package eu.kanade.presentation.entries.components
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.state.ToggleableState
 import androidx.core.text.BidiFormatter
 import androidx.core.text.TextDirectionHeuristicsCompat
 import dev.icerock.moko.resources.PluralsResource
 import eu.kanade.presentation.components.FilterHeader
-import eu.kanade.presentation.components.LARGE_TEXT_SCALE
 import eu.kanade.presentation.components.NumberRangePage
 import eu.kanade.presentation.components.NumberRangeRow
 import eu.kanade.presentation.components.RangeBlock
 import eu.kanade.presentation.components.RangeDraft
+import eu.kanade.presentation.components.SheetCheckRow
+import eu.kanade.presentation.components.SheetFilterRow
+import eu.kanade.presentation.components.SheetRowIcon
+import eu.kanade.presentation.components.SheetRowText
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
 import kotlinx.collections.immutable.toImmutableList
 import tachiyomi.core.common.preference.TriState
@@ -74,7 +80,7 @@ internal fun EntryFilterHeader(
     allShown: PluralsResource,
     ofTotal: PluralsResource,
     onReset: () -> Unit,
-    resetBelowFontScale: Float = LARGE_TEXT_SCALE,
+    resetBelowFontScale: Float = 1.3f,
 ) {
     val format = rememberCountFormat()
     FilterHeader(
@@ -181,4 +187,34 @@ internal fun nextFilterState(state: TriState): TriState = when (state) {
     TriState.DISABLED -> TriState.ENABLED_IS
     TriState.ENABLED_IS -> TriState.ENABLED_NOT
     TriState.ENABLED_NOT -> TriState.DISABLED
+}
+
+@Composable
+internal fun EntryStateRow(
+    name: String,
+    oppositeName: String,
+    icon: SheetRowIcon,
+    oppositeIcon: SheetRowIcon,
+    state: TriState,
+    onChange: ((TriState) -> Unit)?,
+) {
+    if (onChange == null) {
+        SheetCheckRow(
+            icon = SheetRowIcon(Icons.Outlined.Lock),
+            text = SheetRowText(name, stringResource(AYMR.strings.library_sheet_downloaded_locked)),
+            state = if (state == TriState.DISABLED) ToggleableState.Off else ToggleableState.On,
+            otherTexts = emptyList(),
+            onClick = null,
+        )
+    } else {
+        SheetFilterRow(
+            icon = icon,
+            offName = name,
+            onName = name,
+            oppositeName = oppositeName,
+            state = state,
+            onClick = { onChange(nextFilterState(state)) },
+            oppositeIcon = oppositeIcon,
+        )
+    }
 }

@@ -1,5 +1,7 @@
 package eu.kanade.presentation.components
 
+import tachiyomi.core.common.preference.TriState
+
 import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Density
@@ -464,6 +467,29 @@ class SheetMarkRowTest {
         }
         row.performTouchInput { click(Offset(rowBounds.width - 40f, rowBounds.height / 2f)) }
         composeRule.runOnIdle { assertEquals(2, toggles) }
+    }
+
+    @Test
+    fun `opposite icon replaces the crossed-out icon`() {
+        var state by mutableStateOf(TriState.ENABLED_NOT)
+        var taps = 0
+        setSheet {
+            SheetFilterRow(
+                icon = SheetRowIcon(squareIcon, crossedOut = true),
+                offName = "Unseen",
+                onName = "Unseen",
+                oppositeName = "Seen",
+                state = state,
+                onClick = { taps++ },
+                oppositeIcon = SheetRowIcon(squareIcon, crossedOut = false),
+            )
+        }
+        rowNode("Seen").performClick()
+        assertEquals(1, taps)
+        state = TriState.ENABLED_IS
+        composeRule.waitForIdle()
+        rowNode("Unseen").performClick()
+        assertEquals(2, taps)
     }
 
     @Test

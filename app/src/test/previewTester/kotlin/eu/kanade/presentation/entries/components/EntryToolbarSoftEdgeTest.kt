@@ -315,6 +315,13 @@ class EntryToolbarSoftEdgeTest {
     }
 
     @Test
+    fun fadeStopsAtTheLimit() {
+        showToolbar(backgroundAlpha = { 1f }, softEdgeLimit = { 74f })
+        assertShade(0f..0.1f, START_PANE_X, TOOLBAR_HEIGHT)
+        assertShade(0.98f..1f, START_PANE_X, 76)
+    }
+
+    @Test
     fun fadeStartsAtTheToolbarBottomAtDoubleFontScale() {
         showToolbar(backgroundAlpha = { 1f }, density = Density(density = 1f, fontScale = 2f))
         val bottom = composeRule.onNodeWithTag(TOOLBAR_TAG).pixelBounds().bottom
@@ -348,6 +355,7 @@ class EntryToolbarSoftEdgeTest {
         softEdge: () -> Boolean = { true },
         actionModeCounter: Int = 0,
         density: Density? = null,
+        softEdgeLimit: () -> Float = { Float.POSITIVE_INFINITY },
     ) {
         show {
             CompositionLocalProvider(LocalDensity provides (density ?: LocalDensity.current)) {
@@ -373,6 +381,7 @@ class EntryToolbarSoftEdgeTest {
                         isManga = true,
                         modifier = Modifier.testTag(TOOLBAR_TAG),
                         softEdge = softEdge(),
+                        softEdgeLimit = softEdgeLimit,
                     )
                 }
             }

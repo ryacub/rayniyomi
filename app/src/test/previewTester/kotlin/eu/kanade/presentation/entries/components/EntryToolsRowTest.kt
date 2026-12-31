@@ -13,6 +13,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -27,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
@@ -38,6 +41,8 @@ class EntryToolsRowTest {
     val composeRule = createComposeRule()
 
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
+
+    private var seenFontScale = 0f
 
     private fun setRow(
         sortLabel: String = "Source order",
@@ -55,9 +60,10 @@ class EntryToolsRowTest {
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
                     LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 ) {
+                    seenFontScale = LocalDensity.current.fontScale
                     Box(Modifier.width(width.dp)) {
                         EntryToolsRow(
-                            sortLabel = sortLabel,
+                            sortName = sortLabel,
                             activeFilterCount = count,
                             hasItems = true,
                             toolbarBottom = 0.dp,
@@ -85,7 +91,8 @@ class EntryToolsRowTest {
     @Test
     @Config(qualifiers = "w320dp-h800dp-mdpi")
     fun `only the name shows at 320 dp and font scale 2`() {
-        setRow(sortLabel = "Source order", width = 320, fontScale = 2f)
+        setRow(sortLabel = "Source order", width = 80, fontScale = 2f)
+        assertEquals(2f, seenFontScale)
         val sort = composeRule.onNodeWithText("Source order").getUnclippedBoundsInRoot()
         val filter = composeRule.onNodeWithText(context.stringResource(MR.strings.action_filter))
             .getUnclippedBoundsInRoot()
@@ -98,7 +105,9 @@ class EntryToolsRowTest {
         composeRule.onNodeWithContentDescription(
             context.stringResource(AYMR.strings.all_sort_prefix, "Source order"),
         ).assertExists()
-        composeRule.onNodeWithContentDescription("2").assertExists()
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(MR.plurals.library_filter_active_count, 2, 2),
+        ).assertExists()
         composeRule.onNodeWithContentDescription(context.stringResource(AYMR.strings.all_sort_prefix, "Source order"))
             .assertIsEnabled()
     }
@@ -108,7 +117,7 @@ class EntryToolsRowTest {
         var taps = 0
         setRow(enabled = false, onClickSort = { taps++ })
         val sort = composeRule.onNodeWithText("Sort: Source order").getUnclippedBoundsInRoot()
-        assertTrue(sort.height >= 48f)
+        assertTrue((sort.bottom - sort.top) >= 48.dp)
         composeRule.onNodeWithContentDescription(context.stringResource(AYMR.strings.all_sort_prefix, "Source order"))
             .assertIsNotEnabled()
         composeRule.onNodeWithText("Sort: Source order").performClick()
@@ -119,7 +128,7 @@ class EntryToolsRowTest {
     fun `button height is 48 dp with a 36 dp outline`() {
         setRow()
         val bounds = composeRule.onNodeWithText("Sort: Source order").getUnclippedBoundsInRoot()
-        assertTrue(bounds.height >= 48f)
+        assertTrue((bounds.bottom - bounds.top) >= 48.dp)
     }
 
     @Test
