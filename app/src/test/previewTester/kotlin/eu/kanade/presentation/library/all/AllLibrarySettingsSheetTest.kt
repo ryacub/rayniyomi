@@ -1,6 +1,8 @@
 package eu.kanade.presentation.library.all
 
 import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.assertCountEquals
@@ -47,6 +49,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.preference.AndroidPreferenceStore
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -148,6 +151,55 @@ class AllLibrarySettingsSheetTest {
             .performScrollTo().performClick()
         assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedAnime(45).get())
         assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedManga(45).get())
+    }
+
+    @Test
+    fun `dual tracker writes and reset expose only final preference pairs`() {
+        val sharedPreferences = context.getSharedPreferences("r1297_tracker_atomicity", Context.MODE_PRIVATE)
+        sharedPreferences.edit().clear().commit()
+        val store = AndroidPreferenceStore(context, sharedPreferences)
+        val preferences = UiPreferences(store)
+        val tracker = mockk<BaseTracker>(moreInterfaces = arrayOf(AnimeTracker::class, MangaTracker::class))
+        every { tracker.id } returns 46L
+        every { tracker.name } returns "AniList"
+        val trackerManager = mockk<TrackerManager> {
+            every { loggedInTrackersFlow() } returns flowOf(listOf(tracker))
+            every { loggedInTrackers() } returns listOf(tracker)
+        }
+        val screenModel = AllLibrarySettingsScreenModel(
+            preferences = BasePreferences(context, store),
+            libraryPreferences = LibraryPreferences(store),
+            uiPreferences = preferences,
+            trackerManager = trackerManager,
+        )
+        val anime = preferences.allFilterTrackedAnime(46)
+        val manga = preferences.allFilterTrackedManga(46)
+        val animeKey = anime.key()
+        val mangaKey = manga.key()
+        val observedPairs = mutableListOf<Pair<TriState, TriState>>()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == animeKey || key == mangaKey) observedPairs += anime.get() to manga.get()
+        }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+        try {
+            screenModel.toggleTrackerFilter(tracker)
+            assertTrue("tracker writes must notify", observedPairs.isNotEmpty())
+            assertTrue(
+                "every tracker notification must expose both final values: $observedPairs",
+                observedPairs.all { it == (TriState.ENABLED_IS to TriState.ENABLED_IS) },
+            )
+
+            observedPairs.clear()
+            screenModel.resetFilters()
+            assertTrue("reset must notify", observedPairs.isNotEmpty())
+            assertTrue(
+                "every reset notification must expose both defaults: $observedPairs",
+                observedPairs.all { it == (TriState.DISABLED to TriState.DISABLED) },
+            )
+        } finally {
+            sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener)
+            sharedPreferences.edit().clear().commit()
+        }
     }
 
     @Test
