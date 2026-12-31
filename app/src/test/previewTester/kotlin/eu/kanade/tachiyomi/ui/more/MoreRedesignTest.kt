@@ -204,7 +204,7 @@ class MoreRedesignTest {
             val rowTitle = label(AYMR.strings.pref_category_light_novels)
             val status = pluginStatus(state)!!
             composeRule.onNodeWithText(status, useUnmergedTree = true).assertIsDisplayed()
-            val row = composeRule.onNodeWithText(rowTitle, useUnmergedTree = true)
+            val row = composeRule.onNodeWithText(rowTitle)
             row.assertIsNotEnabled()
             row.assertHasNoClickAction()
             endArrowsOfRow(rowTitle).assertCountEquals(0)

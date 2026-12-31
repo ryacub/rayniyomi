@@ -14,12 +14,18 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VideoSettings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.presentation.entries.components.rememberCountFormat
+import eu.kanade.presentation.more.settings.LocalNewSettingsLook
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.R
@@ -58,10 +64,12 @@ fun MoreScreen(
     lightNovelUiState: LightNovelPluginUiState = LightNovelPluginUiState.Disabled,
     onClickLightNovels: () -> Unit = {},
     onClickInstallPlugin: () -> Unit = {},
+    newLook: Boolean = false,
 ) {
     val uriHandler = LocalUriHandler.current
 
-    Scaffold { contentPadding ->
+    CompositionLocalProvider(LocalNewSettingsLook provides newLook) {
+        Scaffold { contentPadding ->
         ScrollbarLazyColumn(
             modifier = Modifier.padding(contentPadding),
         ) {
@@ -95,106 +103,25 @@ fun MoreScreen(
                         title = altTitle,
                         icon = navStyle.moreIcon,
                         onPreferenceClick = onClickAlt,
+                        opensPage = true,
                     )
                 }
             }
 
-            when (lightNovelUiState) {
-                LightNovelPluginUiState.Disabled -> Unit
-                LightNovelPluginUiState.Ready -> item {
-                    TextPreferenceWidget(
-                        title = stringResource(AYMR.strings.pref_category_light_novels),
-                        icon = Icons.Outlined.Book,
-                        onPreferenceClick = onClickLightNovels,
-                    )
-                }
-                LightNovelPluginUiState.Missing -> item {
-                    TextPreferenceWidget(
-                        title = stringResource(AYMR.strings.pref_category_light_novels),
-                        subtitle = stringResource(AYMR.strings.light_novel_plugin_action_install),
-                        icon = Icons.Outlined.Book,
-                        onPreferenceClick = onClickInstallPlugin,
-                    )
-                }
-                LightNovelPluginUiState.Downloading -> item {
-                    TextPreferenceWidget(
-                        title = stringResource(AYMR.strings.pref_category_light_novels),
-                        subtitle = stringResource(AYMR.strings.light_novel_plugin_status_downloading),
-                        icon = Icons.Outlined.Book,
-                        onPreferenceClick = {},
-                    )
-                }
-                LightNovelPluginUiState.Installing -> item {
-                    TextPreferenceWidget(
-                        title = stringResource(AYMR.strings.pref_category_light_novels),
-                        subtitle = stringResource(AYMR.strings.light_novel_plugin_status_waiting_for_install),
-                        icon = Icons.Outlined.Book,
-                        onPreferenceClick = {},
-                    )
-                }
-                is LightNovelPluginUiState.Incompatible -> item {
-                    val message = lightNovelPluginDiagnosticMessage(lightNovelUiState)
-                    TextPreferenceWidget(
-                        title = stringResource(AYMR.strings.pref_category_light_novels),
-                        subtitle = stringResource(message.resource, *message.arguments.toTypedArray()),
-                        icon = Icons.Outlined.Book,
-                        onPreferenceClick = onClickInstallPlugin,
-                    )
-                }
-                is LightNovelPluginUiState.InstallFailed -> item {
-                    TextPreferenceWidget(
-                        title = stringResource(AYMR.strings.pref_category_light_novels),
-                        subtitle = stringResource(
-                            lightNovelInstallErrorMessageRes(lightNovelUiState.errorCode),
-                        ),
-                        icon = Icons.Outlined.Book,
-                        onPreferenceClick = onClickInstallPlugin,
-                    )
-                }
-                is LightNovelPluginUiState.Blocked -> item {
-                    TextPreferenceWidget(
-                        title = stringResource(AYMR.strings.pref_category_light_novels),
-                        subtitle = lightNovelUiState.reason.ifEmpty {
-                            stringResource(AYMR.strings.light_novel_plugin_status_blocked)
-                        },
-                        icon = Icons.Outlined.Book,
-                        onPreferenceClick = {},
+            if (lightNovelUiState != LightNovelPluginUiState.Disabled) {
+                item {
+                    LightNovelsRow(
+                        state = lightNovelUiState,
+                        onOpenLibrary = onClickLightNovels,
+                        onInstall = onClickInstallPlugin,
                     )
                 }
             }
 
             item {
-                val downloadQueueState = downloadQueueStateProvider()
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_download_queue),
-                    subtitle = when (downloadQueueState) {
-                        DownloadQueueState.Stopped -> null
-                        is DownloadQueueState.Paused -> {
-                            val pending = downloadQueueState.pending
-                            if (pending == 0) {
-                                stringResource(MR.strings.paused)
-                            } else {
-                                "${stringResource(MR.strings.paused)} • ${
-                                    pluralStringResource(
-                                        MR.plurals.download_queue_summary,
-                                        count = pending,
-                                        pending,
-                                    )
-                                }"
-                            }
-                        }
-
-                        is DownloadQueueState.Downloading -> {
-                            val pending = downloadQueueState.pending
-                            pluralStringResource(
-                                MR.plurals.download_queue_summary,
-                                count = pending,
-                                pending,
-                            )
-                        }
-                    },
-                    icon = Icons.Outlined.GetApp,
-                    onPreferenceClick = onClickDownloadQueue,
+                DownloadQueueRow(
+                    state = downloadQueueStateProvider(),
+                    onClick = onClickDownloadQueue,
                 )
             }
             item {
@@ -202,6 +129,7 @@ fun MoreScreen(
                     title = stringResource(AYMR.strings.general_categories),
                     icon = Icons.AutoMirrored.Outlined.Label,
                     onPreferenceClick = onClickCategories,
+                    opensPage = true,
                 )
             }
             item {
@@ -209,6 +137,7 @@ fun MoreScreen(
                     title = stringResource(MR.strings.label_stats),
                     icon = Icons.Outlined.QueryStats,
                     onPreferenceClick = onClickStats,
+                    opensPage = true,
                 )
             }
             item {
@@ -216,6 +145,7 @@ fun MoreScreen(
                     title = stringResource(MR.strings.label_data_storage),
                     icon = Icons.Outlined.Storage,
                     onPreferenceClick = onClickDataAndStorage,
+                    opensPage = true,
                 )
             }
 
@@ -226,6 +156,7 @@ fun MoreScreen(
                     title = stringResource(MR.strings.label_settings),
                     icon = Icons.Outlined.Settings,
                     onPreferenceClick = onClickSettings,
+                    opensPage = true,
                 )
             }
             item {
@@ -233,6 +164,7 @@ fun MoreScreen(
                     title = stringResource(AYMR.strings.label_player_settings),
                     icon = Icons.Outlined.VideoSettings,
                     onPreferenceClick = onClickPlayerSettings,
+                    opensPage = true,
                 )
             }
             item {
@@ -240,6 +172,7 @@ fun MoreScreen(
                     title = stringResource(MR.strings.pref_category_about),
                     icon = Icons.Outlined.Info,
                     onPreferenceClick = onClickAbout,
+                    opensPage = true,
                 )
             }
             item {
@@ -251,7 +184,89 @@ fun MoreScreen(
             }
         }
     }
+    }
 }
+
+@Composable
+private fun LightNovelsRow(
+    state: LightNovelPluginUiState,
+    onOpenLibrary: () -> Unit,
+    onInstall: () -> Unit,
+) {
+    val newLook = LocalNewSettingsLook.current
+    val status = when (state) {
+        LightNovelPluginUiState.Disabled, LightNovelPluginUiState.Ready -> null
+        LightNovelPluginUiState.Missing -> stringResource(AYMR.strings.light_novel_plugin_action_install)
+        LightNovelPluginUiState.Downloading -> stringResource(AYMR.strings.light_novel_plugin_status_downloading)
+        LightNovelPluginUiState.Installing -> stringResource(AYMR.strings.light_novel_plugin_status_waiting_for_install)
+        is LightNovelPluginUiState.Incompatible -> {
+            val message = lightNovelPluginDiagnosticMessage(state)
+            stringResource(message.resource, *message.arguments.toTypedArray())
+        }
+        is LightNovelPluginUiState.InstallFailed -> stringResource(lightNovelInstallErrorMessageRes(state.errorCode))
+        is LightNovelPluginUiState.Blocked -> state.reason.ifEmpty {
+            stringResource(AYMR.strings.light_novel_plugin_status_blocked)
+        }
+    }
+    val action: (() -> Unit)? = when (state) {
+        LightNovelPluginUiState.Ready -> onOpenLibrary
+        LightNovelPluginUiState.Missing,
+        is LightNovelPluginUiState.Incompatible,
+        is LightNovelPluginUiState.InstallFailed,
+        -> onInstall
+        is LightNovelPluginUiState.Blocked,
+        LightNovelPluginUiState.Disabled,
+        LightNovelPluginUiState.Downloading,
+        LightNovelPluginUiState.Installing,
+        -> null
+    }
+    TextPreferenceWidget(
+        modifier = if (newLook && action == null) Modifier.semantics { disabled() } else Modifier,
+        title = stringResource(AYMR.strings.pref_category_light_novels),
+        subtitle = status,
+        icon = Icons.Outlined.Book,
+        onPreferenceClick = if (newLook) action else action ?: {},
+        opensPage = action != null && state != LightNovelPluginUiState.Ready,
+    )
+}
+
+@Composable
+private fun DownloadQueueRow(state: DownloadQueueState, onClick: () -> Unit) {
+    val newLook = LocalNewSettingsLook.current
+    val title = stringResource(MR.strings.label_download_queue)
+    var modifier: Modifier = Modifier
+    val status = when (state) {
+        DownloadQueueState.Stopped -> null
+        is DownloadQueueState.Downloading -> remainingDownloads(state.pending)
+        is DownloadQueueState.Paused -> {
+            val paused = stringResource(MR.strings.paused)
+            if (state.pending == 0) {
+                paused
+            } else {
+                val remaining = remainingDownloads(state.pending)
+                if (newLook) {
+                    val announcement = "$title, $paused, $remaining"
+                    modifier = Modifier.semantics { contentDescription = announcement }
+                    "$paused · ${rememberCountFormat().format(state.pending)}"
+                } else {
+                    "$paused • $remaining"
+                }
+            }
+        }
+    }
+    TextPreferenceWidget(
+        modifier = modifier,
+        title = title,
+        subtitle = status,
+        icon = Icons.Outlined.GetApp,
+        onPreferenceClick = onClick,
+        opensPage = true,
+    )
+}
+
+@Composable
+private fun remainingDownloads(count: Int): String =
+    pluralStringResource(MR.plurals.download_queue_summary, count = count, count)
 
 @Preview
 @Composable
