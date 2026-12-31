@@ -120,6 +120,11 @@ import eu.kanade.presentation.components.LayoutTile
 import eu.kanade.presentation.components.LayoutTiles
 import eu.kanade.presentation.components.PlainCover
 import eu.kanade.presentation.components.SettingsSheetBody
+import eu.kanade.presentation.components.SheetChoiceRow
+import eu.kanade.presentation.components.SheetRowText
+import eu.kanade.presentation.components.SheetToggleRow
+import eu.kanade.presentation.components.SortChoice
+import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.components.SideOrBelowRow
 import eu.kanade.presentation.components.SingleChoiceChips
 import eu.kanade.presentation.components.TabbedSettingsSheetContent
@@ -3470,13 +3475,22 @@ class EntrySettingsSheetPreviewTest {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 Column {
-                    SheetSortRow(
-                        name = "Hochladedatum",
-                        icon = Icons.Outlined.Tag,
-                        chosen = true,
-                        orderText = "Neueste zuerst",
-                        reverseLabel = "reverse the order",
-                        onClick = {},
+                    SortChoiceList(
+                        label = "Sortieren nach",
+                        choices = listOf(
+                            SortChoice(
+                                value = 0,
+                                name = "Hochladedatum",
+                                icon = Icons.Outlined.Tag,
+                                ascendingText = "Neueste zuerst",
+                                descendingText = "Älteste zuerst",
+                                actionLabel = "reverse the order",
+                                reversible = false,
+                            ),
+                        ),
+                        selected = 0,
+                        descending = false,
+                        onSelect = {},
                     )
                 }
             }
@@ -3516,13 +3530,22 @@ class EntrySettingsSheetPreviewTest {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 Column {
-                    SheetSortRow(
-                        name = "Hochladedatum",
-                        icon = Icons.Outlined.Tag,
-                        chosen = true,
-                        orderText = "Neueste zuerst und älteste zuletzt",
-                        reverseLabel = "reverse the order",
-                        onClick = {},
+                    SortChoiceList(
+                        label = "Sortieren nach",
+                        choices = listOf(
+                            SortChoice(
+                                value = 0,
+                                name = "Hochladedatum",
+                                icon = Icons.Outlined.Tag,
+                                ascendingText = "Neueste zuerst und älteste zuletzt",
+                                descendingText = "Älteste zuerst",
+                                actionLabel = "reverse the order",
+                                reversible = false,
+                            ),
+                        ),
+                        selected = 0,
+                        descending = false,
+                        onSelect = {},
                     )
                 }
             }
@@ -3554,24 +3577,34 @@ class EntrySettingsSheetPreviewTest {
                 inputModeManager = LocalInputModeManager.current
                 primaryArgb = MaterialTheme.colorScheme.primary.toArgb()
                 Column {
-                    SheetSortRow(
-                        name = "Upload date",
-                        icon = Icons.Outlined.Tag,
-                        chosen = false,
-                        orderText = "Oldest first",
-                        reverseLabel = "reverse the order",
-                        onClick = {},
-                    )
-                    SheetNamePair(
-                        label = "Name episodes by",
-                        first = SheetNameChoice("Source title", Icons.Outlined.Tag, null),
-                        second = SheetNameChoice("Episode number", Icons.Outlined.Tag, null),
-                        firstSelected = true,
+                    SortChoiceList(
+                        label = "Sort by",
+                        choices = listOf(
+                            SortChoice(
+                                value = 0,
+                                name = "Upload date",
+                                icon = Icons.Outlined.Tag,
+                                ascendingText = "Oldest first",
+                                descendingText = "Newest first",
+                                actionLabel = "reverse the order",
+                                reversible = false,
+                            ),
+                        ),
+                        selected = -1,
+                        descending = false,
                         onSelect = {},
                     )
-                    SheetSwitchRow(
+                    SheetChoiceRow(
+                        icon = null,
+                        text = SheetRowText("Source title"),
+                        chosen = false,
+                        otherTexts = emptyList(),
+                        actionLabel = null,
+                        onClick = {},
+                    )
+                    SheetToggleRow(
+                        icon = null,
                         name = "Thumbnails",
-                        icon = Icons.Outlined.Tag,
                         checked = true,
                         onToggle = {},
                     )
@@ -3583,7 +3616,7 @@ class EntrySettingsSheetPreviewTest {
 
         val controls = listOf(
             "sort row" to composeRule.onNode(hasText("Upload date") and hasClickAction()),
-            "name half" to composeRule.onNode(hasText("Source title") and hasClickAction()),
+            "name row" to composeRule.onNode(hasText("Source title") and hasClickAction()),
             "switch row" to composeRule.onNode(hasText("Thumbnails") and hasClickAction()),
         )
         for ((name, node) in controls) {
@@ -3606,19 +3639,28 @@ class EntrySettingsSheetPreviewTest {
                 ) {
                     Column {
                         Box(Modifier.width(411.dp).testTag("row")) {
-                            SheetSortRow(
-                                name = "Source order",
-                                icon = Icons.Outlined.Tag,
-                                chosen = true,
-                                orderText = "First to last",
-                                reverseLabel = "reverse the order",
-                                onClick = {},
+                            SortChoiceList(
+                                label = "Sort by",
+                                choices = listOf(
+                                    SortChoice(
+                                        value = 0,
+                                        name = "Source order",
+                                        icon = Icons.Outlined.Tag,
+                                        ascendingText = "First to last",
+                                        descendingText = "Last to first",
+                                        actionLabel = "reverse the order",
+                                        reversible = false,
+                                    ),
+                                ),
+                                selected = 0,
+                                descending = false,
+                                onSelect = {},
                             )
                         }
                         Box(Modifier.width(411.dp).testTag("switchRow")) {
-                            SheetSwitchRow(
+                            SheetToggleRow(
+                                icon = null,
                                 name = "Thumbnails",
-                                icon = Icons.Outlined.Tag,
                                 checked = true,
                                 onToggle = {},
                             )
@@ -3647,9 +3689,9 @@ class EntrySettingsSheetPreviewTest {
         val rtlSwitchName = textBounds("Thumbnails")
 
         assertEquals((ltrName.left - row.left).value, (rtlRow.right - rtlName.right).value, 1f)
-        assertEquals((row.right - ltrOrder.right).value, (rtlOrder.left - rtlRow.left).value, 1f)
-        assertTrue("name is left of the order in LTR", ltrName.left < ltrOrder.left)
-        assertTrue("order is left of the name in RTL", rtlOrder.left < rtlName.left)
+        assertEquals((ltrOrder.left - row.left).value, (rtlRow.right - rtlOrder.right).value, 1f)
+        assertTrue("name is above the order in LTR", ltrName.top < ltrOrder.top)
+        assertTrue("name is above the order in RTL", rtlName.top < rtlOrder.top)
         assertEquals(ltrSwitchLeft.value, (rtlSwitchRow.right - rtlSwitchName.right).value, 1f)
         assertEquals(ltrSwitchRight.value, (rtlSwitchName.left - rtlSwitchRow.left).value, 1f)
     }
