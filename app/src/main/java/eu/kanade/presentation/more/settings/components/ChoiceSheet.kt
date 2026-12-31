@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more.settings.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,10 +17,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Box
 import eu.kanade.presentation.components.SettingsSheet
-import eu.kanade.presentation.components.SheetChoiceRow
 import eu.kanade.presentation.components.SheetCheckRow
+import eu.kanade.presentation.components.SheetChoiceRow
 import eu.kanade.presentation.components.SheetRowGap
 import eu.kanade.presentation.components.SheetRowText
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
