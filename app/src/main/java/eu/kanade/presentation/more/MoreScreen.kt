@@ -70,120 +70,120 @@ fun MoreScreen(
 
     CompositionLocalProvider(LocalNewSettingsLook provides newLook) {
         Scaffold { contentPadding ->
-        ScrollbarLazyColumn(
-            modifier = Modifier.padding(contentPadding),
-        ) {
-            item {
-                LogoHeader()
-            }
-            item {
-                SwitchPreferenceWidget(
-                    title = stringResource(MR.strings.label_downloaded_only),
-                    subtitle = stringResource(MR.strings.downloaded_only_summary),
-                    icon = Icons.Outlined.CloudOff,
-                    checked = downloadedOnly,
-                    onCheckedChanged = onDownloadedOnlyChange,
-                )
-            }
-            item {
-                SwitchPreferenceWidget(
-                    title = stringResource(MR.strings.pref_incognito_mode),
-                    subtitle = stringResource(AYMR.strings.pref_incognito_mode_summary),
-                    icon = ImageVector.vectorResource(R.drawable.ic_glasses_24dp),
-                    checked = incognitoMode,
-                    onCheckedChanged = onIncognitoModeChange,
-                )
-            }
+            ScrollbarLazyColumn(
+                modifier = Modifier.padding(contentPadding),
+            ) {
+                item {
+                    LogoHeader()
+                }
+                item {
+                    SwitchPreferenceWidget(
+                        title = stringResource(MR.strings.label_downloaded_only),
+                        subtitle = stringResource(MR.strings.downloaded_only_summary),
+                        icon = Icons.Outlined.CloudOff,
+                        checked = downloadedOnly,
+                        onCheckedChanged = onDownloadedOnlyChange,
+                    )
+                }
+                item {
+                    SwitchPreferenceWidget(
+                        title = stringResource(MR.strings.pref_incognito_mode),
+                        subtitle = stringResource(AYMR.strings.pref_incognito_mode_summary),
+                        icon = ImageVector.vectorResource(R.drawable.ic_glasses_24dp),
+                        checked = incognitoMode,
+                        onCheckedChanged = onIncognitoModeChange,
+                    )
+                }
 
-            item { HorizontalDivider() }
+                item { HorizontalDivider() }
 
-            if (navStyle != null) {
+                if (navStyle != null) {
+                    item {
+                        TextPreferenceWidget(
+                            title = altTitle,
+                            icon = navStyle.moreIcon,
+                            onPreferenceClick = onClickAlt,
+                            opensPage = true,
+                        )
+                    }
+                }
+
+                if (lightNovelUiState != LightNovelPluginUiState.Disabled) {
+                    item {
+                        LightNovelsRow(
+                            state = lightNovelUiState,
+                            onOpenLibrary = onClickLightNovels,
+                            onInstall = onClickInstallPlugin,
+                        )
+                    }
+                }
+
+                item {
+                    DownloadQueueRow(
+                        state = downloadQueueStateProvider(),
+                        onClick = onClickDownloadQueue,
+                    )
+                }
                 item {
                     TextPreferenceWidget(
-                        title = altTitle,
-                        icon = navStyle.moreIcon,
-                        onPreferenceClick = onClickAlt,
+                        title = stringResource(AYMR.strings.general_categories),
+                        icon = Icons.AutoMirrored.Outlined.Label,
+                        onPreferenceClick = onClickCategories,
                         opensPage = true,
                     )
                 }
-            }
-
-            if (lightNovelUiState != LightNovelPluginUiState.Disabled) {
                 item {
-                    LightNovelsRow(
-                        state = lightNovelUiState,
-                        onOpenLibrary = onClickLightNovels,
-                        onInstall = onClickInstallPlugin,
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.label_stats),
+                        icon = Icons.Outlined.QueryStats,
+                        onPreferenceClick = onClickStats,
+                        opensPage = true,
+                    )
+                }
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.label_data_storage),
+                        icon = Icons.Outlined.Storage,
+                        onPreferenceClick = onClickDataAndStorage,
+                        opensPage = true,
+                    )
+                }
+
+                item { HorizontalDivider() }
+
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.label_settings),
+                        icon = Icons.Outlined.Settings,
+                        onPreferenceClick = onClickSettings,
+                        opensPage = true,
+                    )
+                }
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(AYMR.strings.label_player_settings),
+                        icon = Icons.Outlined.VideoSettings,
+                        onPreferenceClick = onClickPlayerSettings,
+                        opensPage = true,
+                    )
+                }
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.pref_category_about),
+                        icon = Icons.Outlined.Info,
+                        onPreferenceClick = onClickAbout,
+                        opensPage = true,
+                    )
+                }
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.label_help),
+                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                        onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
                     )
                 }
             }
-
-            item {
-                DownloadQueueRow(
-                    state = downloadQueueStateProvider(),
-                    onClick = onClickDownloadQueue,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(AYMR.strings.general_categories),
-                    icon = Icons.AutoMirrored.Outlined.Label,
-                    onPreferenceClick = onClickCategories,
-                    opensPage = true,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_stats),
-                    icon = Icons.Outlined.QueryStats,
-                    onPreferenceClick = onClickStats,
-                    opensPage = true,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_data_storage),
-                    icon = Icons.Outlined.Storage,
-                    onPreferenceClick = onClickDataAndStorage,
-                    opensPage = true,
-                )
-            }
-
-            item { HorizontalDivider() }
-
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_settings),
-                    icon = Icons.Outlined.Settings,
-                    onPreferenceClick = onClickSettings,
-                    opensPage = true,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(AYMR.strings.label_player_settings),
-                    icon = Icons.Outlined.VideoSettings,
-                    onPreferenceClick = onClickPlayerSettings,
-                    opensPage = true,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.pref_category_about),
-                    icon = Icons.Outlined.Info,
-                    onPreferenceClick = onClickAbout,
-                    opensPage = true,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_help),
-                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                    onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
-                )
-            }
         }
-    }
     }
 }
 
