@@ -19,6 +19,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -108,6 +109,9 @@ class ReaderViewerReloadPositionTest {
             withContext(Dispatchers.Default) {
                 withTimeout(5_000) {
                     model.state.first { it.currentPage == 40 }
+                    while (chapter.requestedPage != 39) {
+                        delay(10)
+                    }
                     if (changeOrientation) {
                         model.setMangaOrientationType(ReaderOrientation.LANDSCAPE)
                     } else {
