@@ -96,57 +96,7 @@ import tachiyomi.i18n.aniyomi.AYMR
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application::class, sdk = [34], qualifiers = "w411dp-h1200dp")
-class MoreRedesignTest {
-
-    @get:Rule
-    val composeRule = createComposeRule()
-
-    private var previousGraph: AppGraph? = null
-    private val preferenceStore = InMemoryPreferenceStore()
-    private val basePreferences = BasePreferences(ApplicationProvider.getApplicationContext(), preferenceStore)
-    private val uiPreferences = UiPreferences(InMemoryPreferenceStore())
-
-    private val mangaRunning = MutableStateFlow(false)
-    private val animeRunning = MutableStateFlow(false)
-    private val mangaQueue = MutableStateFlow<List<MangaDownload>>(emptyList())
-    private val animeQueue = MutableStateFlow<List<AnimeDownload>>(emptyList())
-    private val pluginState = MutableStateFlow<LightNovelPluginUiState>(LightNovelPluginUiState.Disabled)
-    private val openedUris = mutableListOf<String>()
-    private val uriHandler = object : UriHandler {
-        override fun openUri(uri: String) {
-            openedUris += uri
-        }
-    }
-
-    private val sharedMangaDownload = mockk<MangaDownload>(relaxed = true)
-    private val mangaDownloadManager = mockk<MangaDownloadManager>(relaxed = true) {
-        every { isDownloaderRunning } returns mangaRunning
-        every { queueState } returns mangaQueue
-    }
-    private val animeDownloadManager = mockk<AnimeDownloadManager>(relaxed = true) {
-        every { isDownloaderRunning } returns animeRunning
-        every { queueState } returns animeQueue
-    }
-    private val pluginLauncher = mockk<LightNovelPluginLauncher>(relaxed = true)
-    private val pluginStateManager = mockk<LightNovelPluginStateManager>(relaxed = true) {
-        every { uiState } returns pluginState
-    }
-
-    private lateinit var rootNavigator: Navigator
-    private lateinit var model: MoreScreenModel
-
-    @Before
-    fun setUp() {
-        previousGraph = AppGraphHolder.graphOrNull
-        AppGraphHolder.graph = mockk<AppGraph>(relaxed = true) {
-            every { uiPreferences } returns this@MoreRedesignTest.uiPreferences
-        }
-    }
-
-    @After
-    fun tearDown() {
-        AppGraphHolder.graphOrNull = previousGraph
-    }
+class MoreRedesignTest : MoreRedesignTestHarness() {
 
     @Test
     fun pausedQueueShowsTheTotalAndOpensDownloads() {
@@ -408,14 +358,14 @@ class MoreRedesignTest {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 if (showMovedTab) {
-                    MoreScreenFixture(
+                    moreScreenFixture(
                         newLook = true,
                         navStyle = NavStyle.MOVE_MANGA_TO_MORE,
                         altTitle = "Manga library",
                         onClickAlt = { clicks += 1 },
                     )
                 } else {
-                    MoreScreenFixture(newLook = true)
+                    moreScreenFixture(newLook = true)
                 }
             }
         }
@@ -436,7 +386,7 @@ class MoreRedesignTest {
     fun emptyPausedQueueShowsPausedOnly() {
         composeRule.setContent {
             TachiyomiPreviewTheme {
-                MoreScreenFixture(newLook = true, queue = DownloadQueueState.Paused(0))
+                moreScreenFixture(newLook = true, queue = DownloadQueueState.Paused(0))
             }
         }
         composeRule.waitForIdle()
@@ -449,7 +399,7 @@ class MoreRedesignTest {
     fun moreScreenKeepsTheOldLookByDefault() {
         composeRule.setContent {
             TachiyomiPreviewTheme {
-                MoreScreenFixture(
+                moreScreenFixture(
                     newLook = null,
                     queue = DownloadQueueState.Paused(8),
                 )
@@ -465,7 +415,7 @@ class MoreRedesignTest {
     fun activeRowsAreTallEnough() {
         composeRule.setContent {
             TachiyomiPreviewTheme {
-                MoreScreenFixture(newLook = true)
+                moreScreenFixture(newLook = true)
             }
         }
         composeRule.waitForIdle()
@@ -511,168 +461,5 @@ class MoreRedesignTest {
         val pluginTitle = label(AYMR.strings.pref_category_light_novels)
         composeRule.onNodeWithText(pluginTitle).assertIsEnabled()
         composeRule.onNodeWithText(pluginTitle).assertHasClickAction()
-    }
-
-    @Composable
-    private fun MoreScreenFixture(
-        newLook: Boolean?,
-        queue: DownloadQueueState = DownloadQueueState.Stopped,
-        navStyle: NavStyle? = null,
-        altTitle: String = "",
-        onClickAlt: () -> Unit = {},
-    ) {
-        val common: @Composable (Boolean) -> Unit = { look ->
-            MoreScreen(
-                downloadQueueStateProvider = { queue },
-                downloadedOnly = false,
-                onDownloadedOnlyChange = {},
-                incognitoMode = false,
-                onIncognitoModeChange = {},
-                navStyle = navStyle,
-                altTitle = altTitle,
-                onClickAlt = onClickAlt,
-                onClickDownloadQueue = {},
-                onClickCategories = {},
-                onClickStats = {},
-                onClickStorage = {},
-                onClickDataAndStorage = {},
-                onClickPlayerSettings = {},
-                onClickSettings = {},
-                onClickAbout = {},
-                newLook = look,
-            )
-        }
-        if (newLook == null) {
-            MoreScreen(
-                downloadQueueStateProvider = { queue },
-                downloadedOnly = false,
-                onDownloadedOnlyChange = {},
-                incognitoMode = false,
-                onIncognitoModeChange = {},
-                navStyle = navStyle,
-                altTitle = altTitle,
-                onClickAlt = onClickAlt,
-                onClickDownloadQueue = {},
-                onClickCategories = {},
-                onClickStats = {},
-                onClickStorage = {},
-                onClickDataAndStorage = {},
-                onClickPlayerSettings = {},
-                onClickSettings = {},
-                onClickAbout = {},
-            )
-        } else {
-            common(newLook)
-        }
-    }
-
-    private fun openMore(
-        newUi: Boolean,
-        anime: Int = 0,
-        manga: Int = 0,
-        running: Boolean = false,
-        plugin: LightNovelPluginUiState = LightNovelPluginUiState.Disabled,
-        fontScale: Float = 1f,
-    ) {
-        uiPreferences.newUi().set(newUi)
-        mangaRunning.value = running
-        animeRunning.value = running
-        mangaQueue.value = List(manga) { sharedMangaDownload }
-        animeQueue.value = if (anime == 0) emptyList() else List(anime) { sharedAnimeDownload }
-        pluginState.value = plugin
-        model = MoreScreenModel(
-            downloadManager = mangaDownloadManager,
-            animeDownloadManager = animeDownloadManager,
-            preferences = basePreferences,
-            pluginLauncher = pluginLauncher,
-            stateManager = pluginStateManager,
-        )
-        if (anime + manga > 0) {
-            runBlocking { model.downloadQueueState.first { it != DownloadQueueState.Stopped } }
-        }
-        val factory = AppViewModelFactory(
-            viewModelProviders = mapOf(MoreScreenModel::class to { model }),
-            assistedFactoryProviders = emptyMap(),
-            manualAssistedFactoryProviders = emptyMap(),
-        )
-        composeRule.setContent {
-            TachiyomiPreviewTheme {
-                CompositionLocalProvider(
-                    LocalMetroViewModelFactory provides factory,
-                    LocalUriHandler provides uriHandler,
-                ) {
-                    val density = LocalDensity.current
-                    CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                        Navigator(
-                            screen = HomeHostScreen,
-                            disposeBehavior = NavigatorDisposeBehavior(
-                                disposeNestedNavigators = false,
-                                disposeSteps = true,
-                            ),
-                        ) { navigator ->
-                            rootNavigator = navigator
-                            HomeHostScreen.Content()
-                        }
-                    }
-                }
-            }
-        }
-        composeRule.waitForIdle()
-    }
-
-    private val sharedAnimeDownload = mockk<AnimeDownload>(relaxed = true)
-
-    private fun endArrowsOfRow(title: String) = composeRule.onAllNodes(
-        hasTestTag(SETTINGS_ROW_END_ARROW_TAG) and hasParent(hasAnyChild(hasText(title))),
-        useUnmergedTree = true,
-    )
-
-    private fun textLayout(text: String): TextLayoutResult {
-        val results = mutableListOf<TextLayoutResult>()
-        composeRule.onNodeWithText(text, useUnmergedTree = true)
-            .fetchSemanticsNode()
-            .config[SemanticsActions.GetTextLayoutResult]
-            .action
-            ?.invoke(results)
-        return results.single()
-    }
-
-    private fun pluginStatus(state: LightNovelPluginUiState): String? = when (state) {
-        LightNovelPluginUiState.Disabled,
-        LightNovelPluginUiState.Ready,
-        -> null
-        LightNovelPluginUiState.Missing -> string(AYMR.strings.light_novel_plugin_action_install)
-        LightNovelPluginUiState.Downloading -> string(AYMR.strings.light_novel_plugin_status_downloading)
-        LightNovelPluginUiState.Installing -> string(AYMR.strings.light_novel_plugin_status_waiting_for_install)
-        is LightNovelPluginUiState.Incompatible -> {
-            val message = lightNovelPluginDiagnosticMessage(state)
-            context().stringResource(message.resource, *message.arguments.toTypedArray())
-        }
-        is LightNovelPluginUiState.InstallFailed ->
-            context().stringResource(lightNovelInstallErrorMessageRes(state.errorCode))
-        is LightNovelPluginUiState.Blocked -> state.reason.ifEmpty {
-            string(AYMR.strings.light_novel_plugin_status_blocked)
-        }
-    }
-
-    private fun label(resource: StringResource) = string(resource)
-
-    private fun string(resource: StringResource) = context().stringResource(resource)
-
-    private fun plural(resource: PluralsResource, count: Int) =
-        context().pluralStringResource(resource, count, count)
-
-    private fun context() = ApplicationProvider.getApplicationContext<Application>()
-
-    private object HomeHostScreen : Screen() {
-        @Composable
-        override fun Content() {
-            val navigator = LocalNavigator.currentOrThrow
-            TabNavigator(MoreTab) {
-                CompositionLocalProvider(LocalNavigator provides navigator) {
-                    CurrentTab()
-                }
-            }
-        }
     }
 }
