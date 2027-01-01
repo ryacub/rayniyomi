@@ -5,6 +5,7 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +28,7 @@ import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
+import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginLauncher
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginStateManager
 import eu.kanade.tachiyomi.feature.novel.LightNovelPluginUiState
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.combine
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 
 data object MoreTab : Tab {
 
@@ -68,6 +71,7 @@ data object MoreTab : Tab {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val screenModel = metroViewModel<MoreScreenModel>()
+        val newLook by remember { appGraph.uiPreferences.newUi() }.collectAsStateWithLifecycle()
         val downloadQueueState by screenModel.downloadQueueState.collectAsStateWithLifecycle()
         val navStyle = currentMovedNavStyle()
         val altTab = navStyle?.moreTab
@@ -94,6 +98,7 @@ data object MoreTab : Tab {
             lightNovelUiState = screenModel.lightNovelUiState.collectAsStateWithLifecycle().value,
             onClickLightNovels = { screenModel.launchLightNovels() },
             onClickInstallPlugin = { screenModel.launchInstallFlow(navigator) },
+            newLook = newLook,
         )
     }
 }
