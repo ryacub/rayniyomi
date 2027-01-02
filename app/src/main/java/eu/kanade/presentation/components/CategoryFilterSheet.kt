@@ -104,13 +104,15 @@ internal fun CategoryFilterContent(
                     oppositeIcon = SheetRowIcon(Icons.AutoMirrored.Outlined.Label, crossedOut = true),
                 )
             }
-            item(key = "details") {
-                Text(
-                    text = detailsText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                )
+            if (categories.isNotEmpty()) {
+                item(key = "details") {
+                    Text(
+                        text = detailsText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    )
+                }
             }
         },
     )
