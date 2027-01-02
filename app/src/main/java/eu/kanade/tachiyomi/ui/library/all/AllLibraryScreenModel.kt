@@ -41,7 +41,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
@@ -138,25 +137,33 @@ class AllLibraryScreenModel(
             }
                 .shareIn(this, SharingStarted.Eagerly, replay = 1)
             launch {
-                combine(
-                    getLibraryAnime.subscribe(),
-                    getLibraryManga.subscribe(),
-                    sources,
-                    tracks.distinctUntilChangedBy { it.anime to it.manga },
-                ) { anime, manga, source, trackData ->
-                    unfilteredLibrary(anime, manga, source, trackData)
-                }
-                    .distinctUntilChanged()
-                    .collectLatest { unfiltered ->
-                        mutableState.update {
-                            it.copy(
-                                counts = unfiltered.chipCounts,
-                                unfilteredAnimeCategoryCounts = unfiltered.countsAnime,
-                                unfilteredMangaCategoryCounts = unfiltered.countsManga,
-                                unfilteredCoversByCategory = unfiltered.coversByCategory,
-                            )
-                        }
+                val entries = combine(getLibraryAnime.subscribe(), getLibraryManga.subscribe()) { anime, manga ->
+                    val chipCounts = chipCounts(anime.map { it.id }, manga.map { it.id })
+                    val animeCounts = anime.groupingBy { it.category }.eachCount()
+                    val mangaCounts = manga.groupingBy { it.category }.eachCount()
+                    mutableState.update {
+                        it.copy(
+                            counts = chipCounts,
+                            unfilteredAnimeCategoryCounts = animeCounts,
+                            unfilteredMangaCategoryCounts = mangaCounts,
+                        )
                     }
+                    anime to manga
+                }
+                val displayOpen = state.map { it.dialog == Dialog.SettingsSheet(AllSettingsPage.DISPLAY) }
+                    .distinctUntilChanged()
+                val coverSort = sources.flatMapLatest { source ->
+                    if (source.sort.type == AllLibrarySortType.TRACKER) {
+                        tracks.map { source to trackerScores(it) }.distinctUntilChanged()
+                    } else {
+                        flowOf(source to emptyMap())
+                    }
+                }
+                combine(entries, coverSort, displayOpen) { (anime, manga), (source, scores), open ->
+                    if (open) unfilteredCovers(anime, manga, source, scores) else emptyMap()
+                }.collect { covers ->
+                    mutableState.update { it.copy(unfilteredCoversByCategory = covers) }
+                }
             }
 
             combine(
@@ -250,12 +257,12 @@ class AllLibraryScreenModel(
             .launchIn(viewModelScope)
     }
 
-    private fun unfilteredLibrary(
+    private fun unfilteredCovers(
         anime: List<LibraryAnime>,
         manga: List<LibraryManga>,
         source: LibrarySources,
-        trackData: TrackData,
-    ): UnfilteredLibrary {
+        scores: Map<String, Double>,
+    ): Map<String, ImmutableList<Any>> {
         val items = anime.map {
             AllLibraryItem.Anime(AnimeLibraryItem(it, unseenCount = it.unseenCount, sourceManager = animeSourceManager))
         } + manga.map {
@@ -267,33 +274,22 @@ class AllLibraryScreenModel(
             mangaCategories = source.mangaCategories,
             filter = { true },
             sort = source.sort,
-            trackerScores = if (source.sort.type ==
-                AllLibrarySortType.TRACKER
-            ) {
-                trackerScores(trackData)
-            } else {
-                emptyMap()
-            },
+            trackerScores = scores,
             randomSeed = source.randomSeed,
             matches = null,
         )
-        return UnfilteredLibrary(
-            countsAnime = anime.groupingBy { it.category }.eachCount(),
-            countsManga = manga.groupingBy { it.category }.eachCount(),
-            coversByCategory = library.itemsByCategory.mapValues { (_, itemsForCategory) ->
-                itemsForCategory.asSequence()
-                    .distinctBy { it.key }
-                    .take(SHEET_COVERS)
-                    .map { item ->
-                        when (item) {
-                            is AllLibraryItem.Anime -> item.item.libraryAnime.anime.asAnimeCover()
-                            is AllLibraryItem.Manga -> item.item.libraryManga.manga.asMangaCover()
-                        }
+        return library.itemsByCategory.mapValues { (_, itemsForCategory) ->
+            itemsForCategory.asSequence()
+                .distinctBy { it.key }
+                .take(SHEET_COVERS)
+                .map { item ->
+                    when (item) {
+                        is AllLibraryItem.Anime -> item.item.libraryAnime.anime.asAnimeCover()
+                        is AllLibraryItem.Manga -> item.item.libraryManga.manga.asMangaCover()
                     }
-                    .toImmutableList()
-            },
-            chipCounts = chipCounts(anime.map { it.id }, manga.map { it.id }),
-        )
+                }
+                .toImmutableList()
+        }
     }
 
     private fun itemsFlow(prefs: ItemPreferences): Flow<List<AllLibraryItem>> {
@@ -637,13 +633,6 @@ class AllLibraryScreenModel(
         val manga: Map<Long, List<MangaTrack>>,
         val animeFilter: Map<Long, TriState>,
         val mangaFilter: Map<Long, TriState>,
-    )
-
-    private data class UnfilteredLibrary(
-        val countsAnime: Map<Long, Int>,
-        val countsManga: Map<Long, Int>,
-        val coversByCategory: Map<String, ImmutableList<Any>>,
-        val chipCounts: Map<LibraryMedia, Int>,
     )
 
     @Immutable
