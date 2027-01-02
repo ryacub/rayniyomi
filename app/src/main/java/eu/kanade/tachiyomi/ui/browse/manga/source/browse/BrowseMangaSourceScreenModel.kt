@@ -34,6 +34,14 @@ import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.ui.browse.BrowseLibraryChanges
+import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterDraft
+import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterEdit
+import eu.kanade.tachiyomi.ui.browse.filter.edited
+import eu.kanade.tachiyomi.ui.browse.filter.hasSameShape
+import eu.kanade.tachiyomi.ui.browse.filter.reloaded
+import eu.kanade.tachiyomi.ui.browse.filter.reset
+import eu.kanade.tachiyomi.ui.browse.filter.toSourceFilterValues
+import eu.kanade.tachiyomi.ui.browse.filter.writeSourceFilterValues
 import eu.kanade.tachiyomi.util.getFilterListOrNull
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
@@ -134,6 +142,7 @@ class BrowseMangaSourceScreenModel(
                 filters = filters ?: FilterList(),
                 filtersFailed = filtersFailed,
                 toolbarQuery = (listing as? Listing.Search)?.query,
+                filterSheet = filters?.toSourceFilterValues()?.let { SourceFilterDraft(it, it) },
             )
         }
 
@@ -194,21 +203,26 @@ class BrowseMangaSourceScreenModel(
     /**
      * Returns the extension filters, and records a defective extension so the screen can report it.
      */
-    private fun MangaSource.filterListOrEmpty(): FilterList {
+    private fun MangaSource.loadFilterListOrNull(): FilterList? {
         val filters = getFilterListOrNull()
-        if (filters == null) {
-            mutableState.update { it.copy(filtersFailed = true) }
-        }
-        return filters ?: FilterList()
+        if (filters == null) mutableState.update { it.copy(filtersFailed = true) }
+        return filters
     }
+    private fun MangaSource.filterListOrEmpty(): FilterList = loadFilterListOrNull() ?: FilterList()
 
     fun onFiltersFailureShown() {
         mutableState.update { it.copy(filtersFailed = false) }
     }
 
     fun resetFilters() {
-        val filters = source.filterListOrEmpty()
-        mutableState.update { it.copy(filters = filters) }
+        val filters = source.loadFilterListOrNull()
+        val values = filters?.toSourceFilterValues()
+        mutableState.update {
+            it.copy(
+                filters = filters ?: FilterList(),
+                filterSheet = values?.let { fresh -> it.filterSheet.reloaded(fresh) },
+            )
+        }
     }
 
     fun setListing(listing: Listing) {
@@ -239,9 +253,11 @@ class BrowseMangaSourceScreenModel(
     }
 
     fun searchGenre(genreName: String) {
-        val defaultFilters = source.filterListOrEmpty()
+        val loaded = source.loadFilterListOrNull()
+        val defaultFilters = loaded ?: FilterList()
         var genreExists = false
 
+        val before = loaded?.toSourceFilterValues()
         filter@ for (sourceFilter in defaultFilters) {
             if (sourceFilter is SourceModelFilter.Group<*>) {
                 for (filter in sourceFilter.state) {
@@ -267,6 +283,7 @@ class BrowseMangaSourceScreenModel(
             }
         }
 
+        val after = loaded?.toSourceFilterValues()
         mutableState.update {
             val listing = if (genreExists) {
                 Listing.Search(query = null, filters = defaultFilters)
@@ -277,6 +294,7 @@ class BrowseMangaSourceScreenModel(
                 filters = defaultFilters,
                 listing = listing,
                 toolbarQuery = listing.query,
+                filterSheet = before?.let { first -> it.filterSheet.reloaded(first).copy(values = checkNotNull(after)) },
             )
         }
     }
@@ -485,6 +503,49 @@ class BrowseMangaSourceScreenModel(
         setDialog(Dialog.Filter)
     }
 
+    fun openSourceFilterSheet() {
+        val draft = state.value.filterSheet ?: return
+        val fresh = if (draft.count == 0) source.getFilterListOrNull()?.toSourceFilterValues() else null
+        val shown = if (fresh != null) draft.reloaded(fresh) else draft.copy(filtersChanged = false)
+        mutableState.update { it.copy(filterSheet = shown, dialog = Dialog.Filter) }
+    }
+
+    fun editSheetFilter(path: List<Int>, edit: SourceFilterEdit) {
+        mutableState.update { it.copy(filterSheet = it.filterSheet?.edited(path, edit)) }
+    }
+
+    fun resetSheetFilters() {
+        val draft = state.value.filterSheet ?: return
+        val fresh = source.loadFilterListOrNull()?.toSourceFilterValues()
+        mutableState.update {
+            it.copy(filterSheet = if (fresh == null) draft.reset() else draft.reloaded(fresh))
+        }
+    }
+
+    fun applySheetFilters() {
+        val current = state.value
+        if (current.dialog != Dialog.Filter) return
+        val draft = current.filterSheet ?: return
+        val fresh = source.loadFilterListOrNull()
+        if (fresh == null) {
+            setDialog(null)
+            return
+        }
+        val freshValues = fresh.toSourceFilterValues()
+        if (!draft.values.hasSameShape(freshValues)) {
+            mutableState.update {
+                it.copy(
+                    filters = fresh,
+                    filterSheet = SourceFilterDraft(freshValues, freshValues, filtersChanged = true),
+                )
+            }
+            return
+        }
+        fresh.writeSourceFilterValues(draft.values)
+        mutableState.update { it.copy(filters = fresh, dialog = null) }
+        search(filters = fresh)
+    }
+
     fun setDialog(dialog: Dialog?) {
         mutableState.update { it.copy(dialog = dialog) }
     }
@@ -531,6 +592,7 @@ class BrowseMangaSourceScreenModel(
         val toolbarQuery: String? = null,
         val dialog: Dialog? = null,
         val undoAction: UndoAction? = null,
+        val filterSheet: SourceFilterDraft? = null,
     ) {
         val isUserQuery get() = listing is Listing.Search && !listing.query.isNullOrEmpty()
     }
