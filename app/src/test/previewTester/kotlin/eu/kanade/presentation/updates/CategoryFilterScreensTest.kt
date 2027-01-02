@@ -5,23 +5,23 @@ import android.content.Context
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.updates.anime.AnimeUpdateScreen
 import eu.kanade.presentation.updates.manga.MangaUpdateScreen
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
+import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import eu.kanade.tachiyomi.ui.updates.anime.AnimeUpdatesScreenModel
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesScreenModel
@@ -63,6 +63,7 @@ class CategoryFilterScreensTest {
         AppGraphHolder.graph = mockk<AppGraph>(relaxed = true) {
             every { basePreferences } returns base
             every { uiPreferences } returns UiPreferences(store)
+            every { playerPreferences } returns PlayerPreferences(store)
         }
     }
 
@@ -131,7 +132,7 @@ class CategoryFilterScreensTest {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 Navigator(Host) {
-                    CompositionLocalProvider(LocalNavigator provides this) {
+                    run {
                         UpcomingAnimeScreenContent(
                             state = UpcomingAnimeScreenModel.State(),
                             hasActiveFilters = hasFilters,
@@ -152,7 +153,7 @@ class CategoryFilterScreensTest {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 Navigator(Host) {
-                    CompositionLocalProvider(LocalNavigator provides this) {
+                    run {
                         UpcomingMangaScreenContent(
                             state = UpcomingMangaScreenModel.State(),
                             hasActiveFilters = hasFilters,

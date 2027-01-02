@@ -16,8 +16,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -26,10 +26,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
@@ -47,6 +50,7 @@ import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Separator
 import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Sort
 import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Text
 import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.TriState
+import eu.kanade.tachiyomi.ui.browse.filter.edited
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,13 +60,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.TriState as TriStateValue
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [34], qualifiers = "w411dp-h1000dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SourceFilterSheetTest {
     @get:Rule
@@ -129,32 +134,30 @@ class SourceFilterSheetTest {
 
     @Test
     fun `header texts for 0 1 and 3 filters`() {
-        content(SourceFilterDraft(fixture(), fixture()))
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_no_filters_on)).assertIsDisplayed()
         val values = fixture()
         var draft by mutableStateOf(SourceFilterDraft(values, values))
         composeRule.setContent {
             TachiyomiPreviewTheme {
-                Surface { SourceFilterSheetContent(draft, { p, e -> draft = draft.edited(p, e) }, {}, {}) }
+                Surface { Box(Modifier.requiredSize(411.dp, 1000.dp)) { SourceFilterSheetContent(draft, { p, e -> draft = draft.edited(p, e) }, {}, {}) } }
             }
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_no_filters_on)).assertIsDisplayed()
         draft = draft.edited(listOf(2), SourceFilterEdit.CycleTriState)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_filters_on, 1)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 1, 1)).assertIsDisplayed()
         draft = draft.edited(listOf(3), SourceFilterEdit.ToggleCheckBox)
             .edited(listOf(4), SourceFilterEdit.Choose(1))
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_filters_on, 3)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 3, 3)).assertIsDisplayed()
     }
 
     @Test
     fun `an empty list locks Reset and Filter`() {
         content(SourceFilterDraft(emptyList(), emptyList()))
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertDoesNotExist()
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_filter), useUnmergedTree = true)
-            .assertIsDisplayed()
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNode(hasText(context.stringResource(MR.strings.action_filter)) and hasClickAction())
+            .assertIsDisplayed().assertIsNotEnabled()
     }
 
     @Test
@@ -189,12 +192,13 @@ class SourceFilterSheetTest {
         )
         stateful(values)
         listOf("One", "Five", "Forty").forEachIndexed { index, name ->
-            composeRule.onNodeWithText(name).performClick()
+            composeRule.onAllNodesWithText(name).onFirst().performClick()
             composeRule.waitForIdle()
             val last = if (index == 0) "Only" else if (index == 1) "Five 5" else "Forty 40"
             composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(last))
-            composeRule.onNodeWithText(last).assertIsDisplayed()
-            composeRule.onNodeWithText(name).performClick()
+            composeRule.onAllNodesWithText(last).onFirst().assertIsDisplayed()
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(name))
+            composeRule.onAllNodesWithText(name).onFirst().performClick()
             composeRule.waitForIdle()
         }
     }
@@ -205,7 +209,7 @@ class SourceFilterSheetTest {
         stateful(values)
         composeRule.onNodeWithText("Order").performClick()
         composeRule.onNodeWithText("Popular").performClick()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_tap_to_reverse, context.stringResource(MR.strings.action_desc))).assertIsDisplayed()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_tap_to_reverse, context.stringResource(MR.strings.action_desc)), useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -224,18 +228,17 @@ class SourceFilterSheetTest {
         )
         stateful(values)
         composeRule.onNodeWithText("Outer").performClick()
-        composeRule.onNodeWithText("Inner").performClick()
-        composeRule.onNodeWithText("Leaf").assertIsDisplayed()
+        composeRule.onNodeWithText("Inner").performScrollTo().performClick()
+        composeRule.onNodeWithText("Leaf").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `an open group stays open after a scroll of 100 rows`() {
-        val values = listOf<SourceFilterValue>(
-            Group("Group", listOf(CheckBox("Child", false))) + (1..100).map { CheckBox("Row $it", false) },
-        )
+        val values: List<SourceFilterValue> =
+            listOf(Group("Group", listOf(CheckBox("Child", false)))) + (1..100).map { CheckBox("Row $it", false) }
         stateful(values)
         composeRule.onNodeWithText("Group").performClick()
-        composeRule.onNodeWithText("Child").assertIsDisplayed()
+        composeRule.onNodeWithText("Child").performScrollTo().assertIsDisplayed()
         val scroll = composeRule.onNode(hasScrollAction())
         scroll.performScrollToNode(hasText("Row 100"))
         scroll.performScrollToNode(hasText("Group"))
@@ -300,7 +303,7 @@ class SourceFilterSheetTest {
         var draft by mutableStateOf(SourceFilterDraft(values, values))
         composeRule.setContent {
             TachiyomiPreviewTheme {
-                Surface { Box(Modifier.requiredSize(411.dp, 1000.dp)) { SourceFilterSheetContent(draft, {}, {}, {}) } }
+                Surface { Box(Modifier.requiredSize(411.dp, 1000.dp)) { SourceFilterSheetContent(draft, { _, _ -> }, {}, {}) } }
             }
         }
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.source_filter_changed), useUnmergedTree = true).assertDoesNotExist()
@@ -312,10 +315,11 @@ class SourceFilterSheetTest {
 
     @Test
     fun `the Filter button shows in a short window`() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w1200dp-h1200dp")
         widthDp = 800
         heightDp = 300
         content(SourceFilterDraft(fixture(), fixture()))
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_filter), useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNode(hasText(context.stringResource(MR.strings.action_filter)) and hasClickAction()).assertIsDisplayed()
     }
 
     @Test

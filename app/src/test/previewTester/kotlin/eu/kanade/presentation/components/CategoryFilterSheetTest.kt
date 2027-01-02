@@ -39,13 +39,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [34], qualifiers = "w411dp-h1000dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CategoryFilterSheetTest {
     @get:Rule
@@ -100,30 +101,31 @@ class CategoryFilterSheetTest {
             }
         }
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_all_shown)).assertIsDisplayed()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_categories_no_filter, 4)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_categories_no_filter, 4)).assertIsDisplayed()
         included = setOf("1")
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_filters_on, 1)).assertIsDisplayed()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_of_categories, 4)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 1, 1)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_of_categories, 4, 4)).assertIsDisplayed()
         included = setOf("1", "2")
         excluded = setOf("3")
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_filters_on, 3)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 3, 3)).assertIsDisplayed()
     }
 
     @Test
     fun `Reset is disabled without a filter and calls onReset with one`() {
         var resets = 0
-        setContent(included = emptySet(), onReset = { resets++ })
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsNotEnabled()
-        assertEquals(0, resets)
+        var included by mutableStateOf(emptySet<String>())
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 Surface {
-                    CategoryFilterContent(categories, setOf("1"), emptySet(), "Note", {}, { resets++ })
+                    CategoryFilterContent(categories, included, emptySet(), "Note", {}, { resets++ })
                 }
             }
         }
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsNotEnabled()
+        assertEquals(0, resets)
+        included = setOf("1")
         composeRule.waitForIdle()
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsEnabled().performClick()
         assertEquals(1, resets)
@@ -164,7 +166,7 @@ class CategoryFilterSheetTest {
     @Test
     fun `a row is one checkbox with on or off`() {
         setContent(included = setOf("1"))
-        val node = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+        val node = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox) and androidx.compose.ui.test.hasText("Only Watching"))
         node.assertIsOn()
         composeRule.onNodeWithText("Only Watching").assertIsDisplayed()
     }
@@ -174,7 +176,17 @@ class CategoryFilterSheetTest {
         widthDp = 320
         var included by mutableStateOf(emptySet<String>())
         var excluded by mutableStateOf(emptySet<String>())
-        setContent(included = emptySet())
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Column(Modifier.requiredWidth(widthDp.dp)) {
+                            CategoryFilterContent(categories, included, excluded, "Note", {}, {})
+                        }
+                    }
+                }
+            }
+        }
         listOf(1f, 1.3f, 2f).forEach { scale ->
             fontScale = scale
             composeRule.waitForIdle()
@@ -183,14 +195,14 @@ class CategoryFilterSheetTest {
             included = emptySet()
             excluded = emptySet()
             composeRule.waitForIdle()
-            val off = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "off")).fetchSemanticsNode().boundsInRoot
+            val off = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.stringResource(MR.strings.off)) and androidx.compose.ui.test.hasText("Watching")).fetchSemanticsNode().boundsInRoot
             included = setOf("1")
             composeRule.waitForIdle()
-            val on = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "on")).fetchSemanticsNode().boundsInRoot
+            val on = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.stringResource(MR.strings.on)) and androidx.compose.ui.test.hasText("Only Watching")).fetchSemanticsNode().boundsInRoot
             excluded = setOf("1")
             included = emptySet()
             composeRule.waitForIdle()
-            val hidden = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "on")).fetchSemanticsNode().boundsInRoot
+            val hidden = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.stringResource(MR.strings.on)) and androidx.compose.ui.test.hasText("Hide Watching")).fetchSemanticsNode().boundsInRoot
             assertEquals("height off/on at $scale", off.height, on.height)
             assertEquals("height off/hidden at $scale", off.height, hidden.height)
             assertEquals("top off/on at $scale", off.top, on.top)
@@ -203,6 +215,6 @@ class CategoryFilterSheetTest {
         setContent()
         val details = composeRule.onNodeWithText("Updates in a hidden category never show.").getBoundsInRoot()
         val lastRow = composeRule.onAllNodes(isToggleable()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-        assertTrue(details.top >= lastRow)
+        assertTrue(details.top.value >= lastRow)
     }
 }
