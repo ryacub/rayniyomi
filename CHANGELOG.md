@@ -59,6 +59,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 - Pull requests and main now run the unit tests of the domain, core common, light novel contract, light novel plugin and widget modules in a separate job. A failed test in these modules stops a release (#1719).
 - Main now runs the Cloudstream unit tests too, so that pull requests can reuse the saved test libraries. A failed unit test job prints the crashes that the test log leaves out (#1719).
+- Run the source cover grid and global search field tests on pull requests, and fail when the list of preview tests misses a class (R1336).
 
 ### Other
 
