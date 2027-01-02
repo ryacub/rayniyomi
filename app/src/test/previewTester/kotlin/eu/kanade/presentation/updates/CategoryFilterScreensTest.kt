@@ -42,7 +42,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import mihon.domain.upcoming.anime.interactor.GetUpcomingAnime
 import mihon.domain.upcoming.manga.interactor.GetUpcomingManga
 import mihon.feature.upcoming.anime.UpcomingAnimeScreenBody
@@ -228,7 +230,7 @@ class CategoryFilterScreensTest {
         library.filterAnimeUpdatesCategoriesExclude().set(excluded)
         val getCategories = mockk<GetAnimeCategories> {
             every { subscribe() } returns MutableStateFlow(
-                listOf(category(1, "Only"), category(2, "Hide")),
+                listOf(category(1, "Alpha"), category(2, "Beta")),
             )
         }
         val downloadCache = mockk<AnimeDownloadCache> {
@@ -271,7 +273,7 @@ class CategoryFilterScreensTest {
         library.filterMangaUpdatesCategoriesExclude().set(excluded)
         val getCategories = mockk<GetMangaCategories> {
             every { subscribe() } returns MutableStateFlow(
-                listOf(category(1, "Only"), category(2, "Hide")),
+                listOf(category(1, "Alpha"), category(2, "Beta")),
             )
         }
         val downloadCache = mockk<MangaDownloadCache> {
@@ -316,7 +318,7 @@ class CategoryFilterScreensTest {
         }
         val getCategories = mockk<GetAnimeCategories> {
             every { subscribe() } returns MutableStateFlow(
-                listOf(category(1, "Only"), category(2, "Hide")),
+                listOf(category(1, "Alpha"), category(2, "Beta")),
             )
         }
         return UpcomingAnimeScreenModel(getUpcoming, getCategories, library)
@@ -335,7 +337,7 @@ class CategoryFilterScreensTest {
         }
         val getCategories = mockk<GetMangaCategories> {
             every { subscribe() } returns MutableStateFlow(
-                listOf(category(1, "Only"), category(2, "Hide")),
+                listOf(category(1, "Alpha"), category(2, "Beta")),
             )
         }
         return UpcomingMangaScreenModel(getUpcoming, getCategories, library)
@@ -522,10 +524,16 @@ class CategoryFilterScreensTest {
     fun `new anime updates tab sheet Reset clears filters`() {
         val prefs = InMemoryPreferenceStore()
         val model = animeUpdatesModel(prefs, setOf("1"), setOf("2"))
+        runBlocking { model.categories.first { it.isNotEmpty() } }
         updatesAnimeTab(model)
         composeRule.onNodeWithContentDescription(
             context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
         ).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Only Alpha").performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.none { it == "1" })
+        assertTrue(model.excludedCategories.any { it == "1" })
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
         composeRule.waitForIdle()
         assertTrue(model.includedCategories.isEmpty())
@@ -536,10 +544,16 @@ class CategoryFilterScreensTest {
     fun `new manga updates tab sheet Reset clears filters`() {
         val prefs = InMemoryPreferenceStore()
         val model = mangaUpdatesModel(prefs, setOf("1"), setOf("2"))
+        runBlocking { model.categories.first { it.isNotEmpty() } }
         updatesMangaTab(model)
         composeRule.onNodeWithContentDescription(
             context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
         ).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Only Alpha").performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.none { it == "1" })
+        assertTrue(model.excludedCategories.any { it == "1" })
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
         composeRule.waitForIdle()
         assertTrue(model.includedCategories.isEmpty())
@@ -582,14 +596,16 @@ class CategoryFilterScreensTest {
     fun `new upcoming anime screen sheet Reset clears filters`() {
         val prefs = InMemoryPreferenceStore()
         val model = upcomingAnimeModel(prefs, setOf("1"), setOf("2"))
+        runBlocking { model.categories.first { it.isNotEmpty() } }
         upcomingAnimeScreen(model)
         composeRule.onNodeWithContentDescription(
             context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(
-            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
         ).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Only Alpha").performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.none { it == "1" })
+        assertTrue(model.excludedCategories.any { it == "1" })
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
         composeRule.waitForIdle()
         assertTrue(model.includedCategories.isEmpty())
@@ -600,14 +616,16 @@ class CategoryFilterScreensTest {
     fun `new upcoming manga screen sheet Reset clears filters`() {
         val prefs = InMemoryPreferenceStore()
         val model = upcomingMangaModel(prefs, setOf("1"), setOf("2"))
+        runBlocking { model.categories.first { it.isNotEmpty() } }
         upcomingMangaScreen(model)
         composeRule.onNodeWithContentDescription(
             context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(
-            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
         ).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Only Alpha").performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.none { it == "1" })
+        assertTrue(model.excludedCategories.any { it == "1" })
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
         composeRule.waitForIdle()
         assertTrue(model.includedCategories.isEmpty())
