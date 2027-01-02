@@ -406,7 +406,7 @@ private fun OpeningRow(
     uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
 )
 @Composable
-internal fun SourceFilterSheetPreview() {
+fun SourceFilterSheetPreview() {
     TachiyomiPreviewTheme {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             SourceFilterSheetContent(
@@ -422,7 +422,7 @@ internal fun SourceFilterSheetPreview() {
 
 @Preview(name = "Light", widthDp = 320, heightDp = 640)
 @Composable
-internal fun SourceFilterSheetLargeTextPreview() {
+fun SourceFilterSheetLargeTextPreview() {
     LargeTextPreviewContent {
         TachiyomiPreviewTheme {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {

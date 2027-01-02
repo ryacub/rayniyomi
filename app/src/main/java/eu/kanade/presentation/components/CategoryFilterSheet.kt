@@ -154,7 +154,7 @@ internal fun filterActionCount(filterCount: Int): AppBar.ActionCount? {
 
 @PreviewLightDark
 @Composable
-internal fun CategoryFilterSheetPreview() {
+fun CategoryFilterSheetPreview() {
     TachiyomiPreviewTheme {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             CategoryFilterContent(
@@ -171,7 +171,7 @@ internal fun CategoryFilterSheetPreview() {
 
 @PreviewLightDark
 @Composable
-internal fun CategoryFilterEmptyPagePreview() {
+fun CategoryFilterEmptyPagePreview() {
     TachiyomiPreviewTheme {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.width(320.dp).height(400.dp)) {
@@ -183,7 +183,7 @@ internal fun CategoryFilterEmptyPagePreview() {
 
 @Preview(name = "Light", widthDp = 320, heightDp = 640)
 @Composable
-internal fun CategoryFilterSheetLargeTextPreview() {
+fun CategoryFilterSheetLargeTextPreview() {
     LargeTextPreviewContent {
         TachiyomiPreviewTheme {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
