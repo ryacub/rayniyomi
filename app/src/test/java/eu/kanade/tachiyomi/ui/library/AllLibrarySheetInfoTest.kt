@@ -167,15 +167,21 @@ class AllLibrarySheetInfoTest {
         val actionManga = listOf(mangaItem(3, title = "Alpha manga", categoryId = 12, lastRead = 10))
         val comedyAnime = listOf(animeItem(4, title = "Comedy anime", categoryId = 13, lastSeen = 30))
         val comedyManga = listOf(mangaItem(5, title = "Comedy manga", categoryId = 14, lastRead = 40))
+        val uncategorized = animeItem(10, title = "Solo", categoryId = Category.UNCATEGORIZED_ID)
         val preferenceStore = InMemoryPreferenceStore()
         val libraryPreferences = LibraryPreferences(preferenceStore)
         val uiPreferences = UiPreferences(preferenceStore)
         val trackUpdates = MutableSharedFlow<Unit>(replay = 1)
         val model = createScreenModel(
             trackUpdates = trackUpdates,
-            anime = (actionAnime + comedyAnime).map { it.item.libraryAnime },
+            anime = (actionAnime + comedyAnime + uncategorized).map { it.item.libraryAnime },
             manga = (actionManga + comedyManga).map { it.item.libraryManga },
-            animeCategories = listOf(category(11, "Action"), category(13, "Comedy"), category(15, "Empty")),
+            animeCategories = listOf(
+                category(Category.UNCATEGORIZED_ID, "Default"),
+                category(11, "Action"),
+                category(13, "Comedy"),
+                category(15, "Empty"),
+            ),
             mangaCategories = listOf(category(12, "Action"), category(14, "Comedy")),
             preferenceStore = preferenceStore,
             libraryPreferences = libraryPreferences,
@@ -184,7 +190,7 @@ class AllLibrarySheetInfoTest {
         screenModel = model
         advanceUntilIdle()
 
-        assertEquals(9, model.state.value.counts[LibraryMedia.ALL])
+        assertEquals(10, model.state.value.counts[LibraryMedia.ALL])
         trackUpdates.emit(Unit)
         advanceUntilIdle()
         assertTrue(model.state.value.unfilteredCoversByCategory.isEmpty())
@@ -192,6 +198,9 @@ class AllLibrarySheetInfoTest {
         advanceUntilIdle()
 
         val actionIndex = model.state.value.categories.indexOfFirst { it.key == "Action" }
+        val defaultIndex = model.state.value.categories.indexOfFirst { it.key == ALL_DEFAULT_CATEGORY_KEY }
+        assertEquals(ShownCount(shown = 1, total = 1), model.state.value.allSheetInfo(defaultIndex).count)
+        assertEquals(ShownCount(shown = 7, total = 7), model.state.value.allSheetInfo(actionIndex).count)
         model.activeCategoryIndex = actionIndex
         val alphabetical = listOf(actionManga.single(), actionAnime[1], actionAnime[3], actionAnime[4], actionAnime[5])
             .map(::sheetCover)
@@ -206,7 +215,8 @@ class AllLibrarySheetInfoTest {
         model.search("title:Zulu")
         advanceUntilIdle()
         val searched = model.state.value.allSheetInfo(actionIndex)
-        assertEquals(1, searched.count.shown)
+        assertEquals(ShownCount(shown = 1, total = 7), searched.count)
+        assertEquals(ShownCount(shown = 0, total = 1), model.state.value.allSheetInfo(defaultIndex).count)
         assertEquals(recentCovers, searched.covers)
 
         val comedyIndex = model.state.value.categories.indexOfFirst { it.key == "Comedy" }
