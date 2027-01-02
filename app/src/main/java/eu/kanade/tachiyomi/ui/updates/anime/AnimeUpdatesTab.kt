@@ -50,8 +50,18 @@ fun Screen.animeUpdatesTab(
     fromMore: Boolean,
     newLayout: Boolean = false,
 ): TabContent {
-    val navigator = LocalNavigator.currentOrThrow
     val screenModel = metroViewModel<AnimeUpdatesScreenModel>()
+    return animeUpdatesTabContent(context, fromMore, newLayout, screenModel)
+}
+
+@Composable
+internal fun Screen.animeUpdatesTabContent(
+    context: Context,
+    fromMore: Boolean,
+    newLayout: Boolean,
+    screenModel: AnimeUpdatesScreenModel,
+): TabContent {
+    val navigator = LocalNavigator.currentOrThrow
     val scope = rememberCoroutineScope()
     val state by screenModel.state.collectAsStateWithLifecycle()
 

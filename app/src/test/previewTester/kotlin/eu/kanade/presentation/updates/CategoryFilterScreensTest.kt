@@ -12,25 +12,48 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.items.chapter.interactor.SetReadStatus
+import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.updates.anime.AnimeUpdateScreen
 import eu.kanade.presentation.updates.manga.MangaUpdateScreen
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
+import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
+import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
+import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
+import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.di.AppGraph
 import eu.kanade.tachiyomi.di.AppGraphHolder
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import eu.kanade.tachiyomi.ui.updates.anime.AnimeUpdatesScreenModel
+import eu.kanade.tachiyomi.ui.updates.anime.animeUpdatesTabContent
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesScreenModel
+import eu.kanade.tachiyomi.ui.updates.manga.mangaUpdatesTabContent
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import mihon.domain.upcoming.anime.interactor.GetUpcomingAnime
+import mihon.domain.upcoming.manga.interactor.GetUpcomingManga
+import mihon.feature.upcoming.anime.UpcomingAnimeScreenBody
 import mihon.feature.upcoming.anime.UpcomingAnimeScreenContent
 import mihon.feature.upcoming.anime.UpcomingAnimeScreenModel
+import mihon.feature.upcoming.manga.UpcomingMangaScreenBody
 import mihon.feature.upcoming.manga.UpcomingMangaScreenContent
 import mihon.feature.upcoming.manga.UpcomingMangaScreenModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +64,24 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
+import tachiyomi.domain.category.manga.interactor.GetMangaCategories
+import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.entries.anime.interactor.GetAnime
+import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.manga.interactor.GetManga
+import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.items.chapter.interactor.GetChapter
+import tachiyomi.domain.items.chapter.interactor.UpdateChapter
+import tachiyomi.domain.items.episode.interactor.GetEpisode
+import tachiyomi.domain.items.episode.interactor.UpdateEpisode
+import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.domain.source.manga.service.MangaSourceManager
+import tachiyomi.domain.updates.anime.interactor.GetAnimeUpdates
+import tachiyomi.domain.updates.anime.model.AnimeUpdatesWithRelations
+import tachiyomi.domain.updates.manga.interactor.GetMangaUpdates
+import tachiyomi.domain.updates.manga.model.MangaUpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
@@ -168,6 +209,192 @@ class CategoryFilterScreensTest {
         }
     }
 
+    private fun category(id: Long, name: String) = Category(
+        id = id,
+        name = name,
+        order = 0,
+        flags = 0,
+        hidden = false,
+        parentId = null,
+    )
+
+    private fun animeUpdatesModel(
+        preferences: InMemoryPreferenceStore,
+        included: Set<String>,
+        excluded: Set<String>,
+    ): AnimeUpdatesScreenModel {
+        val library = LibraryPreferences(preferences)
+        library.filterAnimeUpdatesCategories().set(included)
+        library.filterAnimeUpdatesCategoriesExclude().set(excluded)
+        val getCategories = mockk<GetAnimeCategories> {
+            every { subscribe() } returns MutableStateFlow(
+                listOf(category(1, "Only"), category(2, "Hide")),
+            )
+        }
+        val downloadCache = mockk<AnimeDownloadCache> {
+            every { changes } returns MutableSharedFlow<Unit>(replay = 1).also { it.tryEmit(Unit) }
+        }
+        val downloadManager = mockk<AnimeDownloadManager> {
+            every { queueState } returns MutableStateFlow(emptyList<AnimeDownload>())
+            every { statusFlow() } returns emptyFlow()
+            every { progressFlow() } returns emptyFlow()
+            every { getQueuedDownloadOrNull(any()) } returns null
+            every { isEpisodeDownloaded(any(), any(), any(), any()) } returns false
+        }
+        val getUpdates = mockk<GetAnimeUpdates> {
+            every { subscribe(any(), any(), any()) } returns flowOf(emptyList<AnimeUpdatesWithRelations>())
+        }
+        return AnimeUpdatesScreenModel(
+            application = mockk(relaxed = true),
+            sourceManager = mockk<AnimeSourceManager>(relaxed = true),
+            downloadManager = downloadManager,
+            downloadCache = downloadCache,
+            updateEpisode = mockk<UpdateEpisode>(relaxed = true),
+            setSeenStatus = mockk<SetSeenStatus>(relaxed = true),
+            getUpdates = getUpdates,
+            getAnime = mockk<GetAnime>(relaxed = true),
+            getEpisode = mockk<GetEpisode>(relaxed = true),
+            getCategories = getCategories,
+            libraryPreferences = library,
+            downloadPreferences = tachiyomi.domain.download.service.DownloadPreferences(preferences),
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+    }
+
+    private fun mangaUpdatesModel(
+        preferences: InMemoryPreferenceStore,
+        included: Set<String>,
+        excluded: Set<String>,
+    ): MangaUpdatesScreenModel {
+        val library = LibraryPreferences(preferences)
+        library.filterMangaUpdatesCategories().set(included)
+        library.filterMangaUpdatesCategoriesExclude().set(excluded)
+        val getCategories = mockk<GetMangaCategories> {
+            every { subscribe() } returns MutableStateFlow(
+                listOf(category(1, "Only"), category(2, "Hide")),
+            )
+        }
+        val downloadCache = mockk<MangaDownloadCache> {
+            every { changes } returns MutableSharedFlow<Unit>(replay = 1).also { it.tryEmit(Unit) }
+        }
+        val downloadManager = mockk<MangaDownloadManager> {
+            every { queueState } returns MutableStateFlow(emptyList<MangaDownload>())
+            every { statusFlow() } returns emptyFlow()
+            every { progressFlow() } returns emptyFlow()
+            every { getQueuedDownloadOrNull(any()) } returns null
+            every { isChapterDownloaded(any(), any(), any(), any()) } returns false
+        }
+        val getUpdates = mockk<GetMangaUpdates> {
+            every { subscribe(any(), any(), any()) } returns flowOf(emptyList<MangaUpdatesWithRelations>())
+        }
+        return MangaUpdatesScreenModel(
+            application = mockk(relaxed = true),
+            sourceManager = mockk<MangaSourceManager>(relaxed = true),
+            downloadManager = downloadManager,
+            downloadCache = downloadCache,
+            updateChapter = mockk<UpdateChapter>(relaxed = true),
+            setReadStatus = mockk<SetReadStatus>(relaxed = true),
+            getUpdates = getUpdates,
+            getManga = mockk<GetManga>(relaxed = true),
+            getChapter = mockk<GetChapter>(relaxed = true),
+            getCategories = getCategories,
+            libraryPreferences = library,
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+    }
+
+    private fun upcomingAnimeModel(
+        preferences: InMemoryPreferenceStore,
+        included: Set<String>,
+        excluded: Set<String>,
+    ): UpcomingAnimeScreenModel {
+        val library = LibraryPreferences(preferences)
+        library.filterAnimeUpcomingCategories().set(included)
+        library.filterAnimeUpcomingCategoriesExclude().set(excluded)
+        val getUpcoming = mockk<GetUpcomingAnime> {
+            coEvery { subscribe(any(), any()) } returns flowOf(emptyList<Anime>())
+        }
+        val getCategories = mockk<GetAnimeCategories> {
+            every { subscribe() } returns MutableStateFlow(
+                listOf(category(1, "Only"), category(2, "Hide")),
+            )
+        }
+        return UpcomingAnimeScreenModel(getUpcoming, getCategories, library)
+    }
+
+    private fun upcomingMangaModel(
+        preferences: InMemoryPreferenceStore,
+        included: Set<String>,
+        excluded: Set<String>,
+    ): UpcomingMangaScreenModel {
+        val library = LibraryPreferences(preferences)
+        library.filterMangaUpcomingCategories().set(included)
+        library.filterMangaUpcomingCategoriesExclude().set(excluded)
+        val getUpcoming = mockk<GetUpcomingManga> {
+            coEvery { subscribe(any(), any()) } returns flowOf(emptyList<Manga>())
+        }
+        val getCategories = mockk<GetMangaCategories> {
+            every { subscribe() } returns MutableStateFlow(
+                listOf(category(1, "Only"), category(2, "Hide")),
+            )
+        }
+        return UpcomingMangaScreenModel(getUpcoming, getCategories, library)
+    }
+
+    private fun upcomingAnimeScreen(model: UpcomingAnimeScreenModel) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Navigator(Host) { navigator ->
+                    run { UpcomingAnimeScreenBody(model, true, navigator) }
+                }
+            }
+        }
+    }
+
+    private fun upcomingMangaScreen(model: UpcomingMangaScreenModel) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Navigator(Host) { navigator ->
+                    run { UpcomingMangaScreenBody(model, true, navigator) }
+                }
+            }
+        }
+    }
+
+    private fun updatesAnimeTab(model: AnimeUpdatesScreenModel) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Navigator(Host) {
+                    run {
+                        TabbedScreen(
+                            titleRes = AYMR.strings.label_anime_updates,
+                            tabs = persistentListOf(
+                                with(Host) { animeUpdatesTabContent(context, false, true, model) },
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun updatesMangaTab(model: MangaUpdatesScreenModel) {
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Navigator(Host) {
+                    run {
+                        TabbedScreen(
+                            titleRes = AYMR.strings.label_updates,
+                            tabs = persistentListOf(
+                                with(Host) { mangaUpdatesTabContent(context, false, true, model) },
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     fun `new updates anime empty page offers clear filters`() {
         var clears = 0
@@ -257,5 +484,133 @@ class CategoryFilterScreensTest {
         composeRule.onNodeWithText(context.stringResource(MR.strings.error_no_match)).assertIsDisplayed()
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_clear_filters)).assertDoesNotExist()
         composeRule.onNodeWithText("2", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `new anime updates tab shows the count and clears filters`() {
+        val prefs = InMemoryPreferenceStore()
+        val model = animeUpdatesModel(prefs, setOf("1"), setOf("2"))
+        updatesAnimeTab(model)
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_clear_filters)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.isEmpty())
+        assertTrue(model.excludedCategories.isEmpty())
+        composeRule.onNodeWithText("0", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `new manga updates tab shows the count and clears filters`() {
+        val prefs = InMemoryPreferenceStore()
+        val model = mangaUpdatesModel(prefs, setOf("1"), setOf("2"))
+        updatesMangaTab(model)
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_clear_filters)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.isEmpty())
+        assertTrue(model.excludedCategories.isEmpty())
+        composeRule.onNodeWithText("0", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `new anime updates tab sheet Reset clears filters`() {
+        val prefs = InMemoryPreferenceStore()
+        val model = animeUpdatesModel(prefs, setOf("1"), setOf("2"))
+        updatesAnimeTab(model)
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).performClick()
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.isEmpty())
+        assertTrue(model.excludedCategories.isEmpty())
+    }
+
+    @Test
+    fun `new manga updates tab sheet Reset clears filters`() {
+        val prefs = InMemoryPreferenceStore()
+        val model = mangaUpdatesModel(prefs, setOf("1"), setOf("2"))
+        updatesMangaTab(model)
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).performClick()
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.isEmpty())
+        assertTrue(model.excludedCategories.isEmpty())
+    }
+
+    @Test
+    fun `new upcoming anime screen clears filters from the empty page`() {
+        val prefs = InMemoryPreferenceStore()
+        val model = upcomingAnimeModel(prefs, setOf("1"), setOf("2"))
+        upcomingAnimeScreen(model)
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_clear_filters)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.isEmpty())
+        assertTrue(model.excludedCategories.isEmpty())
+        composeRule.onNodeWithText("0", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `new upcoming manga screen clears filters from the empty page`() {
+        val prefs = InMemoryPreferenceStore()
+        val model = upcomingMangaModel(prefs, setOf("1"), setOf("2"))
+        upcomingMangaScreen(model)
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_clear_filters)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.isEmpty())
+        assertTrue(model.excludedCategories.isEmpty())
+        composeRule.onNodeWithText("0", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `new upcoming anime screen sheet Reset clears filters`() {
+        val prefs = InMemoryPreferenceStore()
+        val model = upcomingAnimeModel(prefs, setOf("1"), setOf("2"))
+        upcomingAnimeScreen(model)
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).performClick()
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.isEmpty())
+        assertTrue(model.excludedCategories.isEmpty())
+    }
+
+    @Test
+    fun `new upcoming manga screen sheet Reset clears filters`() {
+        val prefs = InMemoryPreferenceStore()
+        val model = upcomingMangaModel(prefs, setOf("1"), setOf("2"))
+        upcomingMangaScreen(model)
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).performClick()
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(model.includedCategories.isEmpty())
+        assertTrue(model.excludedCategories.isEmpty())
     }
 }

@@ -258,6 +258,16 @@ class SourceFilterSheetTest {
     }
 
     @Test
+    fun `a group with nothing on shows no on count`() {
+        val values = listOf<SourceFilterValue>(
+            Group("Group", listOf(CheckBox("One", false), CheckBox("Two", false))),
+        )
+        stateful(values)
+        composeRule.onNodeWithText("Group").assertIsDisplayed()
+        composeRule.onNodeWithText("0 on").assertDoesNotExist()
+    }
+
+    @Test
     fun `a group in a group opens in place`() {
         val values = listOf<SourceFilterValue>(
             Group("Outer", listOf(Group("Inner", listOf(CheckBox("Leaf", false))))),

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.CategoryFilterSheet
@@ -22,49 +23,57 @@ class UpcomingMangaScreen : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val newUi = appGraph.uiPreferences.newUi().get()
-
         val screenModel = metroViewModel<UpcomingMangaScreenModel>()
-        val state by screenModel.state.collectAsStateWithLifecycle()
+        UpcomingMangaScreenBody(screenModel, newUi, navigator)
+    }
+}
 
-        val hasActiveFilters = screenModel.includedCategories.isNotEmpty() ||
-            screenModel.excludedCategories.isNotEmpty()
+@Composable
+internal fun UpcomingMangaScreenBody(
+    screenModel: UpcomingMangaScreenModel,
+    newUi: Boolean,
+    navigator: Navigator,
+) {
+    val state by screenModel.state.collectAsStateWithLifecycle()
 
-        UpcomingMangaScreenContent(
-            state = state,
-            hasActiveFilters = hasActiveFilters,
-            setSelectedYearMonth = screenModel::setSelectedYearMonth,
-            onClickUpcoming = { navigator.push(MangaScreen(it.id)) },
-            onShowFilterDialog = { screenModel.setDialog(UpcomingMangaScreenModel.Dialog.Filter) },
-            newUi = newUi,
-            filterCount = categoryFilterCount(screenModel.includedCategories, screenModel.excludedCategories),
-            onClearFilters = screenModel::resetCategories,
-        )
+    val hasActiveFilters = screenModel.includedCategories.isNotEmpty() ||
+        screenModel.excludedCategories.isNotEmpty()
 
-        when (val dialog = state.dialog) {
-            UpcomingMangaScreenModel.Dialog.Filter -> {
-                val categories = screenModel.categories.collectAsStateWithLifecycle().value
-                if (newUi) {
-                    CategoryFilterSheet(
-                        categories = categories,
-                        included = screenModel.includedCategories,
-                        excluded = screenModel.excludedCategories,
-                        detailsText = stringResource(AYMR.strings.upcoming_filter_hidden_note),
-                        onCycleCategory = screenModel::cycleCategory,
-                        onReset = screenModel::resetCategories,
-                        onDismissRequest = { screenModel.setDialog(null) },
-                    )
-                } else {
-                    UpdatesCategoryFilterDialog(
-                        categories = categories,
-                        included = screenModel.includedCategories,
-                        excluded = screenModel.excludedCategories,
-                        detailsText = stringResource(MR.strings.pref_filter_upcoming_categories_details),
-                        onCycleCategory = screenModel::cycleCategory,
-                        onDismissRequest = { screenModel.setDialog(null) },
-                    )
-                }
+    UpcomingMangaScreenContent(
+        state = state,
+        hasActiveFilters = hasActiveFilters,
+        setSelectedYearMonth = screenModel::setSelectedYearMonth,
+        onClickUpcoming = { navigator.push(MangaScreen(it.id)) },
+        onShowFilterDialog = { screenModel.setDialog(UpcomingMangaScreenModel.Dialog.Filter) },
+        newUi = newUi,
+        filterCount = categoryFilterCount(screenModel.includedCategories, screenModel.excludedCategories),
+        onClearFilters = screenModel::resetCategories,
+    )
+
+    when (val dialog = state.dialog) {
+        UpcomingMangaScreenModel.Dialog.Filter -> {
+            val categories = screenModel.categories.collectAsStateWithLifecycle().value
+            if (newUi) {
+                CategoryFilterSheet(
+                    categories = categories,
+                    included = screenModel.includedCategories,
+                    excluded = screenModel.excludedCategories,
+                    detailsText = stringResource(AYMR.strings.upcoming_filter_hidden_note),
+                    onCycleCategory = screenModel::cycleCategory,
+                    onReset = screenModel::resetCategories,
+                    onDismissRequest = { screenModel.setDialog(null) },
+                )
+            } else {
+                UpdatesCategoryFilterDialog(
+                    categories = categories,
+                    included = screenModel.includedCategories,
+                    excluded = screenModel.excludedCategories,
+                    detailsText = stringResource(MR.strings.pref_filter_upcoming_categories_details),
+                    onCycleCategory = screenModel::cycleCategory,
+                    onDismissRequest = { screenModel.setDialog(null) },
+                )
             }
-            null -> {}
         }
+        null -> {}
     }
 }

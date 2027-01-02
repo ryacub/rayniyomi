@@ -35,8 +35,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Settings pages have calmer rows. Long names show in full, group labels use the accent color, and an arrow marks category, extension repo and player settings rows that open another page (new UI only) (#1678).
 - Choices, texts and category filters in Settings and in extension source settings open as bottom sheets, with one row style and a blue pill on what is chosen (new UI only) (#1679).
 - The More tab has the calmer rows of the new Settings pages. A paused queue shows "Paused · 8", and a light novel plugin row that cannot do anything yet does not react to a tap (new UI only) (#1697).
-- Updates and Upcoming filter categories in a new sheet, show the active filter count in the top bar, and offer Clear filters when everything is hidden (new UI only) (#1698).
-- Source filters open in a redesigned sheet that keeps changes until you tap Filter, so an edit without Filter no longer changes later pages (new UI only) (#1698).
+- Updates and Upcoming filter categories in a new sheet, show the active filter count in the top bar, offer Clear filters when everything is hidden, and include a Reset in the sheet (new UI only) (#1698).
+- Source filters open in a redesigned sheet that keeps changes until you tap Filter, offers Reset to the source defaults, and an edit without Filter no longer changes later pages (new UI only) (#1698).
 
 ### Improved
 

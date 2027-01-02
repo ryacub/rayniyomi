@@ -240,7 +240,7 @@ class BrowseMangaSourceScreenModel(
 
     fun search(query: String? = null, filters: FilterList? = null) {
         val input = state.value.listing as? Listing.Search
-            ?: Listing.Search(query = null, filters = source.filterListOrEmpty())
+            ?: Listing.Search(query = null, filters = filters ?: source.filterListOrEmpty())
 
         mutableState.update {
             it.copy(

@@ -46,8 +46,18 @@ fun Screen.mangaUpdatesTab(
     fromMore: Boolean,
     newLayout: Boolean = false,
 ): TabContent {
-    val navigator = LocalNavigator.currentOrThrow
     val screenModel = metroViewModel<MangaUpdatesScreenModel>()
+    return mangaUpdatesTabContent(context, fromMore, newLayout, screenModel)
+}
+
+@Composable
+internal fun Screen.mangaUpdatesTabContent(
+    context: Context,
+    fromMore: Boolean,
+    newLayout: Boolean,
+    screenModel: MangaUpdatesScreenModel,
+): TabContent {
+    val navigator = LocalNavigator.currentOrThrow
     val state by screenModel.state.collectAsStateWithLifecycle()
 
     val hasActiveFilters = screenModel.includedCategories.isNotEmpty() ||

@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BrowseAnimeSourceScreenModelFilterTest {
@@ -315,7 +316,7 @@ class BrowseAnimeSourceScreenModelFilterTest {
             every { id } returns 1L
             every { name } returns "Source"
         }
-        val model = createModel(source, listingQuery = "popular")
+        val model = createModel(source, listingQuery = GetRemoteAnime.QUERY_POPULAR)
 
         model.openSourceFilterSheet()
         model.editSheetFilter(listOf(0), SourceFilterEdit.Choose(1))
@@ -324,7 +325,7 @@ class BrowseAnimeSourceScreenModelFilterTest {
         assertEquals(3, calls)
         assertFalse(model.state.value.filtersFailed)
         val listing = model.state.value.listing as BrowseAnimeSourceScreenModel.Listing.Search
-        assertEquals("popular", listing.query)
+        assertNull(listing.query)
         assertEquals(1, (listing.filters[0] as TestSelect).state)
     }
 
