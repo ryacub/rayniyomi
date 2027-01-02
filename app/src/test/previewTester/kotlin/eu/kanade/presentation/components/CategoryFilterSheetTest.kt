@@ -3,6 +3,7 @@ package eu.kanade.presentation.components
 import android.app.Application
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -242,6 +243,38 @@ class CategoryFilterSheetTest {
             assertEquals("top off/on at $scale", off.top, on.top)
             assertEquals("top off/hidden at $scale", off.top, hidden.top)
         }
+    }
+
+    @Test
+    fun `first category stays visible when categories arrive after an empty sheet`() {
+        var loaded by mutableStateOf(emptyList<Category>())
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Surface {
+                    CategoryFilterContent(loaded, emptySet(), emptySet(), "Note", {}, {})
+                }
+            }
+        }
+        loaded = (1..20).map { Category(id = it.toLong(), name = "Category $it", order = it.toLong(), flags = 0L, hidden = false) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Category 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `first category stays visible in a small window when categories arrive`() {
+        var loaded by mutableStateOf(emptyList<Category>())
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Surface {
+                    Column(Modifier.requiredWidth(320.dp).requiredHeight(300.dp)) {
+                        CategoryFilterContent(loaded, emptySet(), emptySet(), "Note", {}, {})
+                    }
+                }
+            }
+        }
+        loaded = (1..20).map { Category(id = it.toLong(), name = "Category $it", order = it.toLong(), flags = 0L, hidden = false) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Category 1").assertIsDisplayed()
     }
 
     @Test
