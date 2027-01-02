@@ -277,5 +277,4 @@ class SourceFilterSheetGroupTest {
                 SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
         ).assertIsDisplayed()
     }
-
 }
