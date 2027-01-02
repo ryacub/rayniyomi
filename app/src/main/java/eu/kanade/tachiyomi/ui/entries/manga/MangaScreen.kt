@@ -41,14 +41,12 @@ import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.entries.EditCoverAction
-import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.DuplicateEntryDialog
 import eu.kanade.presentation.entries.components.EntrySheetCoverTheme
 import eu.kanade.presentation.entries.components.RangeRows
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.components.ShownCount
-import eu.kanade.presentation.entries.components.chapterHalfCounts
 import eu.kanade.presentation.entries.components.chapterRowNumbers
 import eu.kanade.presentation.entries.components.chapterSortIsDefault
 import eu.kanade.presentation.entries.components.hiddenScanlatorCount
@@ -61,7 +59,7 @@ import eu.kanade.presentation.entries.manga.components.MangaCoverDialog
 import eu.kanade.presentation.entries.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.entries.manga.linkedMangaVersionLabel
 import eu.kanade.presentation.entries.manga.scanlatorFilterValue
-import eu.kanade.presentation.theme.cover.mangaCoverThemeKey
+import eu.kanade.presentation.theme.cover.coverThemeCacheKey
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
@@ -83,6 +81,7 @@ import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.track.EntryType
 import eu.kanade.tachiyomi.ui.entries.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.reader.CoverHandoff
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -203,7 +202,9 @@ class MangaScreen(
                 }
             },
             onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
-            onFilterButtonClicked = screenModel::showSettingsDialog,
+            onFilterButtonClicked = { screenModel.showSettingsDialog() },
+            onSortButtonClicked = { screenModel.showSettingsDialog(AllSettingsPage.SORT) },
+            onDisplayOptionsClicked = { screenModel.showSettingsDialog(AllSettingsPage.DISPLAY) },
             onRefresh = screenModel::fetchAllFromSource,
             onContinueReading = { coverHandoff ->
                 scope.launch {
@@ -386,27 +387,8 @@ class MangaScreen(
                     },
                 )
             }
-            MangaScreenModel.Dialog.SettingsSheet -> {
+            is MangaScreenModel.Dialog.SettingsSheet -> {
                 val newUi = appGraph.uiPreferences.newUi().get()
-                val halfCounts = remember(
-                    newUi,
-                    successState.chapters,
-                    successState.linkedChapters,
-                    successState.manga.id,
-                    successState.manga.source,
-                    successState.linkedManga,
-                ) {
-                    if (newUi) {
-                        chapterHalfCounts(
-                            manga = successState.manga,
-                            chapters = successState.chapters,
-                            linkedManga = successState.linkedManga,
-                            linkedChapters = successState.linkedChapters,
-                        )
-                    } else {
-                        ChapterHalfCounts()
-                    }
-                }
                 val allRows = remember(
                     newUi,
                     successState.chapters,
@@ -442,9 +424,8 @@ class MangaScreen(
                     }
                 }
                 EntrySheetCoverTheme(
-                    enabled = newUi && appGraph.uiPreferences.dynamicEntryCoverTheming().get(),
                     coverData = successState.manga,
-                    cacheKey = mangaCoverThemeKey(successState.manga),
+                    cacheKey = coverThemeCacheKey(successState.manga),
                 ) {
                     ChapterSettingsDialog(
                         onDismissRequest = onDismissRequest,
@@ -465,7 +446,6 @@ class MangaScreen(
                             successState.excludedScanlators,
                         ),
                         onResetFilters = screenModel::resetChapterFilters,
-                        halfCounts = halfCounts,
                         rangeRows = rangeRows,
                         hiddenScanlators = hiddenScanlatorCount(
                             successState.availableScanlators,
@@ -478,21 +458,31 @@ class MangaScreen(
                         },
                         sortIsDefault = chapterSortIsDefault(successState.manga, libraryPreferences),
                         onResetSort = screenModel::resetChapterSort,
+                        availableScanlators = successState.availableScanlators,
+                        excludedScanlators = successState.excludedScanlators,
+                        onScanlatorHidden = screenModel::setScanlatorHidden,
+                        onShowAllScanlators = screenModel::showAllScanlators,
                         newUi = newUi,
+                        page = dialog.page,
                     )
                 }
             }
             MangaScreenModel.Dialog.TrackSheet -> {
-                NavigatorAdaptiveSheet(
-                    screen = TrackInfoDialogHomeScreen(
-                        entryId = successState.manga.id,
-                        entryTitle = successState.manga.title,
-                        sourceId = successState.source.id,
-                        type = EntryType.MANGA,
-                    ),
-                    enableSwipeDismiss = { it.lastItem is TrackInfoDialogHomeScreen },
-                    onDismissRequest = onDismissRequest,
-                )
+                EntrySheetCoverTheme(
+                    coverData = successState.manga,
+                    cacheKey = coverThemeCacheKey(successState.manga),
+                ) {
+                    NavigatorAdaptiveSheet(
+                        screen = TrackInfoDialogHomeScreen(
+                            entryId = successState.manga.id,
+                            entryTitle = successState.manga.title,
+                            sourceId = successState.source.id,
+                            type = EntryType.MANGA,
+                        ),
+                        enableSwipeDismiss = { it.lastItem is TrackInfoDialogHomeScreen },
+                        onDismissRequest = onDismissRequest,
+                    )
+                }
             }
             MangaScreenModel.Dialog.FullCover -> {
                 val sm = assistedMetroViewModel<MangaCoverScreenModel, MangaCoverScreenModel.Factory> {

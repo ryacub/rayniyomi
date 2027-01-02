@@ -63,101 +63,6 @@ class EntrySheetCountsTest {
     }
 
     @Test
-    fun `each episode half equals the list with only that filter`() {
-        val episodes = mixedEpisodes()
-        for (source in listOf(NORMAL_SOURCE, LocalAnimeSource.ID)) {
-            val anime = Anime.create().copy(id = 1L, source = source)
-            fun shown(flag: Long) = animeState(anime.copy(episodeFlags = flag), episodes).processedEpisodes.size
-
-            episodeHalfCounts(anime, episodes) shouldBe EpisodeHalfCounts(
-                unseen = HalfCounts(shown(Anime.EPISODE_SHOW_UNSEEN), shown(Anime.EPISODE_SHOW_SEEN)),
-                downloaded = HalfCounts(
-                    shown(Anime.EPISODE_SHOW_DOWNLOADED),
-                    shown(Anime.EPISODE_SHOW_NOT_DOWNLOADED),
-                ),
-                bookmarked = HalfCounts(
-                    shown(Anime.EPISODE_SHOW_BOOKMARKED),
-                    shown(Anime.EPISODE_SHOW_NOT_BOOKMARKED),
-                ),
-                filler = HalfCounts(
-                    shown(Anime.EPISODE_SHOW_FILLERMARKED),
-                    shown(Anime.EPISODE_SHOW_NOT_FILLERMARKED),
-                ),
-            )
-        }
-        val normal = Anime.create().copy(id = 1L, source = NORMAL_SOURCE)
-        episodeHalfCounts(normal, episodes) shouldBe EpisodeHalfCounts(
-            unseen = HalfCounts(4, 3),
-            downloaded = HalfCounts(2, 5),
-            bookmarked = HalfCounts(1, 6),
-            filler = HalfCounts(5, 2),
-        )
-        episodeHalfCounts(normal.copy(source = LocalAnimeSource.ID), episodes).downloaded shouldBe HalfCounts(7, 0)
-    }
-
-    @Test
-    fun `each chapter half equals the list with only that filter`() {
-        val chapters = mixedChapters()
-        val normal = Manga.create().copy(id = 1L, source = NORMAL_SOURCE)
-        val partner = Manga.create().copy(id = 2L, source = 8L, chapterFlags = Manga.CHAPTER_SHOW_UNREAD)
-        // Chapter 5 is read here and unread at the partner.
-        val partnerChapters = listOf(
-            chapterItem(21L, 5.0, 0L),
-            chapterItem(22L, 20.0, 1L),
-            chapterItem(23L, 21.0, 2L).let { it.copy(chapter = it.chapter.copy(read = true)) },
-        )
-        val cases = listOf(
-            mangaState(normal, chapters),
-            mangaState(normal.copy(source = LocalMangaSource.ID), chapters),
-            mangaState(normal, chapters.drop(2)).copy(
-                availableScanlators = setOf("Hidden"),
-                excludedScanlators = setOf("Hidden"),
-            ),
-            mangaState(normal, chapters).copy(linkedManga = partner, linkedChapters = partnerChapters),
-        )
-
-        val counts = cases.map { state ->
-            fun shown(flag: Long) = state.copy(manga = state.manga.copy(chapterFlags = flag)).processedChapters.size
-            val counts = chapterHalfCounts(state.manga, state.chapters, state.linkedManga, state.linkedChapters)
-            counts shouldBe ChapterHalfCounts(
-                unread = HalfCounts(shown(Manga.CHAPTER_SHOW_UNREAD), shown(Manga.CHAPTER_SHOW_READ)),
-                downloaded = HalfCounts(
-                    shown(Manga.CHAPTER_SHOW_DOWNLOADED),
-                    shown(Manga.CHAPTER_SHOW_NOT_DOWNLOADED),
-                ),
-                bookmarked = HalfCounts(
-                    shown(Manga.CHAPTER_SHOW_BOOKMARKED),
-                    shown(Manga.CHAPTER_SHOW_NOT_BOOKMARKED),
-                ),
-            )
-            counts
-        }
-
-        counts[0] shouldBe ChapterHalfCounts(HalfCounts(4, 3), HalfCounts(2, 5), HalfCounts(1, 6))
-        counts[1].downloaded shouldBe HalfCounts(7, 0)
-        counts[3].unread shouldBe HalfCounts(6, 4)
-        for (state in listOf(cases[0], cases[3])) {
-            val stored = state.manga.copy(chapterFlags = Manga.CHAPTER_SHOW_READ)
-            chapterHalfCounts(stored, state.chapters, state.linkedManga, state.linkedChapters) shouldBe
-                chapterHalfCounts(state.manga, state.chapters, state.linkedManga, state.linkedChapters)
-        }
-    }
-
-    @Test
-    fun `half counts ignore the stored filters`() {
-        val episodes = mixedEpisodes()
-        val chapters = mixedChapters()
-        val anime = Anime.create().copy(id = 1L, source = NORMAL_SOURCE)
-        val manga = Manga.create().copy(id = 1L, source = NORMAL_SOURCE)
-        val animeFlags = Anime.EPISODE_SHOW_SEEN or Anime.EPISODE_SHOW_DOWNLOADED
-        val mangaFlags = Manga.CHAPTER_SHOW_READ or Manga.CHAPTER_SHOW_DOWNLOADED
-
-        episodeHalfCounts(anime.copy(episodeFlags = animeFlags), episodes) shouldBe episodeHalfCounts(anime, episodes)
-        chapterHalfCounts(manga.copy(chapterFlags = mangaFlags), chapters, null, emptyList()) shouldBe
-            chapterHalfCounts(manga, chapters, null, emptyList())
-    }
-
-    @Test
     fun `chapter row numbers count merged rows`() {
         val linked = Manga.create().copy(id = 2L)
         val ten = (1..10).map { chapterItem(it.toLong(), it.toDouble(), it.toLong()) }
@@ -418,61 +323,17 @@ class EntrySheetCountsTest {
     }
 
     @Test
-    fun `each season half equals the list with only that filter`() {
-        val seasons = mixedSeasons()
-        val anime = Anime.create().copy(id = 1L, source = NORMAL_SOURCE)
-        fun shown(flag: Long) = seasonState(anime.copy(seasonFlags = flag), seasons).processedSeasons.size
-
-        val counts = seasonHalfCounts(seasons)
-
-        counts shouldBe SeasonHalfCounts(
-            unseen = HalfCounts(shown(Anime.SEASON_SHOW_UNSEEN), shown(Anime.SEASON_SHOW_SEEN)),
-            downloaded = HalfCounts(shown(Anime.SEASON_SHOW_DOWNLOADED), shown(Anime.SEASON_SHOW_NOT_DOWNLOADED)),
-            started = HalfCounts(shown(Anime.SEASON_SHOW_STARTED), shown(Anime.SEASON_SHOW_NOT_STARTED)),
-            completed = HalfCounts(shown(Anime.SEASON_SHOW_COMPLETED), shown(Anime.SEASON_SHOW_NOT_COMPLETED)),
-            bookmarked = HalfCounts(shown(Anime.SEASON_SHOW_BOOKMARKED), shown(Anime.SEASON_SHOW_NOT_BOOKMARKED)),
-            filler = HalfCounts(
-                shown(Anime.SEASON_SHOW_FILLERMARKED),
-                shown(Anime.SEASON_SHOW_NOT_FILLERMARKED),
-            ),
-        )
-        counts shouldBe SeasonHalfCounts(
-            unseen = HalfCounts(4, 3),
-            downloaded = HalfCounts(3, 4),
-            started = HalfCounts(5, 2),
-            completed = HalfCounts(1, 6),
-            bookmarked = HalfCounts(2, 5),
-            filler = HalfCounts(6, 1),
-        )
-    }
-
-    @Test
-    fun `season counts do not change when a filter is on`() {
-        val anime = Anime.create().copy(id = 1L, source = NORMAL_SOURCE, seasonFlags = Anime.SEASON_SHOW_SEEN)
-        val state = seasonState(anime, mixedSeasons())
-
-        state.processedSeasons.size shouldBe 3
-        seasonHalfCounts(state.seasons) shouldBe seasonHalfCounts(mixedSeasons())
-    }
-
-    @Test
-    fun `season counts do not change when the download badge is off`() {
-        val anime = Anime.create().copy(id = 1L, source = NORMAL_SOURCE, seasonFlags = 0L)
-        val state = seasonState(anime, mixedSeasons())
-
-        // The shown list drops the download count when the badge is off.
-        state.processedSeasons.all { it.downloadCount == -1L } shouldBe true
-        seasonHalfCounts(state.seasons).downloaded shouldBe HalfCounts(3, 4)
-    }
-
-    @Test
     fun `a local season counts as downloaded`() {
         val local = seasonItem(1L).let { item ->
-            val anime = item.seasonAnime.anime.copy(source = LocalAnimeSource.ID)
-            item.copy(seasonAnime = item.seasonAnime.copy(anime = anime), downloadCount = 0L)
+            item.copy(
+                seasonAnime = item.seasonAnime.copy(
+                    anime = item.seasonAnime.anime.copy(source = LocalAnimeSource.ID),
+                ),
+                downloadCount = 0L,
+            )
         }
-
-        seasonHalfCounts(listOf(local)).downloaded shouldBe HalfCounts(1, 0)
+        local.countsAsDownloaded() shouldBe true
+        seasonItem(2L).countsAsDownloaded() shouldBe false
     }
 
     @Test

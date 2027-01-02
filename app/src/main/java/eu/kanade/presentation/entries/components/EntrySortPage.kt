@@ -1,8 +1,6 @@
 package eu.kanade.presentation.entries.components
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.CalendarToday
@@ -11,13 +9,11 @@ import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.FilterHeader
-import eu.kanade.presentation.components.SheetSortRow
+import eu.kanade.presentation.components.SortChoice
+import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.presentation.util.formatEpisodeNumber
 import tachiyomi.domain.entries.anime.model.Anime
@@ -62,7 +58,8 @@ internal fun ColumnScope.EntrySortPage(
         isDefault = isDefault,
         onReset = onReset,
     )
-    val rows = listOf(
+    val reverseLabel = stringResource(AYMR.strings.entry_sheet_reverse_order)
+    val choices = listOf(
         EntrySortKind.NUMBER,
         EntrySortKind.DATE,
         EntrySortKind.SOURCE,
@@ -82,23 +79,32 @@ internal fun ColumnScope.EntrySortPage(
             EntrySortKind.SOURCE -> Icons.AutoMirrored.Outlined.FormatListBulleted
             EntrySortKind.NAME -> Icons.Outlined.SortByAlpha
         }
-        val orderText = when (rowKind) {
-            EntrySortKind.NUMBER -> stringResource(
-                sortOrderText(rowKind, sortDescending),
-                itemFormat.format(highestNumber),
-            )
-            EntrySortKind.DATE, EntrySortKind.SOURCE, EntrySortKind.NAME ->
-                stringResource(sortOrderText(rowKind, sortDescending))
+        val ascending = if (rowKind == EntrySortKind.NUMBER) {
+            stringResource(sortOrderText(rowKind, sortDescending = false), itemFormat.format(highestNumber))
+        } else {
+            stringResource(sortOrderText(rowKind, sortDescending = false))
         }
-        EntrySortRow(
+        val descending = if (rowKind == EntrySortKind.NUMBER) {
+            stringResource(sortOrderText(rowKind, sortDescending = true), itemFormat.format(highestNumber))
+        } else {
+            stringResource(sortOrderText(rowKind, sortDescending = true))
+        }
+        SortChoice(
+            value = rowKind,
             name = rowName,
             icon = icon,
-            orderText = orderText,
-            chosen = rowKind == sortKind,
-            onSelect = { onSelect(rowKind) },
+            ascendingText = ascending,
+            descendingText = descending,
+            actionLabel = reverseLabel,
         )
     }
-    EntrySortRows(rows)
+    SortChoiceList(
+        label = stringResource(AYMR.strings.entry_sheet_sort_by),
+        choices = choices,
+        selected = sortKind,
+        descending = sortDescending,
+        onSelect = onSelect,
+    )
 }
 
 /** A null [title] means that the list is empty. */
@@ -119,36 +125,6 @@ internal fun sortHeaderTitle(name: String, number: Double, numberName: StringRes
         name.isNotBlank() -> name
         else -> stringResource(numberName, plainNumber)
     }
-
-internal data class EntrySortRow(
-    val name: String,
-    val icon: ImageVector,
-    val orderText: String,
-    val chosen: Boolean,
-    val onSelect: () -> Unit,
-)
-
-@Composable
-internal fun EntrySortRows(rows: List<EntrySortRow>) {
-    val reverseLabel = stringResource(AYMR.strings.entry_sheet_reverse_order)
-    val sortBy = stringResource(AYMR.strings.entry_sheet_sort_by)
-    Column(
-        Modifier
-            .selectableGroup()
-            .semantics { contentDescription = sortBy },
-    ) {
-        rows.forEach { row ->
-            SheetSortRow(
-                name = row.name,
-                icon = row.icon,
-                chosen = row.chosen,
-                orderText = row.orderText,
-                reverseLabel = reverseLabel,
-                onClick = row.onSelect,
-            )
-        }
-    }
-}
 
 @Composable
 internal fun episodeSortIsDefault(anime: Anime, preferences: LibraryPreferences): Boolean {

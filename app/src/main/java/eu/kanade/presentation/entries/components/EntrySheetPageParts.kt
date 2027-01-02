@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -17,12 +16,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.SettingsSheetBody
+import eu.kanade.presentation.components.SettingsSheetTitleRow
 import eu.kanade.presentation.components.TabbedDialogPaddings
-import eu.kanade.presentation.components.TabbedSettingsSheetContent
 import eu.kanade.presentation.components.isLargeTextSheet
+import eu.kanade.presentation.library.components.librarySheetTitle
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
-import eu.kanade.presentation.theme.cover.CoverThemeColorUtils
-import kotlinx.collections.immutable.persistentListOf
+import eu.kanade.presentation.theme.cover.StrongestHuePalette
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -45,10 +44,9 @@ internal fun EntrySheetPageColumn(
 internal fun EntrySheetPreviewFrame(
     page: Int,
     title: String,
-    activeFilters: Int,
     onResetToDefaults: (() -> Unit)? = null,
     fontScale: Float = 1f,
-    lowContrastCover: Boolean = false,
+    coverHue: Float? = null,
     sheetWidthDp: Int = 411,
     coverPage: (@Composable () -> Unit)? = null,
     content: @Composable (page: Int, footer: (@Composable () -> Unit)?) -> Unit,
@@ -56,12 +54,9 @@ internal fun EntrySheetPreviewFrame(
     TachiyomiPreviewTheme {
         val appScheme = MaterialTheme.colorScheme
         val isDark = isSystemInDarkTheme()
-        val scheme = if (lowContrastCover) {
-            val tokens = CoverThemeColorUtils.buildTokens(seed = appScheme.surfaceContainer, isDark = isDark)
-            entrySheetScheme(appScheme, tokens.applyTo(appScheme), isDark)
-        } else {
-            appScheme
-        }
+        val scheme = coverHue?.let {
+            StrongestHuePalette.colorScheme(hue = it, isDark = isDark, amoled = false, app = appScheme)
+        } ?: appScheme
         val density = LocalDensity.current
         MaterialTheme(
             colorScheme = scheme,
@@ -83,26 +78,16 @@ internal fun EntrySheetPreviewFrame(
                     val footerInPage = isLargeTextSheet()
                     // 78% of an 891 dp high screen, as the real sheet.
                     Column(Modifier.heightIn(max = 695.dp)) {
+                        val titleRow: @Composable () -> Unit = {
+                            SettingsSheetTitleRow(stringResource(librarySheetTitle(page)), null)
+                        }
                         SettingsSheetBody(
+                            titleRow = titleRow.takeIf { coverPage != null },
                             footer = footer.takeUnless { footerInPage },
                             coverPage = coverPage,
                             coverPageVisible = coverPage != null,
                         ) {
-                            TabbedSettingsSheetContent(
-                                tabTitles = persistentListOf(
-                                    stringResource(MR.strings.action_filter),
-                                    stringResource(MR.strings.action_sort),
-                                    stringResource(MR.strings.action_display),
-                                ),
-                                pagerState = rememberPagerState(initialPage = page) { 3 },
-                                hasFooter = !footerInPage,
-                                tabBadgeCounts = persistentListOf(activeFilters, null, null),
-                                unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fixedHeight = true,
-                                largeTextLayout = true,
-                            ) { current ->
-                                content(current, footer.takeIf { footerInPage })
-                            }
+                            content(page, footer.takeIf { footerInPage })
                         }
                     }
                 }

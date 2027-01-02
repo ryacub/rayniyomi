@@ -81,49 +81,6 @@ internal fun BadgedCover(
 
 /** The example cover with its badges, and one switch for each badge. */
 @Composable
-internal fun CoverBadgeRows(
-    cover: Any?,
-    downloaded: CoverBadge,
-    unviewed: CoverBadge,
-    local: CoverBadge,
-    language: CoverBadge,
-    continueButton: CoverBadge,
-) {
-    CoverCardRow(
-        modifier = Modifier.padding(horizontal = 12.dp),
-        card = {
-            BadgedCover(
-                cover = cover,
-                downloaded = downloaded,
-                unviewed = unviewed,
-                local = local,
-                language = language,
-                continueButton = continueButton,
-            )
-        },
-    ) {
-        BadgeRow(downloaded)
-        BadgeRow(unviewed)
-        BadgeRow(local)
-        BadgeRow(language)
-        BadgeRow(continueButton)
-    }
-}
-
-@Composable
-private fun BadgeRow(badge: CoverBadge) {
-    SheetSwitchRow(
-        name = badge.name,
-        icon = null,
-        checked = badge.shown,
-        onToggle = { badge.onChange(!badge.shown) },
-        modifier = Modifier.fillMaxWidth(),
-        minHeight = 48.dp,
-    )
-}
-
-/** The continue button of a library cover, drawn without a tap action. */
-@Composable
 private fun ContinueMark() {
     Box(
         modifier = Modifier

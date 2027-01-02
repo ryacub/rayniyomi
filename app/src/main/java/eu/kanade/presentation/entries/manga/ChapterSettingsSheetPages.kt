@@ -1,6 +1,7 @@
 package eu.kanade.presentation.entries.manga
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -22,20 +24,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.components.FilterHalf
-import eu.kanade.presentation.components.FilterPair
-import eu.kanade.presentation.components.SheetNameChoice
-import eu.kanade.presentation.components.SheetNamePair
+import eu.kanade.presentation.components.SettingsSectionLabel
+import eu.kanade.presentation.components.SheetChoiceRow
+import eu.kanade.presentation.components.SheetMarkRow
+import eu.kanade.presentation.components.SheetRowGap
+import eu.kanade.presentation.components.SheetRowIcon
+import eu.kanade.presentation.components.SheetRowMark
+import eu.kanade.presentation.components.SheetRowText
 import eu.kanade.presentation.components.focusRing
 import eu.kanade.presentation.components.relativeDateTimeText
-import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.EntryFilterSummary
 import eu.kanade.presentation.entries.components.EntryKind
@@ -44,7 +51,7 @@ import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
 import eu.kanade.presentation.entries.components.EntrySortKind
 import eu.kanade.presentation.entries.components.EntrySortPage
-import eu.kanade.presentation.entries.components.HalfCounts
+import eu.kanade.presentation.entries.components.EntryStateRow
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
 import eu.kanade.presentation.entries.components.chapterSortKind
@@ -64,9 +71,8 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
-internal fun ColumnScope.ChapterSheetFilterPage(
+internal fun ChapterSheetFilterPage(
     summary: EntryFilterSummary,
-    counts: ChapterHalfCounts,
     onResetFilters: () -> Unit,
     onOpenRange: () -> Unit,
     onClearRange: () -> Unit,
@@ -80,62 +86,39 @@ internal fun ColumnScope.ChapterSheetFilterPage(
     scanlatorFilterActive: Boolean,
     onScanlatorFilterClicked: () -> Unit,
 ) {
-    val format = rememberCountFormat()
-    EntryFilterHeader(kind = EntryKind.CHAPTER, summary = summary, onReset = onResetFilters)
-    EntryRangeRow(kind = EntryKind.CHAPTER, summary = summary, onOpen = onOpenRange, onClear = onClearRange)
-    FilterPair(
-        first = FilterHalf(
+    Column(verticalArrangement = Arrangement.spacedBy(SheetRowGap)) {
+        EntryFilterHeader(kind = EntryKind.CHAPTER, summary = summary, onReset = onResetFilters)
+        EntryRangeRow(kind = EntryKind.CHAPTER, summary = summary, onOpen = onOpenRange, onClear = onClearRange)
+        EntryStateRow(
             name = stringResource(MR.strings.action_filter_unread),
-            icon = Icons.Outlined.VisibilityOff,
-            crossedOut = false,
-            count = format.format(counts.unread.first),
-        ),
-        second = FilterHalf(
-            name = stringResource(MR.strings.label_read_chapters),
-            icon = Icons.Outlined.Visibility,
-            crossedOut = false,
-            count = format.format(counts.unread.second),
-        ),
-        state = unreadFilter,
-        onChange = onUnreadFilterChanged,
-    )
-    FilterPair(
-        first = FilterHalf(
+            oppositeName = stringResource(MR.strings.label_read_chapters),
+            icon = SheetRowIcon(Icons.Outlined.VisibilityOff),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.Visibility),
+            state = unreadFilter,
+            onChange = onUnreadFilterChanged,
+        )
+        EntryStateRow(
             name = stringResource(MR.strings.label_downloaded),
-            icon = Icons.Outlined.FileDownload,
-            crossedOut = false,
-            count = format.format(counts.downloaded.first),
-        ),
-        second = FilterHalf(
-            name = stringResource(AYMR.strings.entry_sheet_not_downloaded),
-            icon = Icons.Outlined.FileDownload,
-            crossedOut = true,
-            count = format.format(counts.downloaded.second),
-        ),
-        state = downloadFilter,
-        onChange = onDownloadFilterChanged,
-    )
-    FilterPair(
-        first = FilterHalf(
+            oppositeName = stringResource(AYMR.strings.entry_sheet_not_downloaded),
+            icon = SheetRowIcon(Icons.Outlined.FileDownload),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.FileDownload, crossedOut = true),
+            state = downloadFilter,
+            onChange = onDownloadFilterChanged,
+        )
+        EntryStateRow(
             name = stringResource(MR.strings.action_filter_bookmarked),
-            icon = Icons.Outlined.BookmarkBorder,
-            crossedOut = false,
-            count = format.format(counts.bookmarked.first),
-        ),
-        second = FilterHalf(
-            name = stringResource(AYMR.strings.entry_sheet_not_bookmarked),
-            icon = Icons.Outlined.BookmarkBorder,
-            crossedOut = true,
-            count = format.format(counts.bookmarked.second),
-        ),
-        state = bookmarkedFilter,
-        onChange = onBookmarkedFilterChanged,
-    )
-    ScanlatorValueRow(
-        value = scanlatorValue,
-        active = scanlatorFilterActive,
-        onClick = onScanlatorFilterClicked,
-    )
+            oppositeName = stringResource(AYMR.strings.entry_sheet_not_bookmarked),
+            icon = SheetRowIcon(Icons.Outlined.BookmarkBorder),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.BookmarkBorder, crossedOut = true),
+            state = bookmarkedFilter,
+            onChange = onBookmarkedFilterChanged,
+        )
+        ScanlatorValueRow(
+            value = scanlatorValue,
+            active = scanlatorFilterActive,
+            onClick = onScanlatorFilterClicked,
+        )
+    }
 }
 
 /** The chosen words follow the order of the pairs on the screen. */
@@ -169,43 +152,21 @@ internal fun chapterFilterSummary(
 
 @Composable
 private fun ScanlatorValueRow(value: String, active: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .focusRing(RectangleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .padding(horizontal = SettingsItemsPaddings.Horizontal, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.PeopleAlt,
-            contentDescription = null,
-            tint = if (active) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-        Text(
-            text = stringResource(MR.strings.scanlator),
-            modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Text(
-            text = value,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Icon(
-            imageVector = Icons.Outlined.KeyboardArrowDown,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
-    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val action = Modifier.clickable(
+        interactionSource = interactionSource,
+        indication = null,
+        role = Role.Button,
+        onClick = onClick,
+    )
+    SheetMarkRow(
+        text = SheetRowText(stringResource(MR.strings.scanlator)),
+        mark = SheetRowMark.Arrow(value),
+        chosen = active,
+        interactionSource = interactionSource,
+        action = action,
+        icon = SheetRowIcon(Icons.Outlined.PeopleAlt),
+    )
 }
 
 @Composable
@@ -253,7 +214,7 @@ internal fun ColumnScope.ChapterSheetSortPage(
 }
 
 @Composable
-internal fun ColumnScope.ChapterSheetDisplayPage(
+internal fun ChapterSheetDisplayPage(
     sample: ChapterSample?,
     displayMode: Long,
     onDisplayModeChanged: (Long) -> Unit,
@@ -262,27 +223,39 @@ internal fun ColumnScope.ChapterSheetDisplayPage(
         ChapterSampleRow(sample = sample, displayMode = displayMode)
     }
     val byNumber = displayMode == Manga.CHAPTER_DISPLAY_NUMBER
-    SheetNamePair(
-        label = stringResource(AYMR.strings.entry_sheet_name_chapters_by),
-        first = SheetNameChoice(
-            name = stringResource(MR.strings.show_title),
-            icon = Icons.AutoMirrored.Outlined.Notes,
-            example = sample?.name?.takeIf { it.isNotBlank() },
-        ),
-        second = SheetNameChoice(
-            name = stringResource(MR.strings.show_chapter_number),
-            icon = Icons.Outlined.Tag,
-            example = if (sample != null && sample.number >= 0.0) {
-                stringResource(MR.strings.display_mode_chapter, formatChapterNumber(sample.number))
-            } else {
-                null
+    val label = stringResource(AYMR.strings.entry_sheet_name_chapters_by)
+    SettingsSectionLabel(label, spoken = true)
+    Column(
+        modifier = Modifier
+            .selectableGroup()
+            .semantics { contentDescription = label },
+        verticalArrangement = Arrangement.spacedBy(SheetRowGap),
+    ) {
+        val titleExample = sample?.name?.takeIf { it.isNotBlank() }
+        val numberExample = sample?.takeIf { it.number >= 0.0 }?.let {
+            stringResource(MR.strings.display_mode_chapter, formatChapterNumber(it.number))
+        }
+        SheetChoiceRow(
+            icon = SheetRowIcon(Icons.AutoMirrored.Outlined.Notes),
+            text = SheetRowText(stringResource(MR.strings.show_title), detail = titleExample),
+            chosen = !byNumber,
+            otherTexts = emptyList(),
+            actionLabel = null,
+            onClick = {
+                if (byNumber) onDisplayModeChanged(Manga.CHAPTER_DISPLAY_NAME)
             },
-        ),
-        firstSelected = !byNumber,
-        onSelect = { first ->
-            onDisplayModeChanged(if (first) Manga.CHAPTER_DISPLAY_NAME else Manga.CHAPTER_DISPLAY_NUMBER)
-        },
-    )
+        )
+        SheetChoiceRow(
+            icon = SheetRowIcon(Icons.Outlined.Tag),
+            text = SheetRowText(stringResource(MR.strings.show_chapter_number), detail = numberExample),
+            chosen = byNumber,
+            otherTexts = emptyList(),
+            actionLabel = null,
+            onClick = {
+                if (!byNumber) onDisplayModeChanged(Manga.CHAPTER_DISPLAY_NUMBER)
+            },
+        )
+    }
 }
 
 @Composable
@@ -327,7 +300,7 @@ internal fun ChapterSheetPreview(
     downloadFilter: TriState = TriState.DISABLED,
     hiddenScanlators: Int = 0,
     fontScale: Float = 1f,
-    lowContrastCover: Boolean = false,
+    coverHue: Float? = null,
     sheetWidthDp: Int = 411,
     sample: ChapterSample? = if (total > 0) ChapterSample("Romance Dawn", 1.0, 1_704_542_400_000L) else null,
 ) {
@@ -336,10 +309,9 @@ internal fun ChapterSheetPreview(
     EntrySheetPreviewFrame(
         page = page,
         title = title,
-        activeFilters = activeFilterCount(filters, scanlatorActive = hiddenScanlators > 0),
         onResetToDefaults = {},
         fontScale = fontScale,
-        lowContrastCover = lowContrastCover,
+        coverHue = coverHue,
         sheetWidthDp = sheetWidthDp,
     ) { current, footer ->
         EntrySheetPageColumn(footer) {
@@ -356,11 +328,6 @@ internal fun ChapterSheetPreview(
                         downloadedOnly = false,
                         range = null,
                         hiddenScanlators = hiddenScanlators,
-                    ),
-                    counts = ChapterHalfCounts(
-                        unread = HalfCounts(first = total / 2, second = total - total / 2),
-                        downloaded = HalfCounts(first = 0, second = total),
-                        bookmarked = HalfCounts(first = 0, second = total),
                     ),
                     onResetFilters = {},
                     onOpenRange = {},
@@ -432,8 +399,8 @@ private fun ChapterSheetDisplayLargeText20Preview() {
 
 @PreviewLightDark
 @Composable
-private fun ChapterSheetLowContrastCoverPreview() {
-    ChapterSheetPreview(unreadFilter = TriState.ENABLED_IS, lowContrastCover = true)
+private fun ChapterSheetCoverColorsPreview() {
+    ChapterSheetPreview(unreadFilter = TriState.ENABLED_IS, coverHue = 220f)
 }
 
 @PreviewLightDark

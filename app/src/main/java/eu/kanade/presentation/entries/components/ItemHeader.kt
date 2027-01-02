@@ -27,7 +27,7 @@ fun ItemHeader(
     enabled: Boolean,
     itemCount: Int?,
     missingItemsCount: Int,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     isManga: Boolean,
     modifier: Modifier = Modifier,
     fetchType: FetchType = FetchType.Episodes,
@@ -36,9 +36,15 @@ fun ItemHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(
-                enabled = enabled,
-                onClick = onClick,
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        enabled = enabled,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
             )
             .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),

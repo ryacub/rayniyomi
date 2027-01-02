@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,10 +65,15 @@ internal fun Modifier.paneSoftEdge(
     color: Color,
     top: Dp,
     pane: ScrollableState,
+    limit: () -> Float = { Float.POSITIVE_INFINITY },
 ): Modifier = if (enabled) {
     drawWithContent {
         drawContent()
-        if (pane.canScrollBackward) drawSoftEdge(color, top.toPx())
+        if (pane.canScrollBackward) {
+            clipRect(bottom = limit()) {
+                drawSoftEdge(color, top.toPx())
+            }
+        }
     }
 } else {
     this
@@ -91,7 +97,7 @@ fun EntryToolbar(
     title: String,
     hasFilters: Boolean,
     navigateUp: () -> Unit,
-    onClickFilter: () -> Unit,
+    onClickFilter: (() -> Unit)?,
     onClickShare: (() -> Unit)?,
     onClickDownload: ((DownloadAction) -> Unit)?,
     onClickEditCategory: (() -> Unit)?,
@@ -112,6 +118,8 @@ fun EntryToolbar(
     onClickLinkSources: (() -> Unit)? = null,
     onClickUnlinkSources: (() -> Unit)? = null,
     softEdge: Boolean = false,
+    onClickDisplayOptions: (() -> Unit)? = null,
+    softEdgeLimit: () -> Float = { Float.POSITIVE_INFINITY },
 ) {
     val isActionMode = actionModeCounter > 0
     val selectionProgress by animateFloatAsState(
@@ -136,7 +144,9 @@ fun EntryToolbar(
         modifier = if (softEdge) {
             modifier.drawBehind {
                 drawRect(backgroundColor)
-                drawSoftEdge(backgroundColor, size.height)
+                clipRect(bottom = softEdgeLimit()) {
+                    drawSoftEdge(backgroundColor, size.height)
+                }
             }
         } else {
             modifier
@@ -187,14 +197,24 @@ fun EntryToolbar(
                                     ),
                                 )
                             }
-                            add(
-                                AppBar.Action(
-                                    title = stringResource(MR.strings.action_filter),
-                                    icon = Icons.Outlined.FilterList,
-                                    iconTint = filterTint,
-                                    onClick = onClickFilter,
-                                ),
-                            )
+                            if (onClickFilter != null) {
+                                add(
+                                    AppBar.Action(
+                                        title = stringResource(MR.strings.action_filter),
+                                        icon = Icons.Outlined.FilterList,
+                                        iconTint = filterTint,
+                                        onClick = onClickFilter,
+                                    ),
+                                )
+                            }
+                            if (onClickDisplayOptions != null) {
+                                add(
+                                    AppBar.OverflowAction(
+                                        title = stringResource(AYMR.strings.library_sheet_display_options),
+                                        onClick = onClickDisplayOptions,
+                                    ),
+                                )
+                            }
                             if (changeAnimeSkipIntro != null) {
                                 add(
                                     AppBar.OverflowAction(

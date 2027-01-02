@@ -95,6 +95,9 @@ class StrongestHuePaletteTest {
                     surfaces.all { ColorUtils.calculateContrast(scheme.onSurfaceVariant.toArgb(), it.toArgb()) >= 4.5 },
                 )
                 assertTrue(surfaces.all { ColorUtils.calculateContrast(scheme.primary.toArgb(), it.toArgb()) >= 4.5 })
+                assertTrue(
+                    surfaces.all { ColorUtils.calculateContrast(scheme.error.toArgb(), it.toArgb()) >= 4.5 },
+                )
                 assertTrue(ColorUtils.calculateContrast(scheme.onPrimary.toArgb(), scheme.primary.toArgb()) >= 4.5)
                 assertTrue(
                     ColorUtils.calculateContrast(
@@ -107,6 +110,41 @@ class StrongestHuePaletteTest {
                     scheme.primary.red in 0f..1f && scheme.primary.green in 0f..1f && scheme.primary.blue in 0f..1f,
                 )
                 assertTableRoles(scheme, mode)
+            }
+        }
+    }
+
+    @Test
+    fun `sheet rows keep contrast floors on the sheet and the pill for all hues`() {
+        for (hue in 0..359) {
+            for (mode in listOf(Mode(false, false), Mode(true, false), Mode(true, true), Mode(false, true))) {
+                val scheme = StrongestHuePalette.colorScheme(hue.toFloat(), mode.dark, mode.amoled, lightColorScheme())
+                val sheet = scheme.surfaceContainer
+                val pill = scheme.secondaryContainer
+                assertTrue(
+                    ColorUtils.calculateContrast(scheme.onSurface.toArgb(), sheet.toArgb()) >= 4.5,
+                    "text hue $hue $mode",
+                )
+                assertTrue(
+                    ColorUtils.calculateContrast(scheme.onSurfaceVariant.toArgb(), sheet.toArgb()) >= 4.5,
+                    "soft text hue $hue $mode",
+                )
+                assertTrue(
+                    ColorUtils.calculateContrast(scheme.onSecondaryContainer.toArgb(), pill.toArgb()) >= 4.5,
+                    "pill text hue $hue $mode",
+                )
+                assertTrue(
+                    ColorUtils.calculateContrast(scheme.outline.toArgb(), sheet.toArgb()) >= 3.0,
+                    "outline hue $hue $mode",
+                )
+                assertTrue(
+                    ColorUtils.calculateContrast(scheme.primary.toArgb(), sheet.toArgb()) >= 3.0,
+                    "primary icon hue $hue $mode",
+                )
+                assertTrue(
+                    ColorUtils.calculateContrast(scheme.onPrimary.toArgb(), scheme.primary.toArgb()) >= 3.0,
+                    "on primary hue $hue $mode",
+                )
             }
         }
     }

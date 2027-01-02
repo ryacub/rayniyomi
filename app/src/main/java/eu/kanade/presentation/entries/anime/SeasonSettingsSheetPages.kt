@@ -1,8 +1,11 @@
 package eu.kanade.presentation.entries.anime
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.Notes
@@ -12,8 +15,10 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SortByAlpha
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -25,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import aniyomi.domain.anime.SeasonDisplayMode
@@ -32,24 +39,24 @@ import coil3.ColorImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import eu.kanade.presentation.components.CoverBadge
-import eu.kanade.presentation.components.CoverBadgeRows
-import eu.kanade.presentation.components.FilterHalf
-import eu.kanade.presentation.components.FilterPair
+import eu.kanade.presentation.components.CoverBadgeStrip
 import eu.kanade.presentation.components.LayoutPicture
 import eu.kanade.presentation.components.LayoutTile
 import eu.kanade.presentation.components.LayoutTiles
-import eu.kanade.presentation.components.SheetNameChoice
-import eu.kanade.presentation.components.SheetNamePair
+import eu.kanade.presentation.components.SheetChoiceRow
+import eu.kanade.presentation.components.SheetRowGap
+import eu.kanade.presentation.components.SheetRowIcon
+import eu.kanade.presentation.components.SheetRowText
 import eu.kanade.presentation.components.SheetSlider
+import eu.kanade.presentation.components.SheetToggleRow
+import eu.kanade.presentation.components.SortChoice
+import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.entries.components.EntryFilterHeader
 import eu.kanade.presentation.entries.components.EntryFilterSummary
 import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.EntrySheetPreviewFrame
 import eu.kanade.presentation.entries.components.EntrySortHeader
-import eu.kanade.presentation.entries.components.EntrySortRow
-import eu.kanade.presentation.entries.components.EntrySortRows
-import eu.kanade.presentation.entries.components.HalfCounts
-import eu.kanade.presentation.entries.components.SeasonHalfCounts
+import eu.kanade.presentation.entries.components.EntryStateRow
 import eu.kanade.presentation.entries.components.SeasonSortKind
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
@@ -60,6 +67,7 @@ import eu.kanade.presentation.entries.components.rememberItemNumberFormat
 import eu.kanade.presentation.entries.components.seasonSortKind
 import eu.kanade.presentation.entries.components.seasonSortOrderText
 import eu.kanade.presentation.entries.components.sortHeaderTitle
+import eu.kanade.presentation.library.components.LibrarySheetSection
 import eu.kanade.presentation.util.formatEpisodeNumber
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
@@ -107,9 +115,8 @@ internal fun seasonFilterSummary(
 )
 
 @Composable
-internal fun ColumnScope.SeasonSheetFilterPage(
+internal fun SeasonSheetFilterPage(
     summary: EntryFilterSummary,
-    counts: SeasonHalfCounts,
     onResetFilters: () -> Unit,
     unseenFilter: TriState,
     onUnseenFilterChanged: (TriState) -> Unit,
@@ -126,91 +133,66 @@ internal fun ColumnScope.SeasonSheetFilterPage(
     downloadedName: String = stringResource(MR.strings.label_downloaded),
     notDownloadedName: String = stringResource(AYMR.strings.entry_sheet_not_downloaded),
 ) {
-    EntryFilterHeader(
-        summary = summary,
-        allShown = AYMR.plurals.entry_sheet_seasons_all_shown,
-        ofTotal = AYMR.plurals.entry_sheet_of_seasons,
-        onReset = onResetFilters,
-    )
-    SeasonPair(
-        firstName = stringResource(AYMR.strings.action_filter_unseen),
-        secondName = stringResource(AYMR.strings.entry_sheet_seen),
-        icon = Icons.Outlined.VisibilityOff,
-        secondIcon = Icons.Outlined.Visibility,
-        crossSecond = false,
-        counts = counts.unseen,
-        state = unseenFilter,
-        onChange = onUnseenFilterChanged,
-    )
-    SeasonPair(
-        firstName = downloadedName,
-        secondName = notDownloadedName,
-        icon = Icons.Outlined.FileDownload,
-        counts = counts.downloaded,
-        state = downloadFilter,
-        onChange = onDownloadFilterChanged,
-    )
-    SeasonPair(
-        firstName = stringResource(MR.strings.label_started),
-        secondName = stringResource(AYMR.strings.entry_sheet_not_started),
-        icon = Icons.Outlined.PlayArrow,
-        counts = counts.started,
-        state = startedFilter,
-        onChange = onStartedFilterChanged,
-    )
-    SeasonPair(
-        firstName = stringResource(MR.strings.completed),
-        secondName = stringResource(AYMR.strings.entry_sheet_not_completed),
-        icon = Icons.Outlined.DoneAll,
-        counts = counts.completed,
-        state = completedFilter,
-        onChange = onCompletedFilterChanged,
-    )
-    SeasonPair(
-        firstName = stringResource(MR.strings.action_filter_bookmarked),
-        secondName = stringResource(AYMR.strings.entry_sheet_not_bookmarked),
-        icon = Icons.Outlined.BookmarkBorder,
-        counts = counts.bookmarked,
-        state = bookmarkedFilter,
-        onChange = onBookmarkedFilterChanged,
-    )
-    SeasonPair(
-        firstName = stringResource(AYMR.strings.filler),
-        secondName = stringResource(AYMR.strings.entry_sheet_no_filler),
-        icon = Icons.Outlined.Flag,
-        counts = counts.filler,
-        state = fillermarkedFilter,
-        onChange = onFillermarkedFilterChanged,
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(SheetRowGap)) {
+        EntryFilterHeader(
+            summary = summary,
+            allShown = AYMR.plurals.entry_sheet_seasons_all_shown,
+            ofTotal = AYMR.plurals.entry_sheet_of_seasons,
+            onReset = onResetFilters,
+        )
+        EntryStateRow(
+            name = stringResource(AYMR.strings.action_filter_unseen),
+            oppositeName = stringResource(AYMR.strings.entry_sheet_seen),
+            icon = SheetRowIcon(Icons.Outlined.VisibilityOff),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.Visibility),
+            state = unseenFilter,
+            onChange = onUnseenFilterChanged,
+        )
+        EntryStateRow(
+            name = downloadedName,
+            oppositeName = notDownloadedName,
+            icon = SheetRowIcon(Icons.Outlined.FileDownload),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.FileDownload, crossedOut = true),
+            state = downloadFilter,
+            onChange = onDownloadFilterChanged,
+        )
+        EntryStateRow(
+            name = stringResource(MR.strings.label_started),
+            oppositeName = stringResource(AYMR.strings.entry_sheet_not_started),
+            icon = SheetRowIcon(Icons.Outlined.PlayArrow),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.PlayArrow, crossedOut = true),
+            state = startedFilter,
+            onChange = onStartedFilterChanged,
+        )
+        EntryStateRow(
+            name = stringResource(MR.strings.completed),
+            oppositeName = stringResource(AYMR.strings.entry_sheet_not_completed),
+            icon = SheetRowIcon(Icons.Outlined.DoneAll),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.DoneAll, crossedOut = true),
+            state = completedFilter,
+            onChange = onCompletedFilterChanged,
+        )
+        EntryStateRow(
+            name = stringResource(MR.strings.action_filter_bookmarked),
+            oppositeName = stringResource(AYMR.strings.entry_sheet_not_bookmarked),
+            icon = SheetRowIcon(Icons.Outlined.BookmarkBorder),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.BookmarkBorder, crossedOut = true),
+            state = bookmarkedFilter,
+            onChange = onBookmarkedFilterChanged,
+        )
+        EntryStateRow(
+            name = stringResource(AYMR.strings.filler),
+            oppositeName = stringResource(AYMR.strings.entry_sheet_no_filler),
+            icon = SheetRowIcon(Icons.Outlined.Flag),
+            oppositeIcon = SheetRowIcon(Icons.Outlined.Flag, crossedOut = true),
+            state = fillermarkedFilter,
+            onChange = onFillermarkedFilterChanged,
+        )
+    }
 }
 
 @Composable
-private fun SeasonPair(
-    firstName: String,
-    secondName: String,
-    icon: ImageVector,
-    counts: HalfCounts,
-    state: TriState,
-    onChange: ((TriState) -> Unit)?,
-    secondIcon: ImageVector = icon,
-    crossSecond: Boolean = true,
-) {
-    val format = rememberCountFormat()
-    FilterPair(
-        first = FilterHalf(name = firstName, icon = icon, crossedOut = false, count = format.format(counts.first)),
-        second = FilterHalf(
-            name = secondName,
-            icon = secondIcon,
-            crossedOut = crossSecond,
-            count = format.format(counts.second),
-        ),
-        state = state,
-        onChange = onChange,
-    )
-}
-
-@Composable
-internal fun ColumnScope.SeasonSheetSortPage(
+internal fun SeasonSheetSortPage(
     sortingMode: Long,
     sortDescending: Boolean,
     highestNumber: Double,
@@ -234,7 +216,8 @@ internal fun ColumnScope.SeasonSheetSortPage(
         onReset = onReset,
     )
     val chosenKind = seasonSortKind(sortingMode)
-    val rows = SeasonSortKind.entries.map { kind ->
+    val reverseLabel = stringResource(AYMR.strings.entry_sheet_reverse_order)
+    val choices = SeasonSortKind.entries.map { kind ->
         val rowName = when (kind) {
             SeasonSortKind.NUMBER -> stringResource(AYMR.strings.show_season_number)
             SeasonSortKind.UPLOAD -> stringResource(AYMR.strings.entry_sheet_sort_upload_date)
@@ -253,25 +236,37 @@ internal fun ColumnScope.SeasonSheetSortPage(
             SeasonSortKind.LAST_SEEN -> Icons.Outlined.Visibility
             SeasonSortKind.FETCHED -> Icons.Outlined.FileDownload
         }
-        val order = seasonSortOrderText(kind, sortDescending)
-        EntrySortRow(
+        val ascending = if (kind == SeasonSortKind.NUMBER) {
+            stringResource(seasonSortOrderText(kind, sortDescending = false), itemFormat.format(highestNumber))
+        } else {
+            stringResource(seasonSortOrderText(kind, sortDescending = false))
+        }
+        val descending = if (kind == SeasonSortKind.NUMBER) {
+            stringResource(seasonSortOrderText(kind, sortDescending = true), itemFormat.format(highestNumber))
+        } else {
+            stringResource(seasonSortOrderText(kind, sortDescending = true))
+        }
+        SortChoice(
+            value = kind,
             name = rowName,
             icon = icon,
-            orderText = if (kind == SeasonSortKind.NUMBER) {
-                stringResource(order, itemFormat.format(highestNumber))
-            } else {
-                stringResource(order)
-            },
-            chosen = kind == chosenKind,
-            onSelect = { onSortModeChanged(kind.mode) },
+            ascendingText = ascending,
+            descendingText = descending,
+            actionLabel = reverseLabel,
         )
     }
-    EntrySortRows(rows)
+    SortChoiceList(
+        label = stringResource(AYMR.strings.entry_sheet_sort_by),
+        choices = choices,
+        selected = chosenKind,
+        descending = sortDescending,
+        onSelect = { onSortModeChanged(it.mode) },
+    )
 }
 
 @Composable
-internal fun ColumnScope.SeasonSheetDisplayPage(
-    cover: Any?,
+internal fun SeasonSheetDisplayPage(
+    covers: List<Any?>,
     gridMode: SeasonDisplayMode,
     onGridModeChanged: (SeasonDisplayMode) -> Unit,
     gridSize: Int,
@@ -311,7 +306,7 @@ internal fun ColumnScope.SeasonSheetDisplayPage(
             LayoutTile(SeasonDisplayMode.List, stringResource(MR.strings.action_display_list), LayoutPicture.LIST),
         ),
         selected = gridMode,
-        covers = listOf(cover),
+        covers = covers,
         onSelect = onGridModeChanged,
         modifier = Modifier.padding(horizontal = 12.dp),
     )
@@ -329,68 +324,94 @@ internal fun ColumnScope.SeasonSheetDisplayPage(
         valueRange = 0..10,
         onValueChange = onGridSizeChanged,
     )
-
-    CoverBadgeRows(
-        cover = cover,
-        downloaded = CoverBadge(
-            stringResource(MR.strings.label_downloaded),
-            overlayDownloaded,
-            onOverlayDownloadedChanged,
-        ),
-        unviewed = CoverBadge(
-            stringResource(AYMR.strings.action_filter_unseen),
-            overlayUnseen,
-            onOverlayUnseenChanged,
-        ),
-        local = CoverBadge(
-            stringResource(MR.strings.action_display_local_badge),
-            overlayLocal,
-            onOverlayLocalChanged,
-        ),
-        language = CoverBadge(
-            stringResource(MR.strings.action_display_language_badge),
-            overlayLang,
-            onOverlayLangChanged,
-        ),
-        continueButton = CoverBadge(
-            stringResource(AYMR.strings.entry_sheet_continue_button),
-            overlayContinue,
-            onOverlayContinueChanged,
-        ),
+    val downloadedName = stringResource(MR.strings.label_downloaded)
+    val unseenName = stringResource(AYMR.strings.action_filter_unseen)
+    val localName = stringResource(MR.strings.action_display_local_badge)
+    val langName = stringResource(MR.strings.action_display_language_badge)
+    val continueName = stringResource(AYMR.strings.entry_sheet_continue_button)
+    LibrarySheetSection(stringResource(AYMR.strings.library_sheet_on_covers))
+    CoverBadgeStrip(
+        covers = covers,
+        downloaded = CoverBadge(downloadedName, overlayDownloaded, onOverlayDownloadedChanged),
+        unviewed = CoverBadge(unseenName, overlayUnseen, onOverlayUnseenChanged),
+        local = CoverBadge(localName, overlayLocal, onOverlayLocalChanged),
+        language = CoverBadge(langName, overlayLang, onOverlayLangChanged),
+        continueButton = CoverBadge(continueName, overlayContinue, onOverlayContinueChanged),
     )
-
-    SheetNamePair(
-        label = stringResource(AYMR.strings.entry_sheet_name_seasons_by),
-        first = SheetNameChoice(
-            name = stringResource(MR.strings.show_title),
-            icon = Icons.AutoMirrored.Outlined.Notes,
-            example = sample?.title,
-        ),
-        second = SheetNameChoice(
-            name = stringResource(AYMR.strings.show_season_number),
-            icon = Icons.Outlined.Tag,
-            example = if (sample != null && sample.number >= 0.0) {
-                stringResource(AYMR.strings.display_mode_season, formatEpisodeNumber(sample.number))
-            } else {
-                null
+    Column(verticalArrangement = Arrangement.spacedBy(SheetRowGap)) {
+        SheetToggleRow(
+            icon = SheetRowIcon(Icons.Outlined.FileDownload),
+            name = downloadedName,
+            checked = overlayDownloaded,
+            onToggle = { onOverlayDownloadedChanged(!overlayDownloaded) },
+        )
+        SheetToggleRow(
+            icon = SheetRowIcon(Icons.Outlined.Visibility),
+            name = unseenName,
+            checked = overlayUnseen,
+            onToggle = { onOverlayUnseenChanged(!overlayUnseen) },
+        )
+        SheetToggleRow(
+            icon = SheetRowIcon(Icons.Outlined.Storage),
+            name = localName,
+            checked = overlayLocal,
+            onToggle = { onOverlayLocalChanged(!overlayLocal) },
+        )
+        SheetToggleRow(
+            icon = SheetRowIcon(Icons.Outlined.Language),
+            name = langName,
+            checked = overlayLang,
+            onToggle = { onOverlayLangChanged(!overlayLang) },
+        )
+        SheetToggleRow(
+            icon = SheetRowIcon(Icons.Outlined.PlayArrow),
+            name = continueName,
+            checked = overlayContinue,
+            onToggle = { onOverlayContinueChanged(!overlayContinue) },
+        )
+    }
+    val label = stringResource(AYMR.strings.entry_sheet_name_seasons_by)
+    LibrarySheetSection(label)
+    val byNumber = displayMode == Anime.SEASON_DISPLAY_MODE_NUMBER
+    Column(
+        modifier = Modifier
+            .selectableGroup()
+            .semantics { contentDescription = label },
+        verticalArrangement = Arrangement.spacedBy(SheetRowGap),
+    ) {
+        SheetChoiceRow(
+            icon = SheetRowIcon(Icons.AutoMirrored.Outlined.Notes),
+            text = SheetRowText(
+                stringResource(MR.strings.show_title),
+                detail = sample?.title?.takeIf { it.isNotBlank() },
+            ),
+            chosen = !byNumber,
+            otherTexts = emptyList(),
+            actionLabel = null,
+            onClick = {
+                if (byNumber) onDisplayModeChanged(Anime.SEASON_DISPLAY_MODE_SOURCE)
             },
-        ),
-        firstSelected = displayMode != Anime.SEASON_DISPLAY_MODE_NUMBER,
-        onSelect = { first ->
-            onDisplayModeChanged(
-                if (first) Anime.SEASON_DISPLAY_MODE_SOURCE else Anime.SEASON_DISPLAY_MODE_NUMBER,
-            )
-        },
-    )
+        )
+        val numberExample = sample?.takeIf { it.number >= 0.0 }?.let {
+            stringResource(AYMR.strings.display_mode_season, formatEpisodeNumber(it.number))
+        }
+        SheetChoiceRow(
+            icon = SheetRowIcon(Icons.Outlined.Tag),
+            text = SheetRowText(stringResource(AYMR.strings.show_season_number), detail = numberExample),
+            chosen = byNumber,
+            otherTexts = emptyList(),
+            actionLabel = null,
+            onClick = {
+                if (!byNumber) onDisplayModeChanged(Anime.SEASON_DISPLAY_MODE_NUMBER)
+            },
+        )
+    }
 }
 
 private const val PREVIEW_TITLE = "Last Train"
 private const val PREVIEW_COVER = "preview-cover"
 
 private val previewLongTitle = "A very long title of an entry that keeps going ".repeat(3).take(120)
-
-private fun previewHalves(total: Int, divisor: Int) =
-    HalfCounts(first = total / divisor, second = total - total / divisor)
 
 @Composable
 internal fun SeasonSheetPreview(
@@ -407,7 +428,7 @@ internal fun SeasonSheetPreview(
     noneShown: Boolean = false,
     germanDownloadedPair: Boolean = false,
     fontScale: Float = 1f,
-    lowContrastCover: Boolean = false,
+    coverHue: Float? = null,
     sheetWidthDp: Int = 411,
     missingCover: Boolean = false,
     sortingMode: Long = Anime.SEASON_SORT_SEASON,
@@ -426,9 +447,8 @@ internal fun SeasonSheetPreview(
     EntrySheetPreviewFrame(
         page = page,
         title = title,
-        activeFilters = activeFilterCount(filters),
         fontScale = fontScale,
-        lowContrastCover = lowContrastCover,
+        coverHue = coverHue,
         sheetWidthDp = sheetWidthDp,
     ) { current, footer ->
         // A flat color stands for the cover, so a preview makes no network call.
@@ -453,14 +473,6 @@ internal fun SeasonSheetPreview(
                             bookmarkedFilter = bookmarkedFilter,
                             fillermarkedFilter = fillermarkedFilter,
                             downloadedOnly = downloadLocked,
-                        ),
-                        counts = SeasonHalfCounts(
-                            unseen = previewHalves(total, divisor = 2),
-                            downloaded = previewHalves(total, divisor = 3),
-                            started = previewHalves(total, divisor = 2),
-                            completed = previewHalves(total, divisor = 1),
-                            bookmarked = previewHalves(total, divisor = 4),
-                            filler = previewHalves(total, divisor = 8),
                         ),
                         onResetFilters = {},
                         unseenFilter = unseenFilter,
@@ -496,7 +508,7 @@ internal fun SeasonSheetPreview(
                         onSortModeChanged = {},
                     )
                     2 -> SeasonSheetDisplayPage(
-                        cover = PREVIEW_COVER.takeUnless { missingCover },
+                        covers = listOfNotNull(PREVIEW_COVER.takeUnless { missingCover }),
                         gridMode = gridMode,
                         onGridModeChanged = {},
                         gridSize = 0,
@@ -664,6 +676,6 @@ private fun SeasonSheetDisplayLargeText20Preview() {
 
 @PreviewLightDark
 @Composable
-private fun SeasonSheetLowContrastCoverPreview() {
-    SeasonSheetPreview(page = 2, lowContrastCover = true)
+private fun SeasonSheetCoverColorsPreview() {
+    SeasonSheetPreview(page = 2, coverHue = 220f)
 }

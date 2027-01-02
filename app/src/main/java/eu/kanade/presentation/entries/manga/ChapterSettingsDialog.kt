@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.entries.manga.model.downloadedFilter
 import eu.kanade.presentation.components.RangeDraft
 import eu.kanade.presentation.components.RangeDraftSaver
@@ -33,7 +34,6 @@ import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.components.isLargeTextSheet
 import eu.kanade.presentation.components.toDraft
-import eu.kanade.presentation.entries.components.ChapterHalfCounts
 import eu.kanade.presentation.entries.components.EntryFilterRow
 import eu.kanade.presentation.entries.components.EntryKind
 import eu.kanade.presentation.entries.components.EntryOnlyForFooter
@@ -43,8 +43,11 @@ import eu.kanade.presentation.entries.components.EntrySheetPageColumn
 import eu.kanade.presentation.entries.components.RangeRows
 import eu.kanade.presentation.entries.components.ShownCount
 import eu.kanade.presentation.entries.components.activeFilterCount
+import eu.kanade.presentation.entries.manga.components.ScanlatorPage
+import eu.kanade.presentation.library.components.librarySheetTitle
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.entries.common.EntryNumberRange
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.manga.model.Manga
@@ -73,7 +76,6 @@ fun ChapterSettingsDialog(
     highestChapterNumber: Double = 1.0,
     scanlatorValue: String = "",
     onResetFilters: (keepDownloaded: Boolean) -> Unit = {},
-    halfCounts: ChapterHalfCounts = ChapterHalfCounts(),
     rangeRows: RangeRows = RangeRows(),
     hiddenScanlators: Int = 0,
     range: EntryNumberRange? = null,
@@ -81,12 +83,22 @@ fun ChapterSettingsDialog(
     firstChapter: ChapterSample? = null,
     sortIsDefault: Boolean = true,
     onResetSort: () -> Unit = {},
+    availableScanlators: Set<String> = emptySet(),
+    excludedScanlators: Set<String> = emptySet(),
+    onScanlatorHidden: (String, Boolean) -> Unit = { _, _ -> },
+    onShowAllScanlators: () -> Unit = {},
     newUi: Boolean = false,
+    page: AllSettingsPage = AllSettingsPage.FILTER,
 ) {
     var showSetAsDefaultDialog by rememberSaveable { mutableStateOf(false) }
     if (showSetAsDefaultDialog) {
         SetAsDefaultDialog(
             onDismissRequest = { showSetAsDefaultDialog = false },
+            question = if (newUi) {
+                AYMR.strings.entry_sheet_set_default_question
+            } else {
+                MR.strings.confirm_set_chapter_settings
+            },
             onConfirmed = onSetAsDefault,
         )
     }
@@ -111,78 +123,94 @@ fun ChapterSettingsDialog(
                 onResetToDefaults = onResetToDefault,
             )
         }
+        var scanlatorPageOpen by rememberSaveable { mutableStateOf(false) }
         EntrySettingsSheet(
             onDismissRequest = onDismissRequest,
-            tabTitles = tabTitles,
+            title = stringResource(librarySheetTitle(page.index)),
             footer = footer,
-            tabBadgeCounts = persistentListOf(
-                activeFilterCount(
-                    listOf(downloadFilter, unreadFilter, bookmarkedFilter),
-                    scanlatorActive = scanlatorFilterActive,
-                    rangeActive = range != null,
-                ),
-                null,
-                null,
-            ),
-            unselectedTabColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            fixedHeight = true,
-            coverPage = {
-                draft?.let { current ->
-                    EntryRangePage(
-                        kind = EntryKind.CHAPTER,
-                        rows = rangeRows,
-                        draft = current,
-                        onDraftChange = { draft = it },
-                        onClose = { draft = null },
-                        onRangeChanged = onRangeChanged,
-                    )
+            coverPage = if (page == AllSettingsPage.FILTER) {
+                {
+                    if (draft != null) {
+                        draft?.let { current ->
+                            EntryRangePage(
+                                kind = EntryKind.CHAPTER,
+                                rows = rangeRows,
+                                draft = current,
+                                onDraftChange = { draft = it },
+                                onClose = { draft = null },
+                                onRangeChanged = onRangeChanged,
+                            )
+                        }
+                    } else if (scanlatorPageOpen) {
+                        ScanlatorPage(
+                            availableScanlators = availableScanlators,
+                            excludedScanlators = excludedScanlators,
+                            onBack = { scanlatorPageOpen = false },
+                            onHiddenChanged = onScanlatorHidden,
+                            onShowAll = onShowAllScanlators,
+                        )
+                    }
                 }
+            } else {
+                null
             },
-            coverPageVisible = draft != null,
-            onBack = { (draft != null).also { draft = null } },
-            largeTextLayout = true,
-        ) { page ->
-            EntrySheetPageColumn(footer.takeIf { isLargeTextSheet() }) {
-                when (page) {
-                    0 -> ChapterSheetFilterPage(
-                        summary = chapterFilterSummary(
-                            count = shownCount,
-                            unreadFilter = unreadFilter,
-                            downloadFilter = downloadFilter,
-                            bookmarkedFilter = bookmarkedFilter,
-                            downloadedOnly = downloadedOnly,
-                            range = range,
-                            hiddenScanlators = hiddenScanlators,
-                        ),
-                        counts = halfCounts,
-                        onResetFilters = { onResetFilters(downloadedOnly) },
-                        onOpenRange = { draft = range.toDraft() },
-                        onClearRange = { onRangeChanged(null) },
-                        downloadFilter = downloadFilter,
-                        onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
-                        unreadFilter = unreadFilter,
-                        onUnreadFilterChanged = onUnreadFilterChanged,
-                        bookmarkedFilter = bookmarkedFilter,
-                        onBookmarkedFilterChanged = onBookmarkedFilterChanged,
-                        scanlatorValue = scanlatorValue,
-                        scanlatorFilterActive = scanlatorFilterActive,
-                        onScanlatorFilterClicked = onScanlatorFilterClicked,
-                    )
-                    1 -> ChapterSheetSortPage(
-                        sortingMode = manga?.sorting ?: 0,
-                        sortDescending = manga?.sortDescending() ?: false,
-                        highestNumber = highestChapterNumber,
-                        first = firstChapter,
-                        sortIsDefault = sortIsDefault,
-                        onResetSort = onResetSort,
-                        onSortModeChanged = onSortModeChanged,
-                    )
-                    2 -> ChapterSheetDisplayPage(
-                        sample = firstChapter,
-                        displayMode = manga?.displayMode ?: 0,
-                        onDisplayModeChanged = onDisplayModeChanged,
-                    )
+            coverPageVisible = page == AllSettingsPage.FILTER && (draft != null || scanlatorPageOpen),
+            onBack = if (page == AllSettingsPage.FILTER) {
+                {
+                    when {
+                        draft != null -> {
+                            draft = null
+                            true
+                        }
+                        scanlatorPageOpen -> {
+                            scanlatorPageOpen = false
+                            true
+                        }
+                        else -> false
+                    }
                 }
+            } else {
+                null
+            },
+        ) {
+            when (page) {
+                AllSettingsPage.FILTER -> ChapterSheetFilterPage(
+                    summary = chapterFilterSummary(
+                        count = shownCount,
+                        unreadFilter = unreadFilter,
+                        downloadFilter = downloadFilter,
+                        bookmarkedFilter = bookmarkedFilter,
+                        downloadedOnly = downloadedOnly,
+                        range = range,
+                        hiddenScanlators = hiddenScanlators,
+                    ),
+                    onResetFilters = { onResetFilters(downloadedOnly) },
+                    onOpenRange = { draft = range.toDraft() },
+                    onClearRange = { onRangeChanged(null) },
+                    downloadFilter = downloadFilter,
+                    onDownloadFilterChanged = onDownloadFilterChanged.takeUnless { downloadedOnly },
+                    unreadFilter = unreadFilter,
+                    onUnreadFilterChanged = onUnreadFilterChanged,
+                    bookmarkedFilter = bookmarkedFilter,
+                    onBookmarkedFilterChanged = onBookmarkedFilterChanged,
+                    scanlatorValue = scanlatorValue,
+                    scanlatorFilterActive = scanlatorFilterActive,
+                    onScanlatorFilterClicked = { scanlatorPageOpen = true },
+                )
+                AllSettingsPage.SORT -> ChapterSheetSortPage(
+                    sortingMode = manga?.sorting ?: 0,
+                    sortDescending = manga?.sortDescending() ?: false,
+                    highestNumber = highestChapterNumber,
+                    first = firstChapter,
+                    sortIsDefault = sortIsDefault,
+                    onResetSort = onResetSort,
+                    onSortModeChanged = onSortModeChanged,
+                )
+                AllSettingsPage.DISPLAY -> ChapterSheetDisplayPage(
+                    sample = firstChapter,
+                    displayMode = manga?.displayMode ?: 0,
+                    onDisplayModeChanged = onDisplayModeChanged,
+                )
             }
         }
     } else {
@@ -334,6 +362,7 @@ private fun ColumnScope.DisplayPage(
 @Composable
 private fun SetAsDefaultDialog(
     onDismissRequest: () -> Unit,
+    question: StringResource = MR.strings.confirm_set_chapter_settings,
     onConfirmed: (optionalChecked: Boolean) -> Unit,
 ) {
     var optionalChecked by rememberSaveable { mutableStateOf(false) }
@@ -344,7 +373,7 @@ private fun SetAsDefaultDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(text = stringResource(MR.strings.confirm_set_chapter_settings))
+                Text(text = stringResource(question))
 
                 LabeledCheckbox(
                     label = stringResource(AYMR.strings.also_set_chapter_settings_for_library),

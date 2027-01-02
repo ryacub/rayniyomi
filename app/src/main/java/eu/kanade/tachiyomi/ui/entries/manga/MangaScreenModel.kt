@@ -62,6 +62,7 @@ import eu.kanade.tachiyomi.ui.entries.common.SelectableEntryItem
 import eu.kanade.tachiyomi.ui.entries.common.entryUpdateContextFlow
 import eu.kanade.tachiyomi.ui.entries.common.fetchWindowFlow
 import eu.kanade.tachiyomi.ui.entries.common.selectedIds
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.chapter.StartAction
 import eu.kanade.tachiyomi.util.chapter.startAction
@@ -1557,7 +1558,7 @@ class MangaScreenModel(
         data class DuplicateManga(val manga: Manga, val duplicate: Manga) : Dialog
         data class Migrate(val newManga: Manga, val oldManga: Manga) : Dialog
         data class SetMangaFetchInterval(val manga: Manga) : Dialog
-        data object SettingsSheet : Dialog
+        data class SettingsSheet(val page: AllSettingsPage = AllSettingsPage.FILTER) : Dialog
         data object TrackSheet : Dialog
         data object FullCover : Dialog
     }
@@ -1570,8 +1571,8 @@ class MangaScreenModel(
         updateSuccessState { it.copy(dialog = Dialog.DeleteChapters(chapters)) }
     }
 
-    fun showSettingsDialog() {
-        updateSuccessState { it.copy(dialog = Dialog.SettingsSheet) }
+    fun showSettingsDialog(page: AllSettingsPage = AllSettingsPage.FILTER) {
+        updateSuccessState { it.copy(dialog = Dialog.SettingsSheet(page)) }
     }
 
     fun showTrackDialog() {
@@ -1590,6 +1591,22 @@ class MangaScreenModel(
     fun setExcludedScanlators(excludedScanlators: Set<String>) {
         viewModelScope.launchIO {
             setExcludedScanlators.await(mangaId, excludedScanlators)
+        }
+    }
+
+    fun setScanlatorHidden(scanlator: String, hidden: Boolean) {
+        launchFlagWrite {
+            val current = getExcludedScanlators.await(mangaId)
+            val next = if (hidden) current + scanlator else current - scanlator
+            if (next != current) {
+                setExcludedScanlators.await(mangaId, next)
+            }
+        }
+    }
+
+    fun showAllScanlators() {
+        launchFlagWrite {
+            setExcludedScanlators.await(mangaId, emptySet())
         }
     }
 

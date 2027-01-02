@@ -18,6 +18,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Arabic is a target language of the page translation. The app draws Arabic text in speech bubbles in the correct order (#1730).
 ### Changed
 
+- Title pages have Sort and Filter buttons under the list header, and each opens its own sheet (new UI only) (#1729).
+- The settings, tracking and episode options sheets of a title page have the same cover colors as the page (new UI only) (#1663).
 - The new Library interface puts Sort, Filter and list or grid controls in a pinned row on All, Manga and Anime (#1664).
 - Update the selected colors, icons, and unselected choice styling of Browse, global search, migration search, and source browse chips in the new interface (#1661).
 - With "Use new interface" on, Update and Install on the Extensions tab turn into a ring with a cancel cross. The row says Pending, Downloading and Installing, shows a check mark, and then moves to its new group (#1672).
@@ -32,6 +34,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Anime and manga title pages fade out below the filled header, so there is no hard line (new UI only) (#1670).
 - Settings pages have calmer rows. Long names show in full, group labels use the accent color, and an arrow marks category, extension repo and player settings rows that open another page (new UI only) (#1678).
 - Choices, texts and category filters in Settings and in extension source settings open as bottom sheets, with one row style and a blue pill on what is chosen (new UI only) (#1679).
+- The More tab has the calmer rows of the new Settings pages. A paused queue shows "Paused · 8", and a light novel plugin row that cannot do anything yet does not react to a tap (new UI only) (#1697).
 
 ### Improved
 

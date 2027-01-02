@@ -486,6 +486,10 @@
     <string name="entry_sheet_range_or_part">Or tap a part</string>
     <string name="entry_sheet_range_hidden">Your other filters hide all of these</string>
     <string name="entry_sheet_range_clear">Clear range</string>
+    <string name="entry_tools_sort_number">Number</string>
+    <string name="entry_sheet_show">Show</string>
+    <string name="entry_sheet_show_all">Show all</string>
+    <string name="entry_sheet_set_default_question">Save the filters, the sort and the display options of this title as default?</string>
     <string name="entry_sheet_no_episodes_in_range">No episodes in this range</string>
     <string name="entry_sheet_no_chapters_in_range">No chapters in this range</string>
     <string name="entry_sheet_no_episodes_to_show">No episodes to show</string>

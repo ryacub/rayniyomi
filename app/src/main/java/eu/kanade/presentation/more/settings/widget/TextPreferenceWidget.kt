@@ -57,7 +57,7 @@ fun TextPreferenceWidget(
                         ),
                     color = if (newLook) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 10,
+                    maxLines = if (newLook) Int.MAX_VALUE else 10,
                 )
             }
         } else {
