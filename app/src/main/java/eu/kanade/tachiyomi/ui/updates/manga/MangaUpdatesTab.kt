@@ -20,9 +20,9 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.CategoryFilterSheet
+import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.components.categoryFilterCount
 import eu.kanade.presentation.components.filterActionCount
-import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.updates.UpdatesCategoryFilterDialog
 import eu.kanade.presentation.updates.UpdatesDeleteConfirmationDialog
 import eu.kanade.presentation.updates.manga.MangaUpdateScreen
@@ -184,7 +184,13 @@ fun Screen.mangaUpdatesTab(
                     title = stringResource(MR.strings.action_filter),
                     icon = Icons.Outlined.FilterList,
                     iconTint = if (hasActiveFilters && !newLayout) MaterialTheme.colorScheme.active else null,
-                    count = if (newLayout) filterActionCount(categoryFilterCount(screenModel.includedCategories, screenModel.excludedCategories)) else null,
+                    count = if (newLayout) {
+                        filterActionCount(
+                            categoryFilterCount(screenModel.includedCategories, screenModel.excludedCategories),
+                        )
+                    } else {
+                        null
+                    },
                     onClick = { screenModel.setDialog(MangaUpdatesScreenModel.Dialog.Filter) },
                 ),
                 AppBar.Action(

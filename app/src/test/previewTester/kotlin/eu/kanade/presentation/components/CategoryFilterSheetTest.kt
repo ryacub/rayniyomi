@@ -101,15 +101,23 @@ class CategoryFilterSheetTest {
             }
         }
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_all_shown)).assertIsDisplayed()
-        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_categories_no_filter, 4)).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_categories_no_filter, 4),
+        ).assertIsDisplayed()
         included = setOf("1")
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 1, 1)).assertIsDisplayed()
-        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_of_categories, 4, 4)).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 1, 1),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_of_categories, 4, 4),
+        ).assertIsDisplayed()
         included = setOf("1", "2")
         excluded = setOf("3")
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 3, 3)).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 3, 3),
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -166,9 +174,16 @@ class CategoryFilterSheetTest {
     @Test
     fun `a row is one checkbox with on or off`() {
         setContent(included = setOf("1"))
-        val node = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox) and androidx.compose.ui.test.hasText("Only Watching"))
+        val node = composeRule.onNode(
+            isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox) and
+                androidx.compose.ui.test.hasText("Only Watching"),
+        )
         node.assertIsOn()
         composeRule.onNodeWithText("Only Watching").assertIsDisplayed()
+        composeRule.onNode(
+            isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox) and
+                androidx.compose.ui.test.hasText("Reading"),
+        ).assertIsOff()
     }
 
     @Test
@@ -195,14 +210,35 @@ class CategoryFilterSheetTest {
             included = emptySet()
             excluded = emptySet()
             composeRule.waitForIdle()
-            val off = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.stringResource(MR.strings.off)) and androidx.compose.ui.test.hasText("Watching")).fetchSemanticsNode().boundsInRoot
+            val off = composeRule.onNode(
+                isToggleable() and
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.StateDescription,
+                        context.stringResource(MR.strings.off),
+                    ) and
+                    androidx.compose.ui.test.hasText("Watching"),
+            ).fetchSemanticsNode().boundsInRoot
             included = setOf("1")
             composeRule.waitForIdle()
-            val on = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.stringResource(MR.strings.on)) and androidx.compose.ui.test.hasText("Only Watching")).fetchSemanticsNode().boundsInRoot
+            val on = composeRule.onNode(
+                isToggleable() and
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.StateDescription,
+                        context.stringResource(MR.strings.on),
+                    ) and
+                    androidx.compose.ui.test.hasText("Only Watching"),
+            ).fetchSemanticsNode().boundsInRoot
             excluded = setOf("1")
             included = emptySet()
             composeRule.waitForIdle()
-            val hidden = composeRule.onNode(isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.stringResource(MR.strings.on)) and androidx.compose.ui.test.hasText("Hide Watching")).fetchSemanticsNode().boundsInRoot
+            val hidden = composeRule.onNode(
+                isToggleable() and
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.StateDescription,
+                        context.stringResource(MR.strings.on),
+                    ) and
+                    androidx.compose.ui.test.hasText("Hide Watching"),
+            ).fetchSemanticsNode().boundsInRoot
             assertEquals("height off/on at $scale", off.height, on.height)
             assertEquals("height off/hidden at $scale", off.height, hidden.height)
             assertEquals("top off/on at $scale", off.top, on.top)

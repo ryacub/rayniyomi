@@ -36,15 +36,12 @@ class SourceFilterValuesTest {
 
     @Test
     fun `tap on the chosen sort reverses and another sort keeps the order`() {
-        val defaults = listOf(
-            Sort("First", listOf("A"), SourceSortSelection(0, false)),
-            Sort("Second", listOf("A"), SourceSortSelection(0, false)),
-        )
+        val defaults = listOf(Sort("Order", listOf("A", "B"), SourceSortSelection(0, false)))
         var draft = SourceFilterDraft(defaults, defaults)
         draft = draft.edited(listOf(0), SourceFilterEdit.TapSort(0))
         assertEquals(SourceSortSelection(0, true), (draft.values[0] as Sort).selection)
-        draft = draft.edited(listOf(1), SourceFilterEdit.TapSort(0))
-        assertEquals(SourceSortSelection(0, true), (draft.values[1] as Sort).selection)
+        draft = draft.edited(listOf(0), SourceFilterEdit.TapSort(1))
+        assertEquals(SourceSortSelection(1, true), (draft.values[0] as Sort).selection)
     }
 
     @Test
@@ -134,10 +131,24 @@ class SourceFilterValuesTest {
     @Test
     fun `reloaded keeps the first defaults for the same shape`() {
         val defaults = listOf(CheckBox("Box", false))
-        val draft = SourceFilterDraft(defaults, defaults)
-        val reloaded = draft.reloaded(listOf(CheckBox("Box", false)))
+        val draft = SourceFilterDraft(defaults, defaults).edited(listOf(0), SourceFilterEdit.ToggleCheckBox)
+        val reloaded = draft.reloaded(listOf(CheckBox("Box", true)))
         assertEquals(defaults, reloaded.values)
         assertEquals(defaults, reloaded.defaults)
+    }
+
+    @Test
+    fun `edited and reset clear the change message`() {
+        val defaults = listOf(CheckBox("Box", false))
+        val changed = SourceFilterDraft(defaults, defaults, filtersChanged = true)
+        assertFalse(changed.edited(listOf(0), SourceFilterEdit.ToggleCheckBox).filtersChanged)
+        assertFalse(changed.reset().filtersChanged)
+        assertEquals(defaults, changed.reset().values)
+    }
+
+    @Test
+    fun `headings with different names have a different shape`() {
+        assertFalse(listOf(Header("One")).hasSameShape(listOf(Header("Two"))))
     }
 
     @Test

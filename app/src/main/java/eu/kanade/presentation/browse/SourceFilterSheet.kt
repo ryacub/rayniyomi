@@ -7,16 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,8 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.FilterHeader
-import eu.kanade.presentation.components.SettingsSheet
 import eu.kanade.presentation.components.SettingsSectionLabel
+import eu.kanade.presentation.components.SettingsSheet
 import eu.kanade.presentation.components.SheetChoiceRow
 import eu.kanade.presentation.components.SheetFilterRow
 import eu.kanade.presentation.components.SheetMarkRow
@@ -56,6 +55,7 @@ import eu.kanade.presentation.components.SortChoice
 import eu.kanade.presentation.components.SortChoiceList
 import eu.kanade.presentation.components.focusRing
 import eu.kanade.presentation.components.isLargeTextSheet
+import eu.kanade.presentation.entries.components.rememberCountFormat
 import eu.kanade.presentation.more.settings.components.LargeTextPreviewContent
 import eu.kanade.presentation.more.settings.components.SheetTitle
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -136,9 +136,9 @@ internal fun SourceFilterSheetContent(
         mutableStateOf(initiallyOpen)
     }
     val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val pinned = maxHeight >= 300.dp * density.fontScale
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth()) {
             val top: @Composable () -> Unit = {
                 FilterSheetTop(draft = draft, onReset = onReset)
             }
@@ -188,11 +188,12 @@ private fun FilterSheetTop(
     Column {
         SheetTitle(stringResource(MR.strings.action_filter))
         val count = draft.count
+        val countFormat = rememberCountFormat()
         FilterHeader(
             count = if (count == 0) {
                 stringResource(AYMR.strings.filter_sheet_no_filters_on)
             } else {
-                pluralStringResource(AYMR.plurals.filter_sheet_filters_on, count, count)
+                pluralStringResource(AYMR.plurals.filter_sheet_filters_on, count, countFormat.format(count))
             },
             line = stringResource(AYMR.strings.source_filter_apply_hint),
             onReset = onReset,
@@ -220,13 +221,13 @@ private fun SourceFilterRowContent(
     onToggle: (String) -> Unit,
     onEdit: (List<Int>, SourceFilterEdit) -> Unit,
 ) {
-    if (row.options) {
-        SourceFilterOptions(draft, row, onEdit)
-        return
-    }
-    val value = row.value
     val start = 12.dp * minOf(row.path.size - 1, 3)
     Box(Modifier.padding(start = start)) {
+        if (row.options) {
+            SourceFilterOptions(draft, row, onEdit)
+            return@Box
+        }
+        val value = row.value
         when (value) {
             is SourceFilterValue.Header -> SettingsSectionLabel(value.name, spoken = true)
             is SourceFilterValue.Separator -> HorizontalDivider(
@@ -248,7 +249,7 @@ private fun SourceFilterRowContent(
             )
             is SourceFilterValue.Text -> TextFilterRow(value, onEdit = { onEdit(row.path, SourceFilterEdit.Type(it)) })
             is SourceFilterValue.Select -> if (value.options.isEmpty()) {
-                DisabledRow(value.name, row.path, draft)
+                DisabledRow(value.name)
             } else {
                 OpeningRow(
                     name = value.name,
@@ -258,7 +259,7 @@ private fun SourceFilterRowContent(
                 )
             }
             is SourceFilterValue.Sort -> if (value.options.isEmpty()) {
-                DisabledRow(value.name, row.path, draft)
+                DisabledRow(value.name)
             } else {
                 OpeningRow(
                     name = value.name,
@@ -270,9 +271,14 @@ private fun SourceFilterRowContent(
             is SourceFilterValue.Group -> {
                 val default = draft.defaults.at(row.path) as? SourceFilterValue.Group
                 val onCount = if (default != null) value.onCount(default) else 0
+                val countFormat = rememberCountFormat()
                 OpeningRow(
                     name = value.name,
-                    value = if (onCount > 0) stringResource(AYMR.strings.source_filter_group_on, "$onCount") else "",
+                    value = if (onCount > 0) {
+                        stringResource(AYMR.strings.source_filter_group_on, countFormat.format(onCount))
+                    } else {
+                        ""
+                    },
                     expanded = row.key in open,
                     onClick = { onToggle(row.key) },
                 )
@@ -282,12 +288,12 @@ private fun SourceFilterRowContent(
 }
 
 @Composable
-private fun DisabledRow(name: String, path: List<Int>, draft: SourceFilterDraft) {
+private fun DisabledRow(name: String) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(Modifier.alpha(DISABLED_ALPHA)) {
         SheetMarkRow(
-            text = SheetRowText(name),
-            mark = SheetRowMark.Clear(stringResource(AYMR.strings.source_filter_no_options)),
+            text = SheetRowText(name, detail = stringResource(AYMR.strings.source_filter_no_options)),
+            mark = SheetRowMark.None,
             chosen = false,
             interactionSource = interactionSource,
             action = Modifier.semantics(mergeDescendants = true) { disabled() },
@@ -395,6 +401,7 @@ private fun OpeningRow(
         interactionSource = interactionSource,
         action = action,
         icon = null,
+        otherTexts = if (large) listOf(SheetRowText(name, detail = " ")) else emptyList(),
     )
 }
 
@@ -409,8 +416,9 @@ private fun OpeningRow(
 fun SourceFilterSheetPreview() {
     TachiyomiPreviewTheme {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            val values = previewValues()
             SourceFilterSheetContent(
-                draft = SourceFilterDraft(previewValues(), previewValues()),
+                draft = SourceFilterDraft(values, previewDefaults()),
                 onEdit = { _, _ -> },
                 onReset = {},
                 onFilter = {},
@@ -429,11 +437,17 @@ fun SourceFilterSheetLargeTextPreview() {
                 SourceFilterSheetContent(
                     draft = SourceFilterDraft(
                         listOf(
-                            SourceFilterValue.CheckBox("A very long filter name with sixty letters or so to wrap", false),
+                            SourceFilterValue.CheckBox(
+                                "A very long filter name with sixty letters or so to wrap",
+                                false,
+                            ),
                             SourceFilterValue.Select("Genre", listOf("Drama", "Action"), 0),
                         ),
                         listOf(
-                            SourceFilterValue.CheckBox("A very long filter name with sixty letters or so to wrap", false),
+                            SourceFilterValue.CheckBox(
+                                "A very long filter name with sixty letters or so to wrap",
+                                false,
+                            ),
                             SourceFilterValue.Select("Genre", listOf("Drama", "Action"), 0),
                         ),
                     ),
@@ -443,6 +457,19 @@ fun SourceFilterSheetLargeTextPreview() {
                 )
             }
         }
+    }
+}
+
+private fun previewDefaults(): List<SourceFilterValue> = previewValues().map { value ->
+    when (value) {
+        is SourceFilterValue.TriState -> value.copy(state = tachiyomi.core.common.preference.TriState.DISABLED)
+        is SourceFilterValue.CheckBox -> value.copy(checked = false)
+        is SourceFilterValue.Group -> value.copy(
+            children = value.children.map {
+                it as SourceFilterValue.CheckBox
+            }.map { it.copy(checked = false) },
+        )
+        else -> value
     }
 }
 

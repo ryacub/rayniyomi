@@ -144,7 +144,11 @@ internal fun SheetMarkRow(
                     modifier = Modifier.widthIn(max = 120.dp),
                 )
                 Icon(
-                    imageVector = if (mark.expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                    imageVector = if (mark.expanded) {
+                        Icons.Outlined.KeyboardArrowUp
+                    } else {
+                        Icons.Outlined.KeyboardArrowDown
+                    },
                     contentDescription = null,
                     tint = detailColor,
                     modifier = Modifier.size(24.dp),

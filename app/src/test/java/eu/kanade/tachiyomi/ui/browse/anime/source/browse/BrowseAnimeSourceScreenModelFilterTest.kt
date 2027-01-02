@@ -17,10 +17,16 @@ import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue
 import eu.kanade.tachiyomi.ui.updates.InMemoryPreferenceStore
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -52,6 +58,18 @@ class BrowseAnimeSourceScreenModelFilterTest {
         ),
     )
 
+    private class RecordingSource(
+        private val filters: AnimeFilterList,
+        private val loaded: MutableList<Int>,
+    ) : PagingSource<Long, SAnime>() {
+        override suspend fun load(params: LoadParams<Long>): LoadResult<Long, SAnime> {
+            loaded += (filters[0] as TestSelect).state
+            return LoadResult.Page(emptyList(), nextKey = if (params.key == null) 2L else null, prevKey = null)
+        }
+
+        override fun getRefreshKey(state: PagingState<Long, SAnime>): Long? = null
+    }
+
     @BeforeEach
     fun setUp() = vt.setUpMain()
 
@@ -60,16 +78,35 @@ class BrowseAnimeSourceScreenModelFilterTest {
 
     @Test
     fun `an edit without Filter does not reach the next page`() = runTest(vt.scheduler) {
-        val model = createModel(source { fixture() })
-        val initialListing = model.state.value.listing as BrowseAnimeSourceScreenModel.Listing.Search
-        val pageFilters = initialListing.filters
-
+        val loaded = mutableListOf<Int>()
+        val sourceReady = CompletableDeferred<RecordingSource>()
+        val model = createModel(
+            source = source { fixture() },
+            search = { _, _, filters ->
+                RecordingSource(filters, loaded).also { sourceReady.complete(it) }
+            },
+        )
         model.openSourceFilterSheet()
         model.editSheetFilter(listOf(0), SourceFilterEdit.Choose(1))
+        model.applySheetFilters()
         model.setDialog(null)
 
-        assertEquals(initialListing, model.state.value.listing)
-        assertEquals(0, (pageFilters[0] as TestSelect).state)
+        val pagerJob = backgroundScope.launch(Dispatchers.Unconfined) {
+            model.animePagerFlowFlow.flatMapLatest { it }.collect {}
+        }
+        val pagerSource = withContext(Dispatchers.Default) {
+            withTimeout(5_000) { sourceReady.await() }
+        }
+        pagerSource.load(PagingSource.LoadParams.Refresh(null, 25, false))
+        assertEquals(listOf(1), loaded)
+
+        model.openSourceFilterSheet()
+        model.editSheetFilter(listOf(0), SourceFilterEdit.Choose(0))
+        model.setDialog(null)
+
+        pagerSource.load(PagingSource.LoadParams.Append(2L, 25, true))
+        assertEquals(listOf(1, 1), loaded)
+        pagerJob.cancel()
     }
 
     @Test
@@ -120,6 +157,8 @@ class BrowseAnimeSourceScreenModelFilterTest {
         val model = createModel(source { cached })
         model.openSourceFilterSheet()
         model.editSheetFilter(listOf(0), SourceFilterEdit.Choose(1))
+        model.applySheetFilters()
+        model.openSourceFilterSheet()
 
         model.resetSheetFilters()
 
@@ -144,6 +183,19 @@ class BrowseAnimeSourceScreenModelFilterTest {
 
         model.searchGenre("Action")
 
+        assertEquals(1, model.state.value.filterSheet?.count)
+    }
+
+    @Test
+    fun `a genre search ticks a grouped checkbox`() = runTest(vt.scheduler) {
+        val model = createModel(
+            source { AnimeFilterList(listOf(TestGroup("Genres", listOf(TestCheckBox("Action", false))))) },
+        )
+
+        model.searchGenre("Action")
+
+        val group = model.state.value.filterSheet?.values?.single() as SourceFilterValue.Group
+        assertEquals(true, (group.children.single() as SourceFilterValue.CheckBox).checked)
         assertEquals(1, model.state.value.filterSheet?.count)
     }
 
@@ -194,7 +246,7 @@ class BrowseAnimeSourceScreenModelFilterTest {
 
         assertTrue(model.state.value.listing === initialListing)
         assertEquals(true, model.state.value.filterSheet?.filtersChanged)
-        assertEquals(SourceFilterScreenModelDialogFilter, model.state.value.dialog)
+        assertEquals(sourceFilterScreenModelDialogFilter, model.state.value.dialog)
         assertEquals(0, (model.state.value.filterSheet?.values?.get(0) as SourceFilterValue.Select).selected)
     }
 
@@ -217,11 +269,13 @@ class BrowseAnimeSourceScreenModelFilterTest {
 
         assertTrue(model.state.value.listing === initialListing)
         assertEquals(true, model.state.value.filterSheet?.filtersChanged)
+        assertEquals(sourceFilterScreenModelDialogFilter, model.state.value.dialog)
     }
 
     @Test
     fun `the same shape searches with the same named option`() = runTest(vt.scheduler) {
-        val model = createModel(source { fixture() })
+        val source = source { fixture() }
+        val model = createModel(source)
         model.openSourceFilterSheet()
         model.editSheetFilter(listOf(0), SourceFilterEdit.Choose(1))
 
@@ -229,10 +283,11 @@ class BrowseAnimeSourceScreenModelFilterTest {
 
         val listing = model.state.value.listing as BrowseAnimeSourceScreenModel.Listing.Search
         assertEquals(1, (listing.filters[0] as TestSelect).state)
+        assertEquals(0, (source.getFilterList()[0] as TestSelect).state)
         assertNull(model.state.value.dialog)
     }
 
-    private val SourceFilterScreenModelDialogFilter = BrowseAnimeSourceScreenModel.Dialog.Filter
+    private val sourceFilterScreenModelDialogFilter = BrowseAnimeSourceScreenModel.Dialog.Filter
 
     private fun source(filters: () -> AnimeFilterList) = mockk<AnimeCatalogueSource>(relaxed = true) {
         every { getFilterList() } answers { filters() }

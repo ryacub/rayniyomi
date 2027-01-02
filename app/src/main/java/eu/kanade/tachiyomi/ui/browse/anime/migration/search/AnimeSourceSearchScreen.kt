@@ -21,6 +21,7 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.util.ifAnimeSourcesLoaded
 import eu.kanade.presentation.browse.BrowseSourceDesignToolbar
+import eu.kanade.presentation.browse.SourceFilterSheet
 import eu.kanade.presentation.browse.anime.BrowseAnimeSourceContent
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.util.Screen
@@ -29,7 +30,6 @@ import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.migration.MigrationMedia
 import eu.kanade.tachiyomi.di.appGraph
 import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
-import eu.kanade.presentation.browse.SourceFilterSheet
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.SourceFilterAnimeDialog
 import eu.kanade.tachiyomi.ui.browse.common.migration.MigrationCaller
@@ -111,7 +111,13 @@ data class AnimeSourceSearchScreen(
                     ExtendedFloatingActionButton(
                         text = { Text(text = stringResource(MR.strings.action_filter)) },
                         icon = { Icon(Icons.Outlined.FilterList, contentDescription = "") },
-                        onClick = if (newUi == true) screenModel::openSourceFilterSheet else screenModel::openFilterSheet,
+                        onClick = if (newUi ==
+                            true
+                        ) {
+                            screenModel::openSourceFilterSheet
+                        } else {
+                            screenModel::openFilterSheet
+                        },
                     )
                 }
             },

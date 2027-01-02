@@ -13,17 +13,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -50,6 +55,7 @@ import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Separator
 import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Sort
 import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Text
 import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.TriState
+import eu.kanade.tachiyomi.ui.browse.filter.SourceSortSelection
 import eu.kanade.tachiyomi.ui.browse.filter.edited
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,9 +68,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.core.common.preference.TriState as TriStateValue
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.core.common.preference.TriState as TriStateValue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34], qualifiers = "w411dp-h1000dp")
@@ -92,7 +98,7 @@ class SourceFilterSheetTest {
         Select("Zero", emptyList(), 0),
     )
 
-    private fun content(draft: SourceFilterDraft): Unit {
+    private fun content(draft: SourceFilterDraft) {
         composeRule.setContent {
             TachiyomiPreviewTheme {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
@@ -138,24 +144,34 @@ class SourceFilterSheetTest {
         var draft by mutableStateOf(SourceFilterDraft(values, values))
         composeRule.setContent {
             TachiyomiPreviewTheme {
-                Surface { Box(Modifier.requiredSize(411.dp, 1000.dp)) { SourceFilterSheetContent(draft, { p, e -> draft = draft.edited(p, e) }, {}, {}) } }
+                Surface {
+                    Box(Modifier.requiredSize(411.dp, 1000.dp)) {
+                        SourceFilterSheetContent(draft, { p, e -> draft = draft.edited(p, e) }, {}, {})
+                    }
+                }
             }
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_no_filters_on)).assertIsDisplayed()
         draft = draft.edited(listOf(2), SourceFilterEdit.CycleTriState)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 1, 1)).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 1, 1),
+        ).assertIsDisplayed()
         draft = draft.edited(listOf(3), SourceFilterEdit.ToggleCheckBox)
             .edited(listOf(4), SourceFilterEdit.Choose(1))
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 3, 3)).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 3, 3),
+        ).assertIsDisplayed()
     }
 
     @Test
     fun `an empty list locks Reset and Filter`() {
         content(SourceFilterDraft(emptyList(), emptyList()))
-        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset))
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
         composeRule.onNode(hasText(context.stringResource(MR.strings.action_filter)) and hasClickAction())
             .assertIsDisplayed().assertIsNotEnabled()
     }
@@ -194,7 +210,13 @@ class SourceFilterSheetTest {
         listOf("One", "Five", "Forty").forEachIndexed { index, name ->
             composeRule.onAllNodesWithText(name).onFirst().performClick()
             composeRule.waitForIdle()
-            val last = if (index == 0) "Only" else if (index == 1) "Five 5" else "Forty 40"
+            val last = if (index == 0) {
+                "Only"
+            } else if (index == 1) {
+                "Five 5"
+            } else {
+                "Forty 40"
+            }
             composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(last))
             composeRule.onAllNodesWithText(last).onFirst().assertIsDisplayed()
             composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(name))
@@ -209,7 +231,13 @@ class SourceFilterSheetTest {
         stateful(values)
         composeRule.onNodeWithText("Order").performClick()
         composeRule.onNodeWithText("Popular").performClick()
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.library_sheet_tap_to_reverse, context.stringResource(MR.strings.action_desc)), useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.stringResource(
+                AYMR.strings.library_sheet_tap_to_reverse,
+                context.stringResource(MR.strings.action_desc),
+            ),
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -246,12 +274,35 @@ class SourceFilterSheetTest {
     }
 
     @Test
+    fun `an unsaved choice stays when the sheet is recreated`() {
+        val restoration = StateRestorationTester(composeRule)
+        val defaults = listOf<SourceFilterValue>(Select("Genre", listOf("Drama", "Action"), 0))
+        val draft = SourceFilterDraft(defaults, defaults).edited(listOf(0), SourceFilterEdit.Choose(1))
+        restoration.setContent {
+            TachiyomiPreviewTheme {
+                Surface {
+                    Box(Modifier.requiredSize(411.dp, 1000.dp)) {
+                        SourceFilterSheetContent(draft, { _, _ -> }, {}, {})
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithText("Action").assertIsDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.onNodeWithText("Action").assertIsDisplayed()
+    }
+
+    @Test
     fun `open rows survive recreation`() {
         val restoration = StateRestorationTester(composeRule)
         val values = listOf<SourceFilterValue>(Group("Group", listOf(CheckBox("Child", false))))
         restoration.setContent {
             TachiyomiPreviewTheme {
-                Surface { Box(Modifier.requiredSize(411.dp, 1000.dp)) { StatefulContent(SourceFilterDraft(values, values)) } }
+                Surface {
+                    Box(Modifier.requiredSize(411.dp, 1000.dp)) {
+                        StatefulContent(SourceFilterDraft(values, values))
+                    }
+                }
             }
         }
         composeRule.onNodeWithText("Group").performClick()
@@ -265,9 +316,19 @@ class SourceFilterSheetTest {
         val values = listOf<SourceFilterValue>(Group("Group", listOf(CheckBox("Child", false))))
         stateful(values)
         val row = composeRule.onNode(hasText("Group") and hasClickAction())
-        row.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.stringResource(AYMR.strings.filter_sheet_collapsed)))
+        row.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                context.stringResource(AYMR.strings.filter_sheet_collapsed),
+            ),
+        )
         row.performClick()
-        row.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.stringResource(AYMR.strings.filter_sheet_expanded)))
+        row.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                context.stringResource(AYMR.strings.filter_sheet_expanded),
+            ),
+        )
     }
 
     @Test
@@ -287,7 +348,10 @@ class SourceFilterSheetTest {
             TachiyomiPreviewTheme {
                 Surface {
                     Box(Modifier.requiredSize(411.dp, 1000.dp)) {
-                        SourceFilterSheetContent(draft, { p, e -> edits++; draft = draft.edited(p, e) }, {}, {})
+                        SourceFilterSheetContent(draft, { p, e ->
+                            edits++
+                            draft = draft.edited(p, e)
+                        }, {}, {})
                     }
                 }
             }
@@ -303,23 +367,181 @@ class SourceFilterSheetTest {
         var draft by mutableStateOf(SourceFilterDraft(values, values))
         composeRule.setContent {
             TachiyomiPreviewTheme {
-                Surface { Box(Modifier.requiredSize(411.dp, 1000.dp)) { SourceFilterSheetContent(draft, { _, _ -> }, {}, {}) } }
+                Surface {
+                    Box(Modifier.requiredSize(411.dp, 1000.dp)) {
+                        SourceFilterSheetContent(draft, { _, _ -> }, {}, {})
+                    }
+                }
             }
         }
-        composeRule.onNodeWithText(context.stringResource(AYMR.strings.source_filter_changed), useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText(
+            context.stringResource(AYMR.strings.source_filter_changed),
+            useUnmergedTree = true,
+        ).assertDoesNotExist()
         draft = draft.copy(filtersChanged = true)
         composeRule.waitForIdle()
-        composeRule.onNode(hasText(context.stringResource(AYMR.strings.source_filter_changed)) and
-            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertIsDisplayed()
+        composeRule.onNode(
+            hasText(context.stringResource(AYMR.strings.source_filter_changed)) and
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `Reset and Filter each call back once`() {
+        val values = listOf<SourceFilterValue>(CheckBox("Box", false))
+        var resets = 0
+        var filters = 0
+        composeRule.setContent {
+            TachiyomiPreviewTheme {
+                Surface {
+                    Box(Modifier.requiredSize(411.dp, 1000.dp)) {
+                        SourceFilterSheetContent(
+                            draft = SourceFilterDraft(values, values)
+                                .edited(listOf(0), SourceFilterEdit.ToggleCheckBox),
+                            onEdit = { _, _ -> },
+                            onReset = { resets++ },
+                            onFilter = { filters++ },
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
+        composeRule.onNode(hasText(context.stringResource(MR.strings.action_filter)) and hasClickAction())
+            .performClick()
+        assertEquals(1, resets)
+        assertEquals(1, filters)
+    }
+
+    @Test
+    fun `two changed rows in a group give 2 filters on`() {
+        val values = listOf<SourceFilterValue>(
+            Group("Group", listOf(CheckBox("One", false), CheckBox("Two", false), CheckBox("Three", false))),
+        )
+        stateful(values)
+        composeRule.onNodeWithText("Group").performClick()
+        composeRule.onNodeWithText("One").performClick()
+        composeRule.onNodeWithText("Two").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 2, 2),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a checkbox row is a switch with on and off state`() {
+        stateful(listOf<SourceFilterValue>(CheckBox("Box", false)))
+        val node = composeRule.onNode(
+            isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch) and hasText("Box"),
+        )
+        node.assertIsOff()
+        node.performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(
+            isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch) and hasText("Box"),
+        ).assertIsOn()
+    }
+
+    @Test
+    fun `a tri-state row is a checkbox with on and off state`() {
+        stateful(listOf<SourceFilterValue>(TriState("Action", TriStateValue.DISABLED)))
+        val node = composeRule.onNode(
+            isToggleable() and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox) and
+                hasText("Action"),
+        )
+        node.assertIsOff()
+        node.performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(
+            isToggleable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox) and
+                hasText(context.stringResource(AYMR.strings.filter_sheet_only, "Action")),
+        ).assertIsOn()
     }
 
     @Test
     fun `the Filter button shows in a short window`() {
         org.robolectric.RuntimeEnvironment.setQualifiers("w1200dp-h1200dp")
         widthDp = 800
-        heightDp = 300
+        heightDp = 250
         content(SourceFilterDraft(fixture(), fixture()))
-        composeRule.onNode(hasText(context.stringResource(MR.strings.action_filter)) and hasClickAction()).assertIsDisplayed()
+        composeRule.onNode(hasText(context.stringResource(MR.strings.action_filter)) and hasClickAction())
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `three taps on a tri-state row cycle Only Hide and off without moving the row`() {
+        val values = listOf<SourceFilterValue>(TriState("Action", TriStateValue.DISABLED), CheckBox("Below", false))
+        stateful(values)
+        val row = { composeRule.onAllNodes(isToggleable()).onFirst() }
+        val top = row().fetchSemanticsNode().boundsInRoot.top
+        row().performClick()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_only, "Action")).assertIsDisplayed()
+        assertEquals(top, row().fetchSemanticsNode().boundsInRoot.top)
+        row().performClick()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_hide, "Action")).assertIsDisplayed()
+        assertEquals(top, row().fetchSemanticsNode().boundsInRoot.top)
+        row().performClick()
+        composeRule.onAllNodesWithText("Action").onFirst().assertIsDisplayed()
+        assertEquals(top, row().fetchSemanticsNode().boundsInRoot.top)
+    }
+
+    @Test
+    fun `a sort option remembers Descending when another option is tapped`() {
+        val values = listOf<SourceFilterValue>(Sort("Order", listOf("Popular", "Latest"), null))
+        stateful(values)
+        composeRule.onNodeWithText("Order").performClick()
+        composeRule.onNode(hasText("Popular") and isSelectable()).assertIsNotSelected()
+        composeRule.onNode(hasText("Popular") and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        val descending = context.stringResource(
+            AYMR.strings.library_sheet_tap_to_reverse,
+            context.stringResource(MR.strings.action_desc),
+        )
+        val ascending = context.stringResource(
+            AYMR.strings.library_sheet_tap_to_reverse,
+            context.stringResource(MR.strings.action_asc),
+        )
+        composeRule.onNodeWithText(descending, useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNode(hasText("Popular") and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(ascending, useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNode(hasText("Latest") and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(ascending, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a choice with 0 options has disabled semantics and no click action`() {
+        val values = listOf<SourceFilterValue>(Select("Zero", emptyList(), 0))
+        stateful(values)
+        val row = composeRule.onNode(hasText("Zero") and hasClickAction())
+        row.assertDoesNotExist()
+    }
+
+    @Test
+    fun `long option and value names at 200 percent on 320 dp have no visual overflow`() {
+        widthDp = 320
+        fontScale = 2f
+        val long = "b".repeat(60)
+        val values = listOf<SourceFilterValue>(
+            Select("Genre", listOf(long), 0),
+            Text("Query", long),
+            TriState(long, TriStateValue.ENABLED_IS),
+            Group("Group", listOf(CheckBox(long, true))),
+            Sort("Order", listOf(long), SourceSortSelection(0, ascending = false)),
+        )
+        stateful(values, initiallyOpen = setOf("0", "4"))
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        assertEquals(320f * context.resources.displayMetrics.density, root.width)
+        listOf(long).forEach { name ->
+            composeRule.onAllNodesWithText(name, useUnmergedTree = true).fetchSemanticsNodes().indices.forEach { i ->
+                val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                composeRule.onAllNodesWithText(name, useUnmergedTree = true)[i].fetchSemanticsNode()
+                    .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+                if (results.isNotEmpty()) assertFalse(results.single().hasVisualOverflow)
+            }
+        }
     }
 
     @Test
@@ -332,7 +554,9 @@ class SourceFilterSheetTest {
         val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
         assertEquals(320f * context.resources.displayMetrics.density, root.width)
         val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        composeRule.onNodeWithText(name).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        composeRule.onNodeWithText(name).fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(results)
         assertFalse(results.single().hasVisualOverflow)
     }
 }

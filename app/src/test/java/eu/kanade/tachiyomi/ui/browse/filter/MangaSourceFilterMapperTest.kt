@@ -32,7 +32,14 @@ class MangaSourceFilterMapperTest {
             TestText("Query", ""),
             TestCheckBox("Box", false),
             TestTriState("Action", 0),
-            TestGroup("Group", listOf(TestSelect("Inner", listOf("X", "Y"), 0), TestCheckBox("Inner box", false))),
+            TestGroup(
+                "Group",
+                listOf(
+                    TestSelect("Inner", listOf("X", "Y"), 0),
+                    TestCheckBox("Inner box", false),
+                    TestGroup("Inner group", listOf(TestCheckBox("Deep", false))),
+                ),
+            ),
             TestSort("Order", listOf("Popular", "Latest"), null),
         ),
     )
@@ -57,9 +64,12 @@ class MangaSourceFilterMapperTest {
     @Test
     fun `inner values of a nested group reach the source filter`() {
         val target = fresh()
-        target.writeSourceFilterValues(target.toSourceFilterValues().edited(listOf(6, 0), SourceFilterEdit.Choose(1)))
+        target.writeSourceFilterValues(
+            target.toSourceFilterValues().edited(listOf(6, 2, 0), SourceFilterEdit.ToggleCheckBox),
+        )
         val group = target[6] as TestGroup
-        assertEquals(1, (group.state[0] as TestSelect).state)
+        val inner = group.state[2] as TestGroup
+        assertEquals(true, (inner.state[0] as TestCheckBox).state)
     }
 
     @Test

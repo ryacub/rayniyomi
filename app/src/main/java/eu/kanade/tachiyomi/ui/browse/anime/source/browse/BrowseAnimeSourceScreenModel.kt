@@ -307,7 +307,9 @@ class BrowseAnimeSourceScreenModel(
                 filters = defaultFilters,
                 listing = listing,
                 toolbarQuery = listing.query,
-                filterSheet = before?.let { first -> it.filterSheet.reloaded(first).copy(values = checkNotNull(after)) },
+                filterSheet = before?.let { first ->
+                    it.filterSheet.reloaded(first).copy(values = checkNotNull(after))
+                },
             )
         }
     }

@@ -110,6 +110,8 @@ class MangaUpdatesScreenModelTest {
         val env = TestEnvironment()
         env.libraryPreferences.filterMangaUpdatesCategories().set(setOf("1"))
         env.libraryPreferences.filterMangaUpdatesCategoriesExclude().set(setOf("2"))
+        env.libraryPreferences.filterAnimeUpdatesCategories().set(setOf("9"))
+        env.libraryPreferences.filterAnimeUpdatesCategoriesExclude().set(setOf("10"))
         env.stubInteractor(flowOf(emptyList()))
         val model = env.model()
         awaitAssert({ model.state.value.isLoading }) { !it }
@@ -118,6 +120,8 @@ class MangaUpdatesScreenModelTest {
 
         assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategories().get())
         assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategoriesExclude().get())
+        assertEquals(setOf("9"), env.libraryPreferences.filterAnimeUpdatesCategories().get())
+        assertEquals(setOf("10"), env.libraryPreferences.filterAnimeUpdatesCategoriesExclude().get())
     }
 
     @Test
