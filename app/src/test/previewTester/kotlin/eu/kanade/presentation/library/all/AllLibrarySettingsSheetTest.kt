@@ -203,6 +203,92 @@ class AllLibrarySettingsSheetTest {
     }
 
     @Test
+    fun `single media trackers cycle from off without a mismatch`() {
+        val anime = mockk<BaseTracker>(moreInterfaces = arrayOf(AnimeTracker::class))
+        every { anime.id } returns 43L
+        every { anime.name } returns "Simkl"
+        val manga = mockk<BaseTracker>(moreInterfaces = arrayOf(MangaTracker::class))
+        every { manga.id } returns 44L
+        every { manga.name } returns "Komga"
+        setDialog(AllSettingsPage.FILTER, listOf(anime, manga))
+
+        for (tracker in listOf(anime, manga)) {
+            val id = tracker.id.toInt()
+            val name = tracker.name
+            val taps = listOf(
+                name to TriState.ENABLED_IS,
+                context.stringResource(AYMR.strings.library_sheet_on_tracker, name) to TriState.ENABLED_NOT,
+                context.stringResource(AYMR.strings.library_sheet_not_on_tracker, name) to TriState.DISABLED,
+            )
+            for ((label, state) in taps) {
+                composeRule.onNodeWithText(label).performScrollTo().performClick()
+                val pair = uiPreferences.allTrackedFilterPair(id)
+                assertEquals(if (tracker is AnimeTracker) state else TriState.DISABLED, pair.anime)
+                assertEquals(if (tracker is MangaTracker) state else TriState.DISABLED, pair.manga)
+                composeRule.onNodeWithText(
+                    context.stringResource(AYMR.strings.library_sheet_tracker_mismatch, name),
+                ).assertDoesNotExist()
+            }
+        }
+    }
+
+    @Test
+    fun `Komga clears the unsupported filter even when both values are on`() {
+        val tracker = mockk<BaseTracker>(moreInterfaces = arrayOf(MangaTracker::class))
+        every { tracker.id } returns 44L
+        every { tracker.name } returns "Komga"
+        uiPreferences.allFilterTrackedAnime(44).set(TriState.ENABLED_IS)
+        uiPreferences.allFilterTrackedManga(44).set(TriState.ENABLED_IS)
+        setDialog(AllSettingsPage.FILTER, listOf(tracker))
+
+        composeRule.onNodeWithText(
+            context.stringResource(AYMR.strings.library_sheet_tracker_mismatch, "Komga"),
+        ).assertExists()
+        composeRule.onNodeWithText("Komga").performScrollTo().performClick()
+        assertEquals(TriState.DISABLED, uiPreferences.allFilterTrackedAnime(44).get())
+        assertEquals(TriState.ENABLED_IS, uiPreferences.allFilterTrackedManga(44).get())
+    }
+
+    @Test
+    fun `each filter shows both labels and writes one state per tap`() {
+        setDialog(AllSettingsPage.FILTER)
+        val cases = with(uiPreferences) {
+            listOf(
+                Triple(AYMR.strings.all_filter_unviewed, AYMR.strings.all_filter_viewed, allFilterUnviewed()),
+                Triple(MR.strings.label_downloaded, AYMR.strings.entry_sheet_not_downloaded, allFilterDownloaded()),
+                Triple(MR.strings.label_started, AYMR.strings.entry_sheet_not_started, allFilterStarted()),
+                Triple(MR.strings.completed, AYMR.strings.entry_sheet_not_completed, allFilterCompleted()),
+                Triple(
+                    MR.strings.action_filter_bookmarked,
+                    AYMR.strings.entry_sheet_not_bookmarked,
+                    allFilterBookmarked(),
+                ),
+                Triple(
+                    AYMR.strings.library_sheet_custom_schedule,
+                    AYMR.strings.library_sheet_auto_schedule,
+                    allFilterIntervalCustom(),
+                ),
+            )
+        }
+        for ((label, opposite, preference) in cases) {
+            val states = mutableListOf<TriState>()
+            val scope = CoroutineScope(Dispatchers.Unconfined)
+            try {
+                scope.launch { preference.changes().collect(states::add) }
+                for (title in listOf(label, label, opposite)) {
+                    composeRule.onNodeWithText(context.stringResource(title)).performScrollTo().performClick()
+                }
+                assertEquals(
+                    listOf(TriState.DISABLED, TriState.ENABLED_IS, TriState.ENABLED_NOT, TriState.DISABLED),
+                    states,
+                )
+            } finally {
+                scope.cancel()
+            }
+        }
+    }
+
+    @Test
     fun `anime only tracker clears a saved manga filter`() {
         val tracker = mockk<BaseTracker>(moreInterfaces = arrayOf(AnimeTracker::class))
         every { tracker.id } returns 43L
@@ -337,6 +423,8 @@ class AllLibrarySettingsSheetTest {
     @Test
     fun `sortTapOnActiveReversesDirection`() {
         setDialog(AllSettingsPage.SORT)
+        val reset = composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset))
+        reset.assertIsNotEnabled()
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_sort)).assertExists()
         composeRule.onAllNodesWithText("Anime").assertCountEquals(0)
         composeRule.onAllNodesWithText("Manga").assertCountEquals(0)
@@ -345,6 +433,7 @@ class AllLibrarySettingsSheetTest {
             .performScrollTo()
             .performClick()
 
+        reset.assertIsEnabled()
         assertEquals(
             AllLibrarySort(AllLibrarySortType.ALPHABETICAL, isAscending = false),
             uiPreferences.allSorting().get(),
@@ -368,6 +457,7 @@ class AllLibrarySettingsSheetTest {
                 AllLibrarySort(AllLibrarySortType.RANDOM, isAscending = true),
                 uiPreferences.allSorting().get(),
             )
+            composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsEnabled()
             assertEquals(2, seedEmissions.size)
             composeRule.onNodeWithText(
                 context.stringResource(AYMR.strings.library_sheet_shuffle_again),
@@ -412,6 +502,37 @@ class AllLibrarySettingsSheetTest {
         composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).performClick()
 
         assertEquals(AllLibrarySort.default, uiPreferences.allSorting().get())
+    }
+
+    @Test
+    fun `Display Reset follows each individual setting`() {
+        setDialog(AllSettingsPage.DISPLAY)
+        val reset = composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset))
+        fun checkChange(change: () -> Unit) {
+            reset.assertIsNotEnabled()
+            change()
+            composeRule.waitForIdle()
+            reset.assertIsEnabled().performScrollTo().performClick()
+            reset.assertIsNotEnabled()
+        }
+
+        checkChange { libraryPreferences.displayMode().set(LibraryDisplayMode.List) }
+        checkChange { libraryPreferences.libraryListSize().set(4) }
+        checkChange { uiPreferences.allPortraitColumns().set(3) }
+        checkChange { uiPreferences.allLandscapeColumns().set(5) }
+        with(libraryPreferences) {
+            listOf(
+                downloadBadge(),
+                unreadBadge(),
+                localBadge(),
+                languageBadge(),
+                showContinueViewingButton(),
+                categoryTabs(),
+                categoryNumberOfItems(),
+            ).forEach { preference ->
+                checkChange { preference.set(!preference.get()) }
+            }
+        }
     }
 
     @Test
