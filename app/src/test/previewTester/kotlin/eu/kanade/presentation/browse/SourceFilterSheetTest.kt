@@ -481,6 +481,8 @@ class SourceFilterSheetTest {
         content(SourceFilterDraft(fixture(), fixture()))
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Zero"))
         composeRule.onNodeWithText("Zero").assertIsDisplayed()
+        composeRule.onNodeWithText(context.stringResource(AYMR.strings.filter_sheet_no_filters_on))
+            .assertIsDisplayed()
         composeRule.onNode(hasText(context.stringResource(MR.strings.action_filter)) and hasClickAction())
             .assertIsDisplayed()
     }
