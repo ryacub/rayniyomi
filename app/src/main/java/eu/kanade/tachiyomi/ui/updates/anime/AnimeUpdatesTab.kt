@@ -19,11 +19,13 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.CategoryFilterSheet
+import eu.kanade.presentation.components.categoryFilterCount
+import eu.kanade.presentation.components.filterActionCount
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
 import eu.kanade.presentation.updates.UpdatesCategoryFilterDialog
-import eu.kanade.presentation.updates.UpdatesCategoryFilterSheet
 import eu.kanade.presentation.updates.UpdatesDeleteConfirmationDialog
 import eu.kanade.presentation.updates.anime.AnimeUpdateScreen
 import eu.kanade.tachiyomi.di.appGraph
@@ -85,6 +87,7 @@ fun Screen.animeUpdatesTab(
                 snackbarHostState = screenModel.snackbarHostState,
                 lastUpdated = screenModel.lastUpdated,
                 hasActiveFilters = hasActiveFilters,
+                onClearFilters = screenModel::resetCategories,
                 onClickCover = { item -> navigator.push(AnimeScreen(item.update.animeId)) },
                 onSelectAll = screenModel::toggleAllSelection,
                 onInvertSelection = screenModel::invertSelection,
@@ -127,12 +130,13 @@ fun Screen.animeUpdatesTab(
                 }
                 AnimeUpdatesScreenModel.Dialog.Filter -> {
                     if (newLayout) {
-                        UpdatesCategoryFilterSheet(
+                        CategoryFilterSheet(
                             categories = screenModel.categories.collectAsStateWithLifecycle().value,
                             included = screenModel.includedCategories,
                             excluded = screenModel.excludedCategories,
-                            detailsText = context.stringResource(MR.strings.pref_filter_update_categories_details),
+                            detailsText = context.stringResource(AYMR.strings.updates_filter_hidden_note),
                             onCycleCategory = screenModel::cycleCategory,
+                            onReset = screenModel::resetCategories,
                             onDismissRequest = onDismissDialog,
                         )
                     } else {
@@ -205,7 +209,8 @@ fun Screen.animeUpdatesTab(
                 AppBar.Action(
                     title = stringResource(MR.strings.action_filter),
                     icon = Icons.Outlined.FilterList,
-                    iconTint = if (hasActiveFilters) MaterialTheme.colorScheme.active else null,
+                    iconTint = if (hasActiveFilters && !newLayout) MaterialTheme.colorScheme.active else null,
+                    count = if (newLayout) filterActionCount(categoryFilterCount(screenModel.includedCategories, screenModel.excludedCategories)) else null,
                     onClick = { screenModel.setDialog(AnimeUpdatesScreenModel.Dialog.Filter) },
                 ),
                 AppBar.Action(

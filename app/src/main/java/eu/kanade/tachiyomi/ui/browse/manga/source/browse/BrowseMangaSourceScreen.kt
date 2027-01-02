@@ -49,6 +49,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.util.ifMangaSourcesLoaded
 import eu.kanade.presentation.browse.BrowseChipKind
 import eu.kanade.presentation.browse.BrowseSourceDesignChip
+import eu.kanade.presentation.browse.SourceFilterSheet
 import eu.kanade.presentation.browse.BrowseSourceIncognitoCard
 import eu.kanade.presentation.browse.BrowseSourceScaffold
 import eu.kanade.presentation.browse.RemoveEntryDialog
@@ -227,6 +228,7 @@ data class BrowseMangaSourceScreen(
                         newUi = newUi == true,
                     )
 
+                    val showFilterAction = if (newUi == true) state.filterSheet != null else state.filters.isNotEmpty()
                     Row(
                         modifier = Modifier
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
@@ -278,12 +280,12 @@ data class BrowseMangaSourceScreen(
                                 )
                             }
                         }
-                        if (state.filters.isNotEmpty()) {
+                        if (showFilterAction) {
                             if (newUi == true) {
                                 BrowseSourceDesignChip(
                                     label = stringResource(MR.strings.action_filter),
                                     selected = state.listing is Listing.Search,
-                                    onClick = screenModel::openFilterSheet,
+                                    onClick = screenModel::openSourceFilterSheet,
                                     leadingIcon = Icons.Outlined.FilterList,
                                     kind = BrowseChipKind.TOGGLE,
                                 )
@@ -350,14 +352,25 @@ data class BrowseMangaSourceScreen(
         val onDismissRequest = { screenModel.setDialog(null) }
         when (val dialog = state.dialog) {
             is BrowseMangaSourceScreenModel.Dialog.Filter -> {
-                SourceFilterMangaDialog(
-                    onDismissRequest = onDismissRequest,
-                    filters = state.filters,
-                    onReset = screenModel::resetFilters,
-                    onFilter = { screenModel.search(filters = state.filters) },
-                    onUpdate = screenModel::setFilters,
-                    newUi = newUi == true,
-                )
+                if (newUi == true) {
+                    state.filterSheet?.let { draft ->
+                        SourceFilterSheet(
+                            draft = draft,
+                            onEdit = screenModel::editSheetFilter,
+                            onReset = screenModel::resetSheetFilters,
+                            onFilter = screenModel::applySheetFilters,
+                            onDismissRequest = onDismissRequest,
+                        )
+                    }
+                } else {
+                    SourceFilterMangaDialog(
+                        onDismissRequest = onDismissRequest,
+                        filters = state.filters,
+                        onReset = screenModel::resetFilters,
+                        onFilter = { screenModel.search(filters = state.filters) },
+                        onUpdate = screenModel::setFilters,
+                    )
+                }
             }
             is BrowseMangaSourceScreenModel.Dialog.AddDuplicateManga -> {
                 DuplicateEntryDialog(

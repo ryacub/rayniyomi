@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.browse.browseCardGap
+import eu.kanade.presentation.components.CategoryFilterEmptyPage
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.updates.updatesCardListPadding
@@ -27,6 +28,8 @@ import eu.kanade.tachiyomi.ui.updates.anime.AnimeUpdatesScreenModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -53,6 +56,7 @@ fun AnimeUpdateScreen(
     onUpdateSelected: (AnimeUpdatesItem, Boolean, Boolean, Boolean) -> Unit,
     onOpenEpisode: (AnimeUpdatesItem, altPlayer: Boolean) -> Unit,
     newLayout: Boolean = false,
+    onClearFilters: () -> Unit = {},
 ) {
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })
 
@@ -72,6 +76,11 @@ fun AnimeUpdateScreen(
     ) { contentPadding ->
         when {
             state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+            state.items.isEmpty() && newLayout && hasActiveFilters -> CategoryFilterEmptyPage(
+                text = stringResource(AYMR.strings.updates_filter_empty),
+                onClearFilters = onClearFilters,
+                modifier = Modifier.padding(contentPadding),
+            )
             state.items.isEmpty() -> EmptyScreen(
                 stringRes = if (hasActiveFilters) MR.strings.error_no_match else MR.strings.information_no_recent,
                 modifier = Modifier.padding(contentPadding),
