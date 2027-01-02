@@ -208,6 +208,7 @@ class BrowseMangaSourceScreenModel(
         if (filters == null) mutableState.update { it.copy(filtersFailed = true) }
         return filters
     }
+
     private fun MangaSource.filterListOrEmpty(): FilterList = loadFilterListOrNull() ?: FilterList()
 
     fun onFiltersFailureShown() {

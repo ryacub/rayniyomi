@@ -12,8 +12,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -26,11 +24,9 @@ import eu.kanade.presentation.more.settings.components.SheetListBody
 import eu.kanade.presentation.more.settings.components.SheetTitle
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.updates.filterState
-import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -147,7 +143,7 @@ internal fun filterActionCount(filterCount: Int): AppBar.ActionCount? {
         contentDescription = pluralStringResource(
             AYMR.plurals.filter_sheet_action_filters_on,
             filterCount,
-            filterCount,
+            rememberCountFormat().format(filterCount),
         ),
     )
 }

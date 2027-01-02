@@ -214,6 +214,7 @@ class BrowseAnimeSourceScreenModel(
         if (filters == null) mutableState.update { it.copy(filtersFailed = true) }
         return filters
     }
+
     private fun AnimeSource.filterListOrEmpty(): AnimeFilterList = loadFilterListOrNull() ?: AnimeFilterList()
 
     fun onFiltersFailureShown() {

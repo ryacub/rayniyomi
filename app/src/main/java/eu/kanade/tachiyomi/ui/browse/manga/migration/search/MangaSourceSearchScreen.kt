@@ -106,16 +106,15 @@ data class MangaSourceSearchScreen(
             },
             floatingActionButton = {
                 AnimatedVisibility(visible = showFilterAction) {
+                    val onFilterClick: () -> Unit = if (newUi == true) {
+                        screenModel::openSourceFilterSheet
+                    } else {
+                        screenModel::openFilterSheet
+                    }
                     ExtendedFloatingActionButton(
                         text = { Text(text = stringResource(MR.strings.action_filter)) },
                         icon = { Icon(Icons.Outlined.FilterList, contentDescription = "") },
-                        onClick = if (newUi ==
-                            true
-                        ) {
-                            screenModel::openSourceFilterSheet
-                        } else {
-                            screenModel::openFilterSheet
-                        },
+                        onClick = onFilterClick,
                     )
                 }
             },

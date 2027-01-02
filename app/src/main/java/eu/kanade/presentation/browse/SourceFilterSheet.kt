@@ -2,6 +2,7 @@ package eu.kanade.presentation.browse
 
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,7 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -37,7 +40,6 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.FilterHeader
@@ -47,7 +49,6 @@ import eu.kanade.presentation.components.SheetChoiceRow
 import eu.kanade.presentation.components.SheetFilterRow
 import eu.kanade.presentation.components.SheetMarkRow
 import eu.kanade.presentation.components.SheetRowGap
-import eu.kanade.presentation.components.SheetRowIcon
 import eu.kanade.presentation.components.SheetRowMark
 import eu.kanade.presentation.components.SheetRowText
 import eu.kanade.presentation.components.SheetToggleRow
@@ -64,7 +65,6 @@ import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterEdit
 import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue
 import eu.kanade.tachiyomi.ui.browse.filter.at
 import eu.kanade.tachiyomi.ui.browse.filter.onCount
-import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
@@ -136,6 +136,10 @@ internal fun SourceFilterSheetContent(
         mutableStateOf(initiallyOpen)
     }
     val density = LocalDensity.current
+    val listState = rememberLazyListState()
+    LaunchedEffect(draft.filtersChanged, draft.defaults) {
+        if (draft.filtersChanged) listState.scrollToItem(0)
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val pinned = maxHeight >= 300.dp * density.fontScale
         Column(Modifier.fillMaxWidth()) {
@@ -146,6 +150,7 @@ internal fun SourceFilterSheetContent(
             val rows = sourceFilterRows(draft.values, open)
             ScrollbarLazyColumn(
                 modifier = Modifier.weight(1f, fill = false),
+                state = listState,
                 contentPadding = PaddingValues(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(SheetRowGap),
             ) {
@@ -170,7 +175,7 @@ internal fun SourceFilterSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .focusRing(androidx.compose.foundation.shape.CircleShape)
+                    .focusRing(CircleShape)
                     .padding(4.dp)
                     .heightIn(min = 52.dp),
             ) {
@@ -289,11 +294,11 @@ private fun SourceFilterRowContent(
 
 @Composable
 private fun DisabledRow(name: String) {
-    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val interactionSource = remember { MutableInteractionSource() }
     Box(Modifier.alpha(DISABLED_ALPHA)) {
         SheetMarkRow(
-            text = SheetRowText(name, detail = stringResource(AYMR.strings.source_filter_no_options)),
-            mark = SheetRowMark.None,
+            text = SheetRowText(name),
+            mark = SheetRowMark.Clear(stringResource(AYMR.strings.source_filter_no_options)),
             chosen = false,
             interactionSource = interactionSource,
             action = Modifier.semantics(mergeDescendants = true) { disabled() },
@@ -380,7 +385,7 @@ private fun OpeningRow(
     expanded: Boolean,
     onClick: () -> Unit,
 ) {
-    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val interactionSource = remember { MutableInteractionSource() }
     val description = stringResource(
         if (expanded) AYMR.strings.filter_sheet_expanded else AYMR.strings.filter_sheet_collapsed,
     )
@@ -438,14 +443,14 @@ fun SourceFilterSheetLargeTextPreview() {
                     draft = SourceFilterDraft(
                         listOf(
                             SourceFilterValue.CheckBox(
-                                "A very long filter name with sixty letters or so to wrap",
+                                "A very long filter name with sixty letters or so to wrap it".take(60),
                                 false,
                             ),
                             SourceFilterValue.Select("Genre", listOf("Drama", "Action"), 0),
                         ),
                         listOf(
                             SourceFilterValue.CheckBox(
-                                "A very long filter name with sixty letters or so to wrap",
+                                "A very long filter name with sixty letters or so to wrap it".take(60),
                                 false,
                             ),
                             SourceFilterValue.Select("Genre", listOf("Drama", "Action"), 0),

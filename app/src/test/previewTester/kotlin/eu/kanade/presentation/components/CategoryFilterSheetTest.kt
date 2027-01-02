@@ -15,13 +15,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -165,10 +163,10 @@ class CategoryFilterSheetTest {
 
     @Test
     fun `a tap gives the category to the callback one time`() {
-        var calls = 0
-        setContent(onCycle = { calls++ })
+        val cycled = mutableListOf<Category>()
+        setContent(onCycle = { cycled += it })
         composeRule.onNodeWithText("Watching").performClick()
-        assertEquals(1, calls)
+        assertEquals(listOf(categories[0]), cycled)
     }
 
     @Test
@@ -249,8 +247,9 @@ class CategoryFilterSheetTest {
     @Test
     fun `the details text is the last line`() {
         setContent()
-        val details = composeRule.onNodeWithText("Updates in a hidden category never show.").getBoundsInRoot()
+        val details = composeRule.onNodeWithText("Updates in a hidden category never show.")
+            .fetchSemanticsNode().boundsInRoot.top
         val lastRow = composeRule.onAllNodes(isToggleable()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
-        assertTrue(details.top.value >= lastRow)
+        assertTrue(details >= lastRow)
     }
 }

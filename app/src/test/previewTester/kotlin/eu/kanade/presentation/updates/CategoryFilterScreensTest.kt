@@ -4,14 +4,12 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
@@ -219,6 +217,16 @@ class CategoryFilterScreensTest {
         composeRule.onNodeWithContentDescription(
             context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
         ).assertIsDisplayed()
+        composeRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `new upcoming manga filter button shows the count description`() {
+        upcomingManga(newUi = true, hasFilters = true, filterCount = 2)
+        composeRule.onNodeWithContentDescription(
+            context.pluralStringResource(AYMR.plurals.filter_sheet_action_filters_on, 2, 2),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
