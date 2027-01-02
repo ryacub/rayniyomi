@@ -303,6 +303,31 @@ class BrowseAnimeSourceScreenModelFilterTest {
         assertNull(model.state.value.dialog)
     }
 
+    @Test
+    fun `Filter with Popular listing does not load filters again`() = runTest(vt.scheduler) {
+        var calls = 0
+        val source = mockk<AnimeCatalogueSource>(relaxed = true) {
+            every { getFilterList() } answers {
+                calls++
+                if (calls == 4) throw IllegalStateException("extra load")
+                fixture()
+            }
+            every { id } returns 1L
+            every { name } returns "Source"
+        }
+        val model = createModel(source, listingQuery = "popular")
+
+        model.openSourceFilterSheet()
+        model.editSheetFilter(listOf(0), SourceFilterEdit.Choose(1))
+        model.applySheetFilters()
+
+        assertEquals(3, calls)
+        assertFalse(model.state.value.filtersFailed)
+        val listing = model.state.value.listing as BrowseAnimeSourceScreenModel.Listing.Search
+        assertEquals("popular", listing.query)
+        assertEquals(1, (listing.filters[0] as TestSelect).state)
+    }
+
     private val sourceFilterScreenModelDialogFilter = BrowseAnimeSourceScreenModel.Dialog.Filter
 
     private fun source(filters: () -> AnimeFilterList) = mockk<AnimeCatalogueSource>(relaxed = true) {
@@ -319,12 +344,13 @@ class BrowseAnimeSourceScreenModelFilterTest {
 
     private fun createModel(
         source: AnimeCatalogueSource,
+        listingQuery: String = "query",
         search: (Long, String, AnimeFilterList) -> PagingSource<Long, SAnime> = { _, _, _ -> pagingSource() },
     ): BrowseAnimeSourceScreenModel {
         val preferences = InMemoryPreferenceStore()
         return BrowseAnimeSourceScreenModel(
             sourceId = 1L,
-            listingQuery = "query",
+            listingQuery = listingQuery,
             sourceManager = mockk(relaxed = true) {
                 every { getOrStub(any()) } returns source
             },
