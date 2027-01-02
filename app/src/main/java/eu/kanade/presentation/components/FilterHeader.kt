@@ -25,6 +25,7 @@ internal fun FilterHeader(
     onReset: () -> Unit,
     resetEnabled: Boolean,
     resetBelowFontScale: Float = 1.3f,
+    countMaxLines: Int = 1,
 ) {
     SideOrBelowRow(
         minStartWidth = 120.dp,
@@ -38,7 +39,7 @@ internal fun FilterHeader(
                     text = count,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1,
+                    maxLines = countMaxLines,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.headlineSmall,
                 )

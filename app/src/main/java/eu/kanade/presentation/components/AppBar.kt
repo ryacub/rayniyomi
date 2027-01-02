@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Badge
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,16 +54,21 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.collections.immutable.ImmutableList
 import tachiyomi.i18n.MR
+import eu.kanade.presentation.entries.components.rememberCountFormat
 import tachiyomi.presentation.core.components.Pill
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.clearFocusOnSoftKeyboardHide
@@ -266,16 +272,7 @@ fun AppBarActions(
             state = key(isActive) { rememberTooltipState() },
             enableUserInput = isActive,
         ) {
-            IconButton(
-                onClick = it.onClick,
-                enabled = it.enabled,
-            ) {
-                Icon(
-                    imageVector = it.icon,
-                    tint = it.iconTint ?: LocalContentColor.current,
-                    contentDescription = it.title,
-                )
-            }
+            AppBarActionButton(it)
         }
     }
 
@@ -315,6 +312,37 @@ fun AppBarActions(
                             showMenu = false
                         },
                         text = { Text(it.title, fontWeight = FontWeight.Normal) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AppBarActionButton(action: AppBar.Action) {
+    val count = action.count
+    Box {
+        IconButton(onClick = action.onClick, enabled = action.enabled) {
+            Icon(
+                imageVector = action.icon,
+                tint = action.iconTint ?: LocalContentColor.current,
+                contentDescription = count?.contentDescription ?: action.title,
+            )
+        }
+        if (count != null) {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
+            ) {
+                Badge(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Text(
+                        text = rememberCountFormat().format(count.count),
+                        modifier = Modifier.semantics { hideFromAccessibility() },
                     )
                 }
             }
@@ -488,12 +516,15 @@ fun UpIcon(
 sealed interface AppBar {
     sealed interface AppBarAction
 
+    data class ActionCount(val count: Int, val contentDescription: String)
+
     data class Action(
         val title: String,
         val icon: ImageVector,
         val iconTint: Color? = null,
         val onClick: () -> Unit,
         val enabled: Boolean = true,
+        val count: ActionCount? = null,
     ) : AppBarAction
 
     data class OverflowAction(

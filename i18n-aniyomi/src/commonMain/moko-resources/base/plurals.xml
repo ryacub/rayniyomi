@@ -112,4 +112,20 @@
         <item quantity="one">title, all shown</item>
         <item quantity="other">titles, all shown</item>
     </plurals>
+    <plurals name="filter_sheet_filters_on">
+        <item quantity="one">%1$s filter on</item>
+        <item quantity="other">%1$s filters on</item>
+    </plurals>
+    <plurals name="filter_sheet_action_filters_on">
+        <item quantity="one">Filter, %1$s filter on</item>
+        <item quantity="other">Filter, %1$s filters on</item>
+    </plurals>
+    <plurals name="filter_sheet_of_categories">
+        <item quantity="one">of %1$s category</item>
+        <item quantity="other">of %1$s categories</item>
+    </plurals>
+    <plurals name="filter_sheet_categories_no_filter">
+        <item quantity="one">category, no filter on</item>
+        <item quantity="other">categories, no filter on</item>
+    </plurals>
 </resources>

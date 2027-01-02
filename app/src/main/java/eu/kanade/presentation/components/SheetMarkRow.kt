@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.SortByAlpha
@@ -67,7 +68,7 @@ internal sealed interface SheetRowMark {
     data object Check : SheetRowMark
     data object Dash : SheetRowMark
     data class Switch(val checked: Boolean) : SheetRowMark
-    data class Arrow(val value: String) : SheetRowMark
+    data class Arrow(val value: String, val expanded: Boolean = false) : SheetRowMark
     data class Clear(val value: String) : SheetRowMark
 }
 
@@ -143,7 +144,7 @@ internal fun SheetMarkRow(
                     modifier = Modifier.widthIn(max = 120.dp),
                 )
                 Icon(
-                    imageVector = Icons.Outlined.KeyboardArrowDown,
+                    imageVector = if (mark.expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
                     contentDescription = null,
                     tint = detailColor,
                     modifier = Modifier.size(24.dp),

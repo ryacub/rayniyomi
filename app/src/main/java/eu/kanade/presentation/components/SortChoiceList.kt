@@ -36,7 +36,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 internal data class SortChoice<T>(
     val value: T,
     val name: String,
-    val icon: ImageVector,
+    val icon: ImageVector?,
     val ascendingText: String,
     val descendingText: String,
     val actionLabel: String,
@@ -71,7 +71,7 @@ internal fun <T> SortChoiceList(
                     else -> ascending
                 }
                 SheetChoiceRow(
-                    icon = SheetRowIcon(choice.icon),
+                    icon = choice.icon?.let { SheetRowIcon(it) },
                     text = shown,
                     chosen = chosen,
                     otherTexts = listOf(off, ascending, descendingText) - shown,
