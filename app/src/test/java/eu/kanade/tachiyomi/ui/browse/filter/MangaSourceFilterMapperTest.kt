@@ -65,15 +65,16 @@ class MangaSourceFilterMapperTest {
     @Test
     fun `tri-state writes the source numbers`() {
         val target = fresh()
-        val values = listOf<SourceFilterValue>(
-            TriState("Action", TriStateValue.ENABLED_IS),
-        )
+        val values = target.toSourceFilterValues().toMutableList()
+        values[5] = TriState("Action", TriStateValue.ENABLED_IS)
         target.writeSourceFilterValues(values)
-        assertEquals(1, (target[0] as TestTriState).state)
-        target.writeSourceFilterValues(listOf(TriState("Action", TriStateValue.ENABLED_NOT)))
-        assertEquals(2, (target[0] as TestTriState).state)
-        target.writeSourceFilterValues(listOf(TriState("Action", TriStateValue.DISABLED)))
-        assertEquals(0, (target[0] as TestTriState).state)
+        assertEquals(1, (target[5] as TestTriState).state)
+        values[5] = TriState("Action", TriStateValue.ENABLED_NOT)
+        target.writeSourceFilterValues(values)
+        assertEquals(2, (target[5] as TestTriState).state)
+        values[5] = TriState("Action", TriStateValue.DISABLED)
+        target.writeSourceFilterValues(values)
+        assertEquals(0, (target[5] as TestTriState).state)
     }
 
     @Test

@@ -60,22 +60,16 @@ class BrowseAnimeSourceScreenModelFilterTest {
 
     @Test
     fun `an edit without Filter does not reach the next page`() = runTest(vt.scheduler) {
-        val requests = mutableListOf<AnimeFilterList>()
-        val source = source { fixture() }
-        val model = createModel(source) { _, _, filters ->
-            requests += filters
-            pagingSource()
-        }
-        model.animePagerFlowFlow.first()
-        val initialListing = model.state.value.listing
-        val firstFilters = requests.single()
+        val model = createModel(source { fixture() })
+        val initialListing = model.state.value.listing as BrowseAnimeSourceScreenModel.Listing.Search
+        val pageFilters = initialListing.filters
 
         model.openSourceFilterSheet()
         model.editSheetFilter(listOf(0), SourceFilterEdit.Choose(1))
         model.setDialog(null)
 
         assertEquals(initialListing, model.state.value.listing)
-        assertEquals(0, (firstFilters[0] as TestSelect).state)
+        assertEquals(0, (pageFilters[0] as TestSelect).state)
     }
 
     @Test
@@ -164,7 +158,7 @@ class BrowseAnimeSourceScreenModelFilterTest {
 
     @Test
     fun `a failed list is a failure`() = runTest(vt.scheduler) {
-        val model = createModel(source(null))
+        val model = createModel(source { throw IllegalStateException("no filters") })
 
         assertTrue(model.state.value.filtersFailed)
         assertNull(model.state.value.filterSheet)
@@ -173,7 +167,7 @@ class BrowseAnimeSourceScreenModelFilterTest {
     @Test
     fun `a failure on Filter keeps the draft and does not search`() = runTest(vt.scheduler) {
         var fail = false
-        val model = createModel(source { if (fail) null else fixture() })
+        val model = createModel(source { if (fail) throw IllegalStateException("no filters") else fixture() })
         val initialListing = model.state.value.listing
         model.openSourceFilterSheet()
         model.editSheetFilter(listOf(0), SourceFilterEdit.Choose(1))
@@ -240,7 +234,7 @@ class BrowseAnimeSourceScreenModelFilterTest {
 
     private val SourceFilterScreenModelDialogFilter = BrowseAnimeSourceScreenModel.Dialog.Filter
 
-    private fun source(filters: () -> AnimeFilterList?) = mockk<AnimeCatalogueSource>(relaxed = true) {
+    private fun source(filters: () -> AnimeFilterList) = mockk<AnimeCatalogueSource>(relaxed = true) {
         every { getFilterList() } answers { filters() }
         every { id } returns 1L
         every { name } returns "Source"
@@ -254,7 +248,7 @@ class BrowseAnimeSourceScreenModelFilterTest {
 
     private fun createModel(
         source: AnimeCatalogueSource,
-        subscribe: (Long, String, AnimeFilterList) -> PagingSource<Long, SAnime> = { _, _, _ -> pagingSource() },
+        search: (Long, String, AnimeFilterList) -> PagingSource<Long, SAnime> = { _, _, _ -> pagingSource() },
     ): BrowseAnimeSourceScreenModel {
         val preferences = InMemoryPreferenceStore()
         return BrowseAnimeSourceScreenModel(
@@ -270,7 +264,7 @@ class BrowseAnimeSourceScreenModelFilterTest {
             backgroundCache = mockk<AnimeBackgroundCache>(relaxed = true),
             getRemoteAnime = mockk {
                 every { subscribe(any(), any(), any()) } answers {
-                    subscribe(firstArg(), secondArg(), thirdArg())
+                    search(firstArg<Long>(), secondArg<String>(), thirdArg<AnimeFilterList>())
                 }
             },
             getDuplicateAnimelibAnime = mockk(relaxed = true),

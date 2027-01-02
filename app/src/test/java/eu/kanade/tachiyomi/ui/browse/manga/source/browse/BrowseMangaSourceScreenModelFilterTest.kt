@@ -59,22 +59,16 @@ class BrowseMangaSourceScreenModelFilterTest {
 
     @Test
     fun `an edit without Filter does not reach the next page`() = runTest(vt.scheduler) {
-        val requests = mutableListOf<FilterList>()
-        val source = source { fixture() }
-        val model = createModel(source) { _, _, filters ->
-            requests += filters
-            pagingSource()
-        }
-        model.mangaPagerFlowFlow.first()
-        val initialListing = model.state.value.listing
-        val firstFilters = requests.single()
+        val model = createModel(source { fixture() })
+        val initialListing = model.state.value.listing as BrowseMangaSourceScreenModel.Listing.Search
+        val pageFilters = initialListing.filters
 
         model.openSourceFilterSheet()
         model.editSheetFilter(listOf(0), SourceFilterEdit.Choose(1))
         model.setDialog(null)
 
         assertEquals(initialListing, model.state.value.listing)
-        assertEquals(0, (firstFilters[0] as TestSelect).state)
+        assertEquals(0, (pageFilters[0] as TestSelect).state)
     }
 
     @Test
@@ -163,7 +157,7 @@ class BrowseMangaSourceScreenModelFilterTest {
 
     @Test
     fun `a failed list is a failure`() = runTest(vt.scheduler) {
-        val model = createModel(source(null))
+        val model = createModel(source { throw IllegalStateException("no filters") })
 
         assertTrue(model.state.value.filtersFailed)
         assertNull(model.state.value.filterSheet)
@@ -172,7 +166,7 @@ class BrowseMangaSourceScreenModelFilterTest {
     @Test
     fun `a failure on Filter keeps the draft and does not search`() = runTest(vt.scheduler) {
         var fail = false
-        val model = createModel(source { if (fail) null else fixture() })
+        val model = createModel(source { if (fail) throw IllegalStateException("no filters") else fixture() })
         val initialListing = model.state.value.listing
         model.openSourceFilterSheet()
         model.editSheetFilter(listOf(0), SourceFilterEdit.Choose(1))
@@ -239,7 +233,7 @@ class BrowseMangaSourceScreenModelFilterTest {
 
     private val SourceFilterScreenModelDialogFilter = BrowseMangaSourceScreenModel.Dialog.Filter
 
-    private fun source(filters: () -> FilterList?) = mockk<CatalogueSource>(relaxed = true) {
+    private fun source(filters: () -> FilterList) = mockk<CatalogueSource>(relaxed = true) {
         every { getFilterList() } answers { filters() }
         every { id } returns 1L
         every { name } returns "Source"
@@ -253,7 +247,7 @@ class BrowseMangaSourceScreenModelFilterTest {
 
     private fun createModel(
         source: CatalogueSource,
-        subscribe: (Long, String, FilterList) -> PagingSource<Long, SManga> = { _, _, _ -> pagingSource() },
+        search: (Long, String, FilterList) -> PagingSource<Long, SManga> = { _, _, _ -> pagingSource() },
     ): BrowseMangaSourceScreenModel {
         val preferences = InMemoryPreferenceStore()
         return BrowseMangaSourceScreenModel(
@@ -268,14 +262,14 @@ class BrowseMangaSourceScreenModelFilterTest {
             coverCache = mockk<MangaCoverCache>(relaxed = true),
             getRemoteManga = mockk {
                 every { subscribe(any(), any(), any()) } answers {
-                    subscribe(firstArg(), secondArg(), thirdArg())
+                    search(firstArg<Long>(), secondArg<String>(), thirdArg<FilterList>())
                 }
             },
             getDuplicateLibraryManga = mockk(relaxed = true),
             getCategories = mockk<GetMangaCategories>(relaxed = true),
             setMangaDefaultChapterFlags = mockk(relaxed = true),
-            getAnime = GetManga(mockk(relaxed = true)),
-            networkToLocalAnime = mockk(relaxed = true),
+            getManga = GetManga(mockk(relaxed = true)),
+            networkToLocalManga = mockk(relaxed = true),
             updateManga = mockk<UpdateManga>(relaxed = true),
             addTracks = mockk(relaxed = true),
             getIncognitoState = mockk { every { await(any()) } returns true },

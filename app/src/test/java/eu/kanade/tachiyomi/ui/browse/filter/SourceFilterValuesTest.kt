@@ -63,7 +63,7 @@ class SourceFilterValuesTest {
                 CheckBox("Three", false),
             ),
         )
-        var values = listOf(group)
+        var values: List<SourceFilterValue> = listOf(group)
         values = values.edited(listOf(0, 0), SourceFilterEdit.ToggleCheckBox)
         values = values.edited(listOf(0, 2), SourceFilterEdit.ToggleCheckBox)
         assertEquals(2, values.changedCount(listOf(group)))
