@@ -255,7 +255,10 @@ class CategoryFilterSheetTest {
                 }
             }
         }
-        loaded = (1..20).map { Category(id = it.toLong(), name = "Category $it", order = it.toLong(), flags = 0L, hidden = false) }
+        loaded =
+            (1..20).map {
+                Category(id = it.toLong(), name = "Category $it", order = it.toLong(), flags = 0L, hidden = false)
+            }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Category 1").assertIsDisplayed()
     }
@@ -272,7 +275,10 @@ class CategoryFilterSheetTest {
                 }
             }
         }
-        loaded = (1..20).map { Category(id = it.toLong(), name = "Category $it", order = it.toLong(), flags = 0L, hidden = false) }
+        loaded =
+            (1..20).map {
+                Category(id = it.toLong(), name = "Category $it", order = it.toLong(), flags = 0L, hidden = false)
+            }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Category 1").assertIsDisplayed()
     }
