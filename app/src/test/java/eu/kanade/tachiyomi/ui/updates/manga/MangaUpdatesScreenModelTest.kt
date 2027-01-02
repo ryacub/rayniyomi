@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
@@ -88,6 +87,40 @@ class MangaUpdatesScreenModelTest {
         model.cycleCategory(horror)
         assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategories().get())
         assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategoriesExclude().get())
+    }
+
+    @Test
+    fun `resetCategories clears the included and excluded categories`() = runTest(vt.scheduler) {
+        val env = TestEnvironment()
+        env.libraryPreferences.filterMangaUpdatesCategories().set(setOf("1"))
+        env.libraryPreferences.filterMangaUpdatesCategoriesExclude().set(setOf("2"))
+        env.stubInteractor(flowOf(emptyList()))
+        val model = env.model()
+        awaitAssert({ model.state.value.isLoading }) { !it }
+
+        model.resetCategories()
+
+        assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategories().get())
+        assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategoriesExclude().get())
+    }
+
+    @Test
+    fun `manga resetCategories does not mutate other preferences`() = runTest(vt.scheduler) {
+        val env = TestEnvironment()
+        env.libraryPreferences.filterMangaUpdatesCategories().set(setOf("1"))
+        env.libraryPreferences.filterMangaUpdatesCategoriesExclude().set(setOf("2"))
+        env.libraryPreferences.filterAnimeUpdatesCategories().set(setOf("9"))
+        env.libraryPreferences.filterAnimeUpdatesCategoriesExclude().set(setOf("10"))
+        env.stubInteractor(flowOf(emptyList()))
+        val model = env.model()
+        awaitAssert({ model.state.value.isLoading }) { !it }
+
+        model.resetCategories()
+
+        assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategories().get())
+        assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategoriesExclude().get())
+        assertEquals(setOf("9"), env.libraryPreferences.filterAnimeUpdatesCategories().get())
+        assertEquals(setOf("10"), env.libraryPreferences.filterAnimeUpdatesCategoriesExclude().get())
     }
 
     @Test

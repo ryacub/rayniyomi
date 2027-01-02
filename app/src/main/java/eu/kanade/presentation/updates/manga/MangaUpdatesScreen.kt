@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.browse.browseCardGap
+import eu.kanade.presentation.components.CategoryFilterEmptyPage
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.updates.updatesCardListPadding
@@ -25,9 +26,11 @@ import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesScreenModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
 import java.time.LocalDate
@@ -50,6 +53,7 @@ fun MangaUpdateScreen(
     onUpdateSelected: (MangaUpdatesItem, Boolean, Boolean, Boolean) -> Unit,
     onOpenChapter: (MangaUpdatesItem) -> Unit,
     newLayout: Boolean = false,
+    onClearFilters: () -> Unit = {},
 ) {
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })
 
@@ -67,6 +71,11 @@ fun MangaUpdateScreen(
     ) { contentPadding ->
         when {
             state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+            state.items.isEmpty() && newLayout && hasActiveFilters -> CategoryFilterEmptyPage(
+                text = stringResource(AYMR.strings.updates_filter_empty),
+                onClearFilters = onClearFilters,
+                modifier = Modifier.padding(contentPadding),
+            )
             state.items.isEmpty() -> EmptyScreen(
                 stringRes = if (hasActiveFilters) MR.strings.error_no_match else MR.strings.information_no_recent,
                 modifier = Modifier.padding(contentPadding),

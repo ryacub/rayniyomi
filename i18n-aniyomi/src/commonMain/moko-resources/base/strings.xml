@@ -929,4 +929,19 @@
     <string name="browse_manga_repos">Manga repos</string>
     <string name="browse_repo_create_failed">Couldn\'t add the repo</string>
     <string name="browse_repo_url_placeholder">https://…/index.min.json</string>
+    <string name="filter_sheet_only">Only %1$s</string>
+    <string name="filter_sheet_hide">Hide %1$s</string>
+    <string name="filter_sheet_all_shown">All shown</string>
+    <string name="filter_sheet_no_filters_on">No filters on</string>
+    <string name="filter_sheet_expanded">expanded</string>
+    <string name="filter_sheet_collapsed">collapsed</string>
+    <string name="filter_sheet_clear_filters">Clear filters</string>
+    <string name="updates_filter_hidden_note">Updates in a hidden category never show, even if they are also in another one.</string>
+    <string name="upcoming_filter_hidden_note">Titles in a hidden category never show, even if they are also in another one.</string>
+    <string name="updates_filter_empty">No updates in these categories</string>
+    <string name="upcoming_filter_empty">No titles in these categories</string>
+    <string name="source_filter_apply_hint">Nothing changes until you tap Filter</string>
+    <string name="source_filter_changed">Filters changed. Review them, then tap Filter.</string>
+    <string name="source_filter_no_options">No options</string>
+    <string name="source_filter_group_on">%1$s on</string>
 </resources>

@@ -35,6 +35,14 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.ui.browse.BrowseLibraryChanges
+import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterDraft
+import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterEdit
+import eu.kanade.tachiyomi.ui.browse.filter.edited
+import eu.kanade.tachiyomi.ui.browse.filter.hasSameShape
+import eu.kanade.tachiyomi.ui.browse.filter.reloaded
+import eu.kanade.tachiyomi.ui.browse.filter.reset
+import eu.kanade.tachiyomi.ui.browse.filter.toSourceFilterValues
+import eu.kanade.tachiyomi.ui.browse.filter.writeSourceFilterValues
 import eu.kanade.tachiyomi.util.getFilterListOrNull
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
@@ -139,6 +147,7 @@ class BrowseAnimeSourceScreenModel(
                     filters = filters ?: AnimeFilterList(),
                     filtersFailed = filtersFailed,
                     toolbarQuery = (listing as? Listing.Search)?.query,
+                    filterSheet = filters?.toSourceFilterValues()?.let { SourceFilterDraft(it, it) },
                 )
             }
         }
@@ -200,13 +209,13 @@ class BrowseAnimeSourceScreenModel(
     /**
      * Returns the extension filters, and records a defective extension so the screen can report it.
      */
-    private fun AnimeSource.filterListOrEmpty(): AnimeFilterList {
+    private fun AnimeSource.loadFilterListOrNull(): AnimeFilterList? {
         val filters = getFilterListOrNull()
-        if (filters == null) {
-            mutableState.update { it.copy(filtersFailed = true) }
-        }
-        return filters ?: AnimeFilterList()
+        if (filters == null) mutableState.update { it.copy(filtersFailed = true) }
+        return filters
     }
+
+    private fun AnimeSource.filterListOrEmpty(): AnimeFilterList = loadFilterListOrNull() ?: AnimeFilterList()
 
     fun onFiltersFailureShown() {
         mutableState.update { it.copy(filtersFailed = false) }
@@ -215,8 +224,14 @@ class BrowseAnimeSourceScreenModel(
     fun resetFilters() {
         if (source is StubAnimeSource) return
 
-        val filters = source.filterListOrEmpty()
-        mutableState.update { it.copy(filters = filters) }
+        val filters = source.loadFilterListOrNull()
+        val values = filters?.toSourceFilterValues()
+        mutableState.update {
+            it.copy(
+                filters = filters ?: AnimeFilterList(),
+                filterSheet = values?.let { fresh -> it.filterSheet.reloaded(fresh) },
+            )
+        }
     }
 
     fun setListing(listing: Listing) {
@@ -237,7 +252,7 @@ class BrowseAnimeSourceScreenModel(
         if (source is StubAnimeSource) return
 
         val input = state.value.listing as? Listing.Search
-            ?: Listing.Search(query = null, filters = source.filterListOrEmpty())
+            ?: Listing.Search(query = null, filters = filters ?: source.filterListOrEmpty())
 
         mutableState.update {
             it.copy(
@@ -253,9 +268,11 @@ class BrowseAnimeSourceScreenModel(
     fun searchGenre(genreName: String) {
         if (source is StubAnimeSource) return
 
-        val defaultFilters = source.filterListOrEmpty()
+        val loaded = source.loadFilterListOrNull()
+        val defaultFilters = loaded ?: AnimeFilterList()
         var genreExists = false
 
+        val before = loaded?.toSourceFilterValues()
         filter@ for (sourceFilter in defaultFilters) {
             if (sourceFilter is AnimeSourceModelFilter.Group<*>) {
                 for (filter in sourceFilter.state) {
@@ -280,6 +297,7 @@ class BrowseAnimeSourceScreenModel(
                 }
             }
         }
+        val after = loaded?.toSourceFilterValues()
         mutableState.update {
             val listing = if (genreExists) {
                 Listing.Search(query = null, filters = defaultFilters)
@@ -290,6 +308,9 @@ class BrowseAnimeSourceScreenModel(
                 filters = defaultFilters,
                 listing = listing,
                 toolbarQuery = listing.query,
+                filterSheet = before?.let { first ->
+                    it.filterSheet.reloaded(first).copy(values = checkNotNull(after))
+                },
             )
         }
     }
@@ -499,6 +520,53 @@ class BrowseAnimeSourceScreenModel(
         setDialog(Dialog.Filter)
     }
 
+    fun openSourceFilterSheet() {
+        if (source is StubAnimeSource) return
+        val draft = state.value.filterSheet ?: return
+        val fresh = if (draft.count == 0) source.getFilterListOrNull()?.toSourceFilterValues() else null
+        val shown = if (fresh != null) draft.reloaded(fresh) else draft.copy(filtersChanged = false)
+        mutableState.update { it.copy(filterSheet = shown, dialog = Dialog.Filter) }
+    }
+
+    fun editSheetFilter(path: List<Int>, edit: SourceFilterEdit) {
+        if (source is StubAnimeSource) return
+        mutableState.update { it.copy(filterSheet = it.filterSheet?.edited(path, edit)) }
+    }
+
+    fun resetSheetFilters() {
+        if (source is StubAnimeSource) return
+        val draft = state.value.filterSheet ?: return
+        val fresh = source.loadFilterListOrNull()?.toSourceFilterValues()
+        mutableState.update {
+            it.copy(filterSheet = if (fresh == null) draft.reset() else draft.reloaded(fresh))
+        }
+    }
+
+    fun applySheetFilters() {
+        if (source is StubAnimeSource) return
+        val current = state.value
+        if (current.dialog != Dialog.Filter) return
+        val draft = current.filterSheet ?: return
+        val fresh = source.loadFilterListOrNull()
+        if (fresh == null) {
+            setDialog(null)
+            return
+        }
+        val freshValues = fresh.toSourceFilterValues()
+        if (!draft.values.hasSameShape(freshValues)) {
+            mutableState.update {
+                it.copy(
+                    filters = fresh,
+                    filterSheet = SourceFilterDraft(freshValues, freshValues, filtersChanged = true),
+                )
+            }
+            return
+        }
+        fresh.writeSourceFilterValues(draft.values)
+        mutableState.update { it.copy(filters = fresh, dialog = null) }
+        search(filters = fresh)
+    }
+
     fun setDialog(dialog: Dialog?) {
         mutableState.update { it.copy(dialog = dialog) }
     }
@@ -551,6 +619,7 @@ class BrowseAnimeSourceScreenModel(
         val toolbarQuery: String? = null,
         val dialog: Dialog? = null,
         val undoAction: UndoAction? = null,
+        val filterSheet: SourceFilterDraft? = null,
     ) {
         val isUserQuery get() = listing is Listing.Search && !listing.query.isNullOrEmpty()
     }

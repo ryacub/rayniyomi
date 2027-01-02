@@ -52,6 +52,7 @@ import eu.kanade.presentation.browse.BrowseSourceDesignChip
 import eu.kanade.presentation.browse.BrowseSourceIncognitoCard
 import eu.kanade.presentation.browse.BrowseSourceScaffold
 import eu.kanade.presentation.browse.RemoveEntryDialog
+import eu.kanade.presentation.browse.SourceFilterSheet
 import eu.kanade.presentation.browse.anime.BrowseAnimeSourceContent
 import eu.kanade.presentation.browse.anime.MissingSourceScreen
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceToolbar
@@ -229,6 +230,7 @@ data class BrowseAnimeSourceScreen(
                         newUi = newUi == true,
                     )
 
+                    val showFilterAction = if (newUi == true) state.filterSheet != null else state.filters.isNotEmpty()
                     Row(
                         modifier = Modifier
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
@@ -280,12 +282,12 @@ data class BrowseAnimeSourceScreen(
                                 )
                             }
                         }
-                        if (state.filters.isNotEmpty()) {
+                        if (showFilterAction) {
                             if (newUi == true) {
                                 BrowseSourceDesignChip(
                                     label = stringResource(MR.strings.action_filter),
                                     selected = state.listing is Listing.Search,
-                                    onClick = screenModel::openFilterSheet,
+                                    onClick = screenModel::openSourceFilterSheet,
                                     leadingIcon = Icons.Outlined.FilterList,
                                     kind = BrowseChipKind.TOGGLE,
                                 )
@@ -352,14 +354,25 @@ data class BrowseAnimeSourceScreen(
         val onDismissRequest = { screenModel.setDialog(null) }
         when (val dialog = state.dialog) {
             is BrowseAnimeSourceScreenModel.Dialog.Filter -> {
-                SourceFilterAnimeDialog(
-                    onDismissRequest = onDismissRequest,
-                    filters = state.filters,
-                    onReset = screenModel::resetFilters,
-                    onFilter = { screenModel.search(filters = state.filters) },
-                    onUpdate = screenModel::setFilters,
-                    newUi = newUi == true,
-                )
+                if (newUi == true) {
+                    state.filterSheet?.let { draft ->
+                        SourceFilterSheet(
+                            draft = draft,
+                            onEdit = screenModel::editSheetFilter,
+                            onReset = screenModel::resetSheetFilters,
+                            onFilter = screenModel::applySheetFilters,
+                            onDismissRequest = onDismissRequest,
+                        )
+                    }
+                } else {
+                    SourceFilterAnimeDialog(
+                        onDismissRequest = onDismissRequest,
+                        filters = state.filters,
+                        onReset = screenModel::resetFilters,
+                        onFilter = { screenModel.search(filters = state.filters) },
+                        onUpdate = screenModel::setFilters,
+                    )
+                }
             }
             is BrowseAnimeSourceScreenModel.Dialog.AddDuplicateAnime -> {
                 DuplicateEntryDialog(

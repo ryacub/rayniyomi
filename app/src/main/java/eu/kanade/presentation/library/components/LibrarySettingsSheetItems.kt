@@ -21,7 +21,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -176,37 +175,6 @@ internal fun LibrarySortRow(
     }
 }
 
-@Composable
-internal fun LibrarySettingsHint(
-    text: String?,
-    onReset: (() -> Unit)? = null,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = SettingsItemsPaddings.Horizontal,
-                end = if (onReset != null) 12.dp else SettingsItemsPaddings.Horizontal,
-                top = if (onReset != null) 0.dp else 8.dp,
-                bottom = if (onReset != null) 0.dp else 4.dp,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = text.orEmpty(),
-            modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        if (onReset != null) {
-            TextButton(onClick = onReset) {
-                Text(stringResource(MR.strings.action_reset))
-            }
-        }
-    }
-}
-
 /** Display mode chips, laid out like the old dialog: sized to their label and wrapping onto the next line. */
 @Composable
 internal fun LibraryDisplayModeChips(
@@ -274,7 +242,6 @@ internal fun LibraryRandomSortOption(
 private fun LibrarySettingsSheetRowsPreview() {
     TachiyomiPreviewTheme {
         Column(modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
-            LibrarySettingsHint(text = "Tap to include, tap again to exclude", onReset = {})
             LibraryTriStateRow(label = "Downloaded", state = TriState.ENABLED_IS, onClick = {})
             LibraryTriStateRow(label = "Started", state = TriState.ENABLED_NOT, onClick = {})
             LibraryTriStateRow(label = "Completed", state = TriState.DISABLED, onClick = {})

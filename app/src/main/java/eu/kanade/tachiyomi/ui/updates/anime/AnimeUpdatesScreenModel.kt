@@ -161,6 +161,11 @@ class AnimeUpdatesScreenModel(
         }
     }
 
+    fun resetCategories() {
+        includedCategoriesPref.set(emptySet())
+        excludedCategoriesPref.set(emptySet())
+    }
+
     private fun List<AnimeUpdatesWithRelations>.toUpdateItems(): PersistentList<AnimeUpdatesItem> {
         val queuedDownloadsById = if (isEmpty()) {
             emptyMap()

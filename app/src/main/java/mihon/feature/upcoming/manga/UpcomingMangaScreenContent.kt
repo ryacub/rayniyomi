@@ -13,7 +13,6 @@ import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.AppBarActionButton
+import eu.kanade.presentation.components.CategoryFilterEmptyPage
+import eu.kanade.presentation.components.filterActionCount
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.core.common.Constants
@@ -36,6 +38,7 @@ import mihon.feature.upcoming.components.calendar.Calendar
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -54,6 +57,9 @@ fun UpcomingMangaScreenContent(
     onClickUpcoming: (manga: Manga) -> Unit,
     onShowFilterDialog: () -> Unit,
     modifier: Modifier = Modifier,
+    newUi: Boolean = false,
+    filterCount: Int = 0,
+    onClearFilters: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -65,10 +71,23 @@ fun UpcomingMangaScreenContent(
         }
     }
     Scaffold(
-        topBar = { UpcomingToolbar(hasActiveFilters = hasActiveFilters, onShowFilterDialog = onShowFilterDialog) },
+        topBar = {
+            UpcomingToolbar(
+                hasActiveFilters = hasActiveFilters,
+                onShowFilterDialog = onShowFilterDialog,
+                newUi = newUi,
+                filterCount = filterCount,
+            )
+        },
         modifier = modifier,
     ) { paddingValues ->
-        if (state.items.isEmpty() && hasActiveFilters) {
+        if (state.items.isEmpty() && hasActiveFilters && newUi) {
+            CategoryFilterEmptyPage(
+                text = stringResource(AYMR.strings.upcoming_filter_empty),
+                onClearFilters = onClearFilters,
+                modifier = Modifier.padding(paddingValues),
+            )
+        } else if (state.items.isEmpty() && hasActiveFilters) {
             EmptyScreen(
                 stringRes = MR.strings.error_no_match,
                 modifier = Modifier.padding(paddingValues),
@@ -103,6 +122,8 @@ fun UpcomingMangaScreenContent(
 private fun UpcomingToolbar(
     hasActiveFilters: Boolean,
     onShowFilterDialog: () -> Unit,
+    newUi: Boolean,
+    filterCount: Int,
 ) {
     val navigator = LocalNavigator.currentOrThrow
     val uriHandler = LocalUriHandler.current
@@ -111,13 +132,15 @@ private fun UpcomingToolbar(
         title = stringResource(MR.strings.label_upcoming),
         navigateUp = navigator::pop,
         actions = {
-            IconButton(onClick = onShowFilterDialog) {
-                Icon(
-                    imageVector = Icons.Outlined.FilterList,
-                    contentDescription = stringResource(MR.strings.action_filter),
-                    tint = if (hasActiveFilters) MaterialTheme.colorScheme.active else LocalContentColor.current,
-                )
-            }
+            AppBarActionButton(
+                AppBar.Action(
+                    title = stringResource(MR.strings.action_filter),
+                    icon = Icons.Outlined.FilterList,
+                    iconTint = if (hasActiveFilters && !newUi) MaterialTheme.colorScheme.active else null,
+                    onClick = onShowFilterDialog,
+                    count = if (newUi) filterActionCount(filterCount) else null,
+                ),
+            )
             IconButton(onClick = { uriHandler.openUri(Constants.URL_HELP_UPCOMING) }) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.HelpOutline,

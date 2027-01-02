@@ -8,6 +8,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,6 +21,7 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.util.ifMangaSourcesLoaded
 import eu.kanade.presentation.browse.BrowseSourceDesignToolbar
+import eu.kanade.presentation.browse.SourceFilterSheet
 import eu.kanade.presentation.browse.manga.BrowseSourceContent
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.util.Screen
@@ -71,6 +73,15 @@ data class MangaSourceSearchScreen(
         val newUi by newUiPreference.collectAsStateWithLifecycle(initialValue = null)
         if (newUi == null) return
 
+        val filtersUnavailableMessage = stringResource(MR.strings.source_filters_unavailable)
+        LaunchedEffect(state.filtersFailed, newUi) {
+            if (state.filtersFailed && newUi == true) {
+                snackbarHostState.showSnackbar(filtersUnavailableMessage)
+                screenModel.onFiltersFailureShown()
+            }
+        }
+        val showFilterAction = if (newUi == true) state.filterSheet != null else state.filters.isNotEmpty()
+
         Scaffold(
             topBar = { scrollBehavior ->
                 if (newUi == true) {
@@ -94,11 +105,16 @@ data class MangaSourceSearchScreen(
                 }
             },
             floatingActionButton = {
-                AnimatedVisibility(visible = state.filters.isNotEmpty()) {
+                AnimatedVisibility(visible = showFilterAction) {
+                    val onFilterClick: () -> Unit = if (newUi == true) {
+                        screenModel::openSourceFilterSheet
+                    } else {
+                        screenModel::openFilterSheet
+                    }
                     ExtendedFloatingActionButton(
                         text = { Text(text = stringResource(MR.strings.action_filter)) },
                         icon = { Icon(Icons.Outlined.FilterList, contentDescription = "") },
-                        onClick = screenModel::openFilterSheet,
+                        onClick = onFilterClick,
                     )
                 }
             },
@@ -135,13 +151,25 @@ data class MangaSourceSearchScreen(
         val onDismissRequest = { screenModel.setDialog(null) }
         when (val dialog = state.dialog) {
             is BrowseMangaSourceScreenModel.Dialog.Filter -> {
-                SourceFilterMangaDialog(
-                    onDismissRequest = onDismissRequest,
-                    filters = state.filters,
-                    onReset = screenModel::resetFilters,
-                    onFilter = { screenModel.search(filters = state.filters) },
-                    onUpdate = screenModel::setFilters,
-                )
+                if (newUi == true) {
+                    state.filterSheet?.let { draft ->
+                        SourceFilterSheet(
+                            draft = draft,
+                            onEdit = screenModel::editSheetFilter,
+                            onReset = screenModel::resetSheetFilters,
+                            onFilter = screenModel::applySheetFilters,
+                            onDismissRequest = onDismissRequest,
+                        )
+                    }
+                } else {
+                    SourceFilterMangaDialog(
+                        onDismissRequest = onDismissRequest,
+                        filters = state.filters,
+                        onReset = screenModel::resetFilters,
+                        onFilter = { screenModel.search(filters = state.filters) },
+                        onUpdate = screenModel::setFilters,
+                    )
+                }
             }
             is BrowseMangaSourceScreenModel.Dialog.Migrate -> {
                 MigrateMangaDialog(
