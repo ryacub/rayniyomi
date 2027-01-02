@@ -91,6 +91,36 @@ class MangaUpdatesScreenModelTest {
     }
 
     @Test
+    fun `resetCategories clears the included and excluded categories`() = runTest(vt.scheduler) {
+        val env = TestEnvironment()
+        env.libraryPreferences.filterMangaUpdatesCategories().set(setOf("1"))
+        env.libraryPreferences.filterMangaUpdatesCategoriesExclude().set(setOf("2"))
+        env.stubInteractor(flowOf(emptyList()))
+        val model = env.model()
+        awaitAssert({ model.state.value.isLoading }) { !it }
+
+        model.resetCategories()
+
+        assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategories().get())
+        assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategoriesExclude().get())
+    }
+
+    @Test
+    fun `manga resetCategories does not mutate other preferences`() = runTest(vt.scheduler) {
+        val env = TestEnvironment()
+        env.libraryPreferences.filterMangaUpdatesCategories().set(setOf("1"))
+        env.libraryPreferences.filterMangaUpdatesCategoriesExclude().set(setOf("2"))
+        env.stubInteractor(flowOf(emptyList()))
+        val model = env.model()
+        awaitAssert({ model.state.value.isLoading }) { !it }
+
+        model.resetCategories()
+
+        assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategories().get())
+        assertEquals(emptySet<String>(), env.libraryPreferences.filterMangaUpdatesCategoriesExclude().get())
+    }
+
+    @Test
     fun `preference change re-subscribes with the category id as long`() = runTest(vt.scheduler) {
         val env = TestEnvironment()
         val interactorCalls = env.stubInteractor(flowOf(emptyList()))
