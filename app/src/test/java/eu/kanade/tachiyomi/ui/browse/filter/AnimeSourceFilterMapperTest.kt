@@ -2,13 +2,7 @@ package eu.kanade.tachiyomi.ui.browse.filter
 
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
-import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.CheckBox
-import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Group
-import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Header
 import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Select
-import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Separator
-import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Sort
-import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.Text
 import eu.kanade.tachiyomi.ui.browse.filter.SourceFilterValue.TriState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

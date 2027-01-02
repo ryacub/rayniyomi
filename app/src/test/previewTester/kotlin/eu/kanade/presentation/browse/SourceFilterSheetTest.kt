@@ -229,6 +229,8 @@ class SourceFilterSheetTest {
         val values = listOf<SourceFilterValue>(Sort("Order", listOf("Popular", "Latest"), null))
         stateful(values)
         composeRule.onNodeWithText("Order").performClick()
+        composeRule.onNode(hasText("Popular") and isSelectable()).assertIsNotSelected()
+        composeRule.onNode(hasText("Latest") and isSelectable()).assertIsNotSelected()
         composeRule.onNodeWithText("Popular").performClick()
         composeRule.onNodeWithText(
             context.stringResource(
@@ -339,7 +341,8 @@ class SourceFilterSheetTest {
             }
         }
         composeRule.onNodeWithContentDescription("Query").performTextInput("hello")
-        assertEquals("hello", (draft.values[5] as Text).text)
+        composeRule.onNodeWithContentDescription("Query").performTextInput(" world")
+        assertEquals("hello world", (draft.values[5] as Text).text)
         assertTrue(edits > 0)
     }
 
@@ -454,6 +457,18 @@ class SourceFilterSheetTest {
     }
 
     @Test
+    fun `the Filter button shows in a 300 dp window with a pinned header`() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w1200dp-h1200dp")
+        widthDp = 800
+        heightDp = 300
+        content(SourceFilterDraft(fixture(), fixture()))
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Zero"))
+        composeRule.onNodeWithText("Zero").assertIsDisplayed()
+        composeRule.onNode(hasText(context.stringResource(MR.strings.action_filter)) and hasClickAction())
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun `the changed message comes back into view after a scroll`() {
         org.robolectric.RuntimeEnvironment.setQualifiers("w1200dp-h1200dp")
         widthDp = 800
@@ -505,7 +520,7 @@ class SourceFilterSheetTest {
     }
 
     @Test
-    fun `a sort option remembers Descending when another option is tapped`() {
+    fun `another sort option keeps the chosen direction`() {
         val values = listOf<SourceFilterValue>(Sort("Order", listOf("Popular", "Latest"), null))
         stateful(values)
         composeRule.onNodeWithText("Order").performClick()

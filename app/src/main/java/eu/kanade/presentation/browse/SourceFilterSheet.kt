@@ -234,7 +234,9 @@ private fun SourceFilterRowContent(
         }
         val value = row.value
         when (value) {
-            is SourceFilterValue.Header -> SettingsSectionLabel(value.name, spoken = true)
+            is SourceFilterValue.Header -> Box(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
+                SettingsSectionLabel(value.name, spoken = true)
+            }
             is SourceFilterValue.Separator -> HorizontalDivider(
                 Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
