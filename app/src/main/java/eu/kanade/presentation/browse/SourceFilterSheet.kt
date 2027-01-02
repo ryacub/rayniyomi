@@ -202,7 +202,7 @@ private fun FilterSheetTop(
             },
             line = stringResource(AYMR.strings.source_filter_apply_hint),
             onReset = onReset,
-            resetEnabled = count > 0,
+            resetEnabled = draft.values.isNotEmpty(),
             countMaxLines = Int.MAX_VALUE,
         )
         if (draft.filtersChanged) {

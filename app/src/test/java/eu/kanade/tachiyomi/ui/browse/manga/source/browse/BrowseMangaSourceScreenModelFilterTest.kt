@@ -196,6 +196,25 @@ class BrowseMangaSourceScreenModelFilterTest {
     }
 
     @Test
+    fun `Reset at count 0 loads the genres and does not search`() = runTest(vt.scheduler) {
+        var genresLoaded = false
+        val model = createModel(
+            source {
+                if (genresLoaded) fixture() else FilterList(listOf(TestCheckBox("Press Reset", false)))
+            },
+        )
+        val initialListing = model.state.value.listing
+        model.openSourceFilterSheet()
+        genresLoaded = true
+
+        model.resetSheetFilters()
+
+        assertEquals(3, model.state.value.filterSheet?.values?.size)
+        assertEquals(0, model.state.value.filterSheet?.count)
+        assertTrue(model.state.value.listing === initialListing)
+    }
+
+    @Test
     fun `a valid empty list is not a failure`() = runTest(vt.scheduler) {
         val model = createModel(source { FilterList() })
 

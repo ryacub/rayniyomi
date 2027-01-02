@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -163,6 +164,12 @@ class SourceFilterSheetTest {
         composeRule.onNodeWithText(
             context.pluralStringResource(AYMR.plurals.filter_sheet_filters_on, 3, 3),
         ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `Reset is enabled at count 0 when the sheet has rows`() {
+        stateful()
+        composeRule.onNodeWithText(context.stringResource(MR.strings.action_reset)).assertIsEnabled()
     }
 
     @Test
