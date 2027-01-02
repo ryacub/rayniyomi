@@ -3,6 +3,7 @@ package eu.kanade.presentation.library.all
 import android.app.Application
 import android.content.res.Configuration
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ApplicationProvider
 import eu.kanade.domain.base.BasePreferences
@@ -28,6 +30,8 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,9 +87,28 @@ class AllLibrarySheetBoundsTest {
         rows[index].performScrollTo()
         rule.waitForIdle()
         val before = bounds()
+        assertTextFits()
         rows[index].performClick()
         rule.waitForIdle()
         assertEquals("Row $index", before, bounds())
+        assertTextFits()
+    }
+
+    private fun assertTextFits() {
+        val hasLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+        val texts = rule.onAllNodes(hasLayout, useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(texts.isNotEmpty())
+        for (node in texts) {
+            val results = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            val layout = results.single()
+            val text = layout.layoutInput.text
+            assertFalse("Clipped text: $text", layout.didOverflowHeight)
+            assertTrue("Overflow: $text", layout.multiParagraph.minIntrinsicWidth <= layout.size.width + 1f)
+            for (line in 0 until layout.lineCount - 1) {
+                assertEquals("Word split: $text", ' ', text[layout.getLineEnd(line) - 1])
+            }
+        }
     }
 
     private fun checkMixedTracker(scale: Float) {

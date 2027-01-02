@@ -18,6 +18,7 @@ import eu.kanade.tachiyomi.ui.library.all.AllLibraryItem
 import eu.kanade.tachiyomi.ui.library.all.AllLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySort
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySortType
+import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
 import eu.kanade.tachiyomi.ui.library.all.animeItem
 import eu.kanade.tachiyomi.ui.library.all.category
 import eu.kanade.tachiyomi.ui.library.all.mangaItem
@@ -32,6 +33,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -168,7 +170,9 @@ class AllLibrarySheetInfoTest {
         val preferenceStore = InMemoryPreferenceStore()
         val libraryPreferences = LibraryPreferences(preferenceStore)
         val uiPreferences = UiPreferences(preferenceStore)
+        val trackUpdates = MutableSharedFlow<Unit>(replay = 1)
         val model = createScreenModel(
+            trackUpdates = trackUpdates,
             anime = (actionAnime + comedyAnime).map { it.item.libraryAnime },
             manga = (actionManga + comedyManga).map { it.item.libraryManga },
             animeCategories = listOf(category(11, "Action"), category(13, "Comedy"), category(15, "Empty")),
@@ -178,6 +182,13 @@ class AllLibrarySheetInfoTest {
             uiPreferences = uiPreferences,
         )
         screenModel = model
+        advanceUntilIdle()
+
+        assertEquals(9, model.state.value.counts[LibraryMedia.ALL])
+        trackUpdates.emit(Unit)
+        advanceUntilIdle()
+        assertTrue(model.state.value.unfilteredCoversByCategory.isEmpty())
+        model.showSettingsDialog(AllSettingsPage.DISPLAY)
         advanceUntilIdle()
 
         val actionIndex = model.state.value.categories.indexOfFirst { it.key == "Action" }
@@ -211,6 +222,9 @@ class AllLibrarySheetInfoTest {
         model.activeCategoryIndex = emptyIndex
         advanceUntilIdle()
         assertTrue(model.state.value.allSheetInfo(emptyIndex).covers.isEmpty())
+        model.closeDialog()
+        advanceUntilIdle()
+        assertTrue(model.state.value.unfilteredCoversByCategory.isEmpty())
     }
 
     private fun sheetCover(item: AllLibraryItem): Any = when (item) {
@@ -219,6 +233,7 @@ class AllLibrarySheetInfoTest {
     }
 
     private fun createScreenModel(
+        trackUpdates: MutableSharedFlow<Unit>,
         anime: List<LibraryAnime>,
         manga: List<LibraryManga>,
         animeCategories: List<Category>,
@@ -238,7 +253,7 @@ class AllLibrarySheetInfoTest {
         val getMangaCategories = mockk<GetVisibleMangaCategories>()
         every { getMangaCategories.subscribe() } returns flowOf(mangaCategories)
         val getAnimeTracks = mockk<GetTracksPerAnime>()
-        every { getAnimeTracks.subscribe() } returns flowOf(emptyMap())
+        every { getAnimeTracks.subscribe() } returns trackUpdates.map { emptyMap() }
         val getMangaTracks = mockk<GetTracksPerManga>()
         every { getMangaTracks.subscribe() } returns flowOf(emptyMap())
         val animeCache = mockk<AnimeDownloadCache>()
