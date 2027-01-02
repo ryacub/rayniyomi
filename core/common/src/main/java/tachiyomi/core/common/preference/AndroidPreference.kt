@@ -21,6 +21,55 @@ sealed class AndroidPreference<T>(
     private val defaultValue: T,
 ) : Preference<T> {
 
+    companion object {
+        fun <T> setPair(
+            first: Preference<T>,
+            firstValue: T,
+            second: Preference<T>,
+            secondValue: T,
+        ) {
+            val firstAndroid = first as? AndroidPreference<T>
+            val secondAndroid = second as? AndroidPreference<T>
+            if (firstAndroid == null && secondAndroid == null) {
+                first.set(firstValue)
+                second.set(secondValue)
+                return
+            }
+            check(
+                firstAndroid != null &&
+                    secondAndroid != null &&
+                    firstAndroid.preferences === secondAndroid.preferences,
+            ) {
+                "Preferences must use the same Android store"
+            }
+            firstAndroid.preferences.edit {
+                firstAndroid.write(firstAndroid.key, firstValue).invoke(this)
+                secondAndroid.write(secondAndroid.key, secondValue).invoke(this)
+            }
+        }
+
+        fun deletePair(first: Preference<*>, second: Preference<*>) {
+            val firstAndroid = first as? AndroidPreference<*>
+            val secondAndroid = second as? AndroidPreference<*>
+            if (firstAndroid == null && secondAndroid == null) {
+                first.delete()
+                second.delete()
+                return
+            }
+            check(
+                firstAndroid != null &&
+                    secondAndroid != null &&
+                    firstAndroid.preferences === secondAndroid.preferences,
+            ) {
+                "Preferences must use the same Android store"
+            }
+            firstAndroid.preferences.edit {
+                remove(firstAndroid.key)
+                remove(secondAndroid.key)
+            }
+        }
+    }
+
     abstract fun read(preferences: SharedPreferences, key: String, defaultValue: T): T
 
     abstract fun write(key: String, value: T): Editor.() -> Unit

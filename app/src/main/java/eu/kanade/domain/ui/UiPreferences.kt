@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import tachiyomi.core.common.preference.AndroidPreference
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.TriState
@@ -30,6 +31,8 @@ import java.util.Locale
 class UiPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
+
+    private val trackedFilterLock = Any()
 
     companion object {
         const val CUSTOM_THEME_ACCENT_SEED_UNSET = Int.MIN_VALUE
@@ -160,6 +163,37 @@ class UiPreferences(
 
     fun allFilterTrackedManga(id: Int) =
         preferenceStore.getEnum("pref_filter_alllib_tracked_manga_${id}_v2", TriState.DISABLED)
+
+    fun allTrackedFilterPair(id: Int) = synchronized(trackedFilterLock) {
+        AllTrackedFilterPair(
+            anime = allFilterTrackedAnime(id).get(),
+            manga = allFilterTrackedManga(id).get(),
+        )
+    }
+
+    fun allTrackedFilterPairChanges(id: Int): Flow<AllTrackedFilterPair> {
+        val anime = allFilterTrackedAnime(id)
+        val manga = allFilterTrackedManga(id)
+        return merge(anime.changes(), manga.changes())
+            .map { allTrackedFilterPair(id) }
+            .distinctUntilChanged()
+    }
+
+    fun setAllTrackedFilterPair(id: Int, pair: AllTrackedFilterPair) = synchronized(trackedFilterLock) {
+        AndroidPreference.setPair(allFilterTrackedAnime(id), pair.anime, allFilterTrackedManga(id), pair.manga)
+    }
+
+    fun setAllTrackedAnimeFilter(id: Int, state: TriState) = synchronized(trackedFilterLock) {
+        allFilterTrackedAnime(id).set(state)
+    }
+
+    fun setAllTrackedMangaFilter(id: Int, state: TriState) = synchronized(trackedFilterLock) {
+        allFilterTrackedManga(id).set(state)
+    }
+
+    fun resetAllTrackedFilterPair(id: Int) = synchronized(trackedFilterLock) {
+        AndroidPreference.deletePair(allFilterTrackedAnime(id), allFilterTrackedManga(id))
+    }
 
     fun allTrackedFilter(media: LibraryMedia, id: Int) = when (media) {
         LibraryMedia.ANIME -> allFilterTrackedAnime(id)
@@ -335,3 +369,5 @@ class UiPreferences(
         }
     }
 }
+
+data class AllTrackedFilterPair(val anime: TriState, val manga: TriState)

@@ -1,46 +1,50 @@
 package eu.kanade.presentation.library.all
 
-import android.content.res.Configuration
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.SortByAlpha
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.presentation.components.TabbedDialogPaddings
-import eu.kanade.presentation.components.TabbedSettingsSheet
-import eu.kanade.presentation.library.components.LibraryDisplayModeChips
-import eu.kanade.presentation.library.components.LibraryFilterRow
-import eu.kanade.presentation.library.components.LibraryRandomSortOption
-import eu.kanade.presentation.library.components.LibrarySettingsHint
-import eu.kanade.presentation.library.components.LibrarySortOption
-import eu.kanade.tachiyomi.ui.library.LibraryMedia
+import eu.kanade.presentation.components.SettingsSheet
+import eu.kanade.presentation.components.SortChoice
+import eu.kanade.presentation.entries.components.EntrySheetPageColumn
+import eu.kanade.presentation.library.components.LibraryDisplayPage
+import eu.kanade.presentation.library.components.LibraryFilterItem
+import eu.kanade.presentation.library.components.LibraryFilterKind
+import eu.kanade.presentation.library.components.LibraryFilterPage
+import eu.kanade.presentation.library.components.LibrarySheetInfo
+import eu.kanade.presentation.library.components.LibrarySortKind
+import eu.kanade.presentation.library.components.LibrarySortPage
+import eu.kanade.presentation.library.components.libraryFilterItem
+import eu.kanade.presentation.library.components.librarySheetTitle
+import eu.kanade.presentation.library.components.librarySortChoice
+import eu.kanade.presentation.library.components.libraryTrackerItem
+import eu.kanade.presentation.library.components.lockedByDownloadedOnly
+import eu.kanade.presentation.library.components.nextSortDescending
+import eu.kanade.tachiyomi.data.track.AnimeTracker
+import eu.kanade.tachiyomi.data.track.MangaTracker
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySettingsScreenModel
+import eu.kanade.tachiyomi.ui.library.all.AllLibrarySort
 import eu.kanade.tachiyomi.ui.library.all.AllLibrarySortType
 import eu.kanade.tachiyomi.ui.library.all.AllSettingsPage
-import kotlinx.collections.immutable.persistentListOf
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
-import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.domain.library.model.LibraryDisplayMode
-import tachiyomi.domain.library.model.newUiDisplayMode
+import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.components.CheckboxItem
-import tachiyomi.presentation.core.components.HeadingItem
-import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 
@@ -49,231 +53,176 @@ fun AllLibrarySettingsDialog(
     page: AllSettingsPage,
     onDismissRequest: () -> Unit,
     screenModel: AllLibrarySettingsScreenModel,
+    sheetInfo: LibrarySheetInfo = LibrarySheetInfo(),
 ) {
-    val titles = persistentListOf(
-        stringResource(MR.strings.action_filter),
-        stringResource(MR.strings.action_sort),
-        stringResource(MR.strings.action_display),
-    )
-    TabbedSettingsSheet(
-        onDismissRequest = onDismissRequest,
-        tabTitles = titles,
-        pagerState = rememberPagerState(initialPage = page.index) { titles.size },
-    ) { index ->
-        Column(
-            modifier = Modifier
-                .padding(vertical = TabbedDialogPaddings.Vertical)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            when (index) {
-                AllSettingsPage.FILTER.index -> FilterPage(screenModel)
-                AllSettingsPage.SORT.index -> SortPage(screenModel)
-                AllSettingsPage.DISPLAY.index -> DisplayPage(screenModel)
+    val title = stringResource(librarySheetTitle(page.index))
+    SettingsSheet(onDismissRequest = onDismissRequest, title = title) {
+        EntrySheetPageColumn {
+            when (page) {
+                AllSettingsPage.FILTER -> FilterPage(screenModel, sheetInfo)
+                AllSettingsPage.SORT -> SortPage(screenModel, sheetInfo.firstTitle)
+                AllSettingsPage.DISPLAY -> DisplayPage(screenModel, sheetInfo.covers)
             }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.FilterPage(screenModel: AllLibrarySettingsScreenModel) {
-    LibrarySettingsHint(
-        text = stringResource(AYMR.strings.library_filter_hint),
+private fun FilterPage(screenModel: AllLibrarySettingsScreenModel, sheetInfo: LibrarySheetInfo) {
+    val ui = screenModel.uiPreferences
+    val downloadedOnly by screenModel.preferences.downloadedOnly().collectAsStateWithLifecycle()
+    val downloaded = filterItem(LibraryFilterKind.DOWNLOADED, screenModel, UiPreferences::allFilterDownloaded)
+    val filters = listOf(
+        filterItem(LibraryFilterKind.UNVIEWED, screenModel, UiPreferences::allFilterUnviewed),
+        if (downloadedOnly) downloaded.lockedByDownloadedOnly() else downloaded,
+        filterItem(LibraryFilterKind.STARTED, screenModel, UiPreferences::allFilterStarted),
+        filterItem(LibraryFilterKind.COMPLETED, screenModel, UiPreferences::allFilterCompleted),
+        filterItem(LibraryFilterKind.BOOKMARKED, screenModel, UiPreferences::allFilterBookmarked),
+        filterItem(LibraryFilterKind.SCHEDULE, screenModel, UiPreferences::allFilterIntervalCustom),
+    )
+    val trackers by screenModel.trackersFlow.collectAsStateWithLifecycle()
+    val trackerItems = trackers.map { tracker ->
+        key(tracker.id) {
+            val id = tracker.id.toInt()
+            val changes = remember(ui, id) { ui.allTrackedFilterPairChanges(id) }
+            val pair by changes.collectAsStateWithLifecycle(
+                initialValue = ui.allTrackedFilterPair(id),
+            )
+            val mixed = screenModel.isTrackerFilterMixed(pair.anime, pair.manga, tracker)
+            val mixedLine = stringResource(AYMR.strings.library_sheet_tracker_mismatch, tracker.name)
+            val reservedMixedLine = remember(tracker.id) { mixedLine.takeIf { mixed } }
+            val state = if (tracker is AnimeTracker) pair.anime else pair.manga
+            libraryTrackerItem(tracker.name, state) {
+                screenModel.toggleTrackerFilter(tracker)
+            }.copy(
+                state = if (mixed) TriState.DISABLED else state,
+                mixedLine = mixedLine.takeIf { mixed },
+                reservedMixedLine = reservedMixedLine,
+            )
+        }
+    }
+    LibraryFilterPage(
+        count = sheetInfo.count,
+        searchActive = sheetInfo.searchActive,
+        filters = filters,
+        trackers = trackerItems,
         onReset = screenModel::resetFilters,
     )
-    val ui = screenModel.uiPreferences
-    val filterDownloaded by ui.allFilterDownloaded().collectAsStateWithLifecycle()
-    val downloadedOnly by screenModel.preferences.downloadedOnly().collectAsStateWithLifecycle()
-    LibraryFilterRow(
-        newUi = true,
-        label = stringResource(MR.strings.label_downloaded),
-        state = if (downloadedOnly) TriState.ENABLED_IS else filterDownloaded,
-        enabled = !downloadedOnly,
-        onClick = { screenModel.toggleFilter(UiPreferences::allFilterDownloaded) },
-    )
-    val filterUnviewed by ui.allFilterUnviewed().collectAsStateWithLifecycle()
-    LibraryFilterRow(
-        newUi = true,
-        label = stringResource(AYMR.strings.all_filter_unviewed),
-        state = filterUnviewed,
-        onClick = { screenModel.toggleFilter(UiPreferences::allFilterUnviewed) },
-    )
-    val filterStarted by ui.allFilterStarted().collectAsStateWithLifecycle()
-    LibraryFilterRow(
-        newUi = true,
-        label = stringResource(MR.strings.label_started),
-        state = filterStarted,
-        onClick = { screenModel.toggleFilter(UiPreferences::allFilterStarted) },
-    )
-    val filterBookmarked by ui.allFilterBookmarked().collectAsStateWithLifecycle()
-    LibraryFilterRow(
-        newUi = true,
-        label = stringResource(MR.strings.action_filter_bookmarked),
-        state = filterBookmarked,
-        onClick = { screenModel.toggleFilter(UiPreferences::allFilterBookmarked) },
-    )
-    val filterCompleted by ui.allFilterCompleted().collectAsStateWithLifecycle()
-    LibraryFilterRow(
-        newUi = true,
-        label = stringResource(MR.strings.completed),
-        state = filterCompleted,
-        onClick = { screenModel.toggleFilter(UiPreferences::allFilterCompleted) },
-    )
-    val filterInterval by ui.allFilterIntervalCustom().collectAsStateWithLifecycle()
-    LibraryFilterRow(
-        newUi = true,
-        label = stringResource(MR.strings.action_filter_interval_custom),
-        state = filterInterval,
-        onClick = { screenModel.toggleFilter(UiPreferences::allFilterIntervalCustom) },
-    )
-
-    val trackers by screenModel.trackersFlow.collectAsStateWithLifecycle()
-    if (trackers.isNotEmpty()) {
-        var trackerTab by remember { mutableIntStateOf(0) }
-        HeadingItem(AYMR.strings.all_trackers)
-        SecondaryTabRow(selectedTabIndex = trackerTab) {
-            Tab(
-                selected = trackerTab == 0,
-                onClick = { trackerTab = 0 },
-                text = { Text(stringResource(AYMR.strings.label_anime)) },
-            )
-            Tab(
-                selected = trackerTab == 1,
-                onClick = { trackerTab = 1 },
-                text = { Text(stringResource(AYMR.strings.label_manga)) },
-            )
-        }
-        trackers.forEach { service ->
-            val id = service.id.toInt()
-            val pref = remember(id, trackerTab) {
-                ui.allTrackedFilter(if (trackerTab == 0) LibraryMedia.ANIME else LibraryMedia.MANGA, id)
-            }
-            val state by pref.collectAsStateWithLifecycle()
-            LibraryFilterRow(
-                newUi = true,
-                label = service.name,
-                state = state,
-                onClick = { pref.getAndSet { it.next() } },
-            )
-        }
-    }
 }
 
 @Composable
-private fun ColumnScope.SortPage(screenModel: AllLibrarySettingsScreenModel) {
-    val trackers by screenModel.trackersFlow.collectAsStateWithLifecycle()
-    val sort by screenModel.uiPreferences.allSorting().collectAsStateWithLifecycle()
-    val sortDescending = !sort.isAscending
-
-    LibrarySettingsHint(
-        text = stringResource(AYMR.strings.library_sort_hint),
-        onReset = { screenModel.setSort(AllLibrarySortType.ALPHABETICAL, true) },
-    )
-
-    AllLibrarySortType.entries
-        .filter { it != AllLibrarySortType.TRACKER || trackers.isNotEmpty() }
-        .forEach { type ->
-            if (type == AllLibrarySortType.RANDOM) {
-                LibraryRandomSortOption(
-                    newUi = true,
-                    label = stringResource(type.labelRes),
-                    active = sort.type == type,
-                    onClick = { screenModel.setSort(type, ascending = true) },
-                )
-                return@forEach
-            }
-            LibrarySortOption(
-                newUi = true,
-                label = stringResource(type.labelRes),
-                sortDescending = sortDescending.takeIf { sort.type == type },
-                onClick = {
-                    val ascending = if (sort.type == type) sortDescending else sort.isAscending
-                    screenModel.setSort(type, ascending)
-                },
-            )
-        }
+private fun filterItem(
+    kind: LibraryFilterKind,
+    screenModel: AllLibrarySettingsScreenModel,
+    preferenceFor: (UiPreferences) -> Preference<TriState>,
+): LibraryFilterItem {
+    val preference = preferenceFor(screenModel.uiPreferences)
+    val state by preference.collectAsStateWithLifecycle()
+    return libraryFilterItem(kind, state) { screenModel.toggleFilter(preferenceFor) }
 }
 
-private val displayModes = listOf(
-    MR.strings.action_display_grid to LibraryDisplayMode.CompactGrid,
-    MR.strings.action_display_comfortable_grid to LibraryDisplayMode.ComfortableGrid,
-    MR.strings.action_display_cover_only_grid to LibraryDisplayMode.CoverOnlyGrid,
-    MR.strings.action_display_list to LibraryDisplayMode.List,
-    AYMR.strings.all_display_card_grid to LibraryDisplayMode.CardGrid,
+@Composable
+private fun SortPage(screenModel: AllLibrarySettingsScreenModel, firstTitle: String?) {
+    val sort by screenModel.uiPreferences.allSorting().collectAsStateWithLifecycle()
+    val trackers by screenModel.trackersFlow.collectAsStateWithLifecycle()
+    val choices = allLibrarySortChoices(trackers.isNotEmpty())
+    LibrarySortPage(
+        firstTitle = firstTitle,
+        choices = choices,
+        selected = sort.type,
+        descending = !sort.isAscending,
+        resetEnabled = sort != AllLibrarySort.default,
+        onReset = { screenModel.setSort(AllLibrarySortType.ALPHABETICAL, true) },
+        onSelect = { type ->
+            val descending = nextSortDescending(
+                chosen = type == sort.type,
+                shuffle = type == AllLibrarySortType.RANDOM,
+                descending = !sort.isAscending,
+            )
+            screenModel.setSort(type, ascending = !descending)
+        },
+    )
+}
+
+@Composable
+internal fun allLibrarySortChoices(hasTracker: Boolean): List<SortChoice<AllLibrarySortType>> = listOfNotNull(
+    librarySortChoice(
+        AllLibrarySortType.LAST_VIEWED,
+        LibrarySortKind.DATE,
+        stringResource(AllLibrarySortType.LAST_VIEWED.shortLabelRes),
+        Icons.Outlined.Schedule,
+    ),
+    librarySortChoice(
+        AllLibrarySortType.UNVIEWED,
+        LibrarySortKind.COUNT,
+        stringResource(AllLibrarySortType.UNVIEWED.shortLabelRes),
+        Icons.Outlined.Visibility,
+    ),
+    librarySortChoice(
+        AllLibrarySortType.LATEST,
+        LibrarySortKind.DATE,
+        stringResource(AllLibrarySortType.LATEST.shortLabelRes),
+        Icons.Outlined.NewReleases,
+    ),
+    librarySortChoice(
+        AllLibrarySortType.FETCH_DATE,
+        LibrarySortKind.DATE,
+        stringResource(AllLibrarySortType.FETCH_DATE.shortLabelRes),
+        Icons.Outlined.FileDownload,
+    ),
+    librarySortChoice(
+        AllLibrarySortType.LAST_UPDATE,
+        LibrarySortKind.DATE,
+        stringResource(AllLibrarySortType.LAST_UPDATE.shortLabelRes),
+        Icons.Outlined.Update,
+    ),
+    librarySortChoice(
+        AllLibrarySortType.ALPHABETICAL,
+        LibrarySortKind.NAME,
+        stringResource(AYMR.strings.all_sort_sheet_alphabetical),
+        Icons.Outlined.SortByAlpha,
+    ),
+    librarySortChoice(
+        AllLibrarySortType.TOTAL,
+        LibrarySortKind.COUNT,
+        stringResource(AllLibrarySortType.TOTAL.shortLabelRes),
+        Icons.Outlined.BarChart,
+    ),
+    librarySortChoice(
+        AllLibrarySortType.DATE_ADDED,
+        LibrarySortKind.DATE,
+        stringResource(AllLibrarySortType.DATE_ADDED.shortLabelRes),
+        Icons.Outlined.CalendarToday,
+    ),
+    if (hasTracker) {
+        librarySortChoice(
+            AllLibrarySortType.TRACKER,
+            LibrarySortKind.SCORE,
+            stringResource(AllLibrarySortType.TRACKER.shortLabelRes),
+            Icons.Outlined.StarOutline,
+        )
+    } else {
+        null
+    },
+    librarySortChoice(
+        AllLibrarySortType.RANDOM,
+        LibrarySortKind.SHUFFLE,
+        stringResource(AllLibrarySortType.RANDOM.shortLabelRes),
+        Icons.Outlined.Shuffle,
+    ),
 )
 
 @Composable
-private fun ColumnScope.DisplayPage(screenModel: AllLibrarySettingsScreenModel) {
-    val libraryPreferences = screenModel.libraryPreferences
-    val displayModePreference = libraryPreferences.displayMode()
-    val stored by displayModePreference.collectAsStateWithLifecycle()
-    val displayMode = remember(stored) { newUiDisplayMode(displayModePreference) }
-    LibrarySettingsHint(text = null, onReset = screenModel::resetDisplay)
-    LibraryDisplayModeChips(
-        modes = displayModes,
-        selected = displayMode,
-        onSelect = screenModel::setDisplayMode,
-    )
-
-    if (displayMode == LibraryDisplayMode.List) {
-        val listSizePreference = remember(libraryPreferences) { libraryPreferences.libraryListSize() }
-        val listSize by listSizePreference.collectAsStateWithLifecycle()
-        SliderItem(
-            value = listSize,
-            valueRange = 0..12,
-            label = stringResource(AYMR.strings.pref_library_rows),
-            valueText = if (listSize > 0) listSize.toString() else stringResource(MR.strings.label_auto),
-            onChange = listSizePreference::set,
-            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        )
-    } else {
-        val orientation = LocalConfiguration.current.orientation
-        val columnPreference = remember(screenModel, orientation) {
-            if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                screenModel.uiPreferences.allLandscapeColumns()
-            } else {
-                screenModel.uiPreferences.allPortraitColumns()
-            }
-        }
-        val columns by columnPreference.collectAsStateWithLifecycle()
-        SliderItem(
-            value = columns,
-            valueRange = 0..10,
-            label = stringResource(MR.strings.pref_library_columns),
-            valueText = if (columns > 0) columns.toString() else stringResource(MR.strings.label_auto),
-            onChange = columnPreference::set,
-            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        )
-    }
-
-    HeadingItem(MR.strings.overlay_header)
-    CheckboxItem(
-        label = stringResource(AYMR.strings.all_display_download_badge),
-        pref = libraryPreferences.downloadBadge(),
-    )
-    CheckboxItem(
-        label = stringResource(AYMR.strings.all_display_unviewed_badge),
-        pref = libraryPreferences.unreadBadge(),
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_local_badge),
-        pref = libraryPreferences.localBadge(),
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_language_badge),
-        pref = libraryPreferences.languageBadge(),
-    )
-    CheckboxItem(
-        label = stringResource(AYMR.strings.all_display_continue_button),
-        pref = libraryPreferences.showContinueViewingButton(),
-    )
-
-    HeadingItem(MR.strings.tabs_header)
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_show_tabs),
-        pref = libraryPreferences.categoryTabs(),
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.action_display_show_number_of_items),
-        pref = libraryPreferences.categoryNumberOfItems(),
+private fun DisplayPage(screenModel: AllLibrarySettingsScreenModel, covers: List<Any>) {
+    val displayMode by screenModel.displayMode.collectAsStateWithLifecycle()
+    LibraryDisplayPage(
+        libraryPreferences = screenModel.libraryPreferences,
+        displayMode = displayMode,
+        portraitColumns = screenModel.uiPreferences.allPortraitColumns(),
+        landscapeColumns = screenModel.uiPreferences.allLandscapeColumns(),
+        unviewedName = stringResource(AYMR.strings.all_filter_unviewed),
+        covers = covers,
+        onSelectDisplayMode = screenModel::setDisplayMode,
+        onReset = screenModel::resetDisplay,
     )
 }
